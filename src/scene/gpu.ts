@@ -1,0 +1,117 @@
+import {Matrix4,Vector3,Frustum,Plane,Box3} from 'three'
+import {circuits,type LevelIndex,STRIDE} from '../../shared/level.ts'
+import {roomAt,type Vec} from '../../shared/site.ts'
+import {required,filtering,handle,type Bundle,type GL} from './assets.ts'
+export class Program {
+ gl:GL;id:WebGLProgram
+ loc=new Map<string,WebGLUniformLocation|null>()
+ constructor(gl:GL,vert:string,frag:string){
+  this.gl=gl
+  const id=required(gl.createProgram(),'shader program');this.id=id
+  const link=(src:string,type:number)=>{
+   const shader=required(gl.createShader(type),'shader')
+   gl.shaderSource(shader,src);gl.compileShader(shader)
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error('Shader compiler  '+gl.getShaderInfoLog(shader))
+   gl.attachShader(id,shader);gl.deleteShader(shader)
+  }
+  link(vert,gl.VERTEX_SHADER);link(frag,gl.FRAGMENT_SHADER)
+  gl.linkProgram(id)
+  if(!gl.getProgramParameter(id,gl.LINK_STATUS))throw Error('Shader link  '+gl.getProgramInfoLog(id))
+ }
+ bind(){this.gl.useProgram(this.id);return this}
+ u(name:string){
+  if(!this.loc.has(name))this.loc.set(name,this.gl.getUniformLocation(this.id,name))
+  return this.loc.get(name)!
+ }
+ f(n:string,x:number){this.gl.uniform1f(this.u(n),x)}
+ i(n:string,x:number){this.gl.uniform1i(this.u(n),x)}
+ xy(n:string,x:number,y:number){this.gl.uniform2f(this.u(n),x,y)}
+ xyz(n:string,x:number,y:number,z:number){this.gl.uniform3f(this.u(n),x,y,z)}
+ v4(n:string,a:number,b:number,c:number,d:number){this.gl.uniform4f(this.u(n),a,b,c,d)}
+ matrix(n:string,m:Matrix4){this.gl.uniformMatrix4fv(this.u(n),false,m.elements)}
+ sampler(n:string,k:number,t:WebGLTexture,type?:number){
+  const g=this.gl;g.activeTexture(g.TEXTURE0+k);g.bindTexture(type??g.TEXTURE_2D,t);this.i(n,k)
+ }
+ dispose(){this.gl.deleteProgram(this.id)}
+}
+export class Target{
+ gl:GL;fb:WebGLFramebuffer;tex:WebGLTexture;depth?:WebGLTexture
+ w:number;h:number;mips:boolean
+ constructor(gl:GL,w:number,h:number,hdr:boolean,depth=false,mip=false){
+  this.gl=gl;this.w=w;this.h=h;this.mips=mip
+  this.fb=required(gl.createFramebuffer(),'frame');this.tex=handle(gl)
+  this.bind()
+  gl.bindTexture(gl.TEXTURE_2D,this.tex)
+  gl.texStorage2D(gl.TEXTURE_2D,mip?1+Math.floor(Math.log2(Math.max(w,h))):1,hdr?gl.RGBA16F:gl.RGBA8,w,h)
+  filtering(gl,gl.TEXTURE_2D,mip)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.tex,0)
+  if(depth){
+   this.depth=handle(gl)
+   gl.bindTexture(gl.TEXTURE_2D,this.depth)
+   gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,w,h)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.depth,0)
+  }
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete camera target.')
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ }
+ bind(){
+  const gl=this.gl
+  gl.bindFramebuffer(gl.FRAMEBUFFER,this.fb);gl.viewport(0,0,this.w,this.h)
+ }
+ dispose(){
+  const gl=this.gl
+  gl.deleteFramebuffer(this.fb);gl.deleteTexture(this.tex);if(this.depth)gl.deleteTexture(this.depth)
+ }
+}
+export function cluster(gl:GL,d:LevelIndex) {
+ const lamps=new Float32Array(d.lamps.length*16)
+ for(const [i,l]of d.lamps.entries()){
+  const V=new Vector3(...l.n).cross(new Vector3(...l.u)).toArray()
+  lamps.set([...l.p,l.range,...l.color.map(c=>c*l.watts),circuits.indexOf(l.circuit),...l.u,l.size[0]*.5,...V,l.size[1]*.5],i*16)
+ }
+ // Fine local clusters avoid one draw per room light. Order by maximum solid angle.
+ const keys=new Uint16Array(24*4*25*12).fill(65535)
+ for(let j=0;j<keys.length/12;j++){
+  const x=(j%24)*2-22,y=Math.floor(j/24)%4*2,z=Math.floor(j/96)*2-25
+  const r=roomAt(x,z)
+  const scores=[]
+  for(let i=0;i<d.lamps.length;i++){
+   const l=d.lamps[i],X=x-l.p[0],Y=y-l.p[1],Z=z-l.p[2],l2=X*X+Y*Y+Z*Z
+   if(l2>(l.range+2)**2||l.n[0]*X+l.n[1]*Y+l.n[2]*Z< -2)continue
+   scores.push({i,score:l.watts*(r===l.room||!r?1:.14)/(l2+.45)})
+  }
+  scores.sort((a,b)=>b.score-a.score)
+  for(let k=0;k<Math.min(12,scores.length);k++)keys[j*12+k]=scores[k].i
+ }
+ const tex=(data:Float32Array|Uint16Array,w:number,fp:boolean)=>{
+  const t=gl.TEXTURE_2D,h=handle(gl);gl.bindTexture(t,h)
+  gl.texImage2D(t,0,fp?gl.RGBA32F:gl.RGBA16UI,w,data.length/(w*4),0,fp?gl.RGBA:gl.RGBA_INTEGER,fp?gl.FLOAT:gl.UNSIGNED_SHORT,data)
+  gl.texParameteri(t,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(t,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  gl.texParameteri(t,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(t,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  return h
+ }
+ return [tex(lamps,4,true),tex(keys,3,false)]
+}
+export function geometry(gl:GL,b:Bundle){
+ const mesh=required(gl.createVertexArray(),'mesh')
+ const buffers:WebGLBuffer[]=[]
+ gl.bindVertexArray(mesh)
+ function data(array:Uint32Array|Uint8Array,t:number){
+  const h=required(gl.createBuffer(),'mesh buffer')
+  gl.bindBuffer(t,h);gl.bufferData(t,array,gl.STATIC_DRAW);buffers.push(h)
+ }
+ data(b.vertices,gl.ARRAY_BUFFER)
+ const attr=(i:number,n:number,type:number,normalized:boolean,offset:number,stride=STRIDE)=>{
+  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type,normalized,stride,offset)
+ }
+ attr(0,3,gl.FLOAT,false,0);attr(1,3,gl.BYTE,true,12);attr(2,1,gl.UNSIGNED_BYTE,false,15)
+ gl.enableVertexAttribArray(3);gl.vertexAttribIPointer(3,2,gl.UNSIGNED_SHORT,STRIDE,16)
+ attr(4,2,gl.UNSIGNED_SHORT,true,20)
+ attr(5,4,gl.UNSIGNED_BYTE,true,24);attr(6,4,gl.UNSIGNED_BYTE,true,28)
+ data(b.corners,gl.ARRAY_BUFFER);attr(7,4,gl.UNSIGNED_BYTE,true,0,4)
+ data(b.indices,gl.ELEMENT_ARRAY_BUFFER)
+ gl.bindVertexArray(null)
+ return {mesh,buffers}
+}

@@ -1,0 +1,21 @@
+import {readFileSync,writeFileSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+import sharp from 'sharp'
+import {type LevelIndex} from '../../shared/level.ts'
+const root='.local/site/',dst='public/site/'
+const d:LevelIndex=JSON.parse(readFileSync(root+'site.json','utf8'))
+const id=readFileSync(root+'ready','utf8')
+if(id!==d.manifest)throw Error('Rebuild lighting to match current geometry.')
+const width=d.lightWidth,height=d.lightHeight
+const tex=readFileSync(root+'flux.raw'),corners=readFileSync(root+'corners.raw')
+if(tex.length!==width*height*4||corners.length!==4*d.nVerts)throw Error('Truncated pass.')
+// Keep the authored exposure. Browser decodes the non-linear HDR transfer function.
+const pass=sharp(tex,{raw:{width,height,channels:4}}).removeAlpha()
+const [full,low]=await Promise.all([
+ pass.clone().webp({quality:97,effort:4,smartSubsample:true}).toFile(dst+'irradiance.webp'),
+ pass.clone().resize(width/2,height/2).webp({quality:94,effort:4}).toFile(dst+'irradiance-half.webp')
+])
+const header=Buffer.from(id,'hex')
+const bytes=gzipSync(Buffer.concat([header,corners]),{level:5})
+writeFileSync(dst+'corners.lh',bytes)
+console.log('Light and shadow',(full.size/1e6).toFixed(2),'MB,',(low.size/1e6).toFixed(2),'MB compact,',(bytes.length/1e6).toFixed(2),'MB vertex data')

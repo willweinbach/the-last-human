@@ -1,0 +1,121 @@
+import Foundation
+import Metal
+// macOS authoring helper. The distributable game serves the results as ordinary WebGL assets.
+let start=Date()
+func report(_ note:String){
+ print(String(format:"%6.2fs",Date().timeIntervalSince(start)),note);fflush(stdout)
+}
+let device=MTLCreateSystemDefaultDevice()!
+guard device.supportsRaytracing else {fatalError("A ray tracing-enabled authoring device is required.")}
+let queue=device.makeCommandQueue()!
+let base=".local/site/"
+let settings=ProcessInfo.processInfo.environment
+let lib:MTLLibrary
+do{
+ lib=try device.makeLibrary(source:try String(contentsOfFile:"tools/light/archive.metal",encoding:.utf8),options:nil)
+}catch{
+ FileHandle.standardError.write(Data("\(error)\n".utf8));exit(1)
+}
+if settings["CHECK"] != nil {report("shaders ready");exit(0)}
+func load(_ name:String)->MTLBuffer{
+ let blob=try! Data(contentsOf:URL(fileURLWithPath:base+name+".bin"),options:.mappedIfSafe)
+ let buf=device.makeBuffer(length:blob.count,options:.storageModeShared)!
+ blob.copyBytes(to:buf.contents().assumingMemoryBound(to:UInt8.self),count:blob.count)
+ buf.label=name
+ return buf
+}
+func allocate(_ n:Int,_ title:String,_ gpu:Bool=true)->MTLBuffer{
+ let b=device.makeBuffer(length:n,options:gpu ? .storageModePrivate : .storageModeShared)!
+ b.label=title
+ return b
+}
+struct Summary:Decodable{
+ var lightWidth:Int
+ var lightHeight:Int
+ var nVerts:Int
+ var stride:Int
+ var manifest:String
+}
+let meta=try! JSONDecoder().decode(Summary.self,from:Data(contentsOf:URL(fileURLWithPath:base+"site.json")))
+let verts=load("vertices"),tri=load("static"),cards=load("charts"),lamps=load("lamps"),groups=load("groups"),avg=load("reflectance")
+let count=meta.lightWidth*meta.lightHeight
+let desc=MTLAccelerationStructureTriangleGeometryDescriptor()
+desc.vertexBuffer=verts;desc.vertexStride=meta.stride;desc.vertexFormat = .float3
+desc.indexBuffer=tri;desc.indexType = .uint32;desc.triangleCount=tri.length/12;desc.opaque=true
+let geometry=MTLPrimitiveAccelerationStructureDescriptor()
+geometry.geometryDescriptors=[desc]
+let size=device.accelerationStructureSizes(descriptor:geometry)
+let scene=device.makeAccelerationStructure(size:size.accelerationStructureSize)!
+func build(){
+ let cmd=queue.makeCommandBuffer()!
+ let scratch=allocate(size.buildScratchBufferSize,"scratch")
+ let encoder=cmd.makeAccelerationStructureCommandEncoder()!
+ encoder.build(accelerationStructure:scene,descriptor:geometry,scratchBuffer:scratch,scratchBufferOffset:0)
+ encoder.endEncoding()
+ cmd.commit();cmd.waitUntilCompleted()
+ if let error=cmd.error {fatalError("\(error)")}
+}
+build()
+report("\(device.name), scene \(meta.manifest), \(desc.triangleCount) triangles")
+struct Input{
+ var width=UInt32(meta.lightWidth), height=UInt32(meta.lightHeight), charts=UInt32(cards.length/80), nverts=UInt32(meta.nVerts)
+ var offset:UInt32=0, span:UInt32=0
+ var rays=UInt32(settings["SHADOW"] ?? "6")!, indirect=UInt32(settings["BOUNCE"] ?? "16")!
+ var gain=Float(settings["GAIN"] ?? "0.28")!, white=Float(settings["WHITE"] ?? "1")!, ao=Float(settings["OCCLUSION"] ?? "0.31")!,unused:Float=0
+}
+var params=Input()
+let labels=allocate(count*4,"charts")
+let direct=allocate(count*8,"direct irradiance")
+let indirect=allocate(count*8,"diffuse irradiance")
+let raw=allocate(count*4,"lightmap",false)
+let perCorner=allocate(meta.nVerts*4,"vertex lighting",false)
+func run(_ name:String,items:Int,output:MTLBuffer,step:Int=131072) {
+ let pipeline:MTLComputePipelineState
+ do{pipeline=try device.makeComputePipelineState(function:lib.makeFunction(name:name)!)}
+ catch{fatalError("\(error)")}
+ let thread=128
+ let batches=(items+step-1)/step
+ var last:MTLCommandBuffer?
+ for i in 0..<batches {autoreleasepool{
+  let cmd=queue.makeCommandBuffer()!;cmd.label=name
+  if name=="raster"{
+   let clear=cmd.makeBlitCommandEncoder()!
+   clear.fill(buffer:labels,range:0..<labels.length,value:0);clear.endEncoding()
+  }
+  let pass=cmd.makeComputeCommandEncoder()!
+  pass.setComputePipelineState(pipeline)
+  params.offset=UInt32(i*step);params.span=UInt32(min(step,items-i*step))
+  pass.setBytes(&params,length:MemoryLayout<Input>.stride,index:2)
+  pass.setBuffer(cards,offset:0,index:0);pass.setBuffer(labels,offset:0,index:1)
+  if name != "raster"{
+   for (slot,buf) in [verts,tri,lamps,groups,avg,direct,indirect,output].enumerated(){pass.setBuffer(buf,offset:0,index:slot+3)}
+   pass.setAccelerationStructure(scene,bufferIndex:11)
+  }
+  let n=name=="raster" ? items : (Int(params.span)+thread-1)/thread
+  pass.dispatchThreadgroups(MTLSize(width:n,height:1,depth:1),threadsPerThreadgroup:MTLSize(width:thread,height:1,depth:1))
+  pass.endEncoding()
+  cmd.commit()
+  if let previous=last {
+   previous.waitUntilCompleted()
+   if let e=previous.error {fatalError("\(e)")}
+  }
+  last=cmd
+  if i>0 && i%48==0 {report("\(name) \(i)/\(batches)")}
+ }}
+ last?.waitUntilCompleted()
+ if let error=last?.error {fatalError("\(error)")}
+ report("\(name) finished")
+}
+func save(_ buffer:MTLBuffer,_ name:String){
+ let blob=Data(bytesNoCopy:buffer.contents(),count:buffer.length,deallocator:.none)
+ try! blob.write(to:URL(fileURLWithPath:base+name),options:.atomic)
+}
+run("raster",items:Int(params.charts),output:raw,step:Int(params.charts))
+run("primary",items:count,output:raw)
+run("bounce",items:count,output:raw)
+run("compose",items:count,output:raw,step:524288)
+save(raw,"flux.raw")
+run("perVertex",items:meta.nVerts,output:perCorner)
+save(perCorner,"corners.raw")
+try! meta.manifest.write(toFile:base+"ready",atomically:true,encoding:.utf8)
+report("Wrote surfaces and corner samples")

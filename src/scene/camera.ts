@@ -1,0 +1,186 @@
+import {Matrix4,PerspectiveCamera,Frustum,Vector3,Box3} from 'three'
+import {circuits,type LevelIndex,type Batch} from '../../shared/level.ts'
+import {clamp,agentAt,agents,gateNames,gates,roomAt,locations,type Room,type Vec} from '../../shared/site.ts'
+import {sheets,type Sheet} from '../../shared/library.ts'
+import {remaining} from '../../shared/story/core.ts'
+import {basis} from '../../shared/walk.ts'
+import {building,prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
+import {Rig,identity,type Shot} from './set.ts'
+import {Program,Target,cluster,geometry} from './gpu.ts'
+import fullVS from './full.vert?raw'
+import siteVS from './site.vert?raw'
+import siteFS from './site.frag?raw'
+import shineFS from './light.frag?raw'
+import finishFS from './finish.frag?raw'
+export type {Shot,Quality}
+type Chunk={data:Batch;box:Box3;kind:number}
+type Options={scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean}
+const mode={surface:0,glass:1,decal:2,void:3}
+export class Camera {
+ canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
+ rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
+ clusters:WebGLTexture[];geo:ReturnType<typeof geometry>;pack:Float32Array
+ camera=new PerspectiveCamera(69,1,.041,94)
+ clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
+ clips:Chunk[][]=[[],[],[],[]]
+ targets:Target[]=[]
+ physical=0;drawCalls=0;w=0;h=0
+ options:Required<Options>
+ constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options){
+  this.canvas=canvas;this.gl=gl;this.q=q
+  this.hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
+  this.options={scale:1,exposure:1.24,lux:1.06,glow:.85,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',...options}
+  this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
+  this.geo=geometry(gl,b);this.clusters=cluster(gl,b.level)
+  this.set=new Program(gl,siteVS,siteFS)
+  this.glow=new Program(gl,fullVS,shineFS)
+  this.grade=new Program(gl,fullVS,finishFS)
+  const program=this.set.bind()
+  const lookup=new Float32Array(224)
+  for(let i=0;i<112;i++){lookup[2*i]=textures.ids[i];lookup[2*i+1]=textures.layers[i]}
+  this.pack=lookup
+  gl.uniform2fv(program.u('uMaterials[0]'),lookup)
+  const layer=(n:Sheet)=>textures.ids[sheets.indexOf(n)+1]||0
+  program.v4('uWear',layer('grime'),layer('screen'),layer('rain'),layer('glass'))
+  program.v4('uExtra',layer('vinyl'),layer('pigment'),layer('optical'),layer('charcoal'))
+  for(const [i,data]of b.level.batches.entries()){
+   const kind=mode[data.mode]
+   const box=this.rig.bounds[i]
+   if(data.actor!==undefined)box.expandByScalar(1.31)
+   this.clips[kind].push({data,box,kind})
+  }
+  gl.clearColor(.003,.005,.009,1)
+  gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL)
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+  this.resize()
+ }
+ static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,opts:Options={},cached?:Bundle){
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'})
+  if(!gl)throw Error('Enable WebGL 2 to enter the facility.')
+  on(.04,'Opening Kestrel')
+  const b=cached??await building()
+  on(.15,'Reading the floor plan')
+  const tex=await prepare(gl,q,b,on)
+  on(.93,'Focusing the camera')
+  const c=new Camera(canvas,gl,q,b,tex,opts)
+  const error=gl.getError()
+  if(error!==gl.NO_ERROR)throw Error('Graphics initialization failed ('+error+').')
+  on(1,'Ready for entry')
+  return c
+ }
+ resize(width?:number,height?:number){
+  const q=this.q
+  const ratio=Math.min(devicePixelRatio||1,q==='compact'?1:q==='high'?2:1.5)
+  const rect=this.canvas.getBoundingClientRect()
+  const w=width||Math.floor((rect.width||innerWidth)*ratio*this.options.scale)
+  const h=height||Math.floor((rect.height||innerHeight)*ratio*this.options.scale)
+  const factor=Math.min(1,Math.sqrt((q==='high'?4450000:q==='compact'?1450000:2860000)/Math.max(1,w*h)))
+  const W=Math.max(4,Math.floor(w*factor)),H=Math.max(4,Math.floor(h*factor))
+  if(W===this.w&&H===this.h)return
+  const gl=this.gl
+  this.canvas.width=this.w=W;this.canvas.height=this.h=H
+  for(const target of this.targets)target.dispose()
+  const small=(k:number)=>new Target(gl,Math.max(2,W>>k),Math.max(2,H>>k),this.hdr)
+  this.targets=[new Target(gl,W,H,this.hdr,true),new Target(gl,Math.max(2,W>>1),Math.max(2,H>>1),this.hdr,true,true),small(2),small(2),small(3),small(3)]
+ }
+ draw(shot:Shot){
+  this.drawCalls=this.physical=0
+  const {gl,camera,rig}=this,{frame,story,time}=shot
+  rig.frame(shot)
+  const [primary,reflected,a,b,c,d]=this.targets
+  gl.activeTexture(gl.TEXTURE0)
+  this.textures.displays.update(story,time)
+  camera.position.set(frame.x,frame.y,frame.z)
+  camera.rotation.set(frame.pitch,-frame.yaw,frame.roll,'YXZ')
+  camera.aspect=this.w/this.h
+  camera.fov=(shot.fov??(camera.aspect<1.1?80:66))+frame.rush*3.9
+  camera.updateProjectionMatrix();camera.updateMatrixWorld(true)
+  this.eye.copy(camera.position)
+  gl.bindVertexArray(this.geo.mesh)
+  const program=this.set.bind()
+  const list=['uBase','uDetail','uText','uIrradiance','uSky','uPanels','uMachines']
+  for(const [i,name] of list.entries())program.sampler(name,i,this.textures.stack[i],i<2?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
+  program.sampler('uLamps',7,this.clusters[0])
+  program.sampler('uGroups',8,this.clusters[1])
+  program.f('uTime',time);program.f('uGainLight',this.options.lux)
+  gl.uniform1fv(program.u('uPower[0]'),this.rig.circuits)
+  const L=basis(frame.yaw,frame.pitch)
+  program.xyz('uForward',...L);program.f('uTorch',+(shot.torch??false))
+  if(shot.guide){
+   program.v4('uGuide',...shot.guide.p,1);program.xyz('uGuideColor',...shot.guide.color)
+  }else program.v4('uGuide',0,0,0,0)
+  const reflection=this.options.mirror&&frame.pitch<camera.fov*.00873
+  if(reflection){
+   // Do not sample an attached render target, even on conditional branches.
+   program.sampler('uMirror',9,this.textures.stack[4])
+   this.pass(reflected,shot,true)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+   program.sampler('uMirror',9,reflected.tex)
+   gl.generateMipmap(gl.TEXTURE_2D)
+  }else program.sampler('uMirror',9,this.textures.stack[4])
+  this.pass(primary,shot,false,reflection)
+  gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND)
+  gl.bindVertexArray(null)
+  const shine=this.glow.bind()
+  const blur=(from:Target,to:Target,x:number,y:number,extract=0)=>{
+   to.bind();shine.sampler('uFrame',0,from.tex);shine.xy('stepUV',x/to.w,y/to.h);shine.i('start',extract)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+  }
+  blur(primary,a,.71,0,1);blur(a,b,0,.98);blur(b,c,1.72,0);blur(c,d,0,1.55)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,this.w,this.h)
+  const finish=this.grade.bind()
+  finish.sampler('uFrame',0,primary.tex);finish.sampler('uGlow',1,b.tex);finish.sampler('uWide',2,d.tex);finish.sampler('uDepth',3,primary.depth!)
+  finish.xy('uSize',this.w,this.h)
+  finish.f('uSeconds',time);finish.f('uFlag',this.options.contact?2:this.q==='compact'?0:1)
+  finish.v4('uGrade',this.options.exposure,shot.intro??1,this.options.glow,remaining(story)<60&&!story.ending?1:0)
+  gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+ pass(target:Target,shot:Shot,mirror:boolean,floor=true){
+  const {gl,rig,eye,camera,clip,test,set:p}=this
+  clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+  if(mirror)clip.multiply(this.flip)
+  target.bind();gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.disable(gl.BLEND)
+  gl.frontFace(mirror?gl.CW:gl.CCW)
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  p.xy('uScreen',target.w,target.h)
+  p.matrix('uClip',clip);p.xyz('uEye',eye.x,mirror?-eye.y:eye.y,eye.z)
+  p.i('uPass',+mirror);p.i('uLimit',floor?this.options.detail:0)
+  test.setFromProjectionMatrix(clip)
+  rig.visibility(shot,test)
+  let previous:Matrix4|undefined
+  let prior:Room|undefined
+  for(const kind of [0,3,2,1]){
+   if(kind===2){
+    gl.depthMask(false);gl.enable(gl.BLEND)
+    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1)
+   }
+   if(kind===1){
+    gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.CULL_FACE)
+   }
+   p.i('uKind',kind)
+   for(const {data:b,box:bounds} of this.clips[kind]){
+    if(!test.intersectsBox(bounds))continue
+    const actor=b.actor!==undefined?this.level.actors[b.actor]:null
+    if(actor?.spec.type==='gate'){
+     if(!rig.bridge.has(actor.spec.id))continue
+    }else if(!rig.rooms.has(b.room))continue
+    if(b.actor!==undefined&&rig.hidden[b.actor])continue
+    if(b.fade&&this.q==='compact'&&bounds.distanceToPoint(eye)>Math.max(7,b.fade*1.85))continue
+    const pose=b.actor===undefined?identity:rig.transforms[b.actor]
+    if(pose!==previous){p.matrix('uWorld',pose);previous=pose}
+    if(prior!==b.room){p.f('uDim',rig.dim.get(b.room)??1);prior=b.room}
+    gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_INT,b.first*4)
+    this.physical+=b.count/3;this.drawCalls++
+   }
+  }
+  gl.depthMask(true);gl.disable(gl.BLEND);gl.frontFace(gl.CCW)
+ }
+ dispose(){
+  const gl=this.gl
+  for(const tex of [...this.textures.stack,...this.clusters])gl.deleteTexture(tex)
+  for(const target of this.targets)target.dispose()
+  this.set.dispose();this.glow.dispose();this.grade.dispose()
+  gl.deleteVertexArray(this.geo.mesh)
+  for(const b of this.geo.buffers)gl.deleteBuffer(b)
+ }
+}

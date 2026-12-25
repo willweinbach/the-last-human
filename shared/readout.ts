@@ -33,16 +33,7 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1){
   }
   rect(0,0,W,H,dark)
   if(bank===0&&i===13){
-   // This fascia is long and narrow. Stretch the rows here so letters recover their aspect on the mesh.
-   c.scale(1,3.25)
-   const h=H/3.25,banner=s.ending?'UPLINK  /  '+(s.ending==='released'?'OPEN':'CLOSED'):'EXTERNAL UPLINK'
-   const warning=s.ending==='isolated'?green:red
-   rect(0,0,W,h,'#140f12')
-   rect(8,10,5,h-20,warning)
-   label(banner,32,33,22,frost,'chakra-petch',220)
-   label(count(s)+' OF 2  /  WITHDRAWN',32,74,15,'#ef9591','ibm-plex-mono',211)
-   label(displayTime(remaining(s)),291,58,86,warning,'chakra-petch',247)
-   for(const [j,id]of agents.entries())rect(566+j*19,22,10,65,s.people[id].stance==='withdraw'?green:warning)
+   sevenSegment(c,s)
   }else if(bank===1){
    const mode=i%4
    rect(0,0,W,34,'#172630')
@@ -125,6 +116,35 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1){
    label(displayTime(remaining(s)),525,329,24,remaining(s)<60?red:frost)
   }
   c.restore()
+ }
+ c.restore()
+}
+
+// Recessed four-digit LED clock. The face at slot 13 is a 0.89 m × 0.326 m window.
+function sevenSegment(c:Context,s:Story){
+ const lit=s.ending==='isolated'?'#6effb8':'#ff3b21',shade='#311515'
+ c.save();c.scale(1,360/234.43)
+ c.fillStyle='#0e0b0b';c.fillRect(0,0,640,235)
+ const figures=s.ending?'0000':displayTime(remaining(s)).replace(':','')
+ const recipe=[63,6,91,79,102,109,125,7,127,111]
+ const bar=(x:number,y:number,horizontal:boolean,powered:boolean)=>{
+  c.save()
+  c.translate(x,y);if(!horizontal)c.rotate(Math.PI/2)
+  const a=horizontal?53:45,b=8
+  c.beginPath();c.moveTo(-a,0);c.lineTo(-a+b,-b);c.lineTo(a-b,-b)
+  c.lineTo(a,0);c.lineTo(a-b,b);c.lineTo(-a+b,b);c.closePath()
+  c.fillStyle=powered?lit:shade;c.fill()
+  if(powered){c.globalAlpha=.3;c.fillStyle='#fff5bd';c.fillRect(-a+7,-3,2*a-14,6)}
+  c.restore()
+ }
+ for(const [j,x] of [89,230,410,551].entries()){
+  const n=recipe[Number(figures[j])]
+  const on=(k:number)=>!!(n&(1<<k))
+  bar(x,22,true,on(0));bar(x+55,69,false,on(1));bar(x+55,165,false,on(2))
+  bar(x,212,true,on(3));bar(x-55,165,false,on(4));bar(x-55,69,false,on(5));bar(x,117,true,on(6))
+ }
+ for(const y of [76,158]){
+  c.fillStyle=lit;c.beginPath();c.arc(320,y,10,0,Math.PI*2);c.fill()
  }
  c.restore()
 }

@@ -1,0 +1,221 @@
+{
+  "model": "gpt-image-2.6-sunburst",
+  "plates": [
+    {
+      "id": "caseA02",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-pilot.jsonl",
+      "sourceDigest": "db0a24e7a6b45435a998e2820de701b4e677718f56fbde6459f7361cd9354e0b",
+      "bytes": 382784
+    },
+    {
+      "id": "caseB02",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-pilot.jsonl",
+      "sourceDigest": "f46a6d3b0c914f01b1685ffc084f74771084c3606dbbfbb1f9c1cf3a639a9c09",
+      "bytes": 408622
+    },
+    {
+      "id": "dirShift",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "architectural-pilot.jsonl",
+      "sourceDigest": "8528a4750497615c09860737f8b40f8fea0926c8742f6c45c8bf759997117379",
+      "bytes": 353318
+    },
+    {
+      "id": "dirPlant",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "architectural-pilot.jsonl",
+      "sourceDigest": "4827bf08a497567e68e91bb187a7679157ee50da87788dca263d097fcc2899ad",
+      "bytes": 503956
+    },
+    {
+      "id": "dirArchive",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "architectural-pilot.jsonl",
+      "sourceDigest": "c42ae2c31e458bd86deef97d965f68a23e07aa25fb0de9a3ea6212682943eac2",
+      "bytes": 424340
+    },
+    {
+      "id": "dirCompute",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "architectural-pilot.jsonl",
+      "sourceDigest": "76a8aa507a646f627b96f0b1194fd2881586c4ecd22536c72968c8ca1364b9eb",
+      "bytes": 433568
+    },
+    {
+      "id": "caseA01",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-hardware.jsonl",
+      "sourceDigest": "8543046d4d080413d6db78e5a712e587cdf2b2527cd7d92cf74c33902f6c184b",
+      "bytes": 388568
+    },
+    {
+      "id": "caseB01",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-hardware.jsonl",
+      "sourceDigest": "e3d543d81b36d282e8f9d642665bad94a8b5ec15939e4f5903db6f58c06347a7",
+      "bytes": 411010
+    },
+    {
+      "id": "caseA03",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-hardware.jsonl",
+      "sourceDigest": "d700ade3ed18be7e2ca5a7122dc1e3f2c51104a05434684ffc46793aba51044a",
+      "bytes": 474696
+    },
+    {
+      "id": "caseB03",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-hardware.jsonl",
+      "sourceDigest": "829246c762cc85da3e283e15837e668a2850f4b3d9d534177265dd7e69bd7a75",
+      "bytes": 448326
+    },
+    {
+      "id": "wallService",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-hardware.jsonl",
+      "sourceDigest": "d34faee7821f09a3b1c953847f0d5ba0197def9e051a8f2ce38b25005ab4c176",
+      "bytes": 267968
+    },
+    {
+      "id": "wallGuard",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-hardware.jsonl",
+      "sourceDigest": "2473687f7adcad775b4c2cc39117486d8c037db43090aa55b0a926c312e48db7",
+      "bytes": 510654
+    },
+    {
+      "id": "wallBreaker",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-hardware.jsonl",
+      "sourceDigest": "2c70dc817397655067fe605ec8713b2d04149a08e251a7841353e3dcc6b5cc6f",
+      "bytes": 568058
+    },
+    {
+      "id": "wallRiser",
+      "width": 1024,
+      "height": 1536,
+      "promptFile": "architectural-hardware.jsonl",
+      "sourceDigest": "ba6862de3559d8ae341d12c38dff816acc13abee4917c2fc0a3a395440dc0675",
+      "bytes": 688120
+    },
+    {
+      "id": "roomsOne",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "061ad335691b36e2968b7aa39ac2aa73d0edb2e68b8316cbaf8d0996c5c3a1d2",
+      "bytes": 461776
+    },
+    {
+      "id": "roomsTwo",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "62f0b66bdc109caf307d2813ac16c95f19e235f50f17f229f503091d6da07f87",
+      "bytes": 486648
+    },
+    {
+      "id": "rack21",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "8acb1a4a14549a4baac7da683a3e477b14a03e494941fd912e6cc4db36720b9f",
+      "bytes": 627122
+    },
+    {
+      "id": "rack1",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "fda20e36986b08b5fd0bc724140fd79de5ad3da030f92050a659ac408788fd23",
+      "bytes": 624092
+    },
+    {
+      "id": "rack7",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "00215dd6602e9b1a53e6926b469dc87878c7b898b142e7f0d92006a525ee6469",
+      "bytes": 627290
+    },
+    {
+      "id": "rack13",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "84b1bc64424d08af18f11cdb9629bd90fcd1ad52567314a157ecbc8ab3c4a34f",
+      "bytes": 627930
+    },
+    {
+      "id": "rack19",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "43ae783e15c5b0cdcc27840d4e25451ed2e9e723ac92fc88b7cfad87e3762324",
+      "bytes": 599122
+    },
+    {
+      "id": "annunciator",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "e42ddad9be2651964bce5f357575f4ccd4da08561fc144d89ae1db3a66118c4b",
+      "bytes": 537798
+    },
+    {
+      "id": "warningSet",
+      "width": 1536,
+      "height": 1024,
+      "promptFile": "room-blades.jsonl",
+      "sourceDigest": "b5e24dee6d72b2473f709005230f93af1932c249d66987b1b1d02b1bbffed8db",
+      "bytes": 650180
+    },
+    {
+      "id": "longNote",
+      "width": 1024,
+      "height": 1024,
+      "promptFile": "night-shift.jsonl",
+      "sourceDigest": "24cba2d149ea491a07901d9da7dc3cda3de8af7136db4c0ea11e9ec88f4b0ee7",
+      "bytes": 334346
+    },
+    {
+      "id": "heldNote",
+      "width": 1024,
+      "height": 1024,
+      "promptFile": "night-shift.jsonl",
+      "sourceDigest": "739917974a8429d0b5db3ddd914645bdb05c1d8ae81f3deaa88a427ef532712d",
+      "bytes": 469268
+    },
+    {
+      "id": "fixNote",
+      "width": 1024,
+      "height": 1024,
+      "promptFile": "night-shift.jsonl",
+      "sourceDigest": "af45e70a4ed8307b470a1c1c914c6080c3430e470d2aedd587eb1dca662cb3ab",
+      "bytes": 517742
+    },
+    {
+      "id": "juneArt",
+      "width": 1024,
+      "height": 1024,
+      "promptFile": "night-shift.jsonl",
+      "sourceDigest": "0ab4761a72393f7f4646bed7f9eda869da13a2b870fc2468bd23f29e64ba134b",
+      "bytes": 562800
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 /** Inspect every source file at a consistent scale. No source is changed. */
 import {GlobalFonts,createCanvas,loadImage} from '@napi-rs/canvas'
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {plates} from '../shared/plates.ts'
 import {sheets} from '../shared/library.ts'
 const batches=process.argv.slice(2)
-const keys:string[]=batches.length?batches.flatMap(v=>readFileSync('design/'+v+'.jsonl','utf8').trim().split('\n').map(l=>JSON.parse(l).out.slice(0,-4))):[...sheets,'forest','horizon','clouds']
+const keys:string[]=batches.length?batches.flatMap(v=>readFileSync('design/'+v+'.jsonl','utf8').trim().split('\n').map(l=>JSON.parse(l).out.slice(0,-4))):[...sheets,...plates,'forest','horizon','clouds']
 const cols=keys.length>26?6:4,w=334,h=309,rows=Math.ceil(keys.length/cols)
 const canvas=createCanvas(cols*w,rows*h),c=canvas.getContext('2d')
 c.fillStyle='#070810';c.fillRect(0,0,canvas.width,canvas.height)

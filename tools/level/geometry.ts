@@ -50,7 +50,7 @@ function style(m:Paint):Style{
  let s=styles.get(m)
  if(!s){
   s={rgb:colorInt(m.color),rough:bytes(m.rough),metal:bytes(m.metal),sheet:m.sheet,emit:bytes(m.emit/16),signal:circuits.indexOf(m.circuit)}
-  if(!(s.sheet>=1&&s.sheet<128)||s.signal<0||!Number.isFinite(s.rgb))throw Error('Unmapped surface '+JSON.stringify(m))
+  if(!(s.sheet>=1&&s.sheet<256)||s.signal<0||!Number.isFinite(s.rgb))throw Error('Unmapped surface '+JSON.stringify(m))
   styles.set(m,s)
  }
  return s

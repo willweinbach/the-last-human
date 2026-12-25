@@ -1,3 +1,5 @@
+import {partition} from './partition.ts'
+import {overDoor} from './wayplates.ts'
 import {gates,locations,rooms,seeded,walls,agents,agentAt,type Wall,type Room,type Vec,type GateID,type Gate} from '../../shared/site.ts'
 import {type Circuit} from '../../shared/level.ts'
 import { X,Y,Z,nX,nY,nZ,O,TAU,deg,add,offset,vFixed } from './frame.ts'
@@ -140,25 +142,19 @@ function wall(b:Model,w:Wall){
 }
 function wallPanels(b:Model,r:Room,width:number,h:number) {
  const metal=r==='archive'||r==='compute'||r==='spine'
+ if(metal){partition(b,r,width,h);return}
  const mat=wallSkin[r]
- const pitch=metal?1.18:3.6,count=Math.max(1,Math.round(width/pitch)),w=width/count
- const lower=metal||r==='plant'
+ const pitch=3.6,count=Math.max(1,Math.round(width/pitch)),w=width/count
+ const lower=r==='plant'
  const part=lower?1.13:.58
  for(let j=0;j<count;j++){
   const x=w*(.5+j)-width/2
   b.face([x,(h+part)/2,.1003],w-.004,h-part-.004,mat)
-  b.face([x,part/2,.1004],w-.004,part-.002,r==='plant'?M.blueWall:r==='archive'?M.blueWall:metal?M.patina:r==='lobby'?M.wood:mat)
-  if(metal){
-   b.near(8,()=>{
-    for(const t of [.16,1.06,1.2,h-1,h-.14]){
-     for(const sign of [-1,1])b.disc([x+sign*(w/2-.032),t,.101],Z,.006,M.darkSteel,6)
-    }
-   })
-  }
+  b.face([x,part/2,.1004],w-.004,part-.002,r==='plant'?M.blueWall:r==='lobby'?M.wood:mat)
  }
  b.box([0,skirtHeight*.5,.108],[width,skirtHeight,.026],M.ebony)
  b.box([0,skirtHeight+.007,.11],[width,.015,.03],M.patina)
- if(metal||r==='plant'){
+ if(r==='plant'){
   b.box([0,1.117,.112],[width,.043,.038],M.darkSteel,.005)
   b.box([0,1.124,.134],[width,.022,.014],M.surface(K.zoneTone(r),.42,.04,'vinyl'))
   b.box([0,h-.074,.139],[width,.148,.096],M.graphite)
@@ -168,7 +164,7 @@ function wallPanels(b:Model,r:Room,width:number,h:number) {
    for(let x=-width/2+1.5;x<width/2-.66;x+=3.6)K.outlet(b,[x,.36,.115])
   })
  }
- if(!metal&&r!=='lobby'&&width>2.5)for(let x=-width/2+.26;x<width/2;x+=4.8){
+ if(r!=='lobby'&&width>2.5)for(let x=-width/2+.26;x<width/2;x+=4.8){
   b.box([x,h/2,.126],[.096,h,.063],M.satin,.004)
   b.box([x,h/2,.157],[.076,h,.01],M.service)
  }
@@ -262,16 +258,7 @@ function gate(b:Model,id:GateID,H:number){
     b.box([j*(w*.5+.06),h-.16,.216],[.012,.22,.01],M.bright(info.color,2,'work'))
     for(const y of [.42,1.86,h-.08])b.near(6,()=>K.bolt(b,[j*(w*.5+.019),y,.218],.006))
    }
-   const fw=w+.262
-   b.box([0,h+.13,.111],[fw,.265,.25],M.ebony,.011)
-   b.box([0,h+.207,.245],[fw-.02,.354,.046],K.graphite,.008)
-   b.box([0,h+.396,.155],[fw-.014,.033,.216],M.patina,.004)
-   b.box([0,h+.215,.268],[fw-.031,.306,.012],M.abs,.003)
-   b.box([-fw/2+.2,h+.215,.278],[.307,.299,.014],M.surface(K.zoneTone(target),.51,.07,'enamel'))
-   b.text([-fw/2+.195,h+.216,.286],.198,.185,info.number,K.one,'number',.84,'work')
-   b.text([-.12,h+.252,.276],fw-.99,.127,gateMark[target],K.one,'wide',1.5,'work','left')
-   b.text([-.12,h+.123,.276],fw-.99,.044,taglines[target],info.color,'micro',1.05,'work','left')
-   b.label([fw/2-.202,h+.213,.277],.155,.16,{text:'go',face:'arrow',color:info.color,turn:-Math.PI/2},1.1,'work')
+   overDoor(b,h,w,target,d)
    b.box([0,h-.021,.182],[w-.12,.038,.142],M.ebony)
    b.box([0,h-.045,.204],[w-.27,.015,.072],M.bright(info.color,4.5,'work'),.003)
    b.light([0,h-.062,.211],nY,info.color,17,[w-.27,.092],2.4,'work')

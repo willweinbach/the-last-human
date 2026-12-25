@@ -1,3 +1,4 @@
+import {numberPlate} from './wayplates.ts'
 import {rooms,seeded,type Vec,type Room} from '../../shared/site.ts'
 import {Model} from './geometry.ts'
 import {X,Y,Z,nX,nY,nZ,TAU,O,mul,offset,fillet,bezier,catenary,deg} from './frame.ts'
@@ -16,12 +17,11 @@ const panelMat=M.surface('#0f1318',.27,.46,'screen')
 const lamps=[M.bright('#64fec1',3.45,'blink'),M.bright('#a6ff70',2.32,'server'),M.bright('#82cfff',2.4,'chase'),M.bright('#ffc044',2.94,'idle'),M.bright('#40f2ab',2.28,'blink')]
 export type Type='data'|'gpu'|'switch'|'storage'|'patch'|'liquid'|'legacy'|'fiber'|'power'
 const H=2.346
-export function rack(b:Model,p:Vec,yaw:number,n:number,code:string,style:Type='data',width=.665,hero=false){
+export function rack(b:Model,p:Vec,yaw:number,n:number,code:string,style:Type='data',width=.665){
  const rnd=seeded(4037*n+code.charCodeAt(0)*885)
  const w=width-.007,d=1.095
  const tag=code+' '+String(n).padStart(2,'0')
  const front=d/2,base=style==='storage'?M.ebony:cap
- const fine=true
  const back=b.room!=='spine'
  b.at(p,yaw,()=>{
   b.solid([0,H/2,0],[width,H,d+.11])
@@ -63,14 +63,18 @@ export function rack(b:Model,p:Vec,yaw:number,n:number,code:string,style:Type='d
    b.disc([left,1,.091],Z,.011,M.polished,10)
    b.face([left,1,.0916],.0035,.012,M.obsidian)
    b.box([0,H-.067,.036],[w-.073,.115,.057],K.graphite,.006)
-   b.face([-.12,H-.069,.066],.244,.08,n%7===3?M.caution:M.labelWhite)
-   b.text([-.155,H-.069,.0665],.16,.054,tag,K.char,'wide')
-   b.label([-.031,H-.069,.0666],.046,.05,{text:code,face:'barcode',color:'#111314'})
-   b.label([.197,H-.07,.0665],.047,.045,{text:'logo',face:'logo',color:'#b5c2cb'})
+   if((code==='A'||code==='B')&&n<=26)numberPlate(b,[-.067,H-.068,.067],n,code)
+   else {
+    b.face([-.084,H-.069,.066],.288,.079,M.labelWhite)
+    b.text([-.127,H-.069,.0665],.144,.054,tag,K.char,'label')
+    b.label([.013,H-.069,.0666],.071,.056,{text:tag,face:'barcode',color:'#111314'})
+   }
+   for(const x of [-.28,.28])K.bolt(b,[x,H-.069,.065],.007,M.aluminum)
    const alert=n%9===3
-   b.box([.093,H-.067,.068],[.088,.013,.009],alert?M.faultLED:M.bright('#66eab1',1.52,'server'),.001)
+   b.box([.19,H-.068,.068],[.138,.06,.008],M.rubber,.003)
+   b.box([.19,H-.069,.074],[.095,.019,.006],alert?M.faultLED:M.bright('#66eab1',1.52,'server'),.001)
    if(b.room==='spine'&&n%3===0){
-    b.light([.093,H-.065,.12],Z,alert?'#ff3145':'#4feabd',alert?1.23:.49,[.075,.02],1.1,alert?'hazard':'server')
+    b.light([.19,H-.065,.12],Z,alert?'#ff3145':'#4feabd',alert?1.23:.49,[.075,.02],1.1,alert?'hazard':'server')
    }
    b.near(4.7,()=>{
     for(let i=0;i<12;i++)for(let side of [-1,1]){

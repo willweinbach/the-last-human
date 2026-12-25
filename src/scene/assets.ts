@@ -1,5 +1,6 @@
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {type LevelIndex,STRIDE,LEVEL_VERSION} from '../../shared/level.ts'
+import {PRINT,plates} from '../../shared/plates.ts'
 import {scans,sheets,type Sheet} from '../../shared/library.ts'
 import {SCREEN_W,SCREEN_H,drawScreenBank} from '../../shared/readout.ts'
 import {type Story} from '../../shared/story/protocol.ts'
@@ -26,7 +27,7 @@ export async function building():Promise<Bundle>{
  if(16+header+v+i!==raw.byteLength)throw Error('Incomplete building package')
  const level:LevelIndex=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,16,header)))
  const lightID=Array.from(new Uint8Array(extra,0,8),v=>v.toString(16).padStart(2,'0')).join('')
- if(level.version!==LEVEL_VERSION||level.schema!==sheets.join(',')||level.stride!==STRIDE||level.manifest!==lightID)throw Error('The light and building versions differ. Reload the game.')
+ if(level.version!==LEVEL_VERSION||level.schema!==sheets.join(',')||level.prints!==plates.join(',')||level.stride!==STRIDE||level.manifest!==lightID)throw Error('The light and building versions differ. Reload the game.')
  const vertices=new Uint8Array(level.nVerts*STRIDE),indices=new Uint32Array(level.nIndices)
  MeshoptDecoder.decodeVertexBuffer(vertices,level.nVerts,STRIDE,new Uint8Array(raw,16+header,v))
  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer),level.nIndices,4,new Uint8Array(raw,16+header+v,i))
@@ -57,7 +58,7 @@ export async function bitmap(path:string,size?:number){
  const options:ImageBitmapOptions={premultiplyAlpha:'none',colorSpaceConversion:'none',imageOrientation:'none'}
  if(size)Object.assign(options,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'})
  const image=await createImageBitmap(file,options)
- if(size&&image.width!==size){
+ if(size&&(image.width!==size||image.height!==size)){
   const c=document.createElement('canvas');c.width=c.height=size
   const p=c.getContext('2d')!;p.drawImage(image,0,0,size,size)
   image.close();return createImageBitmap(c)
@@ -73,7 +74,7 @@ async function flat(gl:GL,url:string,mips=true,repeat=false,aniso=0){
  if(mips)gl.generateMipmap(gl.TEXTURE_2D)
  img.close();return tex
 }
-export type Textures={stack:WebGLTexture[];layers:Float32Array;ids:Float32Array;displays:MonitorPair}
+export type Textures={stack:WebGLTexture[];layers:Float32Array;ids:Float32Array;displays:MonitorPair;photoIDs:Float32Array}
 function banks(gl:GL,q:Quality,used:Set<number>){
  const active=sheets.filter((n,i)=>used.has(i+1))
  const layers=new Float32Array(112).fill(0),ids=new Float32Array(112).fill(0)
@@ -99,7 +100,24 @@ function banks(gl:GL,q:Quality,used:Set<number>){
    })
   }
  }
- return {items,textures,layers,ids}
+ // One mip chain per photograph avoids cross-bleed between unrelated signs.
+ const photos=plates.filter((n,i)=>used.has(PRINT+i))
+ const photoIDs=new Float32Array(128)
+ const size=q==='high'?1024:q==='standard'?768:512
+ const page=handle(gl),t=gl.TEXTURE_2D_ARRAY
+ gl.bindTexture(t,page)
+ gl.texStorage3D(t,1+Math.floor(Math.log2(size)),gl.RGBA8,size,size,Math.max(1,photos.length))
+ filtering(gl,t,true,false,q==='high'?8:4)
+ for(const [slot,name] of photos.entries()){
+  photoIDs[plates.indexOf(name)]=slot
+  items.push(async()=>{
+   const img=await bitmap('/plates/'+name+'.webp',size)
+   gl.bindTexture(t,page)
+   gl.texSubImage3D(t,0,0,0,slot,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,img)
+   img.close()
+  })
+ }
+ return {items,textures,layers,ids,page,photoIDs}
 }
 class MonitorPair{
  canvas:HTMLCanvasElement[]=[]
@@ -137,7 +155,7 @@ class MonitorPair{
 export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress):Promise<Textures>{
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
- const {items,textures,layers,ids}=banks(gl,q,b.used)
+ const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used)
  const supplementary=[
   flat(gl,'/site/lettering.webp',true,false,4),
   flat(gl,q==='compact'?'/site/irradiance-half.webp':'/site/irradiance.webp',false),
@@ -153,11 +171,11 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress):Promise<Text
   }
  }
  await Promise.all(Array.from({length:6},run))
- for(const texture of textures){
+ for(const texture of [...textures,page]){
   gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
  }
  const extras=await Promise.all(supplementary)
  const gloss=await flat(gl,'/site/gloss.webp',true)
  const displays=new MonitorPair(gl)
- return {stack:[...textures,...extras,...displays.textures,gloss],layers,ids,displays}
+ return {stack:[...textures,...extras,...displays.textures,gloss,page],layers,ids,displays,photoIDs}
 }

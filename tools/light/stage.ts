@@ -1,6 +1,7 @@
 /** Prepare immutable triangles and a spatial index of rectangular luminaires for Metal. */
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {type LevelIndex,circuits} from '../../shared/level.ts'
+import {PRINT,plates} from '../../shared/plates.ts'
 import {sheets,scans} from '../../shared/library.ts'
 import {roomAt,type Vec} from '../../shared/site.ts'
 import {cross,mul,sub,dot,len} from '../level/frame.ts'
@@ -49,6 +50,16 @@ for(const [i,name] of sheets.entries()) {
   let v=0
   for(let k=c;k<px.length;k+=3)v+=(px[k]/255)**2.2
   mean[(i+1)*4+c]=neutral?1:v*3/px.length
+ }
+}
+for(const [j,name] of plates.entries()){
+ const file='public/plates/'+name+'.webp'
+ if(!existsSync(file))continue
+ const px=await sharp(file).resize(16,16).removeAlpha().raw().toBuffer()
+ for(let c=0;c<3;c++){
+  let v=0
+  for(let k=c;k<px.length;k+=3)v+=(px[k]/255)**2.2
+  mean[(j+PRINT)*4+c]=v*3/px.length
  }
 }
 writeFileSync(D+'reflectance.bin',mean)

@@ -20,7 +20,7 @@ def load_img(name,path,linear=False):
  return im
 def surface(ix,glass=False):
  role=layers['semantic'].get(str(ix),'')
- name=role or layers['sheets'][ix-1]
+ name=layers['plates'][ix-128] if ix>=128 else role or layers['sheets'][ix-1]
  key=(name,glass)
  if key in cache:return cache[key]
  m=lit(('Window   /   ' if glass else 'Live   /   ' if role else 'Surface   /   ')+name,(.63,.64,.65),0,.42)
@@ -83,8 +83,8 @@ def surface(ix,glass=False):
   heights=color if neutral else albedo
   bump=new('ShaderNodeBump',-230,-345)
   fine=name in ['servers','switches','distribution','accelerators','rackback','drives','mesh','heatexchanger','transformer','grille','patchframe','vaultDrives','busbar','circuitBoard','cooling','powerShelf','airBank','patchRear']
-  bump.inputs['Strength'].default_value=.48 if fine else .17
-  bump.inputs['Distance'].default_value=.006 if fine else .00018 if neutral else .00062
+  bump.inputs['Strength'].default_value=.39 if fine else .084 if ix>=128 else .17
+  bump.inputs['Distance'].default_value=.0038 if fine else .00015 if ix>=128 else .00018 if neutral else .00062
   link(heights,bump.inputs['Height']);link(bump.outputs[0],bs.inputs['Normal'])
   n=new('ShaderNodeMapRange',-710,-188);link(heights,n.inputs[0])
   for j,val in enumerate([.55 if neutral else .04,1.45 if neutral else .6,.072,-.105]):n.inputs[j+1].default_value=val

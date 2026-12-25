@@ -12,6 +12,7 @@ layout(location=7) in vec4 energy;
 uniform mat4 uClip;
 uniform mat4 uWorld;
 uniform vec2 uMaterials[112];
+uniform vec4 uPrints[32];
 centroid out vec3 wp;
 centroid out vec3 N;
 out vec2 tex;
@@ -38,7 +39,10 @@ void main(){
  if(layer<112){
   tex=unpackHalf2x16(rawUV.x | (rawUV.y<<16));
   mat=uMaterials[layer];
- }else{tex=vec2(rawUV)/65535.;mat=vec2(0);}
+ }else{
+  tex=vec2(rawUV)/65535.;mat=vec2(0);
+  if(layer>=128)mat=vec2(uPrints[(layer-128)>>2][layer&3],1.);
+ }
  irradianceCoord=lightUV;
  tint=albedo;
  info=surface;

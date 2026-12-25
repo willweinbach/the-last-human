@@ -24,12 +24,12 @@ export type LevelIndex={
  version:number; stride:number; lightWidth:number; lightHeight:number; pitch:number
  nVerts:number;nIndices:number;atlasDim:number;labelDim:number;pages:number
  batches:Batch[];actors:Entry[];solids:Solid[]
- lamps:Light[];schema:string;manifest:string
+ lamps:Light[];schema:string;prints:string;manifest:string
 }
 // Shared with the light transport baker, the Blender importer and the live renderer.
 export const STRIDE=32
 export const ATTR={
  position:0, normal:12, layer:15, uv:16, light:20, color:24, properties:28
 } as const
-export const LEVEL_VERSION=4
+export const LEVEL_VERSION=5
 export interface LevelHeader{ meta:number; vertices:number; indices:number }

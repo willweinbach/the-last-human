@@ -1,4 +1,5 @@
 import { LETTERS, DISPLAY, AMBIENT, SKY, WINDOW, ACTOR, TAPE, sheets } from '../../shared/level.ts'
+import {plates,PRINT,type Plate} from '../../shared/plates.ts'
 import { scans } from '../../shared/library.ts'
 import type { Circuit, Sheet } from '../../shared/level.ts'
 export type Coating='surface'|'glass'|'void'|'decal'
@@ -11,6 +12,11 @@ export const surface=(color:string,rough=.6,metal=0,sheet:Sheet='abs',repeat=1/s
  color,rough,metal,sheet:sheets.indexOf(sheet)+1,circuit:'always',emit:0,repeat,mode:'surface'
 })
 export const area=(sheet:Sheet,color='#ffffff',rough=.5,metal=.36):Paint=>({...surface(color,rough,metal,sheet),local:true})
+export function photograph(id:Plate,color='#ffffff',rough=.53,metal=.18):Paint{
+ const ix=plates.indexOf(id)
+ if(ix===-1)throw Error('No plate '+id)
+ return {...surface(color,rough,metal,'enamel'),sheet:PRINT+ix,local:true}
+}
 export const tint=(m:Paint,color:string):Paint=>({...m,color})
 export const bright=(color:string,emit=1,circuit:Circuit='always'):Paint=>({
  ...surface(color,.34,.1,'frost'),emit,circuit})
@@ -92,4 +98,15 @@ export const busbar=area('busbar','#e5e8e7',.41,.35)
 export const logic=area('circuitBoard','#ebe6db',.39,.19)
 export const fan=area('airBank','#d3d4d8',.5,.39)
 export const ports=area('patchRear','#e0e1e4',.39,.29)
+export const coffee=surface('#efefef',.125,.135,'coffee')
+export const stoneware=surface('#e9e6df',.235,.025,'mug')
+export const workbag=surface('#4c4c42',.78,.041,'mechanic')
+export const wipe=surface('#edeff1',.724,0,'repairCloth')
+export const tape=surface('#fdf8f0',.61,0,'sticking')
+export const keycap=surface('#26282b',.483,0,'keycap')
+export const coat=surface('#2a3034',.511,0,'jacket')
+export const micfoam=surface('#212123',.84,0,'foam')
+export const lanyard=surface('#385687',.6,.024,'carry')
+export const foil=surface('#d4d3cc',.48,.75,'foil')
+export const walkmat=surface('#eff2f6',.634,.03,'matting')
 export const navyInk=surface('#1c3a4c',.58,.02,'pigment')

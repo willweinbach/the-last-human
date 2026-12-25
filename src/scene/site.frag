@@ -15,6 +15,7 @@ flat in vec2 mat;
 flat in int signal;
 flat in int layer;
 uniform sampler2DArray uBase;
+uniform sampler2DArray uPhotographs;
 uniform sampler2DArray uDetail;
 uniform sampler2D uText;
 uniform sampler2D uIrradiance;
@@ -104,7 +105,8 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  spec=spec/(1.+projected*spec*.47);
  float vis=.5/(NoL*sqrt(facing*facing*(1.-a2)+a2)+facing*sqrt(NoL*NoL*(1.-a2)+a2)+.0001);
  vec3 F=fresnel(specular,VoH);
- float radiance=clamp(h/dist,0.,1.)*NoL/max(.075,l2);
+ // Integrate the finite lamp footprint in the near field.
+ float radiance=clamp(h/dist,0.,1.)*NoL/max(.075,l2+.48*(sq(U.w)+sq(V.w)));
  float fill=(c==2||c==6||c==7||c==8||c==12||c==14)?.069:.012;
  return radiant*(min(vec3(1.5),spec*vis*F*.144)+base*fill)*radiance;
 }
@@ -194,6 +196,13 @@ void main(){
    rough=clamp(rough+grime*.33+tracks*.49,.1,.97);
    base*=1.+grime*.19;
   }
+ }else if(layer>=128){
+  vec3 printColor=texture(uPhotographs,vec3(tex,mat.x)).rgb;
+  vec2 p=vec2(wp.x+wp.z*.98,wp.y-wp.z*.17)*3.36;
+  vec3 surface=texture(uDetail,vec3(p,uExtra.x)).rgb;
+  base*=printColor;
+  rough=clamp(rough+(surface.b-.5)*.94+(dot(printColor,vec3(.299,.587,.114))-.55)*.043,.078,.978);
+  n=surfaceNormal((surface.rg*2.-1.)*.245,n0,p);
  }else if(layer==LETTERS){
   vec4 plate=texture(uText,tex);
   if(plate.a<.04)discard;

@@ -847,6 +847,138 @@
       "meanLuma": 0.2552,
       "lumaSD": 0.2076,
       "promptFile": "infrastructure.jsonl"
+    },
+    {
+      "id": "coffee",
+      "metres": 0.09,
+      "sourceDigest": "80db1f3b907e8efcd533776cb818061ef6fa020bac62b31f78728ead2c4d6e7b",
+      "colorBytes": 265548,
+      "detailBytes": 40732,
+      "neutral": false,
+      "meanLuma": 0.0607,
+      "lumaSD": 0.0574,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "mug",
+      "metres": 0.14,
+      "sourceDigest": "63388e4cb3bae332b6efe70ed635fa9892078750f9a08dc71360ffe228f78d98",
+      "colorBytes": 429710,
+      "detailBytes": 98376,
+      "neutral": false,
+      "meanLuma": 0.64,
+      "lumaSD": 0.0583,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "mechanic",
+      "metres": 0.26,
+      "sourceDigest": "77d974e7d6644354ae25cc8fc80219b736550f6f52973f6b41d50bbb85f1c750",
+      "colorBytes": 499786,
+      "detailBytes": 137528,
+      "neutral": true,
+      "meanLuma": 0.2472,
+      "lumaSD": 0.0699,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "repairCloth",
+      "metres": 0.16,
+      "sourceDigest": "e7edb2def2e2055151c5657989f546bbdb39eb38e3b0cf2e14556d42f32d2782",
+      "colorBytes": 573060,
+      "detailBytes": 202892,
+      "neutral": false,
+      "meanLuma": 0.48,
+      "lumaSD": 0.1028,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "sticking",
+      "metres": 0.08,
+      "sourceDigest": "77ee9ef2603c85b8fc6415875476975c0cfcac985fa99b50c24c4586a4b2650d",
+      "colorBytes": 435734,
+      "detailBytes": 131728,
+      "neutral": false,
+      "meanLuma": 0.7245,
+      "lumaSD": 0.0615,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "keycap",
+      "metres": 0.03,
+      "sourceDigest": "b34de1d3e932772b8169f5a1f35bf66c44c6e2967be258a1be82afee99afae4d",
+      "colorBytes": 496104,
+      "detailBytes": 96306,
+      "neutral": true,
+      "meanLuma": 0.1771,
+      "lumaSD": 0.0656,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "jacket",
+      "metres": 0.21,
+      "sourceDigest": "40f8ff7dc4b70fdfa35009ae8fb242cb8b5bb1bb9cb6ebd65935e69eb767e3c8",
+      "colorBytes": 368140,
+      "detailBytes": 137458,
+      "neutral": true,
+      "meanLuma": 0.2535,
+      "lumaSD": 0.0387,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "foam",
+      "metres": 0.03,
+      "sourceDigest": "57c6a8199833d9a3e8d0df5e9c29a20b9c74825805e55c686129b67c0dea3fab",
+      "colorBytes": 467068,
+      "detailBytes": 196488,
+      "neutral": true,
+      "meanLuma": 0.1456,
+      "lumaSD": 0.0826,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "carry",
+      "metres": 0.019,
+      "sourceDigest": "f810b83186f92de8eaaa247c805587dec9dcf31a6d6dbb7c922393d2027286be",
+      "colorBytes": 408406,
+      "detailBytes": 156082,
+      "neutral": true,
+      "meanLuma": 0.2383,
+      "lumaSD": 0.1186,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "foil",
+      "metres": 0.32,
+      "sourceDigest": "bf526ae05ab96b7286524f10e4bc6611bf20bd3436e1f5524440d8aea7684402",
+      "colorBytes": 511432,
+      "detailBytes": 161152,
+      "neutral": false,
+      "meanLuma": 0.576,
+      "lumaSD": 0.1091,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "floorWear",
+      "metres": 1.4,
+      "sourceDigest": "142ac940811493912ac09371b6fd855dd84ec7ad956f35fd5dd2225b38a27222",
+      "colorBytes": 347810,
+      "detailBytes": 67438,
+      "neutral": true,
+      "meanLuma": 0.6779,
+      "lumaSD": 0.0258,
+      "promptFile": "night-shift.jsonl"
+    },
+    {
+      "id": "matting",
+      "metres": 0.47,
+      "sourceDigest": "22548cae053f35606302ccd2da384fcbd1e86fc2556273be5894508e9e9254eb",
+      "colorBytes": 338898,
+      "detailBytes": 163014,
+      "neutral": false,
+      "meanLuma": 0.2537,
+      "lumaSD": 0.0528,
+      "promptFile": "night-shift.jsonl"
     }
   ],
   "sky": [

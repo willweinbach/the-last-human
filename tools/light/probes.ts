@@ -1,4 +1,5 @@
 import {readFileSync,writeFileSync} from 'node:fs'
+import {plates,PRINT} from '../../shared/plates.ts'
 import {probes,edge,span,columns,pad} from '../../shared/probe.ts'
 import {sheets,scans as library} from '../../shared/library.ts'
 import {DISPLAY,AMBIENT,LETTERS,SKY,type LevelIndex} from '../../shared/level.ts'
@@ -14,13 +15,16 @@ const stamps=data.batches.filter(b=>b.mode==='decal'||b.mode==='void').map(b=>id
 writeFileSync(path+'specular.bin',Buffer.concat([solid,...stamps]))
 const root='public/materials/'
 const isNeutral=new Set<string>(sheets.filter(n=>library[n][3]))
-const scans=Array.from({length:128},(_,i)=>i===LETTERS?path+'type.png':i===DISPLAY||i===AMBIENT?path+'displays-'+(i===DISPLAY?0:1)+'.png':i===SKY?root+'forest.sky.webp':sheets[i-1]?root+sheets[i-1]+'.color.webp':null)
-let off=128*16
-const cols=new Uint32Array(128*4)
+const used=new Set<number>()
+const v=readFileSync(path+'vertices.bin')
+for(let j=15;j<v.length;j+=data.stride)used.add(v[j])
+const scans=Array.from({length:256},(_,i)=>i>=PRINT?(plates[i-PRINT]&&data.batches.length&&used.has(i)?'public/plates/'+plates[i-PRINT]+'.webp':null):i===LETTERS?path+'type.png':i===DISPLAY||i===AMBIENT?path+'displays-'+(i===DISPLAY?0:1)+'.png':i===SKY?root+'forest.sky.webp':sheets[i-1]?root+sheets[i-1]+'.color.webp':null)
+let off=256*16
+const cols=new Uint32Array(256*4)
 const maps:Buffer[]=[]
 for(const [i,file]of scans.entries()){
  if(!file)continue
- const size=i===LETTERS?2048:i>=DISPLAY?1024:256
+ const size=i===LETTERS?2048:i>=PRINT?512:i>=DISPLAY?1024:256
  const v=await sharp(file).resize(size,size,{fit:'fill'}).ensureAlpha(1).raw().toBuffer()
  const neutral=data.schema.split(',')[i-1]
  cols.set([off/4,size,+(neutral&&isNeutral.has(neutral)||false),0],4*i)

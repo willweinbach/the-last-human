@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
 import {MeshoptEncoder} from 'meshoptimizer'
+import {plates,PRINT} from '../../shared/plates.ts'
 import {sheets} from '../../shared/library.ts'
 import {LEVEL_VERSION,STRIDE,LETTERS,DISPLAY,WINDOW,AMBIENT,ACTOR,SKY,TAPE,type Batch,type LevelIndex} from '../../shared/level.ts'
 import {type Model} from './geometry.ts'
@@ -38,16 +39,16 @@ export async function exportSite(m:Model){
  }
  const semantic=new Map([[LETTERS,'applied type'],[DISPLAY,'instruments'],[AMBIENT,'working displays'],[WINDOW,'rain'],[SKY,'forest'],[ACTOR,'portrait'],[TAPE,'hardware']])
  const layers=[...used.keys()].sort((a,b)=>a-b).map(id=>{
-  let name=sheets[id-1]??semantic.get(id)
+  let name=id>=PRINT?plates[id-PRINT]:sheets[id-1]??semantic.get(id)
   if(!name||!semantic.has(id)&&!existsSync('output/imagegen/'+name+'.png'))throw Error('Missing texture '+name+' at layer '+id)
   return {id,name,vertices:used.get(id)}
  })
  const manifest=createHash('sha256').update(vertices).update(indices).digest('hex').slice(0,16)
- const data:LevelIndex={version:LEVEL_VERSION,nVerts,nIndices,stride:STRIDE,atlasDim:1024,labelDim,pages:1, ...map,batches,actors:m.actors,solids:m.solids,lamps:m.lamps,schema:sheets.join(','),manifest}
+ const data:LevelIndex={version:LEVEL_VERSION,nVerts,nIndices,stride:STRIDE,atlasDim:1024,labelDim,pages:1, ...map,batches,actors:m.actors,solids:m.solids,lamps:m.lamps,schema:sheets.join(','),prints:plates.join(','),manifest}
  const meta=Buffer.from(JSON.stringify(data))
  writeFileSync(dir+'/site.json',meta)
  writeFileSync(dir+'/vertices.bin',vertices);writeFileSync(dir+'/indices.bin',indices)
- writeFileSync(dir+'/layers.json',JSON.stringify({sheets,semantic:Object.fromEntries(semantic),layers},null,1))
+ writeFileSync(dir+'/layers.json',JSON.stringify({sheets,plates,semantic:Object.fromEntries(semantic),layers},null,1))
  console.log(nVerts.toLocaleString(),'vertices,',(nIndices/3).toLocaleString(),'triangles,',parts.length,'draws across all rooms')
  console.log(m.actors.length,'actors,',m.solids.length,'colliders,',m.lamps.length,'lights,',layers.length,'image layers and display banks.')
  console.log('Wiring',m.leads,'paths,',Math.round(m.leadMetres),'metres')

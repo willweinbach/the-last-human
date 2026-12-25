@@ -26,7 +26,11 @@ export const scans={
  ribbon:[.041,.41,.126,false],varnish:[.16,.141,.147,true],joist:[.65,.486,.145,false],
  vaultDrives:[.48,.46,.125,false],patchframe:[.48,.475,.14,false],powerShelf:[.48,.48,.115,false],
  cooling:[.48,.51,.137,false],busbar:[.51,.494,.13,false],circuitBoard:[.51,.615,.158,false],
- airBank:[.16,.542,.136,false],patchRear:[.49,.435,.129,false]
+ airBank:[.16,.542,.136,false],patchRear:[.49,.435,.129,false],
+ coffee:[.09,.081,.21,false],mug:[.14,.15,.118,false],mechanic:[.26,.47,.135,true],
+ repairCloth:[.16,.88,.109,false],sticking:[.08,.37,.113,false],keycap:[.03,.12,.19,true],
+ jacket:[.21,.65,.152,true],foam:[.03,.88,.128,true],carry:[.019,.63,.122,true],
+ foil:[.32,.594,.163,false],floorWear:[1.4,.11,.22,true],matting:[.47,.77,.15,false]
 } as const
 export type Sheet=keyof typeof scans
 export const sheets=Object.keys(scans) as Sheet[]

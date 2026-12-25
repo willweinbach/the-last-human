@@ -43,6 +43,7 @@ export class Camera {
   for(let i=0;i<112;i++){lookup[2*i]=textures.ids[i];lookup[2*i+1]=textures.layers[i]}
   this.pack=lookup
   gl.uniform2fv(program.u('uMaterials[0]'),lookup)
+  gl.uniform4fv(program.u('uPrints[0]'),textures.photoIDs)
   const layer=(n:Sheet)=>textures.ids[sheets.indexOf(n)+1]||0
   program.v4('uWear',layer('grime'),layer('screen'),layer('rain'),layer('glass'))
   program.v4('uExtra',layer('vinyl'),layer('pigment'),layer('optical'),layer('charcoal'))
@@ -107,6 +108,7 @@ export class Camera {
   program.sampler('uLamps',7,this.clusters[0])
   program.sampler('uGroups',8,this.clusters[1])
   program.sampler('uField',10,this.textures.stack[7])
+  program.sampler('uPhotographs',11,this.textures.stack[8],gl.TEXTURE_2D_ARRAY)
   program.f('uSpecular',this.options.gloss)
   program.f('uTime',time);program.f('uGainLight',this.options.lux)
   gl.uniform1fv(program.u('uPower[0]'),this.rig.circuits)

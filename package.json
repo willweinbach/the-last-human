@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "check": "npm test && npm run build",
-    "materials": "node tools/materials.ts",
+    "materials": "node tools/materials.ts && node tools/photos.ts",
     "level": "node --max-old-space-size=9500 tools/build-site.ts",
     "light": "zsh tools/light/bake.sh",
     "set": "npm run level && node tools/level/monitors.ts && npm run light"

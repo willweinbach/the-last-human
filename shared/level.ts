@@ -1,7 +1,7 @@
 import type {Agent, GateID, Room, StationID, Vec} from './site.ts';
 export {sheets, type Sheet} from './library.ts'
 // Texture array indices, separate label atlas, and four live screen banks.
-export const PLAIN=0, LETTERS=64, DISPLAY=65, AMBIENT=66, WINDOW=67, SKY=68, ACTOR=69, TAPE=70
+export const PLAIN=0, LETTERS=112, DISPLAY=113, AMBIENT=114, WINDOW=115, SKY=116, ACTOR=117, TAPE=118
 export const roomIndex={spine:0,lobby:1,compute:2,staff:3,plant:4,archive:5,ops:6} as const
 export type Circuit='always'|'house'|'hazard'|'server'|'blink'|'chase'|'standby'|'rada'|'ratlas'|'reve'|'read'|'alert'|'pilot'|'work'|'switch'|'blade'|'outcome'|'idle'
 export const circuits:Circuit[]=['always','house','hazard','server','blink','chase','standby','rada','ratlas','reve','read','alert','pilot','work','switch','blade','outcome','idle']
@@ -21,12 +21,15 @@ export type Light={room:Room;p:Vec;color:Vec;watts:number;size:[number,number];n
 export type Entry={p:Vec;room:Room;spec:Component;rest:number}
 export type Sign={text:string;face:'number'|'wide'|'micro'|'label'|'display'|'logo'|'arrow'|'symbol'|'barcode';color:string;bg?:string;align?:'left'|'center'|'right';scale?:number;turn?:number}
 export type LevelIndex={
- version:number
- nVerts:number;nIndices:number;atlasDim:number
+ version:number; stride:number; lightWidth:number; lightHeight:number; pitch:number
+ nVerts:number;nIndices:number;atlasDim:number;labelDim:number;pages:number
  batches:Batch[];actors:Entry[];solids:Solid[]
  lamps:Light[];schema:string;manifest:string
 }
-export const meshLayout=[
- ['position',3,'f'],['normal',3,'b'],['uv',2,'f'],['albedo',4,'u'],['surface',4,'u'],['uv2',3,'h']
-] as const
-export const SKINS={floor:1,wall:2,metal:3,base:4,screen:5,cable:6,glass:7}
+// Shared with the light transport baker, the Blender importer and the live renderer.
+export const STRIDE=32
+export const ATTR={
+ position:0, normal:12, layer:15, uv:16, light:20, color:24, properties:28
+} as const
+export const LEVEL_VERSION=4
+export interface LevelHeader{ meta:number; vertices:number; indices:number }

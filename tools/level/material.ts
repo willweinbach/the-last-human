@@ -61,3 +61,17 @@ export const rain:Paint={...clear,sheet:WINDOW}
 export const sectorSky:Paint={...bright('#d7e9ff',1.1),local:true,sheet:SKY,mode:'void'}
 export function colorInt(v:string){return parseInt(v.replace('#',''),16)}
 export function parseMat(m:Mat){return typeof m==='string'?surface(m):m}
+export const zinc=surface('#cbd4da',.46,.68,'zinc')
+export const baffle=surface('#ced2d9',.95,0,'batt')
+export const meshWire=surface('#b5c4d5',.44,.68,'mesh')
+export const hepa=surface('#e6e1cc',.82,.02,'filter')
+export const spun=area('induction','#c1c4c8',.31,.85)
+export const optic=surface('#08121a',.105,.54,'optical')
+export const monitor=surface('#090c11',.165,.31,'screen')
+export const conduit=surface('#2a2b2f',.65,.13,'conduit')
+export const brass=surface('#efddbf',.46,.69,'copperPipe')
+export const esd=surface('#fafafa',.365,.09,'pebble')
+export const service=surface('#ecf0f5',.49,.4,'servicemetal')
+export const carton=surface('#dfd1bf',.74,.02,'packing')
+export const blackInk=surface('#171a21',.49,.01,'pigment')
+export const navyInk=surface('#1c3a4c',.58,.02,'pigment')

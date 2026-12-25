@@ -15,7 +15,11 @@ export const scans={
  aluminum:[.22,.13,.096,true],abs:[.14,.31,.11,true],vinyl:[.22,.24,.141,true],enamel:[.4,.33,.14,true],
  grip:[.11,1,.12,true],glass:[1.4,.021,.19,true],rain:[.55,2.72,.12,false],mouse:[.41,.675,.15,true],
  chair:[.20,1.1,.114,true],hide:[.15,.62,.14,true],diamond:[.75,1.57,.136,false],ceiling:[.6,.89,.164,false],
- pigment:[.4,.58,.16,true]
+ pigment:[.4,.58,.16,true],
+ zinc:[.68,.17,.14,false], batt:[.34,.98,.096,false], mesh:[.09,1.78,.22,false],
+ filter:[.27,.68,.12,false], induction:[.16,.11,.13,true],screen:[.32,.014,.135,true],
+ optical:[.05,.048,.154,true],conduit:[.10,.12,.14,true],copperPipe:[.22,.26,.135,false],
+ pebble:[.60,.058,.148,false],servicemetal:[1.2,.14,.14,false],packing:[.39,.46,.15,false]
 } as const
 export type Sheet=keyof typeof scans
 export const sheets=Object.keys(scans) as Sheet[]

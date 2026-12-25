@@ -495,6 +495,138 @@
       "meanLuma": 0.8827,
       "lumaSD": 0.044,
       "promptFile": "workshop.jsonl"
+    },
+    {
+      "id": "zinc",
+      "metres": 0.68,
+      "sourceDigest": "ffe44eb74aa76fe7abe9440a83992845e60e87bbcd5869c78cdef3cc71789e36",
+      "colorBytes": 432968,
+      "detailBytes": 101468,
+      "neutral": false,
+      "meanLuma": 0.5966,
+      "lumaSD": 0.0699,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "batt",
+      "metres": 0.34,
+      "sourceDigest": "7611708a7c988245da6eec86906f16330589e7ba4038510fcb28d773a65b90ff",
+      "colorBytes": 406698,
+      "detailBytes": 197732,
+      "neutral": false,
+      "meanLuma": 0.1951,
+      "lumaSD": 0.0514,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "mesh",
+      "metres": 0.09,
+      "sourceDigest": "1efbd708609dc29a0ceef772614c2dbd0dfa5de0c55a4f498639fff6ba8c4978",
+      "colorBytes": 310076,
+      "detailBytes": 161198,
+      "neutral": false,
+      "meanLuma": 0.1536,
+      "lumaSD": 0.1937,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "filter",
+      "metres": 0.27,
+      "sourceDigest": "dc090745fc65cba76d58c7454b7c4187d0fc20e5d5ac5d465e5aa8c00f339960",
+      "colorBytes": 298210,
+      "detailBytes": 119948,
+      "neutral": false,
+      "meanLuma": 0.7756,
+      "lumaSD": 0.0871,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "induction",
+      "metres": 0.16,
+      "sourceDigest": "bb3feeb9e0784dfad6f3325a11376a4132c9902463992f8aced43e56f84b2bd2",
+      "colorBytes": 407554,
+      "detailBytes": 66168,
+      "neutral": true,
+      "meanLuma": 0.6926,
+      "lumaSD": 0.0343,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "screen",
+      "metres": 0.32,
+      "sourceDigest": "39596ab339860878991233f0caa7c4dcf9bc44f8e2aa397fb5a77d704cf7f5be",
+      "colorBytes": 307592,
+      "detailBytes": 16370,
+      "neutral": true,
+      "meanLuma": 0.1248,
+      "lumaSD": 0.0137,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "optical",
+      "metres": 0.05,
+      "sourceDigest": "e440941cbc44f7f0f317d25fccf6320bd2a1831a7629e9f745ba9aebf9ea232b",
+      "colorBytes": 153674,
+      "detailBytes": 15126,
+      "neutral": true,
+      "meanLuma": 0.0488,
+      "lumaSD": 0.0117,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "conduit",
+      "metres": 0.1,
+      "sourceDigest": "6d0e0d1679b2a67b6f809e62cf1b2e32bda1c6183e1154a90f2629c219e17ae2",
+      "colorBytes": 277240,
+      "detailBytes": 28104,
+      "neutral": true,
+      "meanLuma": 0.1689,
+      "lumaSD": 0.0943,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "copperPipe",
+      "metres": 0.22,
+      "sourceDigest": "97fa5c24d82806fe74772d1b2370316120ebf658661808bdb9ce3666ddd5a5a4",
+      "colorBytes": 403270,
+      "detailBytes": 121580,
+      "neutral": false,
+      "meanLuma": 0.4441,
+      "lumaSD": 0.0427,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "pebble",
+      "metres": 0.6,
+      "sourceDigest": "a54b688bd188e807372d859752f8b749b6881d308e0a1bdc9f2fd9dea987308e",
+      "colorBytes": 448768,
+      "detailBytes": 59954,
+      "neutral": false,
+      "meanLuma": 0.569,
+      "lumaSD": 0.0691,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "servicemetal",
+      "metres": 1.2,
+      "sourceDigest": "e92439a6ad34f2b5f2aee07c84907e40e10fafadbb0a4433adea22ac2d547e1f",
+      "colorBytes": 196060,
+      "detailBytes": 88068,
+      "neutral": false,
+      "meanLuma": 0.6575,
+      "lumaSD": 0.0177,
+      "promptFile": "fitout.jsonl"
+    },
+    {
+      "id": "packing",
+      "metres": 0.39,
+      "sourceDigest": "3f1d691d8132b3b1514778dbaf54f7ee9fa72eabd9aef961839c41ee39277b8c",
+      "colorBytes": 484090,
+      "detailBytes": 158700,
+      "neutral": false,
+      "meanLuma": 0.5576,
+      "lumaSD": 0.0526,
+      "promptFile": "fitout.jsonl"
     }
   ],
   "sky": [

@@ -13,18 +13,26 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
-    "check": "npm test && npm run build"
+    "check": "npm test && npm run build",
+    "materials": "node tools/materials.ts"
   },
   "dependencies": {
     "three": "0.188.0",
     "ws": "8.23.4"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "6.0.0",
     "@fontsource-variable/inter": "6.0.0",
+    "@fontsource/anton": "6.0.0",
+    "@fontsource/barlow-condensed": "6.0.0",
+    "@fontsource/bebas-neue": "6.0.0",
+    "@fontsource/chakra-petch": "6.0.0",
     "@fontsource/ibm-plex-mono": "6.0.0",
+    "@napi-rs/canvas": "1.2.1",
     "@types/node": "24.19.5",
     "@types/three": "0.188.0",
     "@types/ws": "8.18.2",
+    "fontkit": "3.1.1",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
     "sharp": "0.35.6",

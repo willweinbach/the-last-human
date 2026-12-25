@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.private/
+.local/
+.env
+.env.*
+!.env.example
+.DS_Store
+playwright-report/
+test-results/
+.cache/
+tmp/
+*.log
+*.blend[1-9]
+__pycache__/
+Intro/release/*.mp4

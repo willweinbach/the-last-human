@@ -44,7 +44,7 @@ try{
  await page.waitForFunction(()=>document.title.startsWith('Scout '),undefined,{timeout:90000})
  if((await page.title()).endsWith('error'))throw Error(await page.locator('output').textContent())
  const m=await page.evaluate(()=>lab.metrics)
- console.log('Stage ready',Date.now()-start,'ms',m.renderer,m.width+'x'+m.height,m.hdr?'HDR':'SDR')
+ console.log('Stage ready',Date.now()-start,'ms',m.renderer,m.width+'x'+m.height,m.hdr?'HDR':'SDR',m.samples+'x')
  report.startup=Date.now()-start;report.render=m
  if(options.LAMP)await page.evaluate(()=>lab.lock(true))
  for(const k of tests){

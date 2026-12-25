@@ -3,11 +3,12 @@ precision highp float;
 precision highp int;
 precision highp sampler2DArray;
 precision highp usampler2D;
-in vec3 wp;
-in vec3 N;
+centroid in vec3 wp;
+centroid in vec3 N;
 in vec2 tex;
-in vec2 irradianceCoord;
-in vec4 corner;
+centroid in vec2 irradianceCoord;
+centroid in vec4 corner;
+centroid in vec2 tileSide;
 flat in vec4 tint;
 flat in vec4 info;
 flat in vec2 mat;
@@ -21,10 +22,18 @@ uniform sampler2D uSky;
 uniform sampler2D uPanels;
 uniform sampler2D uMachines;
 uniform sampler2D uMirror;
+uniform sampler2D uField;
+uniform vec4 uGrid;
+uniform vec4 uShape;
+uniform vec3 uLow;
+uniform vec3 uHigh;
+uniform vec3 uSites[24];
+uniform float uSpecular;
 uniform sampler2D uLamps;
 uniform usampler2D uGroups;
 uniform vec4 uWear;
 uniform vec4 uExtra;
+uniform vec4 uTouch;
 uniform vec3 uEye;
 uniform vec3 uForward;
 uniform vec2 uScreen;
@@ -40,6 +49,7 @@ uniform float uTorch;
 uniform float uExposure;
 uniform float uAct;
 uniform int uLimit;
+uniform int uFloor;
 out vec4 frag;
 const float PI=3.141592654;
 float sq(float x){return x*x;}
@@ -51,7 +61,7 @@ float hash(vec3 p){
 }
 vec3 linear(vec3 c){return c*(c*(c*.305306011+.682171111)+.012522878);}
 vec3 decoded(vec3 c){
- c*=c;
+ c=clamp(c,0.,.988);c*=c;
  return c/max(vec3(.006),1.-c);
 }
 vec3 surfaceNormal(vec2 slope,vec3 Ng,vec2 uv){
@@ -96,7 +106,39 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  vec3 F=fresnel(specular,VoH);
  float radiance=clamp(h/dist,0.,1.)*NoL/max(.075,l2);
  float fill=(c==2||c==6||c==7||c==8||c==12||c==14)?.069:.012;
- return radiant*(spec*vis*F*.22+base*fill)*radiance;
+ return radiant*(min(vec3(1.5),spec*vis*F*.144)+base*fill)*radiance;
+}
+vec3 ambientAt(int k,vec3 p,float level){
+ vec3 axis=p-uSites[k];
+ vec2 sampleAt=axis.xz/(abs(axis.x)+abs(axis.y)+abs(axis.z)+.000001);
+ if(axis.y<0.)sampleAt=(1.-abs(sampleAt.yx))*mix(vec2(-1.),vec2(1.),step(0.,sampleAt));
+ int index=k+int(uShape.z+.5);
+ vec2 uv=(vec2(index%10,index/10)*320.+vec2(160.)+128.*sampleAt)/vec2(textureSize(uField,0));
+ vec3 a=textureLod(uField,uv,level).rgb;
+ a*=a;return a*a*8.;
+}
+vec3 offScreen(vec3 p,vec3 R,float rough){
+ // Parallax-corrected room extents. The search centres were placed around
+ // the same physical equipment that constrains the player's path.
+ vec3 sides=mix(uLow,uHigh,step(vec3(.0),R));
+ vec3 db=(sides-clamp(p,uLow+.01,uHigh-.01))/(R+mix(vec3(-.00001),vec3(.00001),step(vec3(0.),R)));
+ float r=clamp(min(min(db.x,db.y),db.z),.32,10.);
+ vec3 hit=p+R*r;
+ vec2 a=clamp((p.xz-uGrid.xy)*uGrid.zw-.5,vec2(0.),uShape.xy-1.);
+ vec2 f=fract(a);
+ ivec2 s=ivec2(a),n=ivec2(uShape.xy);
+ int k=s.x+s.y*n.x;
+ int d=s.x<n.x-1?1:0,e=s.y<n.y-1?n.x:0;
+ float lod=clamp(5.85+log2(max(.023,rough*rough*1.52)),.12,5.32);
+ if(uLimit==1||uPass==1)return ambientAt(k+(f.x>.5?d:0)+(f.y>.5?e:0),hit,lod);
+ vec3 A=ambientAt(k,hit,lod);
+ if(d>0)A=mix(A,ambientAt(k+d,hit,lod),f.x);
+ if(e>0){
+  vec3 B=ambientAt(k+e,hit,lod);
+  if(d>0)B=mix(B,ambientAt(k+d+e,hit,lod),f.x);
+  A=mix(A,B,f.y);
+ }
+ return A;
 }
 void main(){
  const int LETTERS=112;
@@ -115,6 +157,7 @@ void main(){
  float rough=tint.a;
  float light=info.g*16.;
  float alpha=1.;
+ float trim=0.;
  vec4 ir=texture(uIrradiance,irradianceCoord);
  vec2 pix=irradianceCoord*vec2(textureSize(uIrradiance,0));
  vec2 deriv=fwidth(pix);
@@ -128,11 +171,27 @@ void main(){
   rough=clamp(rough+(detail.z-.502)*.93,.065,.975);
   vec2 slope=(detail.xy*2.-1.)*.67;
   n=surfaceNormal(slope,n0,tex);
+  if(metal>.22&&rough<.74&&dist<4.6){
+   vec2 p=vec2(wp.x+wp.z*.83,wp.y+wp.z*.62)*4.03;
+   float polish=texture(uBase,vec3(p,uTouch.x)).r-.734;
+   rough=clamp(rough+polish*.43*(1.-smoothstep(2.,4.6,dist)),.069,.94);
+  }
   base*=scan;
   if(wp.y<.018&&n0.y>.965){
+   if(info.w<.04){
+    // Integrate the gasket across the actual sample footprint. Sub-pixel
+    // joints still have the correct weight at the end of a 26 m aisle.
+    vec2 uvWidth=max(fwidth(tileSide),vec2(.00000001));
+    vec2 scale=uvWidth/max(fwidth(wp.xz),vec2(.0000001));
+    vec2 band=(info.w>.0138?.002:.00135)*scale;
+    vec2 m=.5*uvWidth, gap=min(tileSide,1.-tileSide);
+    vec2 cover=clamp((min(gap+m,band)-max(gap-m,-band))/uvWidth,0.,1.);
+    trim=max(cover.x,cover.y);
+   }
    vec2 flooruv=wp.xz*.417+vec2(.23,.37);
    float grime=texture(uBase,vec3(flooruv,uWear.x)).r-.735;
-   rough=clamp(rough+grime*.5,.1,.97);
+   float tracks=texture(uBase,vec3(wp.xz*.79,uTouch.z)).r-.734;
+   rough=clamp(rough+grime*.33+tracks*.49,.1,.97);
    base*=1.+grime*.19;
   }
  }else if(layer==LETTERS){
@@ -161,9 +220,16 @@ void main(){
   rough=.186+.245*(mask-.74);
   metal=.13;
  }
+ if(uPass==0&&(uKind==1||layer==DISPLAY||layer==AMBIENT||metal>.64)&&dist<3.46){
+  vec2 p=vec2(wp.x+wp.z*.95,wp.y+wp.z*.077)*5.3;
+  float print_=max(.0,texture(uBase,vec3(p,uTouch.y)).r-.756);
+  float skin=print_*(1.-smoothstep(1.55,3.46,dist));
+  rough+=skin*.81;
+  base=mix(base,vec3(.63,.62,.605),.25*skin);
+ }
  if(uKind==1&&layer!=WINDOW){
   float mark=texture(uBase,vec3((wp.xy+wp.zz)*.79,uWear.w)).r-.736;
-  rough=clamp(.106+mark*.67,.06,.5);
+  rough=clamp(rough+mark*.67,.06,.5);
   alpha=.115+mark*.37+.24*pow(1.-abs(dot(view,n)),3.);
  }
  vec3 dye=linear(clamp(base,0.,1.18));
@@ -173,7 +239,15 @@ void main(){
  vec3 R=reflect(-view,n);
  vec3 diffuse=dye*(1.-.71*metal);
  vec3 color=diffuse*flux*uGainLight*uDim*(1.-F);
- color+=F0*(flux*.147+vec3(.014,.018,.024))*uDim;
+ color+=F0*(flux*.132+vec3(.014,.018,.024))*uDim;
+ if(uPass==0&&light<1.1&&rough<.86&&uSpecular>.0&&(wp.y>.018||n0.y<.9||uFloor==0)){
+  vec3 sampleScene=offScreen(wp,R,rough);
+  float occ=clamp(dot(flux,vec3(.64,.77,.61)),0.,1.);
+  float energy=mix(.24,1.,sqrt(occ))*(1.-.54*rough);
+  if(uKind==1)energy=clamp(.76/(alpha+.08),1.1,3.);
+  vec3 spec=mix(F0,F,1.-rough*.84);
+  color+=spec*min(sampleScene,vec3(1.25+3.*(1.-rough)))*energy*uSpecular*uDim;
+ }
  if(light>.001){
   float modulate=uPower[signal];
   if(signal==4||signal==5||signal==17){
@@ -182,16 +256,16 @@ void main(){
   }
   color+=dye*light*modulate;
  }
- if(uPass==0&&wp.y<.022&&n0.y>.91&&uLimit>0){
+ if(uPass==0&&wp.y<.022&&n0.y>.91&&uFloor>0){
   vec2 hit=gl_FragCoord.xy/uScreen;
   vec2 shift=(n.xz-n0.xz)*(.018+.036*rough);
-  vec3 mirror=textureLod(uMirror,clamp(hit+shift,.001,.999),max(.05,(rough-.115)*10.5)).rgb;
+  vec3 mirror=textureLod(uMirror,clamp(hit+shift,.001,.999),max(.05,(rough-.116)*13.65+.73)).rgb;
   color+=F*mirror*(1.-rough*.82);
  }else if(uPass!=1){
   ivec3 cell=ivec3(clamp(floor((wp+vec3(23,1,26))*.5),vec3(0),vec3(23,3,24)));
   int row=cell.x+24*(cell.y+4*cell.z);
   int last=0;
-  if(rough<.85&&light<1.1)for(int j=0;j<3;j++){
+  if(rough<.76&&light<1.1)for(int j=0;j<3;j++){
    if(j>=uLimit||last==1)break;
    uvec4 entry=texelFetch(uGroups,ivec2(j,row),0);
    for(int k=0;k<4;k++){
@@ -211,6 +285,6 @@ void main(){
  }
  float haze=1.-exp(-dist*(.0024+max(0.,wp.y-2.1)*.0016));
  color=mix(color,vec3(.048,.063,.089)*uDim,haze);
- if(uKind==1)color+=vec3(.073,.115,.164)*(.4+.6*(1.-facing))*uDim;
- frag=vec4(max(vec3(.0),color),alpha);
+ if(uKind==1)color+=vec3(.021,.037,.062)*(.4+.6*(1.-facing))*uDim;
+ frag=vec4(max(vec3(.0),color*(1.-.74*trim)),alpha);
 }

@@ -12,11 +12,12 @@ layout(location=7) in vec4 energy;
 uniform mat4 uClip;
 uniform mat4 uWorld;
 uniform vec2 uMaterials[112];
-out vec3 wp;
-out vec3 N;
+centroid out vec3 wp;
+centroid out vec3 N;
 out vec2 tex;
-out vec2 irradianceCoord;
-out vec4 corner;
+centroid out vec2 irradianceCoord;
+centroid out vec4 corner;
+centroid out vec2 tileSide;
 flat out vec4 tint;
 flat out vec4 info;
 flat out vec2 mat;
@@ -24,6 +25,13 @@ flat out int signal;
 flat out int layer;
 void main(){
  vec4 pos=uWorld*vec4(position,1.);
+ int code=int(surface.a*255.+.5);
+ tileSide=vec2(0);
+ if(code<8){
+  float gap=code>=4?.002:.00135;
+  tileSide=vec2(code&1,(code>>1)&1);
+  pos.xz+=gap*(tileSide*2.-1.);
+ }
  wp=pos.xyz;
  N=mat3(uWorld)*normal;
  layer=int(index+.5);

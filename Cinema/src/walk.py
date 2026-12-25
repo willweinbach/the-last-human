@@ -82,7 +82,7 @@ def surface(ix,glass=False):
  if not role or name=='rain':
   heights=color if neutral else albedo
   bump=new('ShaderNodeBump',-230,-345)
-  fine=name in ['servers','switches','distribution','accelerators','rackback','drives','mesh','heatexchanger','transformer','grille']
+  fine=name in ['servers','switches','distribution','accelerators','rackback','drives','mesh','heatexchanger','transformer','grille','patchframe','vaultDrives','busbar','circuitBoard','cooling','powerShelf','airBank','patchRear']
   bump.inputs['Strength'].default_value=.48 if fine else .17
   bump.inputs['Distance'].default_value=.006 if fine else .00018 if neutral else .00062
   link(heights,bump.inputs['Height']);link(bump.outputs[0],bs.inputs['Normal'])

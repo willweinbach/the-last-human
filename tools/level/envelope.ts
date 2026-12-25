@@ -41,7 +41,7 @@ function floor(b:Model,r:Room){
   const color=parseInt(m.color.slice(1),16)
   const nu=rand(),off=Math.floor((nu-.5)*6)
   const tone=M.tint(m,'#'+(color+off*0x10101).toString(16).padStart(6,'0'))
-  tone.rough+=(rand()-.4)*.049
+  tone.rough+=(rand()-.4)*.049; tone.tile=gap
   b.bake(r==='spine'?1.37:1,()=>{
    b.box([u,-.021,v],[a-gap,.042,d-gap],tone,0,4)
   })

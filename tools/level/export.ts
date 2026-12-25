@@ -50,6 +50,7 @@ export async function exportSite(m:Model){
  writeFileSync(dir+'/layers.json',JSON.stringify({sheets,semantic:Object.fromEntries(semantic),layers},null,1))
  console.log(nVerts.toLocaleString(),'vertices,',(nIndices/3).toLocaleString(),'triangles,',parts.length,'draws across all rooms')
  console.log(m.actors.length,'actors,',m.solids.length,'colliders,',m.lamps.length,'lights,',layers.length,'image layers and display banks.')
+ console.log('Wiring',m.leads,'paths,',Math.round(m.leadMetres),'metres')
  if(process.env.RAW_ONLY)return
  await MeshoptEncoder.ready
  const v=MeshoptEncoder.encodeVertexBuffer(vertices,nVerts,STRIDE),i=MeshoptEncoder.encodeIndexBuffer(indices,nIndices,4)

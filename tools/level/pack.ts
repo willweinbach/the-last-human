@@ -66,7 +66,11 @@ export function lettering(c:SKRSContext2D,s:Sign,w:number,h:number){
  c.save()
  if(s.bg){c.fillStyle=s.bg;c.fillRect(0,0,w,h)}
  c.fillStyle=s.color
- if(s.turn){c.translate(w/2,h/2);c.rotate(s.turn);c.translate(-w/2,-h/2)}
+ if(s.turn){
+  c.translate(w/2,h/2);c.rotate(s.turn)
+  if(Math.abs(Math.cos(s.turn))<.00001){const old=w;w=h;h=old}
+  c.translate(-w/2,-h/2)
+ }
  const path=(points:number[][])=>{
   c.beginPath();c.moveTo(points[0][0]*w,points[0][1]*h)
   for(let i=1;i<points.length;i++)c.lineTo(points[i][0]*w,points[i][1]*h)

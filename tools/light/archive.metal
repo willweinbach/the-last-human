@@ -171,3 +171,83 @@ kernel void perVertex(BASIC) {
  float4 B=scattered(env,p,n,seed+17,max(8u,a.indirect),vertices,indices,average,image,a);
  bytes[i]=uchar4(round(clamp(sheen(D+B.rgb*1.36f,B.a,a),0.f,1.f)*255.f));
 }
+
+// Capture the light seen in all directions at each probe. The mirrored border on
+// an octahedron keeps rough mip footprints continuous across the poles.
+float3 unfold(float2 a) {
+ if(abs(a.x)>1)a=float2(sign(a.x)*(2.f-abs(a.x)),-a.y);
+ if(abs(a.y)>1)a=float2(-a.x,sign(a.y)*(2.f-abs(a.y)));
+ float3 direction=float3(a.x,1.f-abs(a.x)-abs(a.y),a.y);
+ if(direction.y<0)direction.xz=(1.f-abs(direction.zx))*select(float2(1),float2(-1),direction.xz<0);
+ return normalize(direction);
+}
+float2 readCoord(Vertex p,uint layer){
+ return layer<112u?float2(as_type<half2>(p.uv)):float2(p.uv)*(1.f/65535.f);
+}
+float3 energy(uchar4 p){
+ float3 q=float3(p.rgb)/255.f;q*=q;
+ return q/max(float3(.009),1.f-q);
+}
+float3 photoRadiance(primitive_acceleration_structure env,float3 origin,float3 rayDir,device const Vertex *vertices,
+ device const uint *triangles,device const uchar4 *maps,device const uchar4 *tex,device const uchar4 *corners,constant Input &a){
+ float3 result=0.f;
+ float weight=1.f;
+ for(uint i=0;i<5;i++){
+  Hit h=trace(env,origin,rayDir,70.f);
+  if(!h.ok)return result+weight*float3(.016,.031,.054);
+  uint3 index=uint3(triangles[3*h.prim],triangles[3*h.prim+1],triangles[3*h.prim+2]);
+  Vertex v=vertices[index.x],b=vertices[index.y],c=vertices[index.z];
+  uint layer=as_type<uchar>(v.normal.w);
+  float3 lambda=float3(1.f-h.st.x-h.st.y,h.st);
+  float2 uv=readCoord(v,layer)*lambda.x+readCoord(b,layer)*lambda.y+readCoord(c,layer)*lambda.z;
+  uint4 attr=((device const uint4*)maps)[layer];
+  float4 scan=1.f;
+  if(attr.y){
+   uint2 px=uint2(fract(uv)*float(attr.y));
+   scan=float4(maps[attr.x+px.x+px.y*attr.y])/255.f;
+   if(attr.z)scan.rgb*=1.363636f;
+  }
+  if(layer==116)return result+weight*(pow(scan.rgb,2.2f)*float3(.078,.18,.34)+float3(.007,.018,.031));
+  if(scan.a>.025f){
+   float3 albedo=pow(scan.rgb*(float3(v.color.rgb)/255.f),2.2f);
+   float power=float(v.mix.g)*(16.f/255.f);
+   float metal=float(v.mix.r)/255.f;
+   float3 flux;
+   if(v.lu.x){
+    float2 lu=(float2(v.lu)*lambda.x+float2(b.lu)*lambda.y+float2(c.lu)*lambda.z)*(1.f/65535.f);
+    uint2 p=min(uint2(lu*float2(a.width,a.height)),uint2(a.width-1,a.height-1));
+    flux=energy(tex[p.x+p.y*a.width]);
+   }else{
+    flux=energy(corners[index.x])*lambda.x+energy(corners[index.y])*lambda.y+energy(corners[index.z])*lambda.z;
+   }
+   float3 reflected=albedo*(flux*(2.78f-1.64f*metal)+power)+float3(.045f,.05f,.059f)*(.085f+flux*.3f);
+   result+=reflected*(weight*scan.a);
+   weight*=1.f-scan.a;
+  }
+  if(weight<.005f)break;
+  origin+=rayDir*(h.t+.000031f);
+ }
+ return min(result,12.f);
+}
+kernel void exposure(device const float4 *locations [[buffer(0)]], device const uchar4 *samples [[buffer(1)]],
+ constant Input &a [[buffer(2)]],device const Vertex *vertices [[buffer(3)]],device const uint *indices [[buffer(4)]],
+ device const uchar4 *illuminance [[buffer(5)]],device const uchar4 *corners [[buffer(6)]],device uchar4 *result [[buffer(10)]],
+ primitive_acceleration_structure env [[buffer(11)]],uint k [[thread_position_in_grid]]){
+ if(k>=a.span)return;
+ uint i=a.offset+k;
+ uint4 source=uint4(locations[0]),layout=uint4(locations[1]);
+ const uint2 xy=uint2(i%source.x,i/source.x);
+ const uint probe=xy.x/layout.z+xy.y/layout.z*layout.y;
+ if(probe>=layout.x){result[i]=uchar4(0,0,0,255);return;}
+ float3 p=locations[probe+2].xyz;
+ float2 plane=float2(xy%layout.z)-float(source.w);
+ float3 radiance=0;
+ const uint rays=max(1u,uint(a.unused));
+ for(uint j=0;j<rays;j++){
+  float2 uv=plane+seq(j,rays,toss(i+103));
+  float3 R=unfold(uv*(2.f/float(source.z))-1.f);
+  radiance+=photoRadiance(env,p,R,vertices,indices,samples,illuminance,corners,a);
+ }
+ // Fourth root transfer holds a large dynamic range in ordinary WebP.
+ result[i]=uchar4(uchar3(round(255.f*sqrt(sqrt(clamp(radiance/(8.f*float(rays)),0.f,1.f))))),255);
+}

@@ -3,6 +3,7 @@ import {circuits,type LevelIndex,type Batch} from '../../shared/level.ts'
 import {clamp,agentAt,agents,gateNames,gates,roomAt,locations,type Room,type Vec} from '../../shared/site.ts'
 import {sheets,type Sheet} from '../../shared/library.ts'
 import {remaining} from '../../shared/story/core.ts'
+import {probes,type Grid} from '../../shared/probe.ts'
 import {basis} from '../../shared/walk.ts'
 import {building,prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
 import {Rig,identity,type Shot} from './set.ts'
@@ -14,7 +15,7 @@ import shineFS from './light.frag?raw'
 import finishFS from './finish.frag?raw'
 export type {Shot,Quality}
 type Chunk={data:Batch;box:Box3;kind:number}
-type Options={scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean}
+type Options={scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number}
 const mode={surface:0,glass:1,decal:2,void:3}
 export class Camera {
  canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
@@ -23,13 +24,15 @@ export class Camera {
  camera=new PerspectiveCamera(69,1,.041,94)
  clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
  clips:Chunk[][]=[[],[],[],[]]
+ fields:Record<Room,Grid>
  targets:Target[]=[]
  physical=0;drawCalls=0;w=0;h=0
  options:Required<Options>
  constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options){
   this.canvas=canvas;this.gl=gl;this.q=q
   this.hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
-  this.options={scale:1,exposure:1.24,lux:1.06,glow:.85,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',...options}
+  this.options={scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,...options}
+  this.fields=probes(b.level.solids).grids
   this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
   this.geo=geometry(gl,b);this.clusters=cluster(gl,b.level)
   this.set=new Program(gl,siteVS,siteFS)
@@ -43,6 +46,7 @@ export class Camera {
   const layer=(n:Sheet)=>textures.ids[sheets.indexOf(n)+1]||0
   program.v4('uWear',layer('grime'),layer('screen'),layer('rain'),layer('glass'))
   program.v4('uExtra',layer('vinyl'),layer('pigment'),layer('optical'),layer('charcoal'))
+  program.v4('uTouch',layer('swirls'),layer('fingerprint'),layer('scuff'),layer('ventDust'))
   for(const [i,data]of b.level.batches.entries()){
    const kind=mode[data.mode]
    const box=this.rig.bounds[i]
@@ -81,7 +85,7 @@ export class Camera {
   this.canvas.width=this.w=W;this.canvas.height=this.h=H
   for(const target of this.targets)target.dispose()
   const small=(k:number)=>new Target(gl,Math.max(2,W>>k),Math.max(2,H>>k),this.hdr)
-  this.targets=[new Target(gl,W,H,this.hdr,true),new Target(gl,Math.max(2,W>>1),Math.max(2,H>>1),this.hdr,true,true),small(2),small(2),small(3),small(3)]
+  this.targets=[new Target(gl,W,H,this.hdr,true,false,this.options.aa),new Target(gl,Math.max(2,W>>1),Math.max(2,H>>1),this.hdr,true,true),small(2),small(2),small(3),small(3)]
  }
  draw(shot:Shot){
   this.drawCalls=this.physical=0
@@ -102,6 +106,8 @@ export class Camera {
   for(const [i,name] of list.entries())program.sampler(name,i,this.textures.stack[i],i<2?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
   program.sampler('uLamps',7,this.clusters[0])
   program.sampler('uGroups',8,this.clusters[1])
+  program.sampler('uField',10,this.textures.stack[7])
+  program.f('uSpecular',this.options.gloss)
   program.f('uTime',time);program.f('uGainLight',this.options.lux)
   gl.uniform1fv(program.u('uPower[0]'),this.rig.circuits)
   const L=basis(frame.yaw,frame.pitch)
@@ -119,6 +125,7 @@ export class Camera {
    gl.generateMipmap(gl.TEXTURE_2D)
   }else program.sampler('uMirror',9,this.textures.stack[4])
   this.pass(primary,shot,false,reflection)
+  primary.resolve()
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND)
   gl.bindVertexArray(null)
   const shine=this.glow.bind()
@@ -131,6 +138,7 @@ export class Camera {
   const finish=this.grade.bind()
   finish.sampler('uFrame',0,primary.tex);finish.sampler('uGlow',1,b.tex);finish.sampler('uWide',2,d.tex);finish.sampler('uDepth',3,primary.depth!)
   finish.xy('uSize',this.w,this.h)
+  finish.f('uSmooth',primary.samples>1?1:0)
   finish.f('uSeconds',time);finish.f('uFlag',this.options.contact?2:this.q==='compact'?0:1)
   finish.v4('uGrade',this.options.exposure,shot.intro??1,this.options.glow,remaining(story)<60&&!story.ending?1:0)
   gl.drawArrays(gl.TRIANGLES,0,3)
@@ -144,7 +152,7 @@ export class Camera {
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   p.xy('uScreen',target.w,target.h)
   p.matrix('uClip',clip);p.xyz('uEye',eye.x,mirror?-eye.y:eye.y,eye.z)
-  p.i('uPass',+mirror);p.i('uLimit',floor?this.options.detail:0)
+  p.i('uPass',+mirror);p.i('uLimit',this.options.detail);p.i('uFloor',+floor)
   test.setFromProjectionMatrix(clip)
   rig.visibility(shot,test)
   let previous:Matrix4|undefined
@@ -168,7 +176,14 @@ export class Camera {
     if(b.fade&&this.q==='compact'&&bounds.distanceToPoint(eye)>Math.max(7,b.fade*1.85))continue
     const pose=b.actor===undefined?identity:rig.transforms[b.actor]
     if(pose!==previous){p.matrix('uWorld',pose);previous=pose}
-    if(prior!==b.room){p.f('uDim',rig.dim.get(b.room)??1);prior=b.room}
+    if(prior!==b.room){
+     const field=this.fields[b.room]
+     p.v4('uGrid',field.x,field.z,1/field.dx,1/field.dz)
+     p.v4('uShape',field.nx,field.nz,field.first,field.nx*field.nz)
+     p.xyz('uLow',...field.lo);p.xyz('uHigh',...field.hi)
+     gl.uniform3fv(p.u('uSites[0]'),field.positions)
+     p.f('uDim',rig.dim.get(b.room)??1);prior=b.room
+    }
     gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_INT,b.first*4)
     this.physical+=b.count/3;this.drawCalls++
    }

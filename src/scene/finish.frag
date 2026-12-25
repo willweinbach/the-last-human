@@ -9,6 +9,7 @@ uniform vec2 uSize;
 uniform vec4 uGrade;
 uniform float uSeconds;
 uniform float uFlag;
+uniform float uSmooth;
 out vec4 frag;
 float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 float R(vec2 a){
@@ -46,7 +47,7 @@ float contact(vec2 uv,vec2 px){
 }
 vec3 resolved(vec2 uv,vec2 px){
  vec3 c=texture(uFrame,uv).rgb;
- if(uFlag<.4)return c;
+ if(uFlag<.4||uSmooth>.5)return c;
  // Only filter pixels that straddle high-contrast diagonals.
  vec3 t=texture(uFrame,uv+vec2(0.,px.y)).rgb;
  vec3 b=texture(uFrame,uv-vec2(0.,px.y)).rgb;

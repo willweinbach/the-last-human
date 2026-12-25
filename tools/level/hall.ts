@@ -4,7 +4,7 @@ import {X,Y,Z,nX,nY,nZ,TAU,O,mul,offset,fillet,bezier,catenary,deg} from './fram
 import type {Circuit} from '../../shared/level.ts'
 import * as M from './material.ts'
 import * as K from './sitekit.ts'
-import {cords,rack} from './racks.ts'
+import {cords,rack,type Type} from './racks.ts'
 import {tray,pipe,vent,camera,exhaust} from './overhead.ts'
 const wire=M.surface('#323640',.47,.47,'iron')
 export function backbone(b:Model) {
@@ -22,7 +22,7 @@ export function backbone(b:Model) {
     const y=3.14
     for(const v of [-1,1])b.cylinder([s*.942,y,z+v*1.04],[s*.942,4.64,z+v*1.04],.009,M.patina,6)
     K.strip(b,[s*.942,y,z],2.39,.128,cool?'#e6f4ff':'#bddbff',cool?51:34,'house',5.2,5.64)
-    b.tube([[s*.942,y+.045,z+.917],[s*.942,3.485,z+.917],[s*1.122,3.485,z+.917],[s*1.6,3.1,z+.92],[s*1.898,3.105,z+1.2]],.016,M.conduit,7,.06)
+    b.cable([[s*.942,y+.045,z+.917],[s*.942,3.485,z+.917],[s*1.122,3.485,z+.917],[s*1.6,3.1,z+.92],[s*1.898,3.105,z+1.2]],.016,M.conduit,7,.06)
    }
    for(const [z,n,side] of [[-10.356,6,0],[0,14,1],[10.356,6,2]]){
     b.part('row '+s+'/'+side,()=>{
@@ -32,8 +32,10 @@ export function backbone(b:Model) {
       const zz=z+(j-(n-1)/2)*w
       // Leave the operator panel bay at z 2.1 clear on both sides.
       if(side===1&&(j===9||j===10))continue
-      const coarse=a%7
-      const style=coarse===4&&s===-1?'patch':coarse===2?'switch':(coarse===3||coarse===6&&s===1)?'gpu':'data'
+      const plan:Type[]=s<0
+       ? ['gpu','legacy','data','patch','gpu','liquid','data','switch','gpu','liquid','data','gpu','legacy','data','fiber','power','switch','data','patch','gpu','legacy','data','switch','gpu','fiber','legacy']
+       : ['patch','data','power','liquid','gpu','switch','fiber','legacy','data','legacy','patch','data','gpu','power','legacy','switch','legacy','fiber','data','liquid','patch','legacy','liquid','gpu','data','switch']
+      const style=plan[a-1]
       const hero=(j===0||j===n-1||j===2&&side===2||side===1&&j===8)
       rack(b,[s*2.223,0,zz],-s*Math.PI/2,a,s===1?'B':'A',style,w,hero)
      }

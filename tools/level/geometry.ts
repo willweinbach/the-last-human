@@ -102,6 +102,7 @@ export class Model{
  sections=new Map<string,Segment>()
  actors:Entry[]=[];solids:Solid[]=[];lamps:Light[]=[]
  distance=0;quality=1
+ leads=0;leadMetres=0
  object?:string
  #segment(m:Paint){
   const key=this.name+'/'+this.room+'/'+m.mode+'/'+(this.actorID??'')+'/'+this.distance
@@ -152,6 +153,12 @@ export class Model{
   seg.put(two(p,i,1,j,-1),n,u+du,v+dv,sty)
   seg.put(two(p,i,1,j,1),n,u+du,v,sty)
   seg.put(two(p,i,-1,j,1),n,u,v,sty)
+  if(m.tile)for(let i=0;i<4;i++){
+   // A physical gap on the film set. Store corner sign and micrometre scale
+   // for the pixel coverage calculation in the real-time camera.
+   const code=(m.tile>.003?4:0)+(i===1||i===2?1:0)+(i<2?2:0)
+   seg.data.setUint8((first+i)*STRIDE+31,code)
+  }
   seg.quad(first,first+1,first+2,first+3)
   if(this.actorID===undefined&&this.quality>0&&m.mode==='surface'&&!m.emit&&min(w,h)>=.043&&w*h>.014&&this.distance===0)
    seg.charts.push({v:first,p,u:mul(i,2),t:mul(j,2),density:this.quality})
@@ -224,6 +231,14 @@ export class Model{
    if(k)for(let i=0;i<n;i++)seg.quad(first+i-n-1,first+i-n,first+i+1,first+i)
   }
   if(caps){this.disc(a,mul(axis,-1),profile[0][1],m,n);this.disc(b,axis,profile.at(-1)![1],m,n)}
+ }
+ /** Measured installation record for individually routed physical cables. */
+ cable(input:Vec[],radius:number,material:Mat,n=7,rounding=0,caps=false){
+  if(input.length<2)throw Error('No route')
+  const route=rounding?fillet(input,rounding):input
+  this.leads++
+  for(let i=1;i<route.length;i++)this.leadMetres+=len(sub(route[i],route[i-1]))
+  this.tube(route,radius,material,n,0,caps)
  }
  /** Rotation-minimizing frame keeps a braided cable's weave continuous around a bend. */
  tube(input:Vec[],radius:number,material:Mat,n=7,rounding=0,caps=false){

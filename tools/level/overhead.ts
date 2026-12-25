@@ -43,12 +43,12 @@ export function tray(b:Model,p:Vec,L:number,w=.5,a=0,style=0) {
     path.push([x,.029+.006*Math.sin(1.8*z+phase),z])
    }
    const tone=i%6===2?3:style===0?(i<4?4:1):style===1?2:i%3===2?7:4
-   b.tube(path,R,cords[tone],6)
+   b.cable(path,R,cords[tone],6)
   }
   if(L>3.5)b.near(13,()=>{
    for(let i=0;i<Math.floor(L/3);i++){
     const z=-L/2+1+3*i,x=(rnd()-.5)*w
-    b.tube(bezier([x,.029,z-.045],[x+.04,-.64,z-.048],[x-.35,-.46,z-1],[x-.068,.06,z-.865],12),.0065,cords[style===0?3:0],5)
+    b.cable(bezier([x,.029,z-.045],[x+.04,-.64,z-.048],[x-.35,-.46,z-1],[x-.068,.06,z-.865],12),.0065,cords[style===0?3:0],5)
    }
   })
  })
@@ -97,7 +97,7 @@ export function camera(b:Model,p:Vec,id:string,yaw=0) {
    b.disc([0,0,.197],Z,.012,M.monitor,12)
    b.disc([-.063,.052,.156],Z,.006,M.faultLED,10)
    b.text([0,.088,.186],.123,.013,'KESTREL',K.char,'micro')
-   b.tube([[0,.124,0],[.07,.081,-.224],[0,-.045,-.299],[0,0,-.194]],.009,M.rubber,6,.045)
+   b.cable([[0,.124,0],[.07,.081,-.224],[0,-.045,-.299],[0,0,-.194]],.009,M.rubber,6,.045)
   },.32))
  })
 }

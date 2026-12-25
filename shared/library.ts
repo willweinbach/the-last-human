@@ -5,8 +5,8 @@
 export const scans={
  porcelain:[1.20,.17,.135,false], concrete:[2,.7,.095,false],paint:[1.2,.37,.102,false],powder:[1,.29,.106,false],
  steel:[.60,.19,.12,false], wood:[1.40,.18,.115,false],epoxy:[2,.19,.19,false],rubber:[1,.73,.083,false],
- servers:[.48,1.9,.17,false],accelerators:[.48,1.4,.17,false],switches:[.48,1.6,.18,false],
- rackback:[.52,1.24,.13,false],drives:[.51,.9,.14,false],distribution:[1.05,1.1,.15,false],
+ servers:[.48,.52,.107,false],accelerators:[.48,.528,.113,false],switches:[.48,.55,.116,false],
+ rackback:[.52,.6,.122,false],drives:[.51,.48,.112,false],distribution:[1.05,1.1,.15,false],
  transformer:[.84,1.2,.169,false],heatexchanger:[.55,.89,.132,false],
  grime:[1,.02,.25,true],fabric:[.28,.94,.14,false],paper:[.24,.15,.127,false],grille:[.18,1.8,.17,false],asphalt:[1.6,1.4,.24,false],
  blackCeramic:[.12,.125,.087,true],pearlCeramic:[.12,.232,.08,true],iron:[.18,.29,.109,true],
@@ -19,7 +19,14 @@ export const scans={
  zinc:[.68,.17,.14,false], batt:[.34,.98,.096,false], mesh:[.09,1.78,.22,false],
  filter:[.27,.68,.12,false], induction:[.16,.11,.13,true],screen:[.32,.014,.135,true],
  optical:[.05,.048,.154,true],conduit:[.10,.12,.14,true],copperPipe:[.22,.26,.135,false],
- pebble:[.60,.058,.148,false],servicemetal:[1.2,.14,.14,false],packing:[.39,.46,.15,false]
+ pebble:[.60,.058,.148,false],servicemetal:[1.2,.14,.14,false],packing:[.39,.46,.15,false],
+ fingerprint:[.18,.024,.26,true],swirls:[.24,.092,.18,true],ventDust:[.34,.23,.14,true],
+ casting:[.36,.515,.168,false],scuff:[1.28,.162,.27,true],residue:[.42,.15,.157,false],
+ clothTape:[.08,.487,.158,true],copperBraid:[.04,.69,.135,false],rubberBoot:[.044,.52,.125,true],
+ ribbon:[.041,.41,.126,false],varnish:[.16,.141,.147,true],joist:[.65,.486,.145,false],
+ vaultDrives:[.48,.46,.125,false],patchframe:[.48,.475,.14,false],powerShelf:[.48,.48,.115,false],
+ cooling:[.48,.51,.137,false],busbar:[.51,.494,.13,false],circuitBoard:[.51,.615,.158,false],
+ airBank:[.16,.542,.136,false],patchRear:[.49,.435,.129,false]
 } as const
 export type Sheet=keyof typeof scans
 export const sheets=Object.keys(scans) as Sheet[]

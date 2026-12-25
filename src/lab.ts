@@ -14,7 +14,7 @@ const number=(id:string,def:number)=>query.has(id)?Number(query.get(id)):def
 const canvas=document.querySelector('canvas')!
 async function main(){
  const camera=await Camera.ready(canvas,(query.get('q')??'high') as Quality,(v,m)=>read.textContent=Math.floor(100*v)+'   '+m,{
-  mirror:!query.has('flat'),exposure:number('ev',1.24),lux:number('lux',1.06),scale:number('pixel',1),glow:number('glow',.85),contact:!query.has('na')
+  gloss:number('gloss',1),aa:number('aa',(query.get('q')??'high')==='high'?4:0),mirror:!query.has('flat'),exposure:number('ev',1.26),lux:number('lux',2.78),scale:number('pixel',1),glow:number('glow',.38),contact:!query.has('na')
  })
  const gl=camera.gl
  const info=gl.getExtension('WEBGL_debug_renderer_info')
@@ -56,9 +56,9 @@ async function main(){
   put(x,1.61,z,p[0],p[1],p[2])
  }
  const data=()=>({draws:camera.drawCalls,tris:camera.physical,width:canvas.width,height:canvas.height,gl:gl.getError(),frame:step,eye:w.pose(),room:w.room,seen:[...camera.rig.rooms]})
- await document.fonts.ready
+ await Promise.all([document.fonts.load('500 18px "IBM Plex Mono"'),document.fonts.load('600 21px "Chakra Petch"')])
  shot(.016)
- const metrics={hdr:camera.hdr,renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'WebGL 2',...data()}
+ const metrics={samples:camera.targets[0].samples,hdr:camera.hdr,renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'WebGL 2',...data()}
  read.textContent=''
  document.title='Scout ready'
  Object.assign(window,{lab:{camera,w,story,paths,gl,perf,data,metrics,put,shot,get step(){return step},run:(yes:boolean)=>running=yes,move:(x:number,z:number,yaw:number,pitch:number)=>{w.set(x,z,yaw,pitch);manual=null},lock:(x:boolean)=>lamp=x,advance,inspect,exchange,execute}})

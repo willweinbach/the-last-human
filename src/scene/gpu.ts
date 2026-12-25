@@ -37,7 +37,8 @@ export class Program {
 export class Target{
  gl:GL;fb:WebGLFramebuffer;tex:WebGLTexture;depth?:WebGLTexture
  w:number;h:number;mips:boolean
- constructor(gl:GL,w:number,h:number,hdr:boolean,depth=false,mip=false){
+ samples=0; multi?:WebGLFramebuffer;stores:WebGLRenderbuffer[]=[]
+ constructor(gl:GL,w:number,h:number,hdr:boolean,depth=false,mip=false,requested=0){
   this.gl=gl;this.w=w;this.h=h;this.mips=mip
   this.fb=required(gl.createFramebuffer(),'frame');this.tex=handle(gl)
   this.bind()
@@ -54,14 +55,51 @@ export class Target{
    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.depth,0)
   }
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete camera target.')
+  if(requested>1&&depth){
+   const format=hdr?gl.RGBA16F:gl.RGBA8
+   const imageCounts=gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES) as Int32Array
+   const depthCounts=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,gl.SAMPLES) as Int32Array
+   this.samples=Math.max(0,...Array.from(imageCounts).filter(n=>n<=requested&&depthCounts.includes(n)))
+   if(this.samples>1){
+    this.multi=required(gl.createFramebuffer(),'antialias')
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.multi)
+    const render=(format:number,point:number)=>{
+     const buffer=required(gl.createRenderbuffer(),'multisample film')
+     this.stores.push(buffer)
+     gl.bindRenderbuffer(gl.RENDERBUFFER,buffer)
+     gl.renderbufferStorageMultisample(gl.RENDERBUFFER,this.samples,format,w,h)
+     gl.framebufferRenderbuffer(gl.FRAMEBUFFER,point,gl.RENDERBUFFER,buffer)
+    }
+    render(format,gl.COLOR_ATTACHMENT0);render(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT)
+    gl.bindRenderbuffer(gl.RENDERBUFFER,null)
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+     this.disposeMS()
+    }
+   }
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ }
+ resolve(){
+  if(!this.multi)return
+  const {gl,w,h}=this
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,this.multi)
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,this.fb)
+  gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+  gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT])
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ }
+ disposeMS(){
+  for(const b of this.stores)this.gl.deleteRenderbuffer(b)
+  if(this.multi)this.gl.deleteFramebuffer(this.multi)
+  this.multi=undefined;this.stores.length=0;this.samples=0
  }
  bind(){
   const gl=this.gl
-  gl.bindFramebuffer(gl.FRAMEBUFFER,this.fb);gl.viewport(0,0,this.w,this.h)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,this.multi??this.fb);gl.viewport(0,0,this.w,this.h)
  }
  dispose(){
   const gl=this.gl
+  this.disposeMS()
   gl.deleteFramebuffer(this.fb);gl.deleteTexture(this.tex);if(this.depth)gl.deleteTexture(this.depth)
  }
 }

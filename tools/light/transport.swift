@@ -64,10 +64,16 @@ struct Input{
  var gain=Float(settings["GAIN"] ?? "0.28")!, white=Float(settings["WHITE"] ?? "1")!, ao=Float(settings["OCCLUSION"] ?? "0.31")!,unused:Float=0
 }
 var params=Input()
+params.unused=Float(settings["GLOSS"] ?? "4")!
 let labels=allocate(count*4,"charts")
 let direct=allocate(count*8,"direct irradiance")
 let indirect=allocate(count*8,"diffuse irradiance")
 let raw=allocate(count*4,"lightmap",false)
+let sources=load("samples"),sites=load("probes"),glossy=load("specular")
+let positions=sites.contents().assumingMemoryBound(to:Float.self)
+let mirrorSize=Int(positions[0])*Int(positions[1])
+let probePixels=allocate(mirrorSize*4,"glossy field",false)
+var glossyWorld:MTLAccelerationStructure?
 let perCorner=allocate(meta.nVerts*4,"vertex lighting",false)
 func run(_ name:String,items:Int,output:MTLBuffer,step:Int=131072) {
  let pipeline:MTLComputePipelineState
@@ -87,7 +93,11 @@ func run(_ name:String,items:Int,output:MTLBuffer,step:Int=131072) {
   params.offset=UInt32(i*step);params.span=UInt32(min(step,items-i*step))
   pass.setBytes(&params,length:MemoryLayout<Input>.stride,index:2)
   pass.setBuffer(cards,offset:0,index:0);pass.setBuffer(labels,offset:0,index:1)
-  if name != "raster"{
+  if name == "exposure"{
+   for (slot,buf) in [sites,sources,sites,verts,glossy,raw,perCorner].enumerated() where slot != 2{pass.setBuffer(buf,offset:0,index:slot)}
+   pass.setBuffer(output,offset:0,index:10)
+   pass.setAccelerationStructure(glossyWorld!,bufferIndex:11)
+  }else if name != "raster"{
    for (slot,buf) in [verts,tri,lamps,groups,avg,direct,indirect,output].enumerated(){pass.setBuffer(buf,offset:0,index:slot+3)}
    pass.setAccelerationStructure(scene,bufferIndex:11)
   }
@@ -117,5 +127,19 @@ run("compose",items:count,output:raw,step:524288)
 save(raw,"flux.raw")
 run("perVertex",items:meta.nVerts,output:perCorner)
 save(perCorner,"corners.raw")
+// The glossy pass also sees printed film and the view through the windows.
+desc.indexBuffer=glossy;desc.triangleCount=glossy.length/12
+let specSize=device.accelerationStructureSizes(descriptor:geometry)
+glossyWorld=device.makeAccelerationStructure(size:specSize.accelerationStructureSize)!
+do{
+ let cmd=queue.makeCommandBuffer()!
+ let scratch=allocate(specSize.buildScratchBufferSize,"reflection scratch")
+ let encoder=cmd.makeAccelerationStructureCommandEncoder()!
+ encoder.build(accelerationStructure:glossyWorld!,descriptor:geometry,scratchBuffer:scratch,scratchBufferOffset:0)
+ encoder.endEncoding();cmd.commit();cmd.waitUntilCompleted()
+ if let error=cmd.error {fatalError("\(error)")}
+}
+run("exposure",items:mirrorSize,output:probePixels,step:524288)
+save(probePixels,"specular.raw")
 try! meta.manifest.write(toFile:base+"ready",atomically:true,encoding:.utf8)
 report("Wrote surfaces and corner samples")

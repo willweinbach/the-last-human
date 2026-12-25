@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
+import {probes} from '../../shared/probe.ts'
 import {type LevelIndex} from '../../shared/level.ts'
 const root='.local/site/',dst='public/site/'
 const d:LevelIndex=JSON.parse(readFileSync(root+'site.json','utf8'))
@@ -19,3 +20,8 @@ const header=Buffer.from(id,'hex')
 const bytes=gzipSync(Buffer.concat([header,corners]),{level:5})
 writeFileSync(dst+'corners.lh',bytes)
 console.log('Light and shadow',(full.size/1e6).toFixed(2),'MB,',(low.size/1e6).toFixed(2),'MB compact,',(bytes.length/1e6).toFixed(2),'MB vertex data')
+
+const env=probes(d.solids)
+const reflection=await sharp(readFileSync(root+'specular.raw'),{raw:{width:env.width,height:env.height,channels:4}}).removeAlpha()
+ .webp({quality:91,effort:4,smartSubsample:true}).toFile(dst+'gloss.webp')
+console.log('Environment reflections',env.list.length,(reflection.size/1e6).toFixed(2),'MB')

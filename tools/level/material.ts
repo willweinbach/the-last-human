@@ -4,7 +4,7 @@ import type { Circuit, Sheet } from '../../shared/level.ts'
 export type Coating='surface'|'glass'|'void'|'decal'
 export type Paint = {
   color:string; rough:number; metal:number; sheet:number; circuit:Circuit; emit:number; repeat:number;
-  mode: Coating; uv?: [number,number,number,number]; local?:boolean
+  mode: Coating; uv?: [number,number,number,number]; local?:boolean; tile?:number
 }
 export type Mat = Paint | string
 export const surface=(color:string,rough=.6,metal=0,sheet:Sheet='abs',repeat=1/scans[sheet][0]):Paint=>({
@@ -74,4 +74,22 @@ export const esd=surface('#fafafa',.365,.09,'pebble')
 export const service=surface('#ecf0f5',.49,.4,'servicemetal')
 export const carton=surface('#dfd1bf',.74,.02,'packing')
 export const blackInk=surface('#171a21',.49,.01,'pigment')
+export const ferrule=surface('#c7c9cb',.3,.81,'swirls')
+export const cast=surface('#efebe6',.65,.47,'casting')
+export const loomTape=surface('#222324',.74,.01,'clothTape')
+export const braid=surface('#eee2c8',.39,.85,'copperBraid')
+export const boot=surface('#cecece',.76,.04,'rubberBoot')
+export const ribbon=surface('#d5d9e5',.45,.06,'ribbon')
+export const lacquer=surface('#14161a',.43,.22,'varnish')
+export const joist=surface('#d8dee0',.52,.5,'joist')
+export const vent=surface('#333535',.7,.39,'ventDust')
+export const scratch=surface('#cccccc',.46,.16,'scuff')
+export const storage=area('vaultDrives','#ece8e1',.39,.39)
+export const fiberShelf=area('patchframe','#d8d9d8',.51,.19)
+export const PDU=area('powerShelf','#ebedea',.42,.31)
+export const manifold=area('cooling','#d6d5d2',.36,.49)
+export const busbar=area('busbar','#e5e8e7',.41,.35)
+export const logic=area('circuitBoard','#ebe6db',.39,.19)
+export const fan=area('airBank','#d3d4d8',.5,.39)
+export const ports=area('patchRear','#e0e1e4',.39,.29)
 export const navyInk=surface('#1c3a4c',.58,.02,'pigment')

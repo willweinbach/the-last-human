@@ -18,7 +18,9 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1){
    c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()
   }
   function label(txt:string,x:number,y:number,pt:number,color=frost,font='ibm-plex-mono',max=W-40){
-   c.font=pt+'px "'+font+'",monospace';c.fillStyle=color;c.textBaseline='middle';c.fillText(txt,x,y,max)
+   const family=typeof document==='undefined'?font:font==='ibm-plex-mono'?'IBM Plex Mono':'Chakra Petch'
+   const weight=typeof document==='undefined'?'':font==='ibm-plex-mono'?'500 ':'600 '
+   c.font=weight+pt+'px "'+family+'",monospace';c.fillStyle=color;c.textBaseline='middle';c.fillText(txt,x,y,max)
   }
   const led=(x:number,y:number,col:string,status=true)=>{rect(x,y,9,9,status?col:'#143039')}
   const graph=(x:number,y:number,w:number,h:number,n:number,col:string,waves=false)=>{

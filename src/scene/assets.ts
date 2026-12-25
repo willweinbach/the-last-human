@@ -34,7 +34,7 @@ export async function building():Promise<Bundle>{
  if(corners.length!==level.nVerts*4)throw Error('Missing light samples')
  const used=new Set<number>()
  for(let j=15;j<vertices.length;j+=STRIDE)used.add(vertices[j])
- for(const name of ['vinyl','screen','glass','rain','grime','pigment','frost','optical','charcoal'] as Sheet[])used.add(sheets.indexOf(name)+1)
+ for(const name of ['vinyl','screen','glass','rain','grime','pigment','frost','optical','charcoal','swirls','fingerprint','scuff','ventDust'] as Sheet[])used.add(sheets.indexOf(name)+1)
  return {level,vertices,indices,corners,used}
 }
 export function required<T>(o:T|null|undefined,what:string):T{
@@ -157,6 +157,7 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress):Promise<Text
   gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
  }
  const extras=await Promise.all(supplementary)
+ const gloss=await flat(gl,'/site/gloss.webp',true)
  const displays=new MonitorPair(gl)
- return {stack:[...textures,...extras,...displays.textures],layers,ids,displays}
+ return {stack:[...textures,...extras,...displays.textures,gloss],layers,ids,displays}
 }

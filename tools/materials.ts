@@ -9,7 +9,7 @@ import {scans, sheets,type Sheet} from '../shared/library.ts'
 const folder='public/materials',original='output/imagegen'
 mkdirSync(folder,{recursive:true})
 const source=(id:string)=>original+'/'+id+'.png'
-const panels:Sheet[]=['servers','accelerators','switches','rackback','drives','distribution','transformer','heatexchanger']
+const panels:Sheet[]=['servers','accelerators','switches','rackback','drives','distribution','transformer','heatexchanger','vaultDrives','patchframe','powerShelf','cooling','busbar','circuitBoard','airBank','patchRear']
 const clamp=(x:number,l=0,h=255)=>Math.min(h,Math.max(l,x))
 const lerp=(a:number,b:number,u:number)=>a+(b-a)*u
 const hash=(file:string)=>createHash('sha256').update(readFileSync(file)).digest('hex')

@@ -4,6 +4,7 @@
  * texture never stalls movement and cannot replace a different surface.
  */
 import {PageThread} from './page-thread.ts'
+import {probeDue} from './page-view.ts'
 import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
@@ -34,6 +35,9 @@ export class PagePool{
  observed=-Infinity
  private thread?:PageThread
  last=new Float32Array(16)
+ private leaves=0
+ private pixelWidth=0
+ private pixelHeight=0
  bytes:Uint8Array<ArrayBuffer>
  uploads=0;pulls=0;transferred=0;rendered=0
  aging=false
@@ -79,15 +83,13 @@ export class PagePool{
   p.sampler('uRelief',15,this.arrays[1],this.gl.TEXTURE_2D_ARRAY)
   p.f('uResident',this.size)
  }
- feedback(visibility:Visibility,clip:Matrix4,stock:WebGLTexture,w:number,h:number,force=false){
+ feedback(visibility:Visibility,clip:Matrix4,stock:WebGLTexture,w:number,h:number,force=false,leaves=0){
   const {gl,demand,program:p}=this,now=performance.now()
   if(this.waiting)return
-  if(!force){
-   if(now-this.observed<146)return
-   let d=0
-   for(let j=0;j<16;j++)d=Math.max(d,Math.abs(this.last[j]-clip.elements[j]))
-   if(d<.012&&now-this.observed<1340)return
-  }
+  // The same projection matrix can cover a new surface or raster.
+  const changed=leaves!==this.leaves||w!==this.pixelWidth||h!==this.pixelHeight
+  if(!force&&!probeDue(now-this.observed,changed,this.last,clip.elements))return
+  this.leaves=leaves;this.pixelWidth=w;this.pixelHeight=h
   this.observed=now
   this.last.set(clip.elements)
   demand.bind()

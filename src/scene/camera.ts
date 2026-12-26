@@ -16,6 +16,7 @@ import {prepare,required,type Bundle,type Textures,type Quality,type GL,type Pro
 import {Rig,type Shot} from './set.ts'
 import {Portraits} from './portraits.ts'
 import {PagePool} from './pages.ts'
+import {leafPhases} from './page-view.ts'
 import {Visibility} from './visibility.ts'
 import {Program,Target,cluster,geometry,equalFaceData} from './gpu.ts'
 import {raster} from './raster.ts'
@@ -229,7 +230,10 @@ export class Camera {
   }else program.sampler('uMirror',9,this.textures.stack[4])
   this.pass(primary,shot,false,reflection)
   primary.resolve()
-  if(this.options.pages)this.pages.feedback(this.visibility,this.clip,this.pack,this.w,this.h)
+  if(this.options.pages){
+   const leaves=leafPhases(shot.walking.doors,rig.bridge)
+   this.pages.feedback(this.visibility,this.clip,this.pack,this.w,this.h,false,leaves)
+  }
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND)
   gl.bindVertexArray(null)
   const shine=this.glow.bind()

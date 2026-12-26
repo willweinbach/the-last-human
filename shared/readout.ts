@@ -64,7 +64,7 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     label(briefing?'NIGHT DRILL':s.case.district.toUpperCase(),363,121,26,amber,'ibm-plex-mono',252)
     for(let j=0;j<4;j++){
      label(['FACILITY','PROCESS','OUTSIDE','ACCESS'][j],28,202+j*39,19,dim)
-     label(['ON RESERVE','FAULT   /   041',s.ending==='released'?'OPEN':'PENDING',badge][j],339,202+j*39,19,j===1?red:frost)
+     label(['ON RESERVE','FAULT   /   041',s.ending==='released'?'OPEN':s.ending?'CANCELLED':'PENDING',badge][j],339,202+j*39,19,j===1?red:frost)
     }
    }else{
     const rows=['Validating route table','Waiting for the dispatcher',briefing?'Tracking arrival':'No crew acknowledgement','Arrival status received','Trace mismatch    /   041','HOLD FOR REVIEW','Supervisor signed override','Original trace unavailable','Night release on schedule','Link authorization received']
@@ -103,13 +103,16 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     // The write-once capsule preserves the original. Only applying a
     // valid field selection changes the copy that could leave the site.
     const sealed=s.tape==='case',draft=!s.release&&s.audit!==31
-    if(s.release)hero('FILTERED',sealed?'PUBLIC ANONYMOUS   /   ORIGINAL SEALED':
+    if(s.ending==='released')hero('LINK OPEN',s.release?'ROUTE AND TIME SENT':'PRIVATE DATA SENT',s.release?green:red)
+    else if(s.ending)hero('LINK CANCELLED',sealed?'NO UPLOAD   /   ORIGINAL SEALED':'NO UPLOAD',green)
+    else if(s.release)hero('FILTERED',sealed?'PUBLIC ANONYMOUS   /   ORIGINAL SEALED':
      recordSafe(s)?'PUBLIC ANONYMOUS   /   REVIEW PROTECTED':'PUBLIC ANONYMOUS   /   REVIEW PENDING',green)
     else if(draft)hero('DRAFT','NOT APPLIED   /   PRIVATE DATA QUEUED',amber)
     else if(sealed)hero('SEALED','ORIGINAL ONLY   /   PRIVATE DATA QUEUED',amber)
     else hero('ORIGINAL',briefing?'REVIEW   /   PENDING':'PRIVATE DATA QUEUED')
+    const fields=s.ending==='released'&&!s.release?31:s.audit
     for(let j=0;j<5;j++){
-     const c=(s.audit&(1<<j))?amber:dim
+     const c=(fields&(1<<j))?amber:dim
      rect(29+j*118,229,98,47,c)
      label(['NAME','TIME','ADDR','PATH','VOICE'][j],41+j*118,254,20,dark)
     }
@@ -150,7 +153,7 @@ function sevenSegment(c:Context,s:Story){
  const lit=s.ending==='isolated'?'#6effb8':'#ff3b21',shade='#311515'
  c.save();c.scale(1,360/234.43)
  c.fillStyle='#0e0b0b';c.fillRect(0,0,640,235)
- const figures=s.ending?'0000':displayTime(remaining(s)).replace(':','')
+ const figures=displayTime(remaining(s)).replace(':','')
  const recipe=[63,6,91,79,102,109,125,7,127,111]
  const bar=(x:number,y:number,horizontal:boolean,powered:boolean)=>{
   c.save()

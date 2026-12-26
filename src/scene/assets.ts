@@ -293,7 +293,8 @@ class MonitorPair{
   const selected=this.detail&&eye?nearestInstrument(eye,this.selected):-1
   const key=[s.log.length,s.trial,s.audit,s.sequence,s.safety,s.ending,tapeTime===undefined?'stop':Math.floor(5*tapeTime)].join('/')
   for(let k=0;k<2;k++){
-   const now=k===0?Math.ceil(600-s.t):Math.floor(time/3)
+   // Refresh the secondary OUTSIDE indicator on the deciding frame too.
+   const now=k===0?Math.ceil(600-s.t):Math.floor(time/3)+(s.ending ? .5 : 0)
    const refresh=now!==this.last[k]||force||(k===0&&key!==this.status)
    const focus=this.detail
    const near=k===0&&selected>=0&&(refresh||selected!==this.selected)

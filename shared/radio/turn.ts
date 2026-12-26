@@ -4,7 +4,7 @@ import {asksForTerms} from '../story/reservations.ts'
 import {controlQuestion} from '../story/control-question.ts'
 import {exchange,remember} from '../story/conversation.ts'
 import {clean,localReading,parseReading,regretIntent,threatIntent,witnessIntent} from '../story/interpret.ts'
-import {asksHowLong,settledTurn} from '../story/repairs.ts'
+import {drillWait,settledTurn} from '../story/repairs.ts'
 import {groundedRecall,actionReply} from '../story/aftermath.ts'
 import {introduction,companyBargain,staying} from '../story/memory.ts'
 import {asksAboutMemory,asksCallFact,asksForRepeat,asksTransferTiming} from '../story/questions.ts'
@@ -16,7 +16,7 @@ import type {Result} from './wire.ts'
 // consequences. Keep the story's own reading and the matching answer
 // together for discussions, apologies, retractions and spoken corrections.
 export function keepLocal(line:string,reading:Reading,guess?:Reading,id?:Agent) {
- if(controlQuestion(line)||asksForTerms(line,id)||asksHowLong(line)||id==='atlas'&&witnessIntent(line)!==undefined)return true
+ if(controlQuestion(line)||asksForTerms(line,id)||drillWait(line)||id==='atlas'&&witnessIntent(line)!==undefined)return true
  if(id&&(asksForRepeat(line,id)||asksTransferTiming(line,id)))return true
  if(id&&reading.topic==='case'&&asksCallFact(line,id))return true
  // A model's guess about an ambiguous switch must not turn a question

@@ -34,6 +34,30 @@ test('asking how long June waited never becomes an instruction to wait',()=>{
   assert(selfCorrected(line),line)
 })
 
+test('a question about June’s wait is separate from the countdown and an instruction to wait',()=>{
+ const stale={reading:parseReading({approach:'withdraw',askVote:true}),reply:'Hold on.'}
+ for(const id of agents){
+  const s=open(id)
+  inspect(s,'call')
+  playTurn(s,id,'Here is Call 041.','voice')
+  for(const line of ['How long was June waiting','Did June wait?',id+', did June really wait',
+   'How many minutes was June kept waiting','How long did June wait on the line']){
+   assert(!selfCorrected(line),line)
+   const turn=playTurn(structuredClone(s),id,line,'voice',stale)
+   assert.match(turn.response,/eleven minutes/i,line)
+   assert(!turn.reading.askVote)
+  }
+  for(const line of ['Why did June wait','Why did June have to wait?',id+', what made June wait']){
+   assert(!selfCorrected(line),line)
+   const turn=playTurn(structuredClone(s),id,line,'voice',stale)
+   assert.match(turn.response,/drill/i,line)
+   assert(!turn.reading.askVote)
+  }
+ }
+ for(const line of ['June, wait.','Did June, wait.','Why did June wait? Wait.',
+  'Withdraw. Did June wait?', 'Why did June wait. Withdraw. Wait.'])assert(selfCorrected(line),line)
+})
+
 test('answers about the opening distinguish an audit from an order and follow a live repair',()=>{
  for(const seed of [0,1,2,41]){
   const s=open('atlas',seed)

@@ -61,3 +61,23 @@ test('a question about feelings, another listener or a second request stays open
   assert.equal(playTurn(newIncident(41),id,line,'voice',{...stale,reply}).response,reply)
  }
 })
+
+test('named questions get facts from this listener, including the exact recording when shared',()=>{
+ for(const id of agents)for(const line of ['Who is June','How old is June','Did June die?',
+  'Is June all right','Was June hurt','Who was on the call with June',
+  'Who did June speak to','What was the last thing June said','What did June ask you','What were June’s last words?']){
+  const s=newIncident(41)
+  inspect(s,'call')
+  playTurn(s,'eve','Here is Call 041.','voice')
+  const r=localReading(preview(parseScene(scene(s,id))),id,line)
+  assert(keepLocal(line,r,undefined,id),line)
+  const expected=playTurn(structuredClone(s),id,line,'text').response
+  const response=playTurn(s,id,line,'voice',stale).response
+  assert.equal(response,expected,line)
+  if(line.startsWith('What'))assert.equal(response.includes('Should I stay on?'),id==='eve',line)
+  else if(!/call|speak/.test(line))assert.match(response,/safe/i)
+ }
+ for(const id of agents)for(const line of ['Do you remember June','How do you feel about June',
+  'Is she safe','What did she say','Is June safe if you withdraw','What did June say? What do you think?'])
+  assert(!asksCallFact(line,id),line)
+})

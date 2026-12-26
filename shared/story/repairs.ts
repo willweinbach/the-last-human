@@ -6,14 +6,25 @@ const quotes=/["“][^"”]*["”]|(?<!\w)['‘].+?['’](?!\w)/g
 export const withoutQuotes=(line:string)=>line.replace(quotes,' quoted ')
 
 // In a complete question about the drill, "wait" belongs to the caller.
-export const asksHowLong=(line:string)=>/^(?:(?:ada|atlas|eve)[, ]+)?how (?:long|many minutes) did (?:june|she|the (?:child|girl|caller))(?: have to)? wait[.?!]*$/i.test(line.trim())
+// Keep the punctuation between words. A break before "wait" or an
+// extra instruction may still interrupt a request to withdraw.
+export function drillWait(line:string){
+ const q=line.trim().toLowerCase().replace(/^(?:ada|atlas|eve)[, ]+/,'').replace(/[.?!]+$/,'')
+ if(/^how (?:long|many minutes) did (?:she|the (?:child|girl|caller))(?: have to)? wait$/.test(q)||
+  /^how (?:long|many minutes|many seconds) did june (?:really |actually )?(?:have to )?wait(?: on the line)?$/.test(q)||
+  /^how (?:long|many minutes) was june (?:still |left |kept )?waiting(?: on the line)?$/.test(q)||
+  /^did june (?:really |actually )?(?:have to )?wait(?: (?:eleven|11) minutes)?$/.test(q))return 'duration'
+ if(/^(?:why did june|what made june) (?:really |actually )?(?:have to )?wait(?: on the line)?$/.test(q)||
+  /^(?:why was june|what kept june) waiting$/.test(q))return 'reason'
+}
+export const asksHowLong=(line:string)=>drillWait(line)==='duration'
 
 export function selfCorrected(line:string):boolean{
  const speech=withoutQuotes(line.slice(0,500)).toLowerCase().replace(/[’‘]/g,"'")
  const words=speech.replace(/[^a-z0-9']+/g,' ').trim().replace(/ (please|sorry)$/,'')
   .replace(/ (for now|(?:for )?a (second|minute|moment|bit))$/,'')
  const end=stop.exec(words)
- if(!end||end[1]==='wait'&&asksHowLong(line))return false
+ if(!end||end[1]==='wait'&&drillWait(line))return false
  let before=words.slice(0,end.index).trim()
  if(end[1]==='no'&&/\b(vote|voting|say|said|answer|is|means|a|to)\s+no(?:\s+please)?[.!?\s]*$/.test(speech))return false
  if(end[1]==='wait'&&/\b(and|to|can|will|must|should|have|let's|i'll|we'll)$/.test(before))return false

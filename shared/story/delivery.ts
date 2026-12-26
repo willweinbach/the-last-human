@@ -1,11 +1,11 @@
 import {agentName,type Agent} from '../site.ts'
 import {destinationIn,referencedFiles,regardIntent,witnessIntent} from './interpret.ts'
-import {withoutQuotes} from './repairs.ts'
+import {drillWait,withoutQuotes} from './repairs.ts'
 import {asksForTerms,testimonyStatus} from './reservations.ts'
 import {currentLocation,directions} from './directions.ts'
 import {agreementQuestion} from './followup.ts'
 import {lostStandby,aftermath,actionReply,caseCustody,reviewStatus} from './aftermath.ts'
-import {orientation} from './questions.ts'
+import {asksCallFact,orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
 import {acknowledgeName,companyBargain,promisedCompany,staying,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
 import {type Reading,type Story,type Memory,type Task,type FileID,type Approach,type Motion} from './protocol.ts'
@@ -318,7 +318,11 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(informed)return informed
  const specific=specificQuestion(s,m,aim)
  if(specific)return specific
- if(r.approach==='greeting'&&!(id==='eve'&&staying(m.lastHeard)!==undefined))return greet(m,m.turns)
+ if(r.approach==='greeting'&&!(id==='eve'&&staying(m.lastHeard)!==undefined)){
+  // A short call can begin with the listener's name and still ask why
+  // June waited. Let the channel's own recollection answer it below.
+  if(r.topic!=='case'||!drillWait(m.lastHeard)&&!asksCallFact(m.lastHeard,id))return greet(m,m.turns)
+ }
  const proposed=proposal(id,m.lastHeard)
  if(proposed&&m.stance==='connect'&&r.approach!=='where'){
   if(!possible(s,proposed))return 'The capsule is sealed. '+guidance

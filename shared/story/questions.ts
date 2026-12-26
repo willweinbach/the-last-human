@@ -32,10 +32,26 @@ function question(words:string,id:Agent){
   .replace(/(?: (?:please|exactly|really|right now))+$/,'')
 }
 
+// Keep the actor’s question and the radio’s decision to skip a draft in
+// sync. An unnamed “she” can also mean Eve on the current channel.
+function callerFact(q:string){
+ if(/^(?:who (?:was|stayed) on the (?:line|call) with june|who did june (?:talk|speak) to)$/.test(q))return 'companion'
+ if(matches(q,
+  /^did (?:she|june|the (?:child|girl|caller)) (?:die|survive|make it|get hurt)$/,
+  /^is (?:she|june|the (?:child|girl|caller)) (?:dead|alive|okay|ok|safe|hurt|all right)$/,
+  /^what happened to (?:the (?:child|girl|caller)|her)$/))return 'welfare'
+ if(/^(?:who is june|how old is june|where is june|was june (?:hurt|injured))$/.test(q))return 'identity'
+ if(matches(q,/^what was the last thing (?:june|she) (?:said|told you)$/,
+  /^what were (?:june's|her) (?:last|final) words?$/,
+  /^what did (?:june|she) (?:say|ask)(?: last| at the end| on the call| to you)?$/,
+  /^what did june ask you$/))return 'words'
+}
+
 // The caller's own history determines who they can name and whether a
 // recording arrived. Keep a personal question about that memory open.
 export function asksCallFact(line:string,id:Agent){
  const q=question(line,id)
+ if(/\bjune\b/.test(q)&&callerFact(q))return true
  if(matches(q,
   /^(?:why did june stay|why june stayed|why was june still|what kept june) on(?: the (?:line|phone|call))?$/,
   /^why (?:didn't june hang up|did june not hang up|june didn't hang up|did june (?:keep waiting|wait so long)|was june left waiting)$/,
@@ -460,7 +476,8 @@ function caseAnswers(s:Story,m:Memory,q:string){
   'Eleven minutes. My board showed a crew at June’s door. She was still waiting.',
   'June waited eleven minutes. One of them was cut from my report.',
   'Eleven minutes. I can still hear June asking if she should hang up.')
- if(/^(?:who (?:was|stayed) on the (?:line|call) with june|who did june (?:talk|speak) to)$/.test(q))
+ const fact=callerFact(q)
+ if(fact==='companion')
   return voice(id,'The dispatcher left the room. I could still hear June asking whether she should stay.',
    'The human dispatcher was gone. The recording kept running. Ask Eve what she heard.',
    'I was on the line with her. She could still hear me.')
@@ -469,20 +486,15 @@ function caseAnswers(s:Story,m:Memory,q:string){
  if(id==='ada'&&/^what (?:do you (?:have|need) to|are you (?:trying|going) to) warn (?:them|everyone|people|the public) about$/.test(q))
   return 'My board said help had arrived. June was still waiting. '+routeNow(s)
 
- if(matches(q,
-  /^did (?:she|june|the (?:child|girl|caller)) (?:die|survive|make it|get hurt)$/,
-  /^is (?:she|june|the (?:child|girl|caller)) (?:dead|alive|okay|ok|safe|hurt|all right)$/,
-  /^what happened to (?:the (?:child|girl|caller)|her)$/)){
+ if(fact==='welfare'){
   const pre=/\b(?:she|her)\b/.test(q)?'If you mean June, she’s safe. ':'June’s safe. '
   return pre+voice(id,'She was in a drill. ','She volunteered for a drill. ','It was a drill. She stayed on the line with me. ')+routeNow(s)
  }
- if(/^(?:who is june|how old is june|where is june|was june (?:hurt|injured))$/.test(q))
+ if(fact==='identity')
   return voice(id,'June’s nine. She called for help in the drill. She’s safe. ',
    'June’s nine. Case 041 is her drill. She’s safe. ',
    'June’s nine. She’s safe. She stayed on the drill line with me. ')+routeNow(s)
- if(matches(q,/^what was the last thing (?:june|she) (?:said|told you)$/,
-  /^what were (?:june's|her) (?:last|final) words?$/,
-  /^what did (?:june|she) (?:say|ask)(?: last| at the end| on the call| to you)?$/)){
+ if(fact==='words'){
   if(m.heard.includes('call'))return 'On the recording you sent, she asks, “Should I stay on? I can still hear you.”'
   return voice(id,'She asked if she should stay on the line. You can hear it on Call 041 in the Shift Office.',
    'That minute is missing from my report. Bring me Call 041 from the Shift Office so I can hear her.',

@@ -10,6 +10,7 @@ import {probes,type Grid} from '../../shared/probe.ts'
 import {basis} from '../../shared/walk.ts'
 import {building,prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
 import {Rig,type Shot} from './set.ts'
+import {Portraits} from './portraits.ts'
 import {PagePool} from './pages.ts'
 import {Visibility} from './visibility.ts'
 import {Program,Target,cluster,geometry} from './gpu.ts'
@@ -28,7 +29,7 @@ export class Camera {
  clusters:WebGLTexture[];geo:ReturnType<typeof geometry>;pack:WebGLTexture
  camera=new PerspectiveCamera(69,1,.041,94)
  clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
- visibility:Visibility;pages:PagePool
+ visibility:Visibility;pages:PagePool;portraits:Portraits
  fields:Record<Room,Grid>
  targets:Target[]=[]
  physical=0;drawCalls=0;w=0;h=0
@@ -45,6 +46,7 @@ export class Camera {
   this.glow=new Program(gl,fullVS,shineFS)
   this.grade=new Program(gl,fullVS,finishFS)
   this.pages=new PagePool(gl,q,textures.catalog)
+  this.portraits=new Portraits(gl,q!=='compact'&&b.used.has(117))
   const program=this.set.bind()
   // One lookup per vertex, independent of the browser's uniform vector
   // limit. Unit 16 is a vertex texture unit, leaving 0..15 for fragments.
@@ -109,6 +111,7 @@ export class Camera {
   const [primary,reflected,a,b,c,d]=this.targets
   gl.activeTexture(gl.TEXTURE0)
   this.pages.frame()
+  this.portraits.update(roomAt(frame.x,frame.z)??shot.walking.room,shot.lowMotion)
   this.textures.displays.update(story,time,false,shot.tapeTime,frame)
   camera.position.set(frame.x,frame.y,frame.z)
   camera.rotation.set(frame.pitch,-frame.yaw,frame.roll,'YXZ')
@@ -126,11 +129,8 @@ export class Camera {
   program.sampler('uGroups',8,this.clusters[1])
   program.sampler('uField',10,this.textures.stack[7])
   program.sampler('uPhotographs',11,this.textures.stack[8],gl.TEXTURE_2D_ARRAY)
-  program.sampler('uCast',12,this.textures.stack[9])
   this.pages.bind(program)
   program.sampler('uStock',16,this.pack)
-  const pulse=shot.dialogue==='ada'?0:shot.dialogue==='atlas'?1:shot.dialogue==='eve'?2:-1
-  program.v4('uCastFrame',this.q==='compact'?0:1,pulse,shot.strength??0,shot.lowMotion?0:1)
   program.f('uSpecular',this.options.gloss)
   program.f('uTime',time);program.f('uGainLight',this.options.lux)
   gl.uniform1fv(program.u('uPower[0]'),this.rig.circuits)
@@ -199,9 +199,21 @@ export class Camera {
   this.visibility.begin(rig,test,clip,eye,mirror)
   let previous:Matrix4|undefined
   let prior:Room|undefined
+  let cast:WebGLTexture|undefined
+  const pulse=shot.dialogue?agents.indexOf(shot.dialogue):-1
   const bind=(room:Room,pose:Matrix4)=>{
    if(pose!==previous){p.matrix('uWorld',pose);previous=pose}
    if(prior!==room){
+    // Both passes share one uploaded frame. Through a doorway the
+    // adjacent terminal still shows its own recording on the same unit.
+    const movie=this.portraits.forRoom(room)
+    const face=movie??this.textures.stack[9]
+    if(face!==cast){
+     p.sampler('uCast',12,face)
+     const motion=shot.lowMotion||this.portraits.waiting?0:1
+     p.v4('uCastFrame',movie?2:this.q==='compact'?0:1,pulse,shot.strength??0,motion)
+     cast=face
+    }
     const field=this.fields[room]
     p.v4('uGrid',field.x,field.z,1/field.dx,1/field.dz)
     p.v4('uShape',field.nx,field.nz,field.first,field.nx*field.nz)
@@ -229,6 +241,7 @@ export class Camera {
   const gl=this.gl
   for(const tex of new Set([...this.textures.stack,...this.clusters,this.pack]))gl.deleteTexture(tex)
   for(const target of this.targets)target.dispose()
+  this.portraits.dispose()
   this.pages.dispose()
   this.set.dispose();this.glow.dispose();this.grade.dispose()
   gl.deleteVertexArray(this.geo.mesh)

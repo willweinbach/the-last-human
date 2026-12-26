@@ -268,7 +268,7 @@ void main(){
   if(plate.a<.04){frag=vec4(0.);return;} // decals have no depth writes
   alpha=plate.a;
   float dots=texture(uBase,vec3(wp.xy*2.+wp.zz,uExtra.x)).r;
-  base*=plate.rgb*(.934+.09*dots);
+  base*=min(plate.rgb/plate.a,vec3(1.))*(.934+.09*dots);
   rough=.57;
  }else if(layer==SKY){
   vec3 air=texture(uSky,vec2(tex.x,clamp(tex.y,.012,.988))).rgb;
@@ -290,17 +290,31 @@ void main(){
  }else if(layer==117){
   vec2 scaled=panelUV*vec2(1.,3.);
   float id=clamp(floor(scaled.y),0.,2.);
-  vec2 local=clamp(fract(scaled),.003,.997);
-  vec2 pick=panelUV;
-  if(uCastFrame.x>.5){
+  vec2 local=vec2(scaled.x,scaled.y-id);
+  vec2 grid=vec2(1.,3.),cell=vec2(0.,id);
+  if(uCastFrame.x>1.5){
+   grid=vec2(1.);
+   cell=vec2(0.);
+  }else if(uCastFrame.x>.5){
    float voice=id==uCastFrame.y?1.:0.;
    float phase=sin((uTime*(.32+.017*id)+2.8*id))*uCastFrame.w;
    float frame=floor(8.+phase*mix(2.9,6.6,voice)+.5)+id*16.;
-   vec2 uv=vec2(mod(frame,6.),floor(frame/6.));
-   pick=(uv+local)/vec2(6.,8.);
+   cell=vec2(mod(frame,6.),floor(frame/6.));
+   grid=vec2(6.,8.);
+  }
+  vec2 dx=dFdx(scaled),dy=dFdy(scaled);
+  if(uCastFrame.x<1.5){
+   // Keep the trilinear footprint inside one portrait at grazing angles.
+   // Gradients come from continuous coordinates before the guard band.
+   vec2 size=vec2(textureSize(uCast,0))/grid;
+   float width=max(1.,max(length(dx*size),length(dy*size)));
+   float guard=min(width,size.y*.06);
+   vec2 inset=1.8*guard/size;
+   local=clamp(local,inset,1.-inset);
+   dx*=guard/width;dy*=guard/width;
   }
   float gain=id==uCastFrame.y?.98+.21*uCastFrame.z:.914;
-  vec3 portrait=texture(uCast,pick).rgb;
+  vec3 portrait=textureGrad(uCast,(cell+local)/grid,dx/grid,dy/grid).rgb;
   float pebbles=texture(uBase,vec3(local*vec2(1.77,1.),uWear.y)).r-.734;
   base=(portrait*gain+vec3(.011,.022,.026))*(1.+pebbles*.144);
   rough=.236;metal=.094;

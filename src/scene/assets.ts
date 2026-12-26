@@ -69,8 +69,8 @@ export function filtering(gl:GL,t:number,mip:boolean,repeat=false,aniso=0){
   if(e)gl.texParameterf(t,e.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(aniso,gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
  }
 }
-async function decode(file:Blob,size?:number){
- const options:ImageBitmapOptions={premultiplyAlpha:'none',colorSpaceConversion:'none',imageOrientation:'none'}
+async function decode(file:Blob,size?:number,ink=false){
+ const options:ImageBitmapOptions={premultiplyAlpha:ink?'premultiply':'none',colorSpaceConversion:'none',imageOrientation:'none'}
  if(size)Object.assign(options,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'})
  const image=await createImageBitmap(file,options)
  if(size&&(image.width!==size||image.height!==size)){
@@ -100,7 +100,9 @@ class PictureQueue{
    else await new Promise<void>(ready=>this.waiting.push(ready))
    held=true
    if(signal.aborted)throw signal.reason
-   img=await decode(file,size)
+   // Preserve the ink colour in lower mip levels. The shader recovers
+   // straight colour from coverage only after the footprint is filtered.
+   img=await decode(file,size,path==='/site/lettering.webp')
    if(signal.aborted)throw signal.reason
    return upload(img)
   }catch(error){

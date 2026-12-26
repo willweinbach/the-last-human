@@ -74,7 +74,7 @@ export function lightAtlas(model:Model,edge:number,desired:number,maxHeight:numb
  return {lightWidth:edge,lightHeight:height,pitch}
 }
 const roles={number:'anton',label:'barlow-condensed',display:'bebas-neue',wide:'chakra-petch',micro:'ibm-plex-mono',symbol:'barlow-condensed',arrow:'chakra-petch',barcode:'ibm-plex-mono',logo:'anton'}
-const pad=5
+const pad=10
 export function lettering(c:SKRSContext2D,s:Sign,w:number,h:number){
  c.save()
  if(s.bg){c.fillStyle=s.bg;c.fillRect(0,0,w,h)}
@@ -143,7 +143,9 @@ export async function labels(model:Model,edge:number,dir:string){
  do{
   for(const b of blocks){
    const r=b.w0/b.h0
-   const h0=Math.min(Math.max(b.h0*700,52),430,1420/r)
+   // Only equipment markings remain. Give them the space once allocated
+   // to room signs. The smallest key legends still need crisp strokes.
+   const h0=Math.min(Math.max(b.h0*13800,80),198,1900/r)
    b.w=2*pad+Math.max(2,Math.round(h0*r*quality));b.h=2*pad+Math.max(2,Math.round(h0*quality))
   }
   height=arrange(blocks,edge)
@@ -156,7 +158,7 @@ export async function labels(model:Model,edge:number,dir:string){
  for(const b of blocks){
   const x=b.x+pad,y=b.y+pad,w=b.w-pad*2,h=b.h-pad*2
   for(const [seg,entry] of b.entries)uv(seg,entry.v,16,x/edge,y/edge,w/edge,h/edge)
-  ctx.save();ctx.translate(x,y);lettering(ctx,b.sign,w,h);ctx.restore()
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);lettering(ctx,b.sign,w,h);ctx.restore()
  }
  const png=canvas.toBuffer('image/png')
  writeFileSync(dir+'/type.png',png)

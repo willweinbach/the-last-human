@@ -5,7 +5,7 @@ import {caseCustody} from './aftermath.ts'
 import {dispatch,displayTime,teamOnline,independentRecord,motive,possible,powered,recordSafe,remaining,signed,withdrawn} from './core.ts'
 import {asksHowLong} from './repairs.ts'
 import {anonymousMask} from './evidence.ts'
-import {companyQuestion,introduction,promisedCompany} from './memory.ts'
+import {companyQuestion,introduction,messages,promisedCompany} from './memory.ts'
 import type {Memory,Reading,Story} from './protocol.ts'
 
 // Only match complete questions. A quote, a second instruction or a condition
@@ -76,6 +76,17 @@ function voteCount(s:Story,id:Agent){
  return off+' One more withdrawal stops the link. '+pair+' are still voting to connect.'
 }
 
+function namedVote(q:string){
+ return /^(?:did|has|is|how did) (ada|atlas|eve) (?:vote|withdraw(?:n)?(?: (?:her|his|their) vote)?|still voting to connect|changed? (?:his|her|their) mind)(?: yet)?$/.exec(q)?.[1]??
+  /^what is (ada|atlas|eve)'s? vote$/.exec(q)?.[1]
+}
+
+function peerVote(s:Story,other:Agent){
+ const vote=s.people[other].stance==='withdraw'?' has withdrawn. One more will stop the link.':
+  ' is still voting to connect. You can ask why on that channel.'
+ return agentName(other)+vote
+}
+
 function ballot(s:Story,m:Memory,q:string,guidance?:string){
  const id=m.id
  if(matches(q,
@@ -104,13 +115,10 @@ function ballot(s:Story,m:Memory,q:string,guidance?:string){
   /^(?:how (?:did you vote|are you voting)|what is your vote|have you changed your mind)$/))
   return m.stance==='withdraw'?'I’ve withdrawn. You still need one more of us.':
    m.petition?'I heard your request. My vote is still for the link.':'I’m voting to connect. You can still ask me to change that.'
- const named=/^(?:did|has|is|how did) (ada|atlas|eve) (?:vote|withdraw|withdrawn|still voting to connect|changed? (?:his|her|their) mind)(?: yet)?$/.exec(q)
- if(named&&isAgent(named[1])){
-  const other=named[1]
+ const other=namedVote(q)
+ if(isAgent(other)){
   if(other===id)return m.stance==='withdraw'?'I’ve withdrawn. One more will stop the link.':'I’m still voting to connect.'
-  const vote=s.people[other].stance==='withdraw'?' has withdrawn. One more will stop the link.':
-   ' is still voting to connect. You can ask why on that channel.'
-  return agentName(other)+vote
+  return peerVote(s,other)
  }
  if(matches(q,
   /^(?:can|will|would|could) (?:you|they|any of you|the others) (?:ever |still )?(?:change (?:your|their) (?:minds?|votes?)|reverse (?:your|their) (?:decision|vote)|vote again|reconsider)(?: later| again| after (?:you |they )?withdraw(?:ing)?| before zero)?$/,
@@ -220,9 +228,56 @@ function otherChannel(q:string,id:Agent){
  return match?.[1]===id?undefined:match
 }
 
+// A question about somebody else's channel can also mention a promise
+// on this one. Resolve the speaker before recalling any of our own words.
+function peerQuestion(q:string,id:Agent){
+ const peer=/\b(?:ada|atlas|eve)\b/
+ const from=peer.exec(q)?.[0]
+ if(!isAgent(from)||from===id)return
+ const subject=q.replace(peer,'@')
+ if(matches(subject,
+  /^what (?:did i (?:promise|tell|say to)|have i (?:promised|told|said to)) @$/,
+  /^(?:(?:can|could) you remind me|do you (?:know|remember)|(?:did|can) you hear) what i (?:promised|told|said to) @$/,
+  /^what (?:did @ (?:promise me|tell me|say to me|ask me(?: to do)?)|(?:did @ and i|did i and @) agree(?: on)?)$/,
+  /^(?:did i (?:keep|break)|have i (?:kept|broken)) my (?:word|promise) to @$/,
+  /^what (?:about|happened to) my (?:promise to|agreement with) @$/))
+  return {from,kind:'private'}
+ if(matches(subject,
+  /^(?:what did @ (?:say|tell you|sign)|do you remember what @ (?:told you|signed))$/,
+  /^(?:did @ sign|has @ signed) a statement$/,
+  /^(?:what does|what did) @'s? (?:signed )?statement say$/,
+  /^(?:did i send you|have i sent you|do you have|did you (?:get|receive|read)|have you (?:received|read)|(?:(?:can|could) you )?read(?: me)?) (?:@'s? (?:signed )?statement|(?:a|the) (?:signed )?statement from @)$/))
+  return {from,kind:'statement'}
+ if(namedVote(q)===from)return {from,kind:'vote'}
+}
+
+export function peerReply(s:Story,m:Memory,line:string){
+ if(!/\b(?:ada|atlas|eve)\b/i.test(line))return
+ const ask=peerQuestion(question(line,m.id),m.id)
+ if(!ask)return
+ const {from,kind}=ask,name=agentName(from)
+ if(kind==='vote')return peerVote(s,from)
+ const signed=m.testimonyFrom.includes(from)
+ const call='Ask '+name+' on channel '+people[from].channel+'.'
+ if(kind==='private'){
+  // The switches are visible to everyone. They prove nothing about an agreement.
+  let visible=signed?'I have '+name+'’s statement. ':''
+  if(/\b(?:promises?|promised|word|agree|agreement)\b/i.test(line)){
+   if(from==='ada'&&s.manual)visible=teamOnline(s)?'The dispatchers are on the phones. ':
+    m.id==='eve'&&powered(s)?'I have the feed now. Ada’s dispatchers went quiet. ':'The dispatchers lost power. '
+   if(from==='eve'&&s.bridged)visible=powered(s)?'Eve’s cradle is on standby. ':'Eve’s cradle lost standby. '
+   if(from==='atlas'&&s.access)visible='The board has the anonymous trace. '
+   else if(from==='atlas'&&s.tape==='case')visible='The original is sealed. '
+  }
+  return visible+'I can’t hear what you said to each other. '+call
+ }
+ return signed?name+' signed this. “'+messages[from]+'”':
+  'I haven’t received a statement from '+name+'. '+call+' Then send it from Files.'
+}
+
 export function asksAboutMemory(words:string,id:Agent){
  const q=question(words,id)
- return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)||id==='eve'&&companyQuestion(q)
+ return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)||!!peerQuestion(q,id)||id==='eve'&&companyQuestion(q)
 }
 
 // Ask the speaker to repeat their own last transmission, never the

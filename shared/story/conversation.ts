@@ -1,7 +1,7 @@
 import {agents,agentName,clamp,stations,type Agent,type StationID} from '../site.ts'
 import {type Story,type FileID,type Reading,type Reaction,type Memory,type Channel,type Assist,type Task,type Care} from './protocol.ts'
 import {clarification} from './clarification.ts'
-import {repeatReply} from './questions.ts'
+import {peerReply,repeatReply} from './questions.ts'
 import {controlQuestion, controlReply} from './control-question.ts'
 import {fileNames} from './evidence.ts'
 import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
@@ -155,7 +155,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const guardFilter=pause||localFilter&&(localFilter.assist==='redact'||m.filterPaused&&reading?.assist==='redact')
  const r=reading&&!help&&!place&&!position&&!short&&!defer&&!guardFilter&&!exploring&&instruction===text?parseReading(reading):localFilter??localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
- const detail=typeof clarificationTurn==='string'?clarificationTurn:via==='relay'?undefined:repeatReply(s,m,text)
+ const detail=typeof clarificationTurn==='string'?clarificationTurn:via==='relay'?undefined:peerReply(s,m,text)??repeatReply(s,m,text)
  if(position||help||detail){
   m.turns++
   m.lastHeard=text

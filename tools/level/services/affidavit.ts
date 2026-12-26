@@ -7,6 +7,7 @@ import * as I from '../instrument.ts'
 import {domeScrew} from '../wayplates.ts'
 import {pair,satin,gun,vulcan,paper,panelScrews,outletLead} from './hardware.ts'
 import {form} from './formed.ts'
+import {receivingTray,pressVent,pressCover} from './receipt.ts'
 import {casing} from './mouldings.ts'
 import {mug,logbook,pass} from './personal.ts'
 
@@ -100,7 +101,7 @@ function signaturePad(b:Model){
  })
  b.cable([[.446,.028,-.001],[.446,.009,-.068],[.352,.004,-.191],[.277,.005,-.233],[.201,.004,-.281],[.116,.012,-.278],[.058,.031,-.268],[.058,.008,-.268],[.058,-.152,-.268]],.0038,M.rubber,8,.034)
 }
-function printer(b:Model){
+export function printer(b:Model){
  b.at([-.487,0,-.062],Math.PI,()=>{
   // The stock and slip travel in a real slot. The upper and lower press
   // mouldings end on opposite sides of the paper and both clear the platen.
@@ -130,35 +131,23 @@ function printer(b:Model){
     domeScrew(b,[s*.067,.016,.0058],.0027,s*1.7)
    }
   })
-  form(b,[0,.153,-.027],[.169,.009,.151],black,.017,.004)
-  form(b,[0,.157,-.013],[.151,.003,.118],M.monitor,.011,.0012)
-  for(let i=0;i<3;i++)form(b,[-.03+.03*i,.155,.06],[.025,.008,.011],keys,.0054,.002)
+  pressCover(b)
   for(const s of pair){
    form(b,[.083*s,.068,-.018],[.041,.024,.204],plastic,.018,.005)
    bezel(b,[.076*s,.068,.084],.026,.041,.016,black,.009,.003)
    b.cylinder([.065*s,.118,-.125],[.087*s,.118,-.125],.0094,ink,24)
    b.cylinder([.087*s,.118,-.125],[.093*s,.118,-.125],.0079,pewter,24)
    b.cylinder([.056*s,.118,-.125],[.065*s,.118,-.125],.0094,plastic,24)
-   b.at([.104*s,.092,-.043],Math.PI*.5*s,()=>{
-    for(let j=0;j<8;j++)bezel(b,[-.032+j*.009,0,.0006],.005,.018,.002,M.rubber,.0023,.00076)
-    for(const t of pair)domeScrew(b,[.067*t,0,.0007],.003,t*.614)
-   })
+   pressVent(b,s,plastic)
   }
   bezel(b,[0,.085,.084],.163,.021,.012,black,.009,.003)
   bezel(b,[0,.053,.084],.163,.018,.012,black,.007,.003)
-  b.cylinder([-.068,.062,.095],[.068,.062,.095],.0056,M.ferrule,24)
-  b.cylinder([-.068,.075,.095],[.068,.075,.095],.0064,black,24)
-  for(let i=0;i<7;i++){
-   const x=-.057+i*.019
-   form(b,[x,.055,.166],[.005,.0245,.142],satin,.0024,.0016,{steps:3,facets:2})
-  }
-  for(const s of pair)form(b,[s*.083,.054,.159],[.008,.039,.149],black,.0038,.002)
+  receivingTray(b)
   // Rig advances the upper edge by 155 mm along world +Z.
   b.act([0,.068,0],{type:'station',id:'signature',part:'paper'},()=>{
    b.box([0,.0679,.008],[.102,.00054,.154],paper,.0002)
    b.top([0,.0684,.008],.101,.153,M.photograph('hearingStub','#fff6e8',.66,.012))
   })
-  b.box([-.079,.088,.093],[.022,.006,.006],acid,.001)
   b.box([.106,.03,-.051],[.012,.027,.034],M.rubber,.003)
   b.box([.12,.03,-.051],[.024,.016,.022],black,.002)
   b.cylinder([.13,.03,-.051],[.144,.03,-.051],.007,vulcan,10)

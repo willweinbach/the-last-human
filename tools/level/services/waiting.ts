@@ -106,9 +106,10 @@ function table(b:Model,p:Vec){
   b.cylinder([0,.394,0],[0,.428,0],.194,pewter,24)
   b.cylinder([0,.419,0],[0,.468,0],.352,walnut,48)
   b.cylinder([0,.468,0],[0,.476,0],.346,bronze,48,false)
-  b.disc([0,.4764,0],Y,.344,stone,48)
-  pen(b,[-.043,.483,.036],.876)
-  loosePacket(b,[-.126,.477,-.049],-.403)
+  const stoneTop=.4764
+  b.disc([0,stoneTop,0],Y,.344,stone,48)
+  pen(b,[-.043,stoneTop,.036],.876)
+  loosePacket(b,[-.126,stoneTop,-.049],-.403)
  })
 }
 

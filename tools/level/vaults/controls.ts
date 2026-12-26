@@ -6,11 +6,64 @@ import {O,Z,TAU} from '../frame.ts'
 import {domeScrew} from '../wayplates.ts'
 import * as I from '../instrument.ts'
 import {bush,ring,rebate,enamel,nickel,slate,coal,blue,sides,pin,plum,indigo,grip,oxidized,skin} from './common.ts'
-import {form} from './fabrication.ts'
+import {elbows,form} from './fabrication.ts'
+import {turned} from '../optics/shop.ts'
 import {faceFit} from './faces.ts'
 import {recordFields,pulseSymbols,pulses} from '../../../shared/story/evidence.ts'
 
 export type Writer='recorder'|'cradle'
+
+/** Bent round bar on a pair of flanged sockets. The bore ends at the
+ * same circle as the uncapped bar. All socket profiles are in mm. */
+function guard(b:Model,x:number){
+ const n=28
+ for(const y of [.966,1.058])b.at([x,y,0],0,()=>{
+  turned(b,[[7.68,23],[8.1,23.37],[8.1,24.28],[7.64,24.65]],n,grip)
+  turned(b,[[7.64,24.65],[7.64,28.62],[7.38,29.25],[6.84,29.45],[6.22,29.45]],n,M.darkSteel)
+  turned(b,[[6.22,29.45],[6,29.85],[5.58,30],[5.2,29.7]],n,grip)
+ },Math.PI/2)
+ const path:Vec[]=[[x,.966,.0297],[x,.966,.058],[x,1.058,.058],[x,1.058,.0297]]
+ b.tube(elbows(path,.014,12),.0052,nickel,n)
+}
+
+/** A chrome shoulder and two compressed seals retain the coloured pilot.
+ * The meridians meet at the same radius and height in millimetres.
+ * Local +Y points towards the operator. */
+function indicator(b:Model,tint:string,lamp:M.Paint){
+ const n=72
+ turned(b,[[46.4,23],[46.85,23.17],[47,23.58],[47,24.55],
+  [46.74,25.25],[44.8,27.6],[44.3,27.93],[43.76,28]],n,nickel)
+ turned(b,[[43.76,28],[43.64,28.65],[43.1,29.06],[42,29.06],[41.28,28.56],[41.12,28]],n,grip)
+ turned(b,[[41.12,28],[39.42,28],[39.13,28.13],[39,28.52],[38.98,30.55],
+  [38.65,31.97],[33.26,40.47],[32.7,41.58],[32.25,42]],n,M.ferrule)
+ turned(b,[[32.25,42],[32.2,42.87],[31.56,43.77],[30.38,44.2],
+  [29,44.2],[27.88,43.68],[27.47,42.9],[27,42.86]],n,grip)
+ turned(b,[[27,42.86],[26.86,47.72],[26.32,49.84],[25.18,51.78],
+  [23.32,53.35],[22,54]],n,M.surface(tint,.237,.015,'plexi'))
+ const frost={...lamp,rough:.247,metal:.018}
+ turned(b,[[22,54],[20.64,54.64],[17.82,55.22],[15.47,55.38]],n,{...frost,emit:lamp.emit*.67})
+ turned(b,[[15.47,55.38],[15,55.58],[14.57,55.42]],n,{...frost,emit:lamp.emit*.41})
+
+ // The lip masks 0.43 mm of the 30 mm diffuser on each side. A shallow
+ // crown uses planar UVs through the pole to keep the frost grain even.
+ const r=.01457,h=.00058,R=(r*r+h*h)/(2*h)
+ const {s,style}=b.patchData(frost),root=s.vertices
+ s.reserve(3*n+1,15*n)
+ s.put(b.frame.world([0,.056,0]),b.frame.v,.5,.28,style)
+ for(let i=1;i<=3;i++){
+  const a=r*i/3,y=Math.sqrt(R*R-a*a),start=s.vertices
+  for(let j=0;j<n;j++){
+   const x=a*Math.sin(TAU*j/n),z=a*Math.cos(TAU*j/n)
+   const normal=b.frame.axis([x/R,y/R,z/R])
+   s.put(b.frame.world([x,.056-R+y,z]),normal,.5+x*frost.repeat,.28+z*frost.repeat,style)
+  }
+  for(let j=0;j<n;j++){
+   const k=start+j,l=start+(j+1)%n
+   if(i===1)s.tri(root,k,l)
+   else s.quad(k-n,k,l,l-n)
+  }
+ }
+}
 
 /** The writing deck is a field-replaceable unit shared by the two machines.
  * The keycaps are in the same order as the fields on the instrument LCD. */
@@ -77,24 +130,13 @@ export function deck(b:Model,id:Writer){
  form(b,[.365,1.003,0],.296,.217,[[.012,-.007],[.016,-.002],[.016,.007],[.014,.0115]],M.lacquer,true)
  for(const k of sides){
   const x=.365+.079*k
-  form(b,[x,1.008,0],.095,.099,[[.015,.01],[.018,.014],[.018,.02],[.015,.023]],mat,true)
-  b.lathe([x,1.012,.023],[x,1.012,.028],[[0,.047],[.6,.046],[1,.044]],nickel,24)
-  ring(b,[x,1.012,.028],.043,.0018,grip,32,6)
+  form(b,[x,1.008,0],.095,.099,[
+   [.015,.0115],[.0171,.0124],[.018,.0145],[.018,.020],[.0171,.0221],[.015,.023]
+  ],mat,true,10)
   const pilot=k<0?M.bright(ink,1.33,signal):I.ledOrange
-  b.at([x,1.012,0],0,()=>{
-   b.lathe([0,0,.028],[0,0,.042],[[0,.039],[.4,.037],[.8,.033],[1,.032]],M.ferrule,36)
-   ring(b,[0,0,.042],.03,.0024,grip,36,6)
-   b.lathe([0,0,.041],[0,0,.054],[[0,.027],[.6,.026],[.84,.024],[1,.022]],M.tint(M.lacquer,k<0?ink:'#ef9238'),36,false)
-   b.lathe([0,0,.054],[0,0,.056],[[0,.022],[.75,.018],[1,.015]],{...pilot,emit:pilot.emit*.67},36,false)
-   b.disc([0,0,.056],Z,.0151,pilot,36)
-   ring(b,[0,0,.0557],.015,.00058,{...pilot,emit:pilot.emit*.41},36,5)
-  })
+  b.at([x,1.012,0],0,()=>indicator(b,k<0?ink:'#ef9238',pilot),Math.PI/2)
   b.text([x,.916,.0124],.118,.018,k<0?(audit?'FILTER':'BRIDGE'):(audit?'SEAL':'FREEZE'),K.one,'label')
-  for(const q of sides){
-   const u=x+.053*q
-   b.tube([[u,.966,.022],[u,.966,.058],[u,1.058,.058],[u,1.058,.022]],.0052,nickel,10,.014)
-   for(const t of sides)b.cylinder([u,1.012+t*.046,.022],[u,1.012+t*.046,.03],.0081,grip,10)
-  }
+  for(const q of sides)guard(b,x+.053*q)
  }
  for(const t of sides){
   const x=.553*t

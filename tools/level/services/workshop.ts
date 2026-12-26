@@ -4,9 +4,10 @@ import type {Model} from '../geometry.ts'
 import {O,TAU} from '../frame.ts'
 import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
-import {pair,satin,gun,vulcan,navy,green,ring,stud} from './hardware.ts'
+import {pair,satin,gun,vulcan,navy,green,stud} from './hardware.ts'
 import {patch} from '../suspension/metal.ts'
 import {form} from './formed.ts'
+import {tapeRoll} from './vinyl.ts'
 import {toolbag} from './satchel.ts'
 import {clipBoard} from './tooling.ts'
 
@@ -20,30 +21,6 @@ const tape=M.surface('#2c333b',.398,.021,'vinyl')
 const pad=M.surface('#446b66',.575,.064,'grip')
 const stain=M.surface('#cccec2',.426,.629,'swirls')
 const angle=Math.PI*.5
-
-/** Vinyl roll with a visible paper core. Both the winding and bore have real walls. */
-function tapeRoll(b:Model,p:Vec,yaw:number,colour:M.Paint){
- b.at(p,yaw,()=>{
-  const r=.038,ri=.019,N=28
-  b.cylinder(O,[0,.019,0],r,colour,N,false)
-  // Map the winding along its sloping face. Its rise alone is 0.1 mm
-  // at the paper core and is too small for an axial half-float UV.
-  function shoulder(r0:number,r1:number,y0:number,y1:number,m:M.Paint){
-   patch(b,m,N,1,(u,v)=>{
-    const r=r0+(r1-r0)*v
-    return [Math.sin(u*TAU)*r,y0+(y1-y0)*v,Math.cos(u*TAU)*r]
-   },[(r0+r1)*.5*TAU*m.repeat,Math.hypot(r1-r0,y1-y0)*m.repeat])
-  }
-  shoulder(r,.021,.019,.01925,colour)
-  shoulder(.021,ri,.01925,.01935,M.carton)
-  for(let i=0;i<N;i++)b.at(O,i*TAU/N,()=>{
-   const span=2*ri*Math.tan(Math.PI/N)
-   b.plane([0,.0095,ri],[-span,0,0],[0,.019,0],M.carton)
-  })
-  for(const radius of [.022,.033,.0367])b.at([0,.0192,0],0,()=>ring(b,O,radius,.0004,lip,N,4),-angle)
-  b.tube([[-.011,.009,.036],[.016,.009,.038],[.034,.009,.034]],.002,colour,5)
- })
-}
 
 /** Offset joint with cutting faces opposite the two insulated handles. */
 function cutters(b:Model,p:Vec,yaw:number){
@@ -215,7 +192,7 @@ function workbench(b:Model){
    toolbag(b,[-.583,0,.062],-.226)
    cutters(b,[-.044,.00391,.063],.721)
    tapeRoll(b,[-.196,.00421,-.082],.1,tape)
-   tapeRoll(b,[-.091,.00421,-.11],-.76,hiVis)
+   tapeRoll(b,[-.091,.00421,-.11],-.76,hiVis,true)
   })
  })
 }

@@ -408,12 +408,54 @@ function handset(b:Model,p:Vec,yaw:number,m:M.Paint,archive=false,modular=archiv
   if(!modular)b.box([0,.023,.117],[.014,.012,.008],M.rubber,.002)
  })
 }
-/** Weighted push-to-talk mic. The goose neck ends in a braided shock
- * collar, compression ferrules and a replaceable foam windscreen. */
+/** A single turned foam sleeve, including the nose. Rows are distance along
+ * the mic and radius in mm. Keep the diameter and the tip position of the
+ * installed capsule. Split only the UVs at the tangent of the rounded end. */
+function micFoam(b:Model,n:number,hero:boolean){
+ const rows:[number,number][]=[[43.4,21.63],[43.88,22.35],[44.9,22.87],[47.7,23.42],
+  [52,23.82],[66,24.28],[83,24.73],[98.8,25]]
+ const shoulder=rows.length-1,steps=hero?12:7
+ for(let j=1;j<steps;j++){
+  const a=j*Math.PI/(2*steps)
+  rows.push([98.8+22.7*Math.sin(a)**.8,25*Math.cos(a)**.8])
+ }
+ rows.push([121.5,0])
+ // Integrate the area of each band of the sleeve in texture units.
+ // Unroll the jacket over five repeats of the 30 mm scan, then map the
+ // nose onto an equal-area disc with one pole to preserve pore density.
+ const scale=windscreen.repeat*.001,area=[0],last=rows.length-1
+ const wraps=Math.max(1,Math.round(TAU*rows[shoulder][1]*scale))
+ for(let j=1;j<=last;j++){
+  const [z,r]=rows[j],[a,h]=rows[j-1]
+  area.push(area[j-1]+Math.PI*(r+h)*Math.hypot(z-a,r-h)*scale*scale)
+ }
+ const {s,style}=b.patchData(windscreen)
+ s.reserve((n+1)*(last+1)+1,(last-1)*n*6+n*3)
+ for(const cap of [false,true]){
+  const start=cap?shoulder:0
+  for(let j=start;j<=(cap?last-1:shoulder);j++){
+   const [z,r]=rows[j],[z0,r0]=rows[Math.max(0,j-1)],[z1,r1]=rows[j+1]
+   const slope=j===shoulder?0:(r1-r0)/(z1-z0)
+   const radius=Math.sqrt((area[last]-area[j])/Math.PI),first=s.vertices
+   for(let i=0;i<=n;i++){
+    const a=TAU*(i/n-.25),x=Math.cos(a),y=Math.sin(a)
+    const p=b.frame.world([r*x*.001,r*y*.001,z*.001])
+    const normal=b.frame.axis(unit([x,y,-slope]))
+    s.put(p,normal,cap ? .25+x*radius : wraps*i/n,cap ? .25-y*radius : .25-area[j]/wraps,style)
+   }
+   if(j>start)for(let i=0;i<n;i++)s.quad(first+i-n-1,first+i-n,first+i+1,first+i)
+  }
+ }
+ const pole=s.vertices
+ s.put(b.frame.world([0,0,.1215]),b.frame.n,.25,.25,style)
+ for(let i=0;i<n;i++)s.tri(pole-n-1+i,pole-n+i,pole)
+}
+/** Weighted push-to-talk base, flexible neck and removable foam cover. */
 export function mic(b:Model,p:Vec,yaw:number,ada=false,hero=false){
  b.at(p,yaw,()=>{
-  mould(b,[[0,.124,.162],[.01,.131,.166],[.031,.125,.155],[.037,.108,.144]],base,16,.41)
-  b.top([0,.0375,.025],.098,.071,M.abs)
+  mould(b,[[0,.124,.162],[.003,.127,.164],[.01,.131,.166],[.028,.127,.158],
+   [.031,.125,.155],[.0358,.116,.148],[.037,.108,.144]],base,hero?32:16,.41)
+  mould(b,[[.0366,.098,.071,0,.025],[.0375,.098,.071,0,.025]],M.abs,hero?20:16,.31)
   const active=ada?M.bright('#ffc680',2.24,'rada'):M.pilot
   if(hero)b.at([0,.041,.031],0,()=>{
    bezel(b,[0,0,-.0022],[.090,.049,.0034],.00716,.00143,5)
@@ -424,15 +466,46 @@ export function mic(b:Model,p:Vec,yaw:number,ada=false,hero=false){
    b.box([0,.047,.019],[.039,.003,.004],active,.001)
   }
   b.at([0,hero?.04706:.0476,.036],0,()=>b.text(O,.051,.006,'TALK','#ddd9cb','wide'),-Math.PI/2)
-  b.cylinder([0,.036,-.041],[0,.06,-.041],.022,M.ferrule,16)
-  b.cylinder([0,.048,-.041],[0,.087,-.041],.012,M.rubber,12)
-  b.tube(bezier([0,.08,-.041],[.011,.261,-.036],[0,.279,.038],[0,.322,.112],18),.0068,M.conduit,10)
+  // Adjacent machined profiles meet on one ring. No coincident end caps
+  // under the front lens, gasket or snap-fit shoulder. Dimensions in mm.
+  function turn(n:number,m:M.Paint,rows:[number,number][]){
+   const lo=rows[0][0],hi=rows.at(-1)![0]
+   b.lathe([0,0,.001*lo],[0,0,.001*hi],rows.map(([z,r])=>[(z-lo)/(hi-lo),r*.001]),m,n,false)
+  }
+  const boot=M.surface('#313338',.63,.018,'rubberBoot')
+  b.at([0,0,-.041],0,()=>{
+   const n=hero?28:16
+   turn(n,M.rubber,[[36.6,20.8],[37.42,21.97],[38.64,21.97]])
+   turn(n,M.ferrule,hero?[[38.64,21.97],[39.16,21.58],[40.08,21.58],[40.72,22],
+    [56.65,22],[58.45,21.66],[59.67,20.64],[60,19.91],[60,13.4]]:
+    [[38.64,21.97],[58.45,21.66],[60,19.91],[60,13.4]])
+   turn(n,boot,hero?[[60,13.4],[60.67,12],[65,12],[65.77,11.08],[67.44,11.08],
+    [68.32,11.78],[71.1,11.71],[72.1,11.09],[85.36,9.23],[86.6,8.24],[87,5.5]]:
+    [[60,13.4],[62,12],[72.1,11.09],[86.6,8.24],[87,5.5]])
+  },-Math.PI/2)
+  b.tube(bezier([0,.08,-.041],[.011,.261,-.036],[0,.279,.038],[0,.321,.112],hero?24:18),.0068,M.conduit,hero?14:10)
   b.at([0,.321,.112],0,()=>{
-   b.lathe([0,0,-.013],[0,0,.038],[[0,.008],[.17,.009],[.65,.016],[1,.016]],M.darkSteel,16)
-   for(let j=0;j<4;j++)b.cylinder([0,0,.019+j*.004],[0,0,.021+j*.004],.0166,j===0&&ada?M.bright('#ffc680',2.3,'rada'):M.loomTape,14,false)
-   b.lathe([0,0,.032],[0,0,.119],[[0,.017],[.071,.022],[.232,.024],[.771,.025],[.941,.021],[1,.011]],windscreen,18)
-   b.sphere([0,0,.112],[.0196,.0196,.0095],windscreen,14,6)
+   const n=hero?40:20
+   turn(n,M.darkSteel,hero?[[-13,5.52],[-13,7.62],[-12.4,8.21],[-7.2,8.64],
+    [-3.28,8.78],[13.6,15.48],[16.4,16.14],[18.41,17.26],[19,17.3]]:
+    [[-13,5.52],[-13,7.62],[-4,8.8],[15.4,16],[19,17.3]])
+   turn(n,ada?M.bright('#ffc680',2.3,'rada'):M.loomTape,[[19,17.3],[21,17.3]])
+   turn(n,gunmetal,hero?[[21,17.3],[21.72,17.08],[25.65,16.1],[26.5,16.69],[29.35,16.69],
+    [29.69,16.05],[30.27,16.05],[30.63,16.69],[31.9,17.08],[36.4,21.91],[37.1,22.1],[38,22.1]]:
+    [[21,17.3],[25.65,16.1],[31.9,17.08],[37.1,22.1],[38,22.1]])
+   // Transmit indicator on the active desks only. The rolled outer edge
+   // remains visible at shallow angles above the talk switch.
+   if(hero)turn(n,M.bright('#ac2426',.063,'pilot'),[[38,22.1],[38.44,22.83],[41.56,22.83],[42,22.46]])
+   else turn(n,base,[[38,22.1],[42,22.46]])
+   turn(n,M.loomTape,[[42,22.46],[43.2,22.46],[43.4,22.24],[43.4,21.63]])
+   micFoam(b,n,hero)
   },-.517)
+  // The cord leaves the rear face through a tapered strain relief.
+  b.at([0,.022,-.077],Math.PI-.059,()=>{
+   turn(hero?16:10,boot,hero?[[0,6.07],[6.62,6.62],[7.7,6.62],[8.45,5.58],[10.8,5.31],
+    [11.16,4.72],[12.36,4.68],[12.9,5.2],[18.24,4.34],[18.64,2.6]]:
+    [[0,6.07],[6.62,6.62],[7.7,6.62],[8.45,5.58],[18.24,4.34],[18.64,2.6]])
+  },.168)
   grommet(b,[.037,0,-.212],.016)
   b.cable(bezier([0,.022,-.077],[0,.003,-.171],[.036,.027,-.19],[.037,.002,-.212],9),.0036,flex,7)
  })

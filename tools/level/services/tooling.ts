@@ -23,9 +23,10 @@ export function clipBoard(b:Model,p:Vec,yaw:number,duty=true){
  b.at(p,yaw,()=>{
   b.box([0,.003,0],[.246,.006,.342],metal,.0028)
   b.box([0,.0068,.01],[.222,.0016,.303],paper,.0006)
-  for(let j=0;j<3;j++)b.at([0,.008+j*.0006,.013],.014*(j-1),()=>{
+  const first=.008,step=.0006,face=.00045
+  for(let j=0;j<3;j++)b.at([0,first+j*step,.013],.014*(j-1),()=>{
    b.box(O,[.207,.0005,.296],paper,.0002)
-   if(j===2)b.top([0,.00045,0],.206,.295,M.photograph(duty?'dutyCard':'serviceDocket','#f3e8d4',.732,.006))
+   if(j===2)b.top([0,face,0],.206,.295,M.photograph(duty?'dutyCard':'serviceDocket','#f3e8d4',.732,.006))
   })
   b.box([0,.013,-.144],[.132,.008,.036],satin,.002)
   b.cylinder([-.065,.019,-.139],[.065,.019,-.139],.006,M.polished,12)
@@ -34,7 +35,7 @@ export function clipBoard(b:Model,p:Vec,yaw:number,duty=true){
    b.box([s*.05,.014,-.112],[.023,.009,.012],M.rubber,.003)
    b.at([s*.041,.017,-.152],0,()=>domeScrew(b,O,.0037,.462*s),-Math.PI/2)
   }
-  if(!duty)pen(b,[-.064,.015,.028],.969)
+  if(!duty)pen(b,[-.064,first+2*step+face,.028],.969)
  })
 }
 function driver(b:Model,p:Vec,yaw:number){

@@ -5,8 +5,8 @@ type Light=[number,number,number,number]
 type Mesh={level:LevelIndex,vertices:Uint8Array,corners:Uint8Array}
 const aluminum=sheetID(sheets.indexOf('aluminum'))
 
-// The statement is baked inside the printer. Its seven spring fingers are
-// 1.15 mm below the exposed sheet, in the same pool of light. Sample their
+// The statement is baked inside the printer. Its seven anodized runners sit
+// 0.01 mm beneath the sheet when it slides into the light. Sample their
 // tops and upper flanks once. New lighting bakes then carry through to the
 // moving page without a second map, a new shader sampler, or extra draws.
 export function trayLight({level,vertices:v,corners}:Mesh){

@@ -5,6 +5,7 @@ import type {Model} from '../geometry.ts'
 import {O,TAU,add,mul,offset,len,sub,basis,dot,two} from '../frame.ts'
 import * as M from '../material.ts'
 import {circle,press} from '../formed.ts'
+import {facets,star} from './drive.ts'
 import {fabric} from '../humans/shape.ts'
 
 export const lower=.264, deck=.890, bench=deck+.0016
@@ -34,15 +35,15 @@ export function strut(b:Model,a:Vec,c:Vec,w:number,d:number,m:M.Paint,r=.0003){
 }
 /** Pan head, with a broached drive and an actual recess. Use the same
  * angular basis as the lathe so that the outer rim closes cleanly. */
-export function pan(b:Model,p:Vec,n:Vec,r=.0028,m=nickel,twist?:number){
- const tip=r*.743,segments=twist===undefined?12:24
+export function pan(b:Model,p:Vec,n:Vec,r=.0028,m=nickel,twist?:number,t10=false){
+ const tip=r*.743,segments=t10?facets:twist===undefined?12:24
  b.lathe(p,offset(p,n,tip),[[0,r*.951],[.31,r],[.783,r*.882],[1,r*.616]],m,segments,false)
  const local=(d:Vec):Vec=>[dot(d,b.frame.u),dot(d,b.frame.v),dot(d,b.frame.n)]
  const [u,v]=basis(b.frame.axis(n)).map(local)
  function drive(t:number,wall:number,depth:number){
   const a=t*TAU,k=Math.round(t*segments)
   const rim=r*.616
-  const radius=r*(twist===undefined?(k%2?.373:.43):.384+.09*Math.cos(6*(a+twist)))
+  const radius=t10?star(a+Math.round((twist??0)*facets/TAU)*TAU/facets):r*(twist===undefined?(k%2?.373:.43):.384+.09*Math.cos(6*(a+twist)))
   const R=rim+(radius-rim)*wall
   return two(offset(p,n,tip-depth*r*.317),u,R*Math.cos(a),v,R*Math.sin(a))
  }

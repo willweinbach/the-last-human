@@ -248,9 +248,10 @@ export function guards(b:Model){
     }
     if(s<0){
      b.box([-.341,.0018,.081],[.263,.0036,.275],M.workbag,.0016)
-     b.top([-.341,.0038,.081],.262,.273,M.photograph('coffeeRings','#dad8ce',.706,.009))
-     loosePacket(b,[-.364,.0039,.18],-.174)
-     mug(b,[-.338,.0039,.022],.47)
+     const matTop=.0038
+     b.top([-.341,matTop,.081],.262,.273,M.photograph('coffeeRings','#dad8ce',.706,.009))
+     loosePacket(b,[-.364,matTop,.161],-.174)
+     mug(b,[-.338,matTop,.022],.47,.069)
     }
    })
   }

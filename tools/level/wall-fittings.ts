@@ -4,6 +4,7 @@
 import type {Model} from './geometry.ts'
 import * as M from './material.ts'
 import {domeScrew} from './wayplates.ts'
+import {saddle} from './wall-strap.ts'
 import {O,Z} from './frame.ts'
 
 const hairline=M.surface('#a9acab',.325,.79,'swirls')
@@ -51,16 +52,6 @@ function ferrule(b:Model,x:number,y:number,z:number,r:number,side:number){
  b.cylinder([x,y+side*.026,z],[x,y+side*.035,z],r*1.41,flange,8)
  b.cylinder([x,y+side*.035,z],[x,y+side*.038,z],r*1.177,hairline,12)
 }
-function saddle(b:Model,x:number,y:number,z:number,r:number){
- const d=z+r+.0011
- for(const sign of [-1,1]){
-  b.box([x+sign*(r+.011),y,z-r+.002],[.022,.017,.0035],hairline,.001)
-  b.box([x+sign*(r+.0009),y,z],[.0027,.017,r*2],satin)
-  domeScrew(b,[x+sign*(r+.013),y,z-r+.0038],.0044,y*14)
- }
- b.box([x,y,d],[r*2+.0046,.017,.0033],satin,.0012)
-}
-
 /** Insulated, removable filter bank. Outer lip and vanes project on separate
  * planes. The folded lips catch the ceiling strip when crossing an aisle. */
 function grille(b:Model,width:number,y:number,z:number,n:number){
@@ -98,11 +89,11 @@ export function distributionDoor(b:Model,x:number,y:number,z:number,a:number,i:n
   for(const side of [-1,1]){
    const X=.157*side,z0=.015,r=.0128
    const top=cap-y-.024
-   b.cylinder([X,.596,z0],[X,top,z0],r,side===-1?satin:M.zinc,14,false)
+   b.cylinder([X,.596,z0],[X,top,z0],r,side===-1?satin:M.zinc,56,false)
    ferrule(b,X,.596,z0,r,1)
    b.box([X,top+.012,.017],[.091,.024,.045],oil,.002)
    ferrule(b,X,top,z0,r,-1)
-   if(top>.92)saddle(b,X,(top+.596)/2,z0,r)
+   if(top>.92)saddle(b,X,(top+.596)/2,z0,r,-.001,14)
    for(const t of [-1,1])domeScrew(b,[side*(a/2+.015),.575*t,.0294],.005,side*t)
   }
  })
@@ -128,11 +119,11 @@ export function riser(b:Model,x:number,z:number,base:number,cap:number,variant:n
    const j=(variant+i)%3
    const Y=half*(.75+.13*j)
    const box=i<2||i===3,lower=box?Y-.058:top,mat=i===0?flexible:i===3?brush:satin
-   b.cylinder([X,.073,D],[X,lower,D],r,mat,12,false)
+   b.cylinder([X,.073,D],[X,lower,D],r,mat,48,false)
    ferrule(b,X,.073,D,r,1)
    ferrule(b,X,top,D,r,-1)
    if(box){
-    b.cylinder([X,Y+.058,D],[X,top,D],r,mat,12,false)
+    b.cylinder([X,Y+.058,D],[X,top,D],r,mat,48,false)
     ferrule(b,X,lower,D,r,-1)
     ferrule(b,X,Y+.058,D,r,1)
     b.box([X,Y,.063],[.101,.116,.058],cast,.004)
@@ -142,7 +133,7 @@ export function riser(b:Model,x:number,z:number,base:number,cap:number,variant:n
      domeScrew(b,[X+.043*s,Y+.047*t,.1],.00415,s*t*.61+i)
     if(i===1)b.disc([X,Y,.10045],Z,.0145,hairline,16)
    }
-   for(const u of [.246,.776])saddle(b,X,u*2*half,D,r)
+   for(const u of [.246,.776])saddle(b,X,u*2*half,D,r,.0344,12)
   }
  })
 }

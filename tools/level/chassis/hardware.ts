@@ -34,9 +34,8 @@ function headMaterial(m:M.Paint){
 /** A forged button with a lit shoulder. The 4K plate is projected across
  * the entire curved head and rotates with the tightening angle. Each ring
  * is shared by its neighbours, including at the UV seam. */
-export function button(b:Model,p:Vec,r:number,h:number,metal:M.Paint,angle:number,phillips:boolean){
+export function button(b:Model,p:Vec,r:number,h:number,metal:M.Paint,angle:number,phillips:boolean,n=r>.006?12:r>.004?10:9){
  const {s,style}=b.patchData(headMaterial(metal))
- const n=r>.006?12:r>.004?10:9
  const ax=phillips?.2614:.73453,ay=.4967
  const base=s.vertices,top=base+2*n
  s.reserve(n*2+1,9*n)

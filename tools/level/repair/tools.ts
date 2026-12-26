@@ -3,6 +3,7 @@ import type {Model} from '../geometry.ts'
 import {O,Z,nZ,TAU} from '../frame.ts'
 import {fabric} from '../humans/shape.ts'
 import * as M from '../material.ts'
+import {facets,driverTip} from './drive.ts'
 import {amber,cast,edge,pan,rubber,sides} from './stock.ts'
 
 const tan=M.surface('#eee5c6',.783,.013,'paper')
@@ -20,10 +21,8 @@ const point=M.surface('#333333',.347,.214,'pigment')
 function driver(b:Model){
  b.at([.160,.009096,.168],.163,()=>{
   const p=(z:number):Vec=>[0,0,z]
-  b.cylinder(p(-.0716),p(-.025),.0015,torch,12,false)
-  b.cylinder(p(-.0728),p(-.0716),.00123,tip,12,false,.0015)
-  for(let j=0;j<6;j++)b.at(O,0,()=>b.box([0,.00081,-.07371],[.00062,.00108,.00236],tip,.00015),0,j*TAU/6)
-  b.cylinder(p(-.07497),p(-.0724),.00089,tip,8)
+  b.cylinder(p(-.0716),p(-.025),.0015,torch,facets,false)
+  driverTip(b,tip)
   b.lathe(p(-.025),p(-.016),[[0,.004],[.218,.00535],[1,.0068]],amber,16)
   b.lathe(p(-.016),p(.061),[[0,.0067],[.059,.0072],[.159,.006],[.25,.00562],[.48,.0073],[.742,.009],[.823,.009],[.95,.0084],[1,.00678]],grip,20)
   for(let k=0;k<6;k++)b.at(O,0,()=>{
@@ -70,22 +69,22 @@ function tweezers(b:Model){
  })
 }
 
-// Twelve flanks meet a 24-sided bearing face. Join both rings so that
-// the stem and head are one closed surface, including between the threads.
+// A continuous annulus joins the thread root to the flat bearing face.
+const around=24
 function seat(b:Model,root:number){
  const {s,style}=b.patchData(edge),k=s.vertices
- const n=b.frame.axis(nZ)
- s.reserve(36,108)
- for(let j=0;j<36;j++){
-  const a=j<12?j*TAU/12:(j-12)*TAU/24,r=j<12?root:.0028*.951
-  const x=r*Math.cos(a),y=r*Math.sin(a)
-  s.put(b.frame.world([x,y,0]),n,.5-x*edge.repeat,.5-y*edge.repeat,style)
+ const n=b.frame.axis(nZ),multiple=facets/around
+ s.reserve(around+facets,(around+facets)*3)
+ for(const [count,r] of [[around,root],[facets,.0028*.951]]){
+  for(let j=0;j<count;j++){
+   const a=j*TAU/count,x=r*Math.cos(a),y=r*Math.sin(a)
+   s.put(b.frame.world([x,y,0]),n,-x*edge.repeat,-y*edge.repeat,style)
+  }
  }
- for(let i=0;i<12;i++){
-  const j=k+(i+1)%12,a=k+12+i*2,c=k+12+(i*2+2)%24
-  s.tri(k+i,a+1,a)
-  s.tri(k+i,j,a+1)
-  s.tri(j,c,a+1)
+ for(let i=0;i<around;i++){
+  const j=k+(i+1)%around,a=k+around+i*multiple
+  for(let d=0;d<multiple;d++)s.tri(k+i,k+around+((i*multiple+d+1)%facets),a+d)
+  s.tri(k+i,j,k+around+((i+1)*multiple%facets))
  }
 }
 
@@ -93,21 +92,22 @@ function seat(b:Model,root:number){
  * 0.5 mm lead, with flattened crests, a tapered lead-in and a short neck. */
 function loose(b:Model){
  for(const [x,z,a] of [[.278,.079,1.48],[.287,.069,-.79],[.297,.081,2.23],[.316,.071,.37]]){
-  b.at([x,.00260684,z],a,()=>{
-   const root=.0012295
-   fabric(b,12,72,(u,v)=>{
+  // A common tangent meets both the full head diameter and the first load-bearing turn.
+  b.at([x,.002610755073,z],a,()=>{
+   const root=.0011935,depth=.0015-root,flank=depth/Math.sqrt(3)/.0005
+   fabric(b,around,144,(u,v)=>{
     const turns=v*12,phase=turns-u
     const d=Math.abs(phase-Math.round(phase))
-    const profile=Math.max(0,Math.min(1,(.375-d)/.3125))
+    const profile=Math.max(0,Math.min(1,(.0625+flank-d)/flank))
     const lead=Math.min(1,turns/.7,(12-turns)/.83)
-    const r=root+.0002705*profile*lead
+    const r=root+depth*profile*lead
     return [r*Math.cos(u*TAU),r*Math.sin(u*TAU),-.006+v*.006]
    },cast,true)
-   b.disc([0,0,-.006],nZ,root,cast,12)
+   b.disc([0,0,-.006],nZ,root,cast,around)
    // The bearing face is exposed only on the removed screws.
    seat(b,root)
-   pan(b,O,Z,.0028,edge,x*11)
-  },-.20769338)
+   pan(b,O,Z,.0028,edge,x*11,true)
+  },-.20444226336)
  }
 }
 

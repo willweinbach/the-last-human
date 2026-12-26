@@ -1,13 +1,14 @@
 /** Emergency station. +X in this local frame is world +Z, the two existing Rig pivots. */
 import type {Vec} from '../../../shared/site.ts'
 import type {Model} from '../geometry.ts'
-import {O,X,TAU,bezier} from '../frame.ts'
+import {O,X,TAU,bezier,fillet} from '../frame.ts'
 import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
 import {linkWindow} from './links.ts'
 import {shutdownShelf} from './shelf.ts'
 import {patch} from '../suspension/metal.ts'
 import {form,turned} from './formed.ts'
+import {winding,springStops} from './torsion.ts'
 import {clampScrew,hexHead,bearingStud} from './clamp.ts'
 import * as I from '../instrument.ts'
 import {domeScrew} from '../wayplates.ts'
@@ -53,8 +54,8 @@ function sleeve(b:Model,x0:number,x1:number,outer:number,inner:number,m:M.Paint,
 }
 function bearing(b:Model,sign:number){
  b.at(O,sign>0?0:Math.PI,()=>{
-  sleeve(b,.222,.229,.0256,.01255,brass)
-  sleeve(b,.229,.303,.025,.01255,satin)
+  sleeve(b,.222,.229,.0256,.01255,brass,.00039)
+  sleeve(b,.229,.303,.025,.01255,satin,.00056)
  })
 }
 /** Fixed bearing supports, preloaded torsion springs and split clear guard.
@@ -66,22 +67,19 @@ function guard(b:Model){
   b.box([dx,y-.019,.062],[.027,.088,.32],scarlet,.009)
   b.box([dx,y-.015,-.072],[.093,.13,.036],oxide,.006)
   for(const sign of pair)stud(b,[dx+sign*.029,y-.015,-.053],.009)
-  b.cylinder([s*.3095,y,z],[s*.353,y,z],.039,gun,24)
+  b.cylinder([s*.3095,y,z],[s*.353,y,z],.039,gun,72)
   b.cylinder([s*.345,y,z],[s*.36,y,z],.025,M.ferrule,6)
-  b.cylinder([s*.358,y,z],[s*.367,y,z],.013,M.polished,12)
-  b.cylinder([s*.171,y,z],[s*.2214,y,z],.018,brass,28)
-  b.cylinder([s*.2188,y,z],[s*.2214,y,z],.0257,brass,36)
-  // Seven complete turns, free inside at the brass bush, captive at both ends.
-  const spring:Vec[]=[[s*.176,y+.019,z+.022]]
-  for(let j=0;j<=126;j++){
-   const a=TAU*j/18
-   spring.push([s*(.176+j*.0413/126),y-.022*Math.sin(a),z+.022*Math.cos(a)])
-  }
-  spring.push([s*.2186,y-.0036,z+.0219])
-  b.tube(spring,.00265,M.ferrule,8)
-  b.box([s*.176,y+.018,z+.009],[.013,.011,.027],brass,.002)
+  b.cylinder([s*.358,y,z],[s*.367,y,z],.013,M.polished,48)
+  b.at(shieldPivot,0,()=>{
+   b.at(O,s>0?0:Math.PI,()=>{
+    sleeve(b,.171,.22005,.018,.01255,brass,.00036)
+    sleeve(b,.22005,.2214,.0257,.01255,brass,.00024)
+   })
+   springStops(b,s)
+   winding(b,s)
+  })
  }
- b.cylinder([-.354,y,z],[.354,y,z],.012,M.polished,18)
+ b.cylinder([-.354,y,z],[.354,y,z],.012,M.polished,64)
  b.box([0,1.007,.05],[.142,.043,.28],oxide,.004)
  b.box([0,1.032,.18],[.104,.02,.031],gun,.004)
  // The spring keeper bears on the rounded lip with 0.15 mm relief.
@@ -105,7 +103,7 @@ function guard(b:Model){
     // Spring reacts against a floating collar. Its short output leg nests
     // in a turned tab on the leaf and follows the hinge during the lift.
     bearing(b,s)
-    b.tube([[s*.2257,0,.022],[s*.2257,-.026,.022],[s*.2257,-.03,.026],[s*.2257,-.055,.026]],.00265,M.ferrule,10,.002)
+    b.tube(fillet([[s*.2257,0,.022],[s*.2257,-.026,.022],[s*.2257,-.03,.026],[s*.2257,-.055,.026]],.0027,10),.00265,M.ferrule,24)
     b.box([s*.223,-.047,.021],[.024,.014,.008],satin,.0013)
     b.box([s*.221,-.047,.0275],[.012,.012,.005],gun,.001)
     domeScrew(b,[s*.214,-.047,.025],.003,.41*s)

@@ -18,22 +18,28 @@ const black=M.surface('#323434',.541,.061,'lead')
 const blue=M.surface('#2d4b67',.527,.086,'lead')
 const vault=(b:Model)=>b.room==='compute'||b.room==='archive'
 
-function expansion(b:Model,x:number,z:number,k:number,flex:boolean){
- b.at([x,.061,z],k*Math.PI*.5,()=>{
-  b.box([0,0,.01],[.253,.092,.007],zincPlate)
-  b.face([0,0,.0137],.003,.091,M.iron)
+function expansion(b:Model,x:number,z:number,k:number,flex:boolean,h:number){
+ // The 76 mm crossovers have a shallower web between their folded returns.
+ // Keep the washer seats and the whole plate between those returns.
+ const shallow=h<.1,center=shallow?(h-.0045)*.5:.061
+ const height=shallow?.058:.092,row=shallow?.0155:.025
+ b.at([x,center,z],k*Math.PI*.5,()=>{
+  b.box([0,0,.01],[.253,height,.007],zincPlate)
+  b.face([0,0,.0137],.003,height-.001,M.iron)
   for(const dx of signs)for(const dy of signs){
-   const u=.093*dx,v=.025*dy
+   const u=.093*dx,v=row*dy
    b.disc([u,v,.0138],[0,0,1],.013,rolled,8)
    bolt(b,[u,v,.014],.0092,M.darkSteel,false)
   }
-  // A short copper braid connects the rails across an expansion joint.
   if(!flex)return
-  const jumper=bezier([-.196,.014,.016],[-.154,-.056,.082],[.109,-.053,.081],[.196,.014,.016],7)
-  b.cable(jumper,.0062,copper,6)
+  // Mount each lug above the obround cutouts. The braid runs straight
+  // into the side of each ferrule and stops short of its captive bolt.
+  const lug=.0235
+  const bow=bezier([-.169,lug,.014],[-.111,-.042,.069],[.111,-.042,.069],[.169,lug,.014],10)
+  b.cable([[-.1835,lug,.014],...bow,[.1835,lug,.014]],.0062,copper,6)
   for(const s of signs){
-   b.box([s*.197,.014,.012],[.037,.021,.01],M.ferrule)
-   bolt(b,[s*.197,.014,.017],.0083,M.darkSteel)
+   b.box([s*.197,lug,.014],[.037,.021,.014],M.ferrule)
+   bolt(b,[s*.197,lug,.021],.0083,M.darkSteel)
   }
  })
 }
@@ -92,7 +98,7 @@ function rail(b:Model,x:number,L:number,h:number,welded:boolean,perforated:boole
   else b.box([c,(h-.0045)*.5,z],[.002,h+.0085,l],web,0,51)
   fold(b,top,z-l*.5,z+l*.5,M.zinc)
   fold(b,bottom,z-l*.5,z+l*.5,M.zinc)
-  if(!welded&&j)expansion(b,x,L*(j/m-.5),k,j%3===1)
+  if(!welded&&j)expansion(b,x,L*(j/m-.5),k,j%3===1,h)
  }
 }
 

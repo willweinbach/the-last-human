@@ -18,7 +18,7 @@ const page=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:
 const warnings=[],errors=[]
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
 page.on('console',e=>{if(['warning','error'].includes(e.type())){warnings.push(e.text());console.warn(e.text().slice(0,240))}})
-page.on('requestfailed',r=>console.warn('Load failed',r.url().slice(0,110)))
+page.on('requestfailed',r=>console.warn('Load failed',r.url().slice(0,110),r.failure()?.errorText))
 const fov=L=>360/Math.PI*Math.atan((18/L)*(H/W))
 const plates={
  hall:[0,1.617,11.62,0,1.73,-8.45,fov(20)],
@@ -33,8 +33,15 @@ const plates={
  terminal:[.18,1.615,6.634,-3,1.611,6.63,62],
  clock:[-.03,1.61,5.49,0,2.806,1.96,25],
  door:[-.18,1.62,6.7,3,1.492,6.121,64], ceiling:[.1,1.665,2.1,2.31,3.15,1.1,68],
+ partition:[8.23,1.53,-2.1,6.54,1.46,0,58],
+ service:[7.78,1.621,-.91,7.05,1.68,-.1,63],
+ keypad:[2.46,1.36,7.72,2.745,1.284,7.834,40],
  patch:[-1.1,1.47,10.754,-1.69,1.52,10.49,56],floor:[.19,1.61,11.31,-.26,.012,9.47,51],
- ...(options.CAM?{custom:options.CAM.split(',').map(Number)}:{}),
+ ...Object.fromEntries(Object.entries(options).filter(([key])=>/^CAM[0-9]*$/.test(key)).map(([key,value])=>{
+  const pose=value.split(',').map(Number)
+  if(pose.length!==7||!pose.every(Number.isFinite)||pose[6]<=0||pose[6]>=174)throw Error('Invalid '+key+' pose')
+  return ['custom'+key.slice(3),pose]
+ })),
 }
 for(const k of stationNames){
  const [x,z]=approach(k,1.36),[a,d]=approach(k,.46),p=stations[k].p
@@ -43,7 +50,10 @@ for(const k of stationNames){
 }
 const args=process.argv.slice(2)
 const tests=args.length===0?['hall','rack','spawn']:args.flatMap(id=>id==='all'?Object.keys(plates):id==='stations'?stationNames:[id])
-const report={engine,W,H,q,warnings,errors,plates:{}}
+const opening=options.DOORS===undefined?null:Number(options.DOORS)
+const opened=options.ENDDOORS===undefined?opening:Number(options.ENDDOORS)
+for(const f of [opening,opened])if(f!==null&&!(f>=0&&f<=1))throw Error('Door positions must be fractions.')
+const report={engine,W,H,q,warnings,errors,opening,opened,plates:{}}
 try{
  await page.goto(url+'/lab.html?still&q='+q+(options.EXTRA||''))
  await page.waitForFunction(()=>document.title.startsWith('Scout '),undefined,{timeout:90000})
@@ -54,25 +64,49 @@ try{
  if(options.LAMP)await page.evaluate(()=>lab.lock(true))
  for(const k of tests){
   if(!plates[k])throw Error('Unknown frame '+k)
-  const {uri,stats}=await page.evaluate(([args,count])=>{
+  const {uri,stats}=await page.evaluate(async([args,count,opening,resolvePages])=>{
    lab.put(...args)
+   if(opening!==null)for(const gate of Object.values(lab.w.doors))gate.open=opening
    for(let j=0;j<count;j++)lab.shot(.016667)
+   if(resolvePages&&lab.camera.pages&&lab.camera.options.pages){
+    const pool=lab.camera.pages
+    // A shot is allowed to cut directly from one room to another. Wait for
+    // each deliberate cut to settle before comparing, never during a walk.
+    const limit=performance.now()+6500
+    const settle=async()=>{
+     lab.gl.flush()
+     while(pool.busy&&performance.now()<limit){
+      await new Promise(r=>requestAnimationFrame(r))
+      pool.frame(5)
+     }
+    }
+    await settle()
+    pool.observed=-Infinity
+    lab.shot(0)
+    await settle()
+    lab.shot(0)
+   }
    return {uri:lab.camera.canvas.toDataURL(),stats:lab.data()}
-  },[plates[k],Number(options.SAMPLES||1)])
+  },[plates[k],Number(options.SAMPLES||1),opening,!!options.NATIVE])
   if(stats.gl!==0||!stats.tris||!uri.startsWith('data:image/png;'))throw Error('Invalid frame '+JSON.stringify(stats))
   writeFileSync(dir+'/'+k+'.png',Buffer.from(uri.split(',')[1],'base64'))
   console.log(k,stats.draws,stats.tris,stats.seen.join(','))
   report.plates[k]={camera:plates[k],stats}
  }
  if(options.BENCH){
-  report.performance=await page.evaluate(async frames=>{
+  const path=options.CAMEND?[plates.custom,options.CAMEND.split(',').map(Number)]:null
+  if(path?.some(p=>!p||p.length!==7||!p.every(Number.isFinite)))throw Error('Use seven <x,y,z,tx,ty,tz,vFov> values for each CAM and CAMEND')
+  report.path=path
+  report.performance=await page.evaluate(async ([frames,path,opening,opened])=>{
    const logs=[],vis=[],steps=[],dt=1/60
    const next=()=>new Promise(done=>requestAnimationFrame(done))
    let last=await next()
    for(let i=-30;i<frames;i++){
-    const t=Math.max(i,0)/frames
+    const t=Math.max(i,0)/Math.max(1,frames-1)
     const z=11.61-22.56*t
-    lab.put(.37*Math.sin(t*6.28),1.623+.014*Math.sin(i*.245),z,1.6*Math.sin(t*10),1.611+.77*Math.sin(t*22),z-2.05,66)
+    if(path)lab.put(...path[0].map((v,j)=>v+(path[1][j]-v)*t))
+    else lab.put(.37*Math.sin(t*6.28),1.623+.014*Math.sin(i*.245),z,1.6*Math.sin(t*10),1.611+.77*Math.sin(t*22),z-2.05,66)
+    if(opening!==null)for(const gate of Object.values(lab.w.doors))gate.open=opening+(opened-opening)*t
     const a=performance.now()
     lab.shot(dt)
     const b=performance.now(),now=await next()
@@ -91,7 +125,7 @@ try{
    }
    const raf=describe(logs)
    return {fps:1000/raf.avg,raf,submit:describe(steps),vis,logs}
-  },Number(options.BENCH))
+  },[Number(options.BENCH),path,opening,opened])
   console.log('Motion',report.performance.fps.toFixed(1),'fps',report.performance.raf,report.performance.submit)
  }
 }finally{

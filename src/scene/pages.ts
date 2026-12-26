@@ -1,0 +1,214 @@
+/**
+ * Each frame draws from a fully resident material bank. A small, asynchronous
+ * visibility pass requests the missing native detail. A late or unavailable
+ * texture never stalls movement and cannot replace a different surface.
+ */
+import type {Matrix4} from 'three'
+import type {Visibility} from './visibility.ts'
+import {Program,Target} from './gpu.ts'
+import {filtering,handle,required,type Quality,type GL} from './assets.ts'
+import {PagePlan,area,pageW,pageH,splitPage,urlFor,type Catalog} from './paging.ts'
+import {SURFACE_CAPACITY} from '../../shared/surface-id.ts'
+import stage from './site.vert?raw'
+import request from './request.frag?raw'
+
+type Load={id:number;color:ImageBitmap;finish:ImageBitmap}
+const nil=new Float32Array(4)
+const media:ImageBitmapOptions={premultiplyAlpha:'none',imageOrientation:'none',colorSpaceConversion:'none'}
+function close(p:Load){p.color.close();p.finish.close()}
+
+export class PagePool{
+ gl:GL;plan:PagePlan;size:number
+ program:Program;index:WebGLTexture;arrays:WebGLTexture[]
+ staging:WebGLTexture;copy:WebGLFramebuffer
+ demand:Target;read:WebGLBuffer;waiting:WebGLSync|null=null
+ pending=new Set<number>();ready:Load[]=[]
+ fault=new Set<number>()
+ stream=new AbortController()
+ observed=-Infinity
+ last=new Float32Array(16)
+ bytes:Uint8Array<ArrayBuffer>
+ uploads=0;pulls=0;transferred=0;rendered=0
+ aging=false
+ constructor(gl:GL,q:Quality,catalog:Catalog){
+  this.gl=gl
+  this.plan=new PagePlan(q==='high'?72:q==='standard'?44:18,catalog)
+  this.size=q==='high'?1024:q==='standard'?768:512
+  this.program=new Program(gl,stage,request)
+  this.index=handle(gl)
+  gl.bindTexture(gl.TEXTURE_2D,this.index)
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8UI,area,SURFACE_CAPACITY)
+  // Integer page tables require point samples. Zero means no corresponding
+  // page is resident, including every layer in the first frame.
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,area,SURFACE_CAPACITY,gl.RG_INTEGER,gl.UNSIGNED_BYTE,this.plan.table)
+  this.arrays=[0,1].map(()=>{
+   const t=handle(gl),target=gl.TEXTURE_2D_ARRAY
+   gl.bindTexture(target,t)
+   gl.texStorage3D(target,3,gl.RGBA8,pageW,pageH,this.plan.capacity)
+   gl.texParameteri(target,gl.TEXTURE_MAX_LEVEL,2)
+   filtering(gl,target,true,false,4)
+   return t
+  })
+  this.copy=required(gl.createFramebuffer(),'material transfer')
+  this.staging=handle(gl)
+  gl.bindTexture(gl.TEXTURE_2D,this.staging)
+  gl.texStorage2D(gl.TEXTURE_2D,3,gl.RGBA8,pageW,pageH)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,2)
+  filtering(gl,gl.TEXTURE_2D,true,false)
+  this.demand=new Target(gl,q==='compact'?156:256,q==='compact'?104:154,false,true)
+  this.bytes=new Uint8Array(this.demand.w*this.demand.h*4)
+  this.read=required(gl.createBuffer(),'surface requests')
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
+  gl.bufferData(gl.PIXEL_PACK_BUFFER,this.bytes.length,gl.STREAM_READ)
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+ }
+ bind(p:Program){
+  p.sampler('uAddress',13,this.index)
+  p.sampler('uNative',14,this.arrays[0],this.gl.TEXTURE_2D_ARRAY)
+  p.sampler('uRelief',15,this.arrays[1],this.gl.TEXTURE_2D_ARRAY)
+  p.f('uResident',this.size)
+ }
+ feedback(visibility:Visibility,clip:Matrix4,stock:WebGLTexture,w:number,h:number,force=false){
+  const {gl,demand,program:p}=this,now=performance.now()
+  if(this.waiting)return
+  if(!force){
+   if(now-this.observed<146)return
+   let d=0
+   for(let j=0;j<16;j++)d=Math.max(d,Math.abs(this.last[j]-clip.elements[j]))
+   if(d<.012&&now-this.observed<1340)return
+  }
+  this.observed=now
+  this.last.set(clip.elements)
+  demand.bind()
+  p.bind()
+  gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.disable(gl.BLEND)
+  gl.clearBufferfv(gl.COLOR,0,nil);gl.clear(gl.DEPTH_BUFFER_BIT)
+  p.sampler('uStock',16,stock)
+  p.matrix('uClip',clip)
+  p.xy('uScale',demand.w/w,demand.h/h)
+  p.f('uSize',this.size)
+  const old=visibility.triangles
+  visibility.draw(0,(_,pose)=>p.matrix('uWorld',pose))
+  this.rendered+=visibility.triangles-old
+  // Read only after a fence has signalled on a subsequent animation frame.
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
+  gl.readPixels(0,0,demand.w,demand.h,gl.RGBA,gl.UNSIGNED_BYTE,0)
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+  this.waiting=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT])
+ }
+ private collect(){
+  const {gl}=this
+  if(!this.waiting)return
+  const status=gl.clientWaitSync(this.waiting,0,0)
+  if(status===gl.TIMEOUT_EXPIRED)return
+  gl.deleteSync(this.waiting);this.waiting=null
+  if(status===gl.WAIT_FAILED)return
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
+  gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,this.bytes)
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+  this.plan.observe(this.bytes)
+  for(let i=this.ready.length-1;i>=0;i--){
+   const p=this.ready[i]
+   if(!this.plan.wanted.has(p.id)){
+    this.pending.delete(p.id);close(p);this.ready.splice(i,1)
+   }
+  }
+  this.request()
+ }
+ private request(){
+  if(this.stream.signal.aborted)return
+  const cap=this.size>=768?6:3
+  for(const key of this.plan.order){
+   if(this.pending.size>=cap)break
+   if(this.plan.current.has(key)||this.pending.has(key)||this.fault.has(key))continue
+   this.pending.add(key)
+   void this.fetch(key)
+  }
+ }
+ private async fetch(id:number){
+  const {signal}=this.stream
+  let color:ImageBitmap|undefined,finish:ImageBitmap|undefined
+  try{
+   const r=await fetch(urlFor(this.plan.catalog,id),{signal})
+   if(!r.ok)throw Error('Page '+id+' is unavailable')
+   const raw=await r.arrayBuffer()
+   this.pulls++;this.transferred+=raw.byteLength
+   if(!this.plan.wanted.has(id)||signal.aborted)return
+   const [img,dye]=splitPage(raw)
+   color=await createImageBitmap(img,media)
+   finish=await createImageBitmap(dye,media)
+   if(!this.plan.wanted.has(id)||signal.aborted)return
+   if(color.width!==pageW||color.height!==pageH||finish.width!==pageW||finish.height!==pageH)throw Error('Wrong page size')
+   this.ready.push({id,color,finish})
+   color=finish=undefined
+  }catch{
+   if(!signal.aborted)this.fault.add(id)
+  }finally{
+   color?.close();finish?.close()
+   if(!this.ready.some(x=>x.id===id)){
+    this.pending.delete(id)
+    this.request()
+   }
+  }
+ }
+ // Build mipmaps only for the new tile. Regenerating the whole array would
+ // rewrite hundreds of megabytes on a walk past closely spaced shelves.
+ private put(slot:number,page:Load){
+  const {gl}=this
+  gl.activeTexture(gl.TEXTURE0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,this.copy)
+  gl.bindTexture(gl.TEXTURE_2D,this.staging)
+  for(let i=0;i<2;i++){
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,i?page.finish:page.color)
+   gl.generateMipmap(gl.TEXTURE_2D)
+   gl.bindTexture(gl.TEXTURE_2D_ARRAY,this.arrays[i])
+   for(let mip=0;mip<3;mip++){
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.staging,mip)
+    gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY,mip,0,0,slot,0,0,pageW>>mip,pageH>>mip)
+   }
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+  this.uploads++
+ }
+ frame(max=2){
+  if(this.stream.signal.aborted)return
+  this.collect()
+  const now=performance.now()
+  while(this.ready.length&&max-->0){
+   const p=this.ready.shift()!
+   const slot=this.plan.slotFor(p.id,now)
+   if(slot>=0)this.put(slot,p)
+   close(p);this.pending.delete(p.id);this.request()
+  }
+  this.aging=this.plan.advance(now)
+  if(this.plan.modified){
+   const {gl}=this
+   gl.activeTexture(gl.TEXTURE0)
+   gl.bindTexture(gl.TEXTURE_2D,this.index)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,area,SURFACE_CAPACITY,gl.RG_INTEGER,gl.UNSIGNED_BYTE,this.plan.table)
+   this.plan.modified=false
+  }
+ }
+ get busy(){return this.aging||!!this.waiting||this.pending.size>0}
+ stats(){
+  const {plan}=this
+  return {probes:plan.probing,pages:plan.slots.length,drawn:this.rendered,wanted:plan.order.length,
+   visible:plan.order.filter(key=>plan.current.has(key)).length,pulls:this.pulls,bytes:this.transferred,
+   uploads:this.uploads,failed:this.fault.size,busy:this.busy}
+ }
+ dispose(){
+  const {gl}=this
+  this.stream.abort()
+  for(const item of this.ready)close(item)
+  this.ready.length=0
+  if(this.waiting)gl.deleteSync(this.waiting)
+  gl.deleteBuffer(this.read)
+  gl.deleteFramebuffer(this.copy)
+  for(const item of [this.index,...this.arrays,this.staging])gl.deleteTexture(item)
+  this.demand.dispose()
+  this.program.dispose()
+ }
+}

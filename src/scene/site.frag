@@ -5,13 +5,14 @@ precision highp sampler2DArray;
 precision highp usampler2D;
 centroid in vec3 wp;
 centroid in vec3 N;
-in vec2 tex;
+centroid in vec2 tex;
+centroid in vec2 deposit;
 centroid in vec2 irradianceCoord;
 centroid in vec4 corner;
 centroid in vec2 tileSide;
 flat in vec4 tint;
 flat in vec4 info;
-flat in vec2 mat;
+flat in vec4 mat;
 flat in int signal;
 flat in int layer;
 uniform sampler2DArray uBase;
@@ -22,6 +23,8 @@ uniform sampler2D uIrradiance;
 uniform sampler2D uSky;
 uniform sampler2D uPanels;
 uniform sampler2D uMachines;
+uniform sampler2D uCast;
+uniform vec4 uCastFrame;
 uniform sampler2D uMirror;
 uniform sampler2D uField;
 uniform vec4 uGrid;
@@ -33,6 +36,11 @@ uniform float uSpecular;
 uniform sampler2D uLamps;
 uniform usampler2D uGroups;
 uniform vec4 uWear;
+uniform float uFloorWear;
+uniform usampler2D uAddress;
+uniform sampler2DArray uNative;
+uniform sampler2DArray uRelief;
+uniform float uResident;
 uniform vec4 uExtra;
 uniform vec4 uTouch;
 uniform vec3 uEye;
@@ -142,6 +150,36 @@ vec3 offScreen(vec3 p,vec3 R,float rough){
  }
  return A;
 }
+// Address a native camera negative with the original, continuous derivatives.
+// Aprons contain true neighbouring samples. Neither tile seams nor sub-images
+// may inject a spurious derivative into the normal or roughness fields.
+void closeView(vec2 coordinates,bool panel,inout vec3 pigment,inout vec3 relief){
+ vec2 dx=dFdx(coordinates),dy=dFdy(coordinates);
+ float a=length(dx),b=length(dy);
+ float footprint=max(min(a,b),max(a,b)*.214)*uResident;
+ if(uPass!=0||footprint>=1.2)return;
+ vec2 base=panel?clamp(coordinates,0.,.999999):fract(coordinates);
+ if(mat.y<0.){base=base.yx;dx=dx.yx;dy=dy.yx;}
+ vec2 spans=vec2(6.,4.);
+ vec2 mapped=base*spans;
+ ivec2 tile=ivec2(mapped);
+ uvec2 cell=texelFetch(uAddress,ivec2(tile.x+tile.y*6,layer),0).rg;
+ if(cell.r==0u||cell.g==0u)return;
+ const vec2 pad=vec2(16.);
+ const vec2 core=vec2(640.,540.);
+ const vec2 inner=core+2.*pad;
+ // The last mip is 4:1. Hand oblique, minified footprints back to the
+ // continuously anisotropic full image before they can cross the gutter.
+ vec2 u=dx*spans*core,v=dy*spans*core;
+ float longAxis=max(length(u),length(v));
+ float m=(1.-smoothstep(.48,1.2,footprint))*(1.-smoothstep(7.,15.,longAxis));
+ m*=smoothstep(0.,1.,float(cell.g)/255.);
+ vec3 addr=vec3((fract(mapped)*core+pad)/inner,float(cell.r-1u));
+ vec3 color=textureGrad(uNative,addr,u/inner,v/inner).rgb;
+ vec3 detail=textureGrad(uRelief,addr,u/inner,v/inner).rgb;
+ pigment=mix(pigment,color,m);
+ relief=mix(relief,detail,m);
+}
 void main(){
  const int LETTERS=112;
  const int DISPLAY=113;
@@ -164,13 +202,20 @@ void main(){
  vec2 pix=irradianceCoord*vec2(textureSize(uIrradiance,0));
  vec2 deriv=fwidth(pix);
  float weighted=step(.01,pix.x)*(1.-smoothstep(1.75,4.2,max(deriv.x,deriv.y)));
- vec3 flux=decoded(mix(corner.rgb,ir.rgb,weighted));
+ vec4 transport=mix(corner,ir,weighted);
+ vec3 flux=decoded(transport.rgb);
+ float sunlight=clamp((transport.a-.1)/.9,0.,1.);
  vec2 panelUV=tex;
- if(layer<LETTERS){
+ if(layer<LETTERS||layer>=1024){
   vec3 key=vec3(tex,mat.x);
-  vec3 scan=texture(uBase,key).rgb*mat.y;
+  vec3 scan=texture(uBase,key).rgb;
   vec3 detail=texture(uDetail,key).rgb;
-  rough=clamp(rough+(detail.z-.502)*.93,.065,.975);
+  closeView(tex,false,scan,detail);
+  scan*=abs(mat.y);
+  // The deposition image affects specular spread independently of relief.
+  vec3 film=texture(uDetail,vec3(deposit,floor(mat.z))).rgb;
+  float wear=clamp((film.b-.502)*14.,-1.,1.)*fract(mat.z);
+  rough=clamp(rough+(detail.z-.502)*.81+wear,.059,.975);
   vec2 slope=(detail.xy*2.-1.)*.67;
   n=surfaceNormal(slope,n0,tex);
   if(metal>.22&&rough<.74&&dist<4.6){
@@ -193,16 +238,28 @@ void main(){
    vec2 flooruv=wp.xz*.417+vec2(.23,.37);
    float grime=texture(uBase,vec3(flooruv,uWear.x)).r-.735;
    float tracks=texture(uBase,vec3(wp.xz*.79,uTouch.z)).r-.734;
-   rough=clamp(rough+grime*.33+tracks*.49,.1,.97);
-   base*=1.+grime*.19;
+   // Scrub marks run mostly parallel to the aisle. Let trolley wheels cut
+   // across the buffed surface at doorways, without turning it into a pattern.
+   float turn=1.-smoothstep(.42,1.34,abs(abs(wp.z)-6.6));
+   float aisle=1.-smoothstep(1.28,2.28,abs(wp.x));
+   vec2 uvA=(wp.xz+vec2(.14*sin(wp.z*.714),0.))*vec2(.47,.34)+vec2(.49,.37);
+   vec2 uvB=wp.zx*vec2(.59,.38)+vec2(.61,.08);
+   float wearA=texture(uBase,vec3(uvA,uFloorWear)).r-.734;
+   float wearB=texture(uBase,vec3(uvB,uFloorWear)).r-.734;
+   float wheel=mix(wearB*.37,wearA,aisle)+turn*wearB*.64;
+   rough=clamp(rough+grime*.38+tracks*.56-.48*wheel,.1,.97);
+   base*=1.+grime*.31+tracks*.126+min(0.,wheel)*.314;
   }
  }else if(layer>=128){
   vec3 printColor=texture(uPhotographs,vec3(tex,mat.x)).rgb;
-  vec2 p=vec2(wp.x+wp.z*.98,wp.y-wp.z*.17)*3.36;
-  vec3 surface=texture(uDetail,vec3(p,uExtra.x)).rgb;
+  vec3 nativeRelief=vec3(128./255.);
+  closeView(tex,true,printColor,nativeRelief);
+  vec3 surface=texture(uDetail,vec3(deposit,floor(mat.z))).rgb;
   base*=printColor;
-  rough=clamp(rough+(surface.b-.5)*.94+(dot(printColor,vec3(.299,.587,.114))-.55)*.043,.078,.978);
-  n=surfaceNormal((surface.rg*2.-1.)*.245,n0,p);
+  float wear=clamp((surface.b-.502)*14.,-1.,1.)*fract(mat.z);
+  rough=clamp(rough+wear+(nativeRelief.b-.502)*.59+(dot(printColor,vec3(.299,.587,.114))-.55)*.043,.078,.978);
+  n=surfaceNormal((surface.rg*2.-1.)*.169,n0,deposit);
+  n=surfaceNormal((nativeRelief.rg-vec2(128./255.))*.73,n,tex);
  }else if(layer==LETTERS){
   vec4 plate=texture(uText,tex);
   if(plate.a<.04)discard;
@@ -215,13 +272,35 @@ void main(){
   frag=vec4(linear(air)*vec3(.078,.18,.34)+vec3(.007,.018,.031),1.);
   return;
  }else if(layer==WINDOW){
-  vec2 p=vec2(wp.x+wp.z,-wp.y)*1.7;
+  // A sheltered vertical pane. Long water trails only reach the open
+  // parts between mullions. Keep the texture's true horizontal scale.
+  vec2 q=vec2(wp.x+wp.z,-wp.y);
+  vec2 p=q*vec2(.724,1.287)+vec2(.077,.691);
+  float cover=texture(uBase,vec3(q*.285,uWear.w)).r;
   float v=texture(uBase,vec3(p,uWear.z)).r;
   vec3 slope=texture(uDetail,vec3(p,uWear.z)).rgb;
-  n=surfaceNormal((slope.rg*2.-1.)*.92,n0,p);
-  rough=.12+v*.11;
-  base=vec3(.62,.74,.88)+v;
-  alpha=.11+v*.74;
+  float drop=smoothstep(.08,.54,v)*smoothstep(.47,.92,cover);
+  n=surfaceNormal((slope.rg*2.-1.)*(.062+.51*drop),n0,p);
+  rough=.107+.091*drop;
+  base=vec3(.41,.5,.595)+drop*.16;
+  alpha=.083+.295*drop;
+ }else if(layer==117){
+  vec2 scaled=panelUV*vec2(1.,3.);
+  float id=clamp(floor(scaled.y),0.,2.);
+  vec2 local=clamp(fract(scaled),.003,.997);
+  vec2 pick=panelUV;
+  if(uCastFrame.x>.5){
+   float voice=id==uCastFrame.y?1.:0.;
+   float phase=sin((uTime*(.32+.017*id)+2.8*id))*uCastFrame.w;
+   float frame=floor(8.+phase*mix(2.9,6.6,voice)+.5)+id*16.;
+   vec2 uv=vec2(mod(frame,6.),floor(frame/6.));
+   pick=(uv+local)/vec2(6.,8.);
+  }
+  float gain=id==uCastFrame.y?.98+.21*uCastFrame.z:.914;
+  vec3 portrait=texture(uCast,pick).rgb;
+  float pebbles=texture(uBase,vec3(local*vec2(1.77,1.),uWear.y)).r-.734;
+  base=(portrait*gain+vec3(.011,.022,.026))*(1.+pebbles*.144);
+  rough=.236;metal=.094;
  }else{
   vec3 displayColor=layer==DISPLAY?texture(uPanels,panelUV).rgb:texture(uMachines,panelUV).rgb;
   float mask=texture(uBase,vec3(panelUV*3.13,uWear.y)).r;
@@ -229,7 +308,7 @@ void main(){
   rough=.186+.245*(mask-.74);
   metal=.13;
  }
- if(uPass==0&&(uKind==1||layer==DISPLAY||layer==AMBIENT||metal>.64)&&dist<3.46){
+ if(uPass==0&&(uKind==1||layer==DISPLAY||layer==AMBIENT||layer==117||metal>.64)&&dist<3.46){
   vec2 p=vec2(wp.x+wp.z*.95,wp.y+wp.z*.077)*5.3;
   float print_=max(.0,texture(uBase,vec3(p,uTouch.y)).r-.756);
   float skin=print_*(1.-smoothstep(1.55,3.46,dist));
@@ -249,13 +328,13 @@ void main(){
  vec3 diffuse=dye*(1.-.71*metal);
  vec3 color=diffuse*flux*uGainLight*uDim*(1.-F);
  color+=F0*(flux*.132+vec3(.014,.018,.024))*uDim;
- if(uPass==0&&light<1.1&&rough<.86&&uSpecular>.0&&(wp.y>.018||n0.y<.9||uFloor==0)){
+ if(uPass==0&&light<1.1&&rough<.94&&uSpecular>.0&&(wp.y>.018||n0.y<.9||uFloor==0)){
   vec3 sampleScene=offScreen(wp,R,rough);
   float occ=clamp(dot(flux,vec3(.64,.77,.61)),0.,1.);
-  float energy=mix(.24,1.,sqrt(occ))*(1.-.54*rough);
-  if(uKind==1)energy=clamp(.76/(alpha+.08),1.1,3.);
+  float energy=mix(.13,1.,sqrt(occ))*(1.-.54*rough)*mix(.33,1.,sqrt(sunlight));
+  if(uKind==1)energy=clamp((layer==WINDOW?.39:.67)/(alpha+.08),.76,2.86);
   vec3 spec=mix(F0,F,1.-rough*.84);
-  color+=spec*min(sampleScene,vec3(1.25+3.*(1.-rough)))*energy*uSpecular*uDim;
+  color+=spec*min(sampleScene,vec3(1.25+3.*(1.-rough)))*energy*uSpecular*uDim*(1.-smoothstep(.745,.94,rough));
  }
  if(light>.001){
   float modulate=uPower[signal];
@@ -267,19 +346,30 @@ void main(){
  }
  if(uPass==0&&wp.y<.022&&n0.y>.91&&uFloor>0){
   vec2 hit=gl_FragCoord.xy/uScreen;
-  vec2 shift=(n.xz-n0.xz)*(.018+.036*rough);
-  vec3 mirror=textureLod(uMirror,clamp(hit+shift,.001,.999),max(.05,(rough-.116)*13.65+.73)).rgb;
-  color+=F*mirror*(1.-rough*.82);
+  vec2 shift=(n.xz-n0.xz)*(.011+.023*rough);
+  vec2 film=clamp(hit+shift,.001,.999);
+  // Polished resilient flooring broadens the reflected strip fixtures along
+  // the line of sight. Integrate their footprint in the reflected camera.
+  vec2 centre=vec2(.5,.485);
+  vec2 stretch=normalize(film-centre+vec2(0.,.155))*vec2(.22,1.);
+  float spread=clamp(rough*rough*.73,.008,.102);
+  vec2 d=stretch*spread;
+  float lod=clamp((rough-.106)*14.3+1.07+.68*log2(max(.5,uScreen.y/1080.)),.11,6.05);
+  vec3 mirror=textureLod(uMirror,film,lod).rgb*.28;
+  mirror+=.218*(textureLod(uMirror,clamp(film+d*.44,.001,.999),lod+.22).rgb+textureLod(uMirror,clamp(film-d*.44,.001,.999),lod+.22).rgb);
+  mirror+=.142*(textureLod(uMirror,clamp(film+d,.001,.999),lod+.49).rgb+textureLod(uMirror,clamp(film-d,.001,.999),lod+.49).rgb);
+  color+=F*mirror*(1.-rough*.98);
  }else if(uPass!=1){
   ivec3 cell=ivec3(clamp(floor((wp+vec3(23,1,26))*.5),vec3(0),vec3(23,3,24)));
   int row=cell.x+24*(cell.y+4*cell.z);
   int last=0;
-  if(rough<.76&&light<1.1)for(int j=0;j<3;j++){
+  float specWeight=(1.-smoothstep(.644,.895,rough))*(layer==WINDOW?.44:uKind==1?1.:.056+.944*sunlight);
+  if(specWeight>.001&&light<1.1)for(int j=0;j<3;j++){
    if(j>=uLimit||last==1)break;
    uvec4 entry=texelFetch(uGroups,ivec2(j,row),0);
    for(int k=0;k<4;k++){
     if(entry[k]>=65535u){last=1;break;}
-    color+=shadeLamp(int(entry[k]),wp,view,n,R,rough,F0,diffuse,facing);
+    color+=specWeight*shadeLamp(int(entry[k]),wp,view,n,R,rough,F0,diffuse,facing);
    }
   }
  }

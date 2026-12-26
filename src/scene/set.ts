@@ -8,7 +8,7 @@ export type Direction={p:Vec;color:Vec}
 export interface Shot {
  frame:Pose;story:Story;walking:Walking;time:number;dt:number
  torch?:boolean; path?:Point[];guide?:Direction; focus?:StationID; hold?:number; station?:StationID
- dialogue?:Agent;strength?:number;endTime?:number;fov?:number;intro?:number;lowMotion?:boolean
+ dialogue?:Agent;strength?:number;endTime?:number;fov?:number;intro?:number;lowMotion?:boolean;tapeTime?:number
 }
 const A=new Matrix4(),B=new Matrix4()
 export const identity=new Matrix4()
@@ -18,6 +18,9 @@ export class Rig{
  bridge:Set<GateID>=new Set()
  travel:number[]
  transforms:Matrix4[]
+ engaged=new Map<number,number>()
+ notes=0;press=-1;pulseAt=-1e6
+ cartridges=new Set<number>()
  hidden:boolean[]
  bounds:Box3[]
  sky:Box3[]=[]
@@ -55,6 +58,9 @@ export class Rig{
   const {frame,story:s,time:t,dt,walking:w,lowMotion}=shot
   const last=shot.endTime??0
   this.end=last
+  if(s.sequence.length!==this.notes){
+   this.press=s.sequence.at(-1)??-1;this.notes=s.sequence.length;this.pulseAt=t
+  }
   for(const [j,actor] of this.level.actors.entries()){
    const {spec,p,rest}=actor
    const v=this.transforms[j]
@@ -73,6 +79,7 @@ export class Rig{
      v.makeTranslation(g.axis==='z'?move:0,0,g.axis==='x'?-move:0)
      break
     }
+    case 'reader':this.hidden[j]=!s.gates[spec.id];break
     case 'camera':{
      const d=angle(Math.atan2(frame.x-x,frame.z-z)-spec.baseAngle)
      const listens=!!s.active&&s.people[s.active].turns>0
@@ -89,16 +96,80 @@ export class Rig{
     case 'beacon':rotate('y',t*spec.rate+(j%20)*1.7);break
     case 'station':{
      const id=spec.id,active=shot.station===id
-     if(spec.part==='cassette')this.hidden[j]=id==='tape'?s.tape!=='rack':id==='recorder'?s.tape!=='case':s.tape!=='copy'
+     if(spec.part==='cassette'){
+      const out=id==='tape'?s.tape!=='rack':id==='recorder'?s.tape!=='case':s.tape!=='copy'
+      // The cartridge first clears the contacts along its slide, then turns
+      // toward the operator. The other writers remain empty until a choice.
+      // Resume and reduced motion go directly to the physical resting state.
+      if(!this.cartridges.has(j)||lowMotion){
+       this.cartridges.add(j);this.travel[j]=+out
+      }
+      const speed=out?3.12:2.53
+      const u=this.travel[j]+=clamp(+out-this.travel[j],-dt*speed,dt*speed)
+      this.hidden[j]=u>=1
+      if(u>0&&u<1){
+       const slide=u*u*(3-2*u)
+       const turn=clamp((u-.384)/.616)
+       const a=Math.sin(stations[id].yaw)
+       const lift=.0022*clamp(u*6)
+       // Compensate for the outer corner sweeping back as the handle turns.
+       const travel=.098*Math.min(1,u/.45)+.101*slide+.052*turn*turn
+       rotate('z',a*.65*turn**2)
+       v.premultiply(A.makeTranslation(a*travel,lift-.423*turn**3,.088*turn*turn))
+      }
+     }
      if(spec.part==='cover')rotate('z',ease(s.safety?-1.96:0,7.5))
      if(spec.part==='lever'){
-      const k=s.triggerAt>=0?1:active?(shot.hold??0):0
+      const k=s.triggerAt>=0?1:s.safety&&active?(shot.hold??0):0
       rotate('z',ease(k*1.36,12))
      }
      if(spec.part==='toggle')rotate('x',ease(s.feed==='dispatch'?-.48:s.feed==='cradle'?.49:0,9))
-     if(spec.part==='needle')rotate('x',ease(s.feed==='idle'?.47:-.68+.027*Math.sin(t*22),12))
-     if(spec.part==='spool')rotate('x',s.inventory.includes('call')?t*3.48:0)
+     if(spec.part==='needle')rotate('x',ease(s.feed==='idle'?-.94:.56+(lowMotion?0:.012*Math.sin(t*22)),12))
+     if(spec.part==='spool'){
+      // Identical tape speed around both packs. Tying this to the actual
+      // excerpt pauses both reels automatically while a live voice cuts in.
+      const t=shot.tapeTime
+      if(t!==undefined&&Number.isFinite(t)){
+       const from=this.engaged.get(j)??0
+       const advance=t>=from?t-from:t
+       this.travel[j]+=.1905*advance/(spec.packRadius??.093)
+       this.engaged.set(j,t)
+      }else this.engaged.delete(j)
+      rotate('x',this.travel[j])
+     }
      if(spec.part==='paper')v.makeTranslation(0,0,ease(signed(s)?.155:0,6))
+     break
+    }
+    case 'chair':{
+     // A vacated chair settles only once, on the first approach.
+     if(!this.engaged.has(j)&&Math.hypot(x-frame.x,z-frame.z)<6.35)this.engaged.set(j,t)
+     const age=this.engaged.has(j)?t-this.engaged.get(j)!:0
+     const a=lowMotion||age>7?0:Math.cos(age*1.34)*Math.exp(-age*.882)*spec.angle
+     if(a)rotate('y',a)
+     break
+    }
+    case 'key':{
+     const struck=spec.id==='recorder'?Boolean(s.audit&(1<<spec.index)):spec.index===this.press&&t-this.pulseAt<.28
+     const dist=-.006*ease(+struck,28),yaw=stations[spec.id].yaw
+     v.makeTranslation(Math.sin(yaw)*dist,0,Math.cos(yaw)*dist)
+     break
+    }
+    case 'droid':{
+     // Independent harmonic motion on the two sets of guide rails. The
+     // ordinal clock freezes at loss of power. No post-shutdown drifting.
+     const north=spec.id.endsWith('north'),halt=north?s.tape==='case':s.release||s.people.atlas.stance==='withdraw'
+     const age=Math.max(0,s.t)
+     const tick=age*(north?.239:.182)+(north?.2:2.2)
+     const cubic=(p:number)=>{const f=clamp(.5+p*.69);return 2*f*f*(3-2*f)-1}
+     const pos=halt?0:1.614*cubic(Math.sin(tick))
+     const yPos=spec.part==='chassis'?0:halt?.042:.627*cubic(Math.sin(tick*1.87+.49))
+     if(s.ending==='shutdown'&&this.engaged.has(j))v.makeTranslation(this.travel[j],this.engaged.get(j)!,0)
+     else{
+      const step=dt*(lowMotion?.391:.775)
+      this.travel[j]+=clamp(pos-this.travel[j],-step,step)
+      const before=this.engaged.get(j)??0,now=before+clamp(yPos-before,-step*.72,step*.72)
+      this.engaged.set(j,now);v.makeTranslation(this.travel[j],now,0)
+     }
      break
     }
     case 'uplink':v.makeTranslation(0,-.22*ease(+(s.people[spec.id].stance==='withdraw'),8),0);break

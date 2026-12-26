@@ -1,0 +1,115 @@
+/** The renderer always has a complete, mipmapped image for every surface.
+ * A second cache holds the native samples whose projected texels are large
+ * enough to see. Neither its size nor its availability changes the mesh. */
+import {sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
+import {sheets} from '../../shared/library.ts'
+import {PRINT,plates} from '../../shared/plates.ts'
+
+export const across=6,down=4,area=across*down
+export const width=640,height=540,gutter=16
+export const pageW=width+gutter*2,pageH=height+gutter*2
+export type PageSource={name:string;portrait:boolean;revision:string}
+export type Catalog=(PageSource|undefined)[]
+export function registry(data:any,used:Set<number>):Catalog{
+ if(data?.version!==1||data?.columns!==across||data?.rows!==down||
+    data.width!==width||data.height!==height||data.gutter!==gutter)throw Error('Incompatible master image index')
+ const table:Catalog=[]
+ const register=(name:string,index:number)=>{
+  if(!used.has(index))return
+  const entry=data.entries[name]
+  if(entry&&typeof entry.portrait==='boolean'&&/^[a-f0-9]{64}$/.test(entry.hash)){
+   table[index]={name,portrait:entry.portrait,revision:entry.hash.slice(0,15)}
+  }
+ }
+ sheets.forEach((name,k)=>register(name,sheetID(k)))
+ plates.forEach((name,k)=>register(name,k+PRINT))
+ return table
+}
+export function splitPage(buffer:ArrayBuffer):[Blob,Blob]{
+ if(buffer.byteLength<36)throw Error('Master image page header missing')
+ const n=new DataView(buffer).getUint32(0,true)
+ if(n<12||n+16>buffer.byteLength)throw Error('Invalid master image page')
+ const body=new Blob([buffer])
+ return [body.slice(4,n+4,'image/webp'),body.slice(n+4,buffer.byteLength,'image/webp')]
+}
+export function urlFor(catalog:Catalog,id:number){
+ const entry=catalog[Math.floor(id/area)]
+ if(!entry)throw Error('Unknown printed surface '+id)
+ return '/surfaces/'+entry.name+'/'+id%area+'.bin?v='+entry.revision
+}
+export function emptyAddress(){return new Uint8Array(SURFACE_CAPACITY*area*2)}
+type Slot={id:number;load:number;seen:number;dye:number}
+export class PagePlan{
+ capacity:number;catalog:Catalog
+ slots:Slot[]=[]
+ current=new Map<number,number>()
+ score=new Float32Array(area*SURFACE_CAPACITY)
+ order:number[]=[]
+ wanted=new Set<number>()
+ probing=0
+ table=emptyAddress()
+ modified=false
+ constructor(capacity:number,catalog:Catalog){
+  if(capacity<=0||capacity>254)throw Error('Unsupported sampler depth')
+  this.capacity=capacity;this.catalog=catalog
+ }
+ /** RG stores the key plus one. B weights texel magnification. One
+  * observation per covered pixel means grazing slivers have little sway. */
+ observe(pixels:Uint8Array){
+  const keys:number[]=[]
+  this.probing++
+  this.score.fill(0)
+  for(let p=0;p<pixels.length;p+=4){
+   const key=(pixels[p]|pixels[p+1]<<8)-1
+   if(key<0||!pixels[p+2])continue
+   if(!this.score[key]){
+    if(!this.catalog[Math.floor(key/area)])continue
+    keys.push(key)
+   }
+   this.score[key]+=pixels[p+2]/255
+  }
+  for(const key of keys)if(this.current.has(key))this.score[key]*=1.18
+  keys.sort((a,b)=>this.score[b]-this.score[a]||a-b)
+  // Avoid bandwidth churn on subpixel bits of wiring between two frames.
+  this.order=keys.filter(key=>this.score[key]>1.6).slice(0,this.capacity)
+  this.wanted=new Set(this.order)
+  for(const s of this.slots)if(this.wanted.has(s.id))s.seen=this.probing
+ }
+ /** Never evict a tile which is still visible in the active working set.
+  * Leaving the previous view resident makes repeated head turns cheap. */
+ slotFor(id:number,now:number){
+  if(this.current.has(id)||!this.wanted.has(id))return -1
+  let at=this.slots.length
+  if(at===this.capacity){
+   let oldest=Infinity
+   at=-1
+   for(const [k,s] of this.slots.entries()){
+    if(this.wanted.has(s.id))continue
+    if(s.seen<oldest){oldest=s.seen;at=k}
+   }
+   if(at<0)return -1
+   const old=this.slots[at].id
+   this.current.delete(old)
+   this.table[old*2]=this.table[old*2+1]=0
+  }
+  this.slots[at]={id,load:now,seen:this.probing,dye:0}
+  this.current.set(id,at)
+  this.table[id*2]=at+1
+  this.table[id*2+1]=0
+  this.modified=true
+  return at
+ }
+ advance(now:number){
+  let pending=false
+  for(const s of this.slots){
+   if(s.dye===255)continue
+   const value=Math.round(255*Math.max(0,Math.min(1,(now-s.load)/163)))
+   if(s.dye!==value){
+    this.modified=true
+    this.table[s.id*2+1]=s.dye=value
+   }
+   if(value!==255)pending=true
+  }
+  return pending
+ }
+}

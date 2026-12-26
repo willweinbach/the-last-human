@@ -1,3 +1,6 @@
+import {isPrint,sheetID,surfaceID,encodedBus,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
+import {registry,type Catalog} from './paging.ts'
+import {finishIndex} from '../../shared/finish.ts'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {type LevelIndex,STRIDE,LEVEL_VERSION} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
@@ -19,6 +22,9 @@ async function unpack(path:string){
  const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
  return new Response(stream).arrayBuffer()
 }
+function schemaMatches(schema:string,all:readonly string[]){
+ return typeof schema==='string'&&schema.length>0&&schema.split(',').every((item,n)=>item===all[n])
+}
 export async function building():Promise<Bundle>{
  const [raw,extra]=await Promise.all([unpack('/site/kestrel.lh'),unpack('/site/corners.lh'),MeshoptDecoder.ready])
  const view=new DataView(raw)
@@ -27,15 +33,32 @@ export async function building():Promise<Bundle>{
  if(16+header+v+i!==raw.byteLength)throw Error('Incomplete building package')
  const level:LevelIndex=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,16,header)))
  const lightID=Array.from(new Uint8Array(extra,0,8),v=>v.toString(16).padStart(2,'0')).join('')
- if(level.version!==LEVEL_VERSION||level.schema!==sheets.join(',')||level.prints!==plates.join(',')||level.stride!==STRIDE||level.manifest!==lightID)throw Error('The light and building versions differ. Reload the game.')
+ if(level.version!==LEVEL_VERSION||!schemaMatches(level.schema,sheets)||typeof level.prints!=='string'||!level.prints||level.stride!==STRIDE||level.manifest!==lightID)throw Error('The light and building versions differ. Reload the game.')
  const vertices=new Uint8Array(level.nVerts*STRIDE),indices=new Uint32Array(level.nIndices)
  MeshoptDecoder.decodeVertexBuffer(vertices,level.nVerts,STRIDE,new Uint8Array(raw,16+header,v))
  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer),level.nIndices,4,new Uint8Array(raw,16+header+v,i))
  const corners=new Uint8Array(extra,8)
  if(corners.length!==level.nVerts*4)throw Error('Missing light samples')
  const used=new Set<number>()
- for(let j=15;j<vertices.length;j+=STRIDE)used.add(vertices[j])
- for(const name of ['vinyl','screen','glass','rain','grime','pigment','frost','optical','charcoal','swirls','fingerprint','scuff','ventDust'] as Sheet[])used.add(sheets.indexOf(name)+1)
+ // Working sets built against a previous printing can differ in index
+ // order. Map by image identity and reject any absent *visible* source.
+ if(!schemaMatches(level.prints,plates)){
+  const current=new Map<string,number>(plates.map((x,i)=>[x,i+PRINT]))
+  const order=level.prints.split(',')
+  const lookup=order.map(id=>current.get(id))
+  for(let j=15;j<vertices.length;j+=STRIDE){
+   const raw=surfaceID(vertices[j],vertices[j+15])
+   if(!isPrint(raw))continue
+   const next=lookup[raw-PRINT]
+   if(next===undefined)throw Error('Unavailable installed face '+order[raw-PRINT])
+   vertices[j]=next
+   vertices[j+15]=encodedBus(next,vertices[j+15]&31)
+  }
+  level.prints=plates.join(',')
+ }
+ for(let j=15;j<vertices.length;j+=STRIDE)used.add(surfaceID(vertices[j],vertices[j+15]))
+ for(const id of [...used])used.add(finishIndex(id))
+ for(const name of ['vinyl','screen','glass','rain','grime','pigment','frost','optical','charcoal','swirls','fingerprint','scuff','ventDust','floorWear'] as Sheet[])used.add(sheetID(sheets.indexOf(name)))
  return {level,vertices,indices,corners,used}
 }
 export function required<T>(o:T|null|undefined,what:string):T{
@@ -74,10 +97,10 @@ async function flat(gl:GL,url:string,mips=true,repeat=false,aniso=0){
  if(mips)gl.generateMipmap(gl.TEXTURE_2D)
  img.close();return tex
 }
-export type Textures={stack:WebGLTexture[];layers:Float32Array;ids:Float32Array;displays:MonitorPair;photoIDs:Float32Array}
-function banks(gl:GL,q:Quality,used:Set<number>){
- const active=sheets.filter((n,i)=>used.has(i+1))
- const layers=new Float32Array(112).fill(0),ids=new Float32Array(112).fill(0)
+export type Textures={catalog:Catalog;stack:WebGLTexture[];layers:Float32Array;ids:Float32Array;displays:MonitorPair;photoIDs:Float32Array}
+function banks(gl:GL,q:Quality,used:Set<number>,catalog:Catalog){
+ const active=sheets.filter((n,i)=>used.has(sheetID(i)))
+ const layers=new Float32Array(SURFACE_CAPACITY).fill(0),ids=new Float32Array(SURFACE_CAPACITY).fill(0)
  const plans=[q==='high'?1024:q==='standard'?768:512,q==='compact'?256:512]
  const textures=plans.map((size,k)=>{
   const tex=handle(gl),t=gl.TEXTURE_2D_ARRAY
@@ -88,7 +111,7 @@ function banks(gl:GL,q:Quality,used:Set<number>){
  })
  const items:Array<()=>Promise<void>>=[]
  for(const [j,name] of active.entries()){
-  const sheet=sheets.indexOf(name)+1
+  const sheet=sheetID(sheets.indexOf(name))
   layers[sheet]=scans[name][3]?255/187:1
   ids[sheet]=j
   for(const [k,size] of plans.entries()){
@@ -100,9 +123,9 @@ function banks(gl:GL,q:Quality,used:Set<number>){
    })
   }
  }
- // One mip chain per photograph avoids cross-bleed between unrelated signs.
+ // One mip chain per photograph avoids cross-bleed across separate pieces of equipment.
  const photos=plates.filter((n,i)=>used.has(PRINT+i))
- const photoIDs=new Float32Array(128)
+ const photoIDs=new Float32Array(plates.length)
  const size=q==='high'?1024:q==='standard'?768:512
  const page=handle(gl),t=gl.TEXTURE_2D_ARRAY
  gl.bindTexture(t,page)
@@ -111,7 +134,10 @@ function banks(gl:GL,q:Quality,used:Set<number>){
  for(const [slot,name] of photos.entries()){
   photoIDs[plates.indexOf(name)]=slot
   items.push(async()=>{
-   const img=await bitmap('/plates/'+name+'.webp',size)
+   const entry=catalog[PRINT+plates.indexOf(name)]
+   const proxy=entry?'/surfaces/'+name+'/base.webp?v='+entry.revision:null
+   const fallback=()=>bitmap('/plates/'+name+'.webp',size)
+   const img=proxy?await bitmap(proxy,size).catch(fallback):await fallback()
    gl.bindTexture(t,page)
    gl.texSubImage3D(t,0,0,0,slot,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,img)
    img.close()
@@ -137,15 +163,15 @@ class MonitorPair{
    filtering(gl,gl.TEXTURE_2D,true,false,4)
   }
  }
- update(s:Story,time:number,force=false){
-  const key=[s.log.length,s.trial,s.audit,s.sequence,s.safety,s.ending].join('/')
+ update(s:Story,time:number,force=false,tapeTime?:number){
+  const key=[s.log.length,s.trial,s.audit,s.sequence,s.safety,s.ending,tapeTime===undefined?'stop':Math.floor(5*tapeTime)].join('/')
   for(let k=0;k<2;k++){
    const now=k===0?Math.ceil(600-s.t):Math.floor(time/3)
    if(now===this.last[k]&&!force&&(k===1||key===this.status))continue
    this.last[k]=now
    if(k===0)this.status=key
    const c=this.canvas[k],gl=this.gl
-   drawScreenBank(c.getContext('2d',{alpha:false})!,s,time,k)
+   drawScreenBank(c.getContext('2d',{alpha:false})!,s,time,k,1,tapeTime)
    gl.bindTexture(gl.TEXTURE_2D,this.textures[k])
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c)
    gl.generateMipmap(gl.TEXTURE_2D)
@@ -155,7 +181,8 @@ class MonitorPair{
 export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress):Promise<Textures>{
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
- const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used)
+ const catalog:Catalog=await fetch('/surfaces/manifest.json').then(r=>r.json()).then(data=>registry(data,b.used)).catch(()=>[])
+ const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used,catalog)
  const supplementary=[
   flat(gl,'/site/lettering.webp',true,false,4),
   flat(gl,q==='compact'?'/site/irradiance-half.webp':'/site/irradiance.webp',false),
@@ -176,6 +203,7 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress):Promise<Text
  }
  const extras=await Promise.all(supplementary)
  const gloss=await flat(gl,'/site/gloss.webp',true)
+ const cast=await flat(gl,b.used.has(117)&&q!=='compact'?'/instruments/relay.webp':'/instruments/studio.webp',true,false,3)
  const displays=new MonitorPair(gl)
- return {stack:[...textures,...extras,...displays.textures,gloss,page],layers,ids,displays,photoIDs}
+ return {catalog,stack:[...textures,...extras,...displays.textures,gloss,page,cast],layers,ids,displays,photoIDs}
 }

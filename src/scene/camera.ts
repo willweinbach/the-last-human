@@ -1,12 +1,17 @@
-import {Matrix4,PerspectiveCamera,Frustum,Vector3,Box3} from 'three'
-import {circuits,type LevelIndex,type Batch} from '../../shared/level.ts'
+import {sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
+import {Matrix4,PerspectiveCamera,Frustum,Vector3} from 'three'
+import {circuits,type LevelIndex} from '../../shared/level.ts'
 import {clamp,agentAt,agents,gateNames,gates,roomAt,locations,type Room,type Vec} from '../../shared/site.ts'
 import {sheets,type Sheet} from '../../shared/library.ts'
+import {finish,finishIndex} from '../../shared/finish.ts'
+import {plates,PRINT} from '../../shared/plates.ts'
 import {remaining} from '../../shared/story/core.ts'
 import {probes,type Grid} from '../../shared/probe.ts'
 import {basis} from '../../shared/walk.ts'
 import {building,prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
-import {Rig,identity,type Shot} from './set.ts'
+import {Rig,type Shot} from './set.ts'
+import {PagePool} from './pages.ts'
+import {Visibility} from './visibility.ts'
 import {Program,Target,cluster,geometry} from './gpu.ts'
 import fullVS from './full.vert?raw'
 import siteVS from './site.vert?raw'
@@ -14,16 +19,14 @@ import siteFS from './site.frag?raw'
 import shineFS from './light.frag?raw'
 import finishFS from './finish.frag?raw'
 export type {Shot,Quality}
-type Chunk={data:Batch;box:Box3;kind:number}
-type Options={scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number}
-const mode={surface:0,glass:1,decal:2,void:3}
+type Options={scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number;pages?:boolean}
 export class Camera {
  canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
  rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
- clusters:WebGLTexture[];geo:ReturnType<typeof geometry>;pack:Float32Array
+ clusters:WebGLTexture[];geo:ReturnType<typeof geometry>;pack:WebGLTexture
  camera=new PerspectiveCamera(69,1,.041,94)
  clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
- clips:Chunk[][]=[[],[],[],[]]
+ visibility:Visibility;pages:PagePool
  fields:Record<Room,Grid>
  targets:Target[]=[]
  physical=0;drawCalls=0;w=0;h=0
@@ -31,29 +34,38 @@ export class Camera {
  constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options){
   this.canvas=canvas;this.gl=gl;this.q=q
   this.hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
-  this.options={scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,...options}
+  this.options={scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,pages:true,...options}
   this.fields=probes(b.level.solids).grids
   this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
+  this.visibility=new Visibility(gl,b)
   this.geo=geometry(gl,b);this.clusters=cluster(gl,b.level)
   this.set=new Program(gl,siteVS,siteFS)
   this.glow=new Program(gl,fullVS,shineFS)
   this.grade=new Program(gl,fullVS,finishFS)
+  this.pages=new PagePool(gl,q,textures.catalog)
   const program=this.set.bind()
-  const lookup=new Float32Array(224)
-  for(let i=0;i<112;i++){lookup[2*i]=textures.ids[i];lookup[2*i+1]=textures.layers[i]}
-  this.pack=lookup
-  gl.uniform2fv(program.u('uMaterials[0]'),lookup)
-  gl.uniform4fv(program.u('uPrints[0]'),textures.photoIDs)
-  const layer=(n:Sheet)=>textures.ids[sheets.indexOf(n)+1]||0
+  // One lookup per vertex, independent of the browser's uniform vector
+  // limit. Unit 16 is a vertex texture unit, leaving 0..15 for fragments.
+  const lookup=new Float32Array(SURFACE_CAPACITY*4)
+  const coat=(id:number)=>[textures.ids[finishIndex(id)]+finish(id).strength,1/finish(id).span]
+  for(let k=0;k<sheets.length;k++){
+   const i=sheetID(k)
+   lookup.set([textures.ids[i],textures.layers[i],...coat(i)],4*i)
+  }
+  for(let i=0;i<plates.length;i++)lookup.set([textures.photoIDs[i],1,...coat(i+PRINT)],4*(i+PRINT))
+  // The sign of the normalization factor indicates native US/VS order.
+  // It is constant across the face and costs no varying or sampler.
+  for(const [id,master] of textures.catalog.entries())if(master?.portrait)lookup[id*4+1]*=-1
+  this.pack=required(gl.createTexture(),'surface registration')
+  gl.bindTexture(gl.TEXTURE_2D,this.pack)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,SURFACE_CAPACITY,1,0,gl.RGBA,gl.FLOAT,lookup)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+  const layer=(n:Sheet)=>textures.ids[sheetID(sheets.indexOf(n))]||0
+  program.f('uFloorWear',layer('floorWear'))
   program.v4('uWear',layer('grime'),layer('screen'),layer('rain'),layer('glass'))
   program.v4('uExtra',layer('vinyl'),layer('pigment'),layer('optical'),layer('charcoal'))
   program.v4('uTouch',layer('swirls'),layer('fingerprint'),layer('scuff'),layer('ventDust'))
-  for(const [i,data]of b.level.batches.entries()){
-   const kind=mode[data.mode]
-   const box=this.rig.bounds[i]
-   if(data.actor!==undefined)box.expandByScalar(1.31)
-   this.clips[kind].push({data,box,kind})
-  }
   gl.clearColor(.003,.005,.009,1)
   gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL)
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -94,7 +106,8 @@ export class Camera {
   rig.frame(shot)
   const [primary,reflected,a,b,c,d]=this.targets
   gl.activeTexture(gl.TEXTURE0)
-  this.textures.displays.update(story,time)
+  this.pages.frame()
+  this.textures.displays.update(story,time,false,shot.tapeTime)
   camera.position.set(frame.x,frame.y,frame.z)
   camera.rotation.set(frame.pitch,-frame.yaw,frame.roll,'YXZ')
   camera.aspect=this.w/this.h
@@ -109,6 +122,11 @@ export class Camera {
   program.sampler('uGroups',8,this.clusters[1])
   program.sampler('uField',10,this.textures.stack[7])
   program.sampler('uPhotographs',11,this.textures.stack[8],gl.TEXTURE_2D_ARRAY)
+  program.sampler('uCast',12,this.textures.stack[9])
+  this.pages.bind(program)
+  program.sampler('uStock',16,this.pack)
+  const pulse=shot.dialogue==='ada'?0:shot.dialogue==='atlas'?1:shot.dialogue==='eve'?2:-1
+  program.v4('uCastFrame',this.q==='compact'?0:1,pulse,shot.strength??0,shot.lowMotion?0:1)
   program.f('uSpecular',this.options.gloss)
   program.f('uTime',time);program.f('uGainLight',this.options.lux)
   gl.uniform1fv(program.u('uPower[0]'),this.rig.circuits)
@@ -128,6 +146,7 @@ export class Camera {
   }else program.sampler('uMirror',9,this.textures.stack[4])
   this.pass(primary,shot,false,reflection)
   primary.resolve()
+  if(this.options.pages)this.pages.feedback(this.visibility,this.clip,this.pack,this.w,this.h)
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND)
   gl.bindVertexArray(null)
   const shine=this.glow.bind()
@@ -140,6 +159,7 @@ export class Camera {
   const finish=this.grade.bind()
   finish.sampler('uFrame',0,primary.tex);finish.sampler('uGlow',1,b.tex);finish.sampler('uWide',2,d.tex);finish.sampler('uDepth',3,primary.depth!)
   finish.xy('uSize',this.w,this.h)
+  finish.f('uPixelScale',2*Math.tan(camera.fov*Math.PI/360)/this.h)
   finish.f('uSmooth',primary.samples>1?1:0)
   finish.f('uSeconds',time);finish.f('uFlag',this.options.contact?2:this.q==='compact'?0:1)
   finish.v4('uGrade',this.options.exposure,shot.intro??1,this.options.glow,remaining(story)<60&&!story.ending?1:0)
@@ -157,8 +177,20 @@ export class Camera {
   p.i('uPass',+mirror);p.i('uLimit',this.options.detail);p.i('uFloor',+floor)
   test.setFromProjectionMatrix(clip)
   rig.visibility(shot,test)
+  this.visibility.begin(rig,test,clip,eye,mirror)
   let previous:Matrix4|undefined
   let prior:Room|undefined
+  const bind=(room:Room,pose:Matrix4)=>{
+   if(pose!==previous){p.matrix('uWorld',pose);previous=pose}
+   if(prior!==room){
+    const field=this.fields[room]
+    p.v4('uGrid',field.x,field.z,1/field.dx,1/field.dz)
+    p.v4('uShape',field.nx,field.nz,field.first,field.nx*field.nz)
+    p.xyz('uLow',...field.lo);p.xyz('uHigh',...field.hi)
+    gl.uniform3fv(p.u('uSites[0]'),field.positions)
+    p.f('uDim',rig.dim.get(room)??1);prior=room
+   }
+  }
   for(const kind of [0,3,2,1]){
    if(kind===2){
     gl.depthMask(false);gl.enable(gl.BLEND)
@@ -168,34 +200,17 @@ export class Camera {
     gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.CULL_FACE)
    }
    p.i('uKind',kind)
-   for(const {data:b,box:bounds} of this.clips[kind]){
-    if(!test.intersectsBox(bounds))continue
-    const actor=b.actor!==undefined?this.level.actors[b.actor]:null
-    if(actor?.spec.type==='gate'){
-     if(!rig.bridge.has(actor.spec.id))continue
-    }else if(!rig.rooms.has(b.room))continue
-    if(b.actor!==undefined&&rig.hidden[b.actor])continue
-    if(b.fade&&this.q==='compact'&&bounds.distanceToPoint(eye)>Math.max(7,b.fade*1.85))continue
-    const pose=b.actor===undefined?identity:rig.transforms[b.actor]
-    if(pose!==previous){p.matrix('uWorld',pose);previous=pose}
-    if(prior!==b.room){
-     const field=this.fields[b.room]
-     p.v4('uGrid',field.x,field.z,1/field.dx,1/field.dz)
-     p.v4('uShape',field.nx,field.nz,field.first,field.nx*field.nz)
-     p.xyz('uLow',...field.lo);p.xyz('uHigh',...field.hi)
-     gl.uniform3fv(p.u('uSites[0]'),field.positions)
-     p.f('uDim',rig.dim.get(b.room)??1);prior=b.room
-    }
-    gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_INT,b.first*4)
-    this.physical+=b.count/3;this.drawCalls++
-   }
+   this.visibility.draw(kind,bind)
   }
+  this.physical+=this.visibility.triangles
+  this.drawCalls+=this.visibility.draws
   gl.depthMask(true);gl.disable(gl.BLEND);gl.frontFace(gl.CCW)
  }
  dispose(){
   const gl=this.gl
-  for(const tex of [...this.textures.stack,...this.clusters])gl.deleteTexture(tex)
+  for(const tex of new Set([...this.textures.stack,...this.clusters,this.pack]))gl.deleteTexture(tex)
   for(const target of this.targets)target.dispose()
+  this.pages.dispose()
   this.set.dispose();this.glow.dispose();this.grade.dispose()
   gl.deleteVertexArray(this.geo.mesh)
   for(const b of this.geo.buffers)gl.deleteBuffer(b)

@@ -1,20 +1,21 @@
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync,copyFileSync,renameSync,mkdirSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {probes} from '../../shared/probe.ts'
 import {type LevelIndex} from '../../shared/level.ts'
-const root='.local/site/',dst='public/site/'
+const root='.local/site/',dst=root+'expose/'
+mkdirSync(dst,{recursive:true})
 const d:LevelIndex=JSON.parse(readFileSync(root+'site.json','utf8'))
 const id=readFileSync(root+'ready','utf8')
-if(id!==d.manifest)throw Error('Rebuild lighting to match current geometry.')
+if(id!==d.manifest||readFileSync(root+'encoded','utf8')!==id)throw Error('Rebuild lighting to match current geometry.')
 const width=d.lightWidth,height=d.lightHeight
 const tex=readFileSync(root+'flux.raw'),corners=readFileSync(root+'corners.raw')
 if(tex.length!==width*height*4||corners.length!==4*d.nVerts)throw Error('Truncated pass.')
 // Keep the authored exposure. Browser decodes the non-linear HDR transfer function.
-const pass=sharp(tex,{raw:{width,height,channels:4}}).removeAlpha()
+const pass=sharp(tex,{raw:{width,height,channels:4}})
 const [full,low]=await Promise.all([
- pass.clone().webp({quality:97,effort:4,smartSubsample:true}).toFile(dst+'irradiance.webp'),
- pass.clone().resize(width/2,height/2).webp({quality:94,effort:4}).toFile(dst+'irradiance-half.webp')
+ pass.clone().webp({quality:97,alphaQuality:92,effort:4,smartSubsample:true}).toFile(dst+'irradiance.webp'),
+ pass.clone().resize(width/2,height/2).webp({quality:94,alphaQuality:82,effort:4}).toFile(dst+'irradiance-half.webp')
 ])
 const header=Buffer.from(id,'hex')
 const bytes=gzipSync(Buffer.concat([header,corners]),{level:5})
@@ -25,3 +26,11 @@ const env=probes(d.solids)
 const reflection=await sharp(readFileSync(root+'specular.raw'),{raw:{width:env.width,height:env.height,channels:4}}).removeAlpha()
  .webp({quality:91,effort:4,smartSubsample:true}).toFile(dst+'gloss.webp')
 console.log('Environment reflections',env.list.length,(reflection.size/1e6).toFixed(2),'MB')
+
+// The previous playable set remains available during construction and tracing.
+// Check all output before the first rename. These live on the same volume.
+const items=['lettering.webp','irradiance.webp','irradiance-half.webp','gloss.webp','corners.lh','kestrel.lh']
+for(const file of ['lettering.webp','kestrel.lh'])copyFileSync(root+file,dst+file)
+if(readFileSync(root+'encoded','utf8')!==id||JSON.parse(readFileSync(root+'site.json','utf8')).manifest!==id)throw Error('Site changed during lighting export')
+for(const file of items)renameSync(dst+file,'public/site/'+file)
+console.log('Published matching geometry and light',id)

@@ -62,12 +62,17 @@ struct Input{
  var offset:UInt32=0, span:UInt32=0
  var rays=UInt32(settings["SHADOW"] ?? "6")!, indirect=UInt32(settings["BOUNCE"] ?? "16")!
  var gain=Float(settings["GAIN"] ?? "0.28")!, white=Float(settings["WHITE"] ?? "1")!, ao=Float(settings["OCCLUSION"] ?? "0.31")!,unused:Float=0
+ var order:UInt32=0
 }
 var params=Input()
 params.unused=Float(settings["GLOSS"] ?? "4")!
 let labels=allocate(count*4,"charts")
 let direct=allocate(count*8,"direct irradiance")
 let indirect=allocate(count*8,"diffuse irradiance")
+let orders=Int(settings["ORDERS"] ?? "2")!
+precondition((1...6).contains(orders),"One to six indirect passes are supported")
+let collected=allocate(orders>1 ? count*8 : 8,"gathered light")
+let smallParts=allocate(meta.nVerts*8,"unwrapped hardware")
 let raw=allocate(count*4,"lightmap",false)
 let sources=load("samples"),sites=load("probes"),glossy=load("specular")
 let positions=sites.contents().assumingMemoryBound(to:Float.self)
@@ -100,6 +105,7 @@ func run(_ name:String,items:Int,output:MTLBuffer,step:Int=131072) {
   }else if name != "raster"{
    for (slot,buf) in [verts,tri,lamps,groups,avg,direct,indirect,output].enumerated(){pass.setBuffer(buf,offset:0,index:slot+3)}
    pass.setAccelerationStructure(scene,bufferIndex:11)
+   pass.setBuffer(smallParts,offset:0,index:12);pass.setBuffer(collected,offset:0,index:13)
   }
   let n=name=="raster" ? items : (Int(params.span)+thread-1)/thread
   pass.dispatchThreadgroups(MTLSize(width:n,height:1,depth:1),threadsPerThreadgroup:MTLSize(width:thread,height:1,depth:1))
@@ -122,7 +128,15 @@ func save(_ buffer:MTLBuffer,_ name:String){
 }
 run("raster",items:Int(params.charts),output:raw,step:Int(params.charts))
 run("primary",items:count,output:raw)
-run("bounce",items:count,output:raw)
+run("incident",items:meta.nVerts,output:raw)
+let rays=params.indirect
+for n in 0..<orders{
+ params.order=UInt32(n)
+ // The intermediate return gets integrated once more by the next hemisphere.
+ params.indirect=n == orders-1 ? rays : min(rays,max(12,rays/2))
+ run("bounce",items:count,output:raw)
+ if n<orders-1 { run("accumulate",items:count,output:raw,step:524288) }
+}
 run("compose",items:count,output:raw,step:524288)
 save(raw,"flux.raw")
 run("perVertex",items:meta.nVerts,output:perCorner)

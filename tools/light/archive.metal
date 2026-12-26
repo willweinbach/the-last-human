@@ -3,12 +3,13 @@
 using namespace metal;
 using namespace metal::raytracing;
 constant float PI=3.14159265f;
-struct Input {uint width,height,charts,nverts; uint offset,span,rays,indirect; float gain,white,ao,unused;};
+struct Input {uint width,height,charts,nverts; uint offset,span,rays,indirect; float gain,white,ao,unused; uint order;};
 struct Vertex {
  packed_float3 p; char4 normal;
  ushort2 uv; ushort2 lu;
  uchar4 color; uchar4 mix;
 };
+uint layerOf(Vertex v){return uint(as_type<uchar>(v.normal.w))|((uint(v.mix.b)&224u)<<3);}
 struct Island { float4 rect; float4 p; float4 U; float4 V; float4 N; };
 struct Lamp {float4 p;float4 rgb;float4 u;float4 v;};
 struct Hit {uint prim;float2 st;float t;bool ok;};
@@ -29,7 +30,7 @@ bool blocked(primitive_acceleration_structure env,float3 p,float3 dir,float dist
  query.assume_geometry_type(geometry_type::triangle);
  query.force_opacity(forced_opacity::opaque);
  query.accept_any_intersection(true);
- ray r(p,dir,.0005f,max(.001f,dist-.0015f));
+ ray r(p,dir,.000068f,max(.00015f,dist-.00043f));
  auto hit=query.intersect(r,env);
  return hit.type!=intersection_type::none;
 }
@@ -37,7 +38,7 @@ Hit trace(primitive_acceleration_structure env,float3 p,float3 dir,float dist) {
  intersector<triangle_data> query;
  query.assume_geometry_type(geometry_type::triangle);
  query.force_opacity(forced_opacity::opaque);
- ray r(p,dir,.0007f,dist);
+ ray r(p,dir,.000098f,dist);
  auto h=query.intersect(r,env);
  return {h.primitive_id,h.triangle_barycentric_coord,h.distance,h.type!=intersection_type::none};
 }
@@ -45,7 +46,8 @@ uint cluster(float3 p){
  uint3 c=uint3(clamp(floor((p+float3(23,1,26))*.5f),float3(0),float3(23,3,24)));
  return 24*(c.x+24*(c.y+4*c.z));
 }
-float3 direct(primitive_acceleration_structure env,float3 p,float3 n,device const Lamp *lamps,device const ushort *keys,uint seed,uint spp) {
+float3 direct(primitive_acceleration_structure env,float3 p,float3 n,device const Lamp *lamps,device const ushort *keys,uint seed,uint spp,thread float &visibility) {
+ float ceiling=0.f;
  float3 result=0;
  uint cell=cluster(p);
  for(uint k=0;k<24;k++){
@@ -59,16 +61,22 @@ float3 direct(primitive_acceleration_structure env,float3 p,float3 n,device cons
   const float area=l.u.w*l.v.w;
   float score=length(l.rgb.xyz)/(.5f+d2);
   uint num=max(1u,min(spp,uint(1.0f+spp*(score*.095f+sqrt(area/max(.01f,d2))*.56f))));
-  float vis=0;
+  float vis=0.f, potential=0.f;
   for(uint j=0;j<num;j++){
    float2 s=seq(j,num,seed+id*2171)-.5f;
    float3 v=d+l.u.xyz*s.x+l.v.xyz*s.y;
    float r2=max(dot(v,v),.000001f),r=sqrt(r2);float3 L=v/r;
    float term=max(0.f,dot(n,L))*max(0.f,-dot(ln,L));
-   if(term>0&&!blocked(env,p,L,r))vis+=term/max(r2,.001f+area*.038f);
+   if(term<=0)continue;
+   float contribution=term/max(r2,.001f+area*.038f);
+   potential+=contribution;
+   if(!blocked(env,p,L,r))vis+=contribution;
   }
-  result+=l.rgb.xyz*(vis/float(num))*(1.f-smoothstep(l.p.w*.76f,l.p.w,sqrt(d2)));
+  float3 extent=l.rgb.xyz*((1.f-smoothstep(l.p.w*.76f,l.p.w,sqrt(d2)))/float(num));
+  result+=extent*vis;
+  ceiling+=dot(extent,float3(.22f,.68f,.1f))*potential;
  }
+ visibility=(dot(result,float3(.22f,.68f,.1f))+.001f)/(ceiling+.001f);
  return result/(PI*PI);
 }
 kernel void raster(device const Island *charts [[buffer(0)]],device uint *map [[buffer(1)]],
@@ -83,44 +91,61 @@ Surface texel(uint i,device const Island *charts,device const uint *map,constant
  float2 xy=clamp((float2(i%a.width,i/a.width)-q.rect.xy-1.f)/(q.rect.zw-3.f),0.f,1.f);
  if(q.p.w>.5f)xy=xy.yx;
  float2 uv=(xy-.5f)*float2(1,-1);
- float2 margin=.5f-.0025f/max(float2(.02f),float2(length(q.U.xyz),length(q.V.xyz)));
+ float2 margin=.5f-.00035f/max(float2(.02f),float2(length(q.U.xyz),length(q.V.xyz)));
  uv=clamp(uv,-margin,margin);
- return {q.p.xyz+q.U.xyz*uv.x+q.V.xyz*uv.y+q.N.xyz*.0025f,q.N.xyz};
+ return {q.p.xyz+q.U.xyz*uv.x+q.V.xyz*uv.y+q.N.xyz*.00015f,q.N.xyz};
 }
 #define BASIC device const Island *charts [[buffer(0)]],device const uint *map [[buffer(1)]],constant Input &a [[buffer(2)]], \
  device const Vertex *vertices [[buffer(3)]],device const uint *indices [[buffer(4)]],device const Lamp *lamps [[buffer(5)]],\
  device const ushort *groups [[buffer(6)]],device const float4 *average [[buffer(7)]],device half4 *image [[buffer(8)]],\
- device half4 *out [[buffer(9)]],device uchar4 *bytes [[buffer(10)]],primitive_acceleration_structure env [[buffer(11)]],uint k [[thread_position_in_grid]]
+ device half4 *out [[buffer(9)]],device uchar4 *bytes [[buffer(10)]],primitive_acceleration_structure env [[buffer(11)]],device half4 *corners [[buffer(12)]],device half4 *collected [[buffer(13)]],uint k [[thread_position_in_grid]]
 kernel void primary(BASIC){
  if(k>=a.span)return;
  uint i=a.offset+k;
  if(!map[i]){image[i]=half4(0);return;}
  Surface s=texel(i,charts,map,a);
- float3 c=direct(env,s.p,s.n,lamps,groups,toss(i),a.rays)*a.gain;
- image[i]=half4(half3(min(c,24.f)),1.h);
+ float visibility;
+ float3 c=direct(env,s.p,s.n,lamps,groups,toss(i),a.rays,visibility)*a.gain;
+ image[i]=half4(half3(min(c,24.f)),half(visibility));
 }
-float3 gather(Hit h,device const Vertex *vertices,device const uint *indices,device const float4 *avg,device const half4 *tex,constant Input &a,float3 dir){
+// A clip, shoe or screw is usually smaller than an atlas texel. Evaluate
+// real direct irradiance on its vertices before gathering it at other surfaces.
+kernel void incident(BASIC){
+ if(k>=a.span)return;
+ uint i=a.offset+k;
+ Vertex v=vertices[i];
+ if(v.lu.x||v.mix.g){corners[i]=half4(0);return;}
+ float3 n=normalize(float3(v.normal.xyz)),p=float3(v.p)+n*.00029f;
+ float visibility;
+ float3 d=direct(env,p,n,lamps,groups,toss(i*37+50),max(2u,a.rays>>1),visibility)*a.gain;
+ corners[i]=half4(half3(min(d,24.f)),half(visibility));
+}
+float3 gather(Hit h,device const half4 *corners,device const Vertex *vertices,device const uint *indices,device const float4 *avg,device const half4 *tex,constant Input &a,float3 dir){
  if(!h.ok)return float3(.009,.012,.016);
  Vertex v=vertices[indices[3*h.prim]];
  float3 n=float3(v.normal.xyz)/127;
- float3 pigment=pow(float3(v.color.rgb)/255,2.2f)*avg[as_type<uchar>(v.normal.w)].rgb;
+ float3 pigment=pow(float3(v.color.rgb)/255,2.2f)*avg[layerOf(v)].rgb;
  float3 emissive=pigment*float(v.mix.g)*(16.f/255.f);
  if(dot(n,dir)>.6f)return float3(0);
  if(v.mix.g>0)return min(.14f*emissive,.87f);
- if(v.lu.x==0)return pigment*.046f;
+ if(v.lu.x==0){
+  float3 d=float3(corners[indices[3*h.prim]].rgb)*(1.f-h.st.x-h.st.y);
+  d+=float3(corners[indices[3*h.prim+1]].rgb)*h.st.x+float3(corners[indices[3*h.prim+2]].rgb)*h.st.y;
+  return min(float3(2.5f),pigment*(d+float3(.012f,.016f,.019f))*mix(.94f,.46f,float(v.mix.r)/255.f));
+ }
  Vertex b=vertices[indices[3*h.prim+1]],c=vertices[indices[3*h.prim+2]];
  float2 uv=(float2(v.lu)*(1.f-h.st.x-h.st.y)+float2(b.lu)*h.st.x+float2(c.lu)*h.st.y)/65535.f;
  uint2 pos=uint2(uv*float2(a.width,a.height));
  float3 incident=float3(tex[pos.x+a.width*pos.y].rgb);
  return min(float3(1.72f),pigment*incident*mix(.94f,.46f,float(v.mix.r)/255));
 }
-float4 scattered(primitive_acceleration_structure e,float3 p,float3 n,uint seed,uint rays,device const Vertex *vertices,device const uint *indices,device const float4 *avg,device const half4 *tex,constant Input &a){
+float4 scattered(primitive_acceleration_structure e,device const half4 *corners,float3 p,float3 n,uint seed,uint rays,device const Vertex *vertices,device const uint *indices,device const float4 *avg,device const half4 *tex,constant Input &a){
  float3 flux=0;float occ=0;
  for(uint j=0;j<rays;j++){
   float3 L=hemisphere(seq(j,rays,seed),n);
   Hit hit=trace(e,p,L,17.f);
   occ+=hit.ok?smoothstep(0.f,.76f,hit.t):1.f;
-  flux+=gather(hit,vertices,indices,avg,tex,a,L);
+  flux+=gather(hit,corners,vertices,indices,avg,tex,a,L);
  }
  return float4(flux,occ)/max(float(rays),1.f);
 }
@@ -129,20 +154,22 @@ kernel void bounce(BASIC){
  uint i=a.offset+k;
  if(!map[i]){out[i]=half4(0);return;}
  Surface s=texel(i,charts,map,a);
- float4 b=scattered(env,s.p,s.n,toss(i+37),a.indirect,vertices,indices,average,image,a);
+ float4 b=scattered(env,corners,s.p,s.n,toss(i+37+a.order*4099u),a.indirect,
+   vertices,indices,average,a.order?collected:image,a);
  out[i]=half4(b);
 }
-float4 sheen(float3 c,float ao,constant Input &a) {
- c+=float3(.0091,.0112,.0145)*(.16f+.84f*ao);
+float4 sheen(float3 c,float ao,float visibility,constant Input &a) {
+ c+=float3(.011,.013,.017)*(.18f+.82f*ao);
  c*=mix(1.f,ao,a.ao);
  c*=a.white;
- return float4(sqrt(c/(1.f+c)),ao);
+ // Irradiance is HDR encoded in RGB. Store the fraction of unblocked
+ // direct light separately so chrome reflections do not light a cavity.
+ return float4(sqrt(c/(1.f+c)),.1f+.9f*mix(visibility,ao,.26f));
 }
-kernel void compose(BASIC) {
- if(k>=a.span)return;
- uint i=a.offset+k;
- if(!map[i]){bytes[i]=uchar4(0);return;}
- float3 D=float3(image[i].rgb);
+// Jacobi step. Only the diffuse return is filtered, using neighbours on
+// the same UV island. Re-read the original direct term at each order. This
+// prevents either accumulating energy twice or smearing the contact shadow.
+float4 diffuseAt(uint i,device const uint *map,device const half4 *out,constant Input &a) {
  float4 B=0.f;float W=0.f;
  int bound=2;
  for(int y=-bound;y<=bound;y++)for(int x=-bound;x<=bound;x++){
@@ -152,8 +179,23 @@ kernel void compose(BASIC) {
   B+=float4(out[j])*w; W+=w;
  }
  B/=W;
- float3 sum=D+B.rgb*1.36f;
- bytes[i]=uchar4(round(clamp(sheen(sum,B.a,a),0.f,1.f)*255.f));
+ B.a=mix(B.a,float(out[i].a),.6f);
+ return B;
+}
+kernel void accumulate(BASIC){
+ if(k>=a.span)return;
+ uint i=a.offset+k;
+ if(!map[i]){collected[i]=half4(0);return;}
+ float4 B=diffuseAt(i,map,out,a);
+ collected[i]=half4(half3(min(float3(image[i].rgb)+B.rgb,24.f)),image[i].a);
+}
+kernel void compose(BASIC){
+ if(k>=a.span)return;
+ uint i=a.offset+k;
+ if(!map[i]){bytes[i]=uchar4(0);return;}
+ float4 B=diffuseAt(i,map,out,a);
+ float3 sum=float3(image[i].rgb)+B.rgb*1.18f;
+ bytes[i]=uchar4(round(clamp(sheen(sum,B.a,float(image[i].a),a),0.f,1.f)*255.f));
 }
 kernel void perVertex(BASIC) {
  if(k>=a.span)return;
@@ -161,15 +203,18 @@ kernel void perVertex(BASIC) {
  Vertex v=vertices[i];
  if(v.lu.x>0){
   uint2 pos=uint2(float2(v.lu)/65535.f*float2(a.width,a.height));
-  bytes[i]=uchar4(round(clamp(sheen(float3(image[pos.y*a.width+pos.x].rgb),1.f,a),0.f,1.f)*255.f));
+  uint slot=pos.y*a.width+pos.x;
+  float4 sample=float4(image[slot]),bounceAt=float4(out[slot]);
+  bytes[i]=uchar4(round(clamp(sheen(sample.rgb+bounceAt.rgb*1.18f,bounceAt.a,sample.a,a),0.f,1.f)*255.f));
   return;
  }
  if(v.mix.g>0){bytes[i]=uchar4(97,99,102,255);return;}
- float3 n=normalize(float3(v.normal.xyz)),p=float3(v.p)+n*.0035f;
+ float3 n=normalize(float3(v.normal.xyz)),p=float3(v.p)+n*.00029f;
  uint seed=toss(i*37+50);
- float3 D=direct(env,p,n,lamps,groups,seed,max(2u,a.rays>>1))*a.gain;
- float4 B=scattered(env,p,n,seed+17,max(8u,a.indirect),vertices,indices,average,image,a);
- bytes[i]=uchar4(round(clamp(sheen(D+B.rgb*1.36f,B.a,a),0.f,1.f)*255.f));
+ float visibility=float(corners[i].a);
+ float3 D=float3(corners[i].rgb);
+ float4 B=scattered(env,corners,p,n,seed+17,max(8u,a.indirect),vertices,indices,average,a.order?collected:image,a);
+ bytes[i]=uchar4(round(clamp(sheen(D+B.rgb*1.18f,B.a,visibility,a),0.f,1.f)*255.f));
 }
 
 // Capture the light seen in all directions at each probe. The mirrored border on
@@ -182,7 +227,7 @@ float3 unfold(float2 a) {
  return normalize(direction);
 }
 float2 readCoord(Vertex p,uint layer){
- return layer<112u?float2(as_type<half2>(p.uv)):float2(p.uv)*(1.f/65535.f);
+ return (layer<112u||layer>=1024u)?float2(as_type<half2>(p.uv)):float2(p.uv)*(1.f/65535.f);
 }
 float3 energy(uchar4 p){
  float3 q=float3(p.rgb)/255.f;q*=q;
@@ -197,7 +242,7 @@ float3 photoRadiance(primitive_acceleration_structure env,float3 origin,float3 r
   if(!h.ok)return result+weight*float3(.016,.031,.054);
   uint3 index=uint3(triangles[3*h.prim],triangles[3*h.prim+1],triangles[3*h.prim+2]);
   Vertex v=vertices[index.x],b=vertices[index.y],c=vertices[index.z];
-  uint layer=as_type<uchar>(v.normal.w);
+  uint layer=layerOf(v);
   float3 lambda=float3(1.f-h.st.x-h.st.y,h.st);
   float2 uv=readCoord(v,layer)*lambda.x+readCoord(b,layer)*lambda.y+readCoord(c,layer)*lambda.z;
   uint4 attr=((device const uint4*)maps)[layer];

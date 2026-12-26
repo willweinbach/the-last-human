@@ -11,17 +11,17 @@ layout(location=6) in vec4 surface;
 layout(location=7) in vec4 energy;
 uniform mat4 uClip;
 uniform mat4 uWorld;
-uniform vec2 uMaterials[112];
-uniform vec4 uPrints[32];
+uniform highp sampler2D uStock;
 centroid out vec3 wp;
 centroid out vec3 N;
-out vec2 tex;
+centroid out vec2 tex;
+centroid out vec2 deposit;
 centroid out vec2 irradianceCoord;
 centroid out vec4 corner;
 centroid out vec2 tileSide;
 flat out vec4 tint;
 flat out vec4 info;
-flat out vec2 mat;
+flat out vec4 mat;
 flat out int signal;
 flat out int layer;
 void main(){
@@ -35,18 +35,21 @@ void main(){
  }
  wp=pos.xyz;
  N=mat3(uWorld)*normal;
- layer=int(index+.5);
- if(layer<112){
+ int bus=int(surface.b*255.+.5);
+ layer=int(index+.5)|((bus&224)<<3);
+ mat=texelFetch(uStock,ivec2(layer,0),0);
+ if(layer<112||layer>=1024){
   tex=unpackHalf2x16(rawUV.x | (rawUV.y<<16));
-  mat=uMaterials[layer];
  }else{
-  tex=vec2(rawUV)/65535.;mat=vec2(0);
-  if(layer>=128)mat=vec2(uPrints[(layer-128)>>2][layer&3],1.);
+  tex=vec2(rawUV)/65535.;
  }
+ // Stable metric coordinates independent of the primary UVs. Keep the
+ // film on moving switches, pistons and doors through their whole stroke.
+ deposit=vec2(position.x+.639*position.y,(position.z-.769*position.y)*1.7777778)*mat.w+vec2(.412,.17);
  irradianceCoord=lightUV;
  tint=albedo;
  info=surface;
- signal=int(surface.b*255.+.5);
+ signal=bus&31;
  corner=energy;
  gl_Position=uClip*pos;
 }

@@ -25,25 +25,53 @@ vec3 film(vec3 c){
  vec3 x=clamp((log2(max(c,vec3(.000012)))+12.47393)/16.5,0.,1.);
  vec3 a=x*x,b=a*a;
  x=15.5*b*a-40.14*b*x+31.96*b-6.868*a*x+.4298*a+.1191*x-.00232;
- x=clamp((x-.48)*1.14+.48,0.,1.);
+ // The black and white points must stay put. A pivoted contrast line was
+ // cutting off everything darker than -7.5 EV, including stamped black steel.
+ x=clamp(x,0.,1.);
+ x+=.49*x*(1.-x)*(x-.48)*smoothstep(.016,.26,x);
  float y=luma(x);
  return clamp(outMat*mix(vec3(y),x,1.095),0.,1.);
 }
+// Reconstruct a metric, view-space neighbourhood. For webs, grilles and
+// the edge of the desk, estimate the tangent from the nearer depth match
+// on *each* axis so the silhouette cannot borrow the wall behind it.
+uniform float uPixelScale;
 float zAt(vec2 uv){float d=texture(uDepth,uv).x;return .041/(1.+d*(.041/94.-1.));}
+vec3 relativeAt(vec2 uv,vec2 px,vec2 o,vec3 ray,float z){
+ float h=zAt(uv+px*o);
+ return ray*(h-z)+vec3(o*(uPixelScale*h),0.);
+}
+float basin(vec3 offset,vec3 normal,float bias,float r){
+ float d2=dot(offset,offset);
+ float cosine=dot(normal,offset)*inversesqrt(max(1.e-11,d2));
+ float falloff=max(0.,1.-d2/(r*r));
+ return max(0.,cosine-bias)*falloff*falloff;
+}
 float contact(vec2 uv,vec2 px){
  float z=zAt(uv);
- if(z>17.)return 1.;
+ float pixel=z*uPixelScale;
+ if(pixel>.021)return 1.;
+ vec3 ray=vec3((uv-.5)*uSize*uPixelScale,-1.);
+ vec3 a=relativeAt(uv,px,vec2(1.,0.),ray,z),b=relativeAt(uv,px,vec2(-1.,0.),ray,z);
+ vec3 c=relativeAt(uv,px,vec2(0.,1.),ray,z),d=relativeAt(uv,px,vec2(0.,-1.),ray,z);
+ vec3 dx=abs(a.z)<abs(b.z)?a:-b, dy=abs(c.z)<abs(d.z)?c:-d;
+ vec3 normal=normalize(cross(dx,dy));
+ // Three rings of opposed samples. Rotate about the sight line to avoid
+ // quantising the angle of a pencil or a narrow power lead on the table.
+ float extent=clamp(.039/pixel,2.,43.);
+ float roll=R(gl_FragCoord.xy);
+ float angle=roll*1.0472;
+ vec2 dir=vec2(cos(angle),sin(angle));
  float total=0.;
- vec2 dir=vec2(.9537,.3007);
- float extent=clamp(.019*uSize.y/z,2.,18.);
- for(int i=0;i<4;i++){
-  vec2 o=dir*px*extent*(.62+.15*float(i));
-  float a=z-zAt(uv+o),b=z-zAt(uv-o);
-  float c=max(a,b);
-  total+=smoothstep(.003,.063,c)*smoothstep(.002,.04,a+b)*(1.-smoothstep(.105,.38,c));
-  dir=mat2(.707107,.707107,-.707107,.707107)*dir;
+ for(int i=0;i<12;i++){
+  float f=(float(i)+.43+.36*fract(roll*7.39))*(1./12.);
+  vec2 o=round(dir*(1.16+extent*f*f));
+  float radius=.034+.052*f;
+  total+=basin(relativeAt(uv,px,o,ray,z),normal,.068,radius);
+  total+=basin(relativeAt(uv,px,-o,ray,z),normal,.068,radius);
+  dir=mat2(.3623749,.9320324,-.9320324,.3623749)*dir;
  }
- return 1.-.051*total;
+ return exp2(-.134*total*(1.-smoothstep(.007,.021,pixel)));
 }
 vec3 resolved(vec2 uv,vec2 px){
  vec3 c=texture(uFrame,uv).rgb;

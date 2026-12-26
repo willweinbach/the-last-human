@@ -1,3 +1,4 @@
+import {surfaceID,sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 /** Prepare immutable triangles and a spatial index of rectangular luminaires for Metal. */
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {type LevelIndex,circuits} from '../../shared/level.ts'
@@ -12,7 +13,7 @@ const raw=readFileSync(D+'indices.bin'),list=[]
 for(const seg of d.batches){
  if(seg.mode!=='surface')continue
  const actor=seg.actor===undefined?null:d.actors[seg.actor]
- if(actor&&['beacon','rain','droid','camera'].includes(actor.spec.type))continue
+ if(actor&&['beacon','rain','droid','camera','reader'].includes(actor.spec.type))continue
  list.push(raw.subarray(seg.first*4,(seg.first+seg.count)*4))
 }
 const geo=Buffer.concat(list)
@@ -42,19 +43,23 @@ for(let j=0;j<ids.length/count;j++){
 }
 writeFileSync(D+'groups.bin',ids)
 // Diffuse response of every scan for indirect illumination. Keep chromatic bounce.
-const mean=new Float32Array(256*4).fill(1)
+const mean=new Float32Array(SURFACE_CAPACITY*4).fill(1)
+const used=new Set<number>()
+const samples=readFileSync(D+'vertices.bin')
+for(let j=15;j<samples.length;j+=d.stride)used.add(surfaceID(samples[j],samples[j+15]))
 for(const [i,name] of sheets.entries()) {
+ if(!used.has(sheetID(i)))continue
  const neutral=scans[name][3]
  const px=await sharp('public/materials/'+name+'.color.webp').resize(32,32).removeAlpha().raw().toBuffer()
  for(let c=0;c<3;c++){
   let v=0
   for(let k=c;k<px.length;k+=3)v+=(px[k]/255)**2.2
-  mean[(i+1)*4+c]=neutral?1:v*3/px.length
+  mean[sheetID(i)*4+c]=neutral?1:v*3/px.length
  }
 }
 for(const [j,name] of plates.entries()){
  const file='public/plates/'+name+'.webp'
- if(!existsSync(file))continue
+ if(!used.has(j+PRINT))continue
  const px=await sharp(file).resize(16,16).removeAlpha().raw().toBuffer()
  for(let c=0;c<3;c++){
   let v=0

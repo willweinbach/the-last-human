@@ -1,0 +1,25 @@
+#version 300 es
+precision highp float;
+precision highp int;
+centroid in vec2 tex;
+flat in vec4 mat;
+flat in int layer;
+uniform vec2 uScale;
+uniform float uSize;
+out vec4 cell;
+void main(){
+ vec2 dx=dFdx(tex)*uScale.x;
+ vec2 dy=dFdy(tex)*uScale.y;
+ cell=vec4(0.);
+ if(layer==0||(layer>=112&&layer<128))return;
+ // The base chain is complete. Prioritize only texels it cannot resolve.
+ float a=length(dx),b=length(dy);
+ float footprint=max(min(a,b),max(a,b)*.214)*uSize;
+ float weight=1.-smoothstep(.39,1.24,footprint);
+ if(weight<.002)return;
+ vec2 uv=layer>=128&&layer<1024?clamp(tex,0.,.999999):fract(tex);
+ if(mat.y<0.)uv=uv.yx;
+ ivec2 p=ivec2(uv*vec2(6.,4.));
+ int id=1+layer*24+p.x+p.y*6;
+ cell=vec4(float(id&255)/255.,float(id>>8)/255.,weight,1.);
+}

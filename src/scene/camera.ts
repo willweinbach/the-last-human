@@ -1,3 +1,4 @@
+import {trayLight} from './receipt.ts'
 import {atlasShader} from './atlas-layers.ts'
 import {sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import {Matrix4,PerspectiveCamera,Frustum,Vector3} from 'three'
@@ -33,6 +34,7 @@ export class Camera {
  private restoreCorner?:()=>void
  canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
  rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
+ private receipt?:{pose:Matrix4,roller:number}
  private reflectedClip=new Matrix4()
  groups:WebGLTexture;geo:ReturnType<typeof geometry>;pack:WebGLTexture
  camera=new PerspectiveCamera(69,1,.041,94)
@@ -52,13 +54,13 @@ export class Camera {
   const runs=this.visibility.pack(b)
   this.geo=geometry(gl,b,runs)
   if(runs)this.visibility.views=this.geo.views
-  // A driver can omit the first-vertex extension. A future mesh can
-  // have mixed flat fields. Either must retain the standard pipeline.
+  // Packing needs consistent flat face fields, independent of which
+  // corner the driver uses. The extension only avoids index translation.
   const mode=typeof location==='undefined'?null:new URLSearchParams(location.search).get('motion17')
   const ext=mode==='0'||mode==='shader'?null:gl.getExtension('WEBGL_provoking_vertex')
   const usable=!!(ext&&typeof ext.provokingVertexWEBGL==='function'&&
    Number.isInteger(ext.FIRST_VERTEX_CONVENTION_WEBGL)&&Number.isInteger(ext.LAST_VERTEX_CONVENTION_WEBGL))
-  const compatible=(usable||mode==='shader')&&equalFaceData(b.vertices,b.indices)
+  const compatible=mode!=='0'&&equalFaceData(b.vertices,b.indices)
   const fragment=atlasShader(siteFS,textures.maps)
   let fast:Program|undefined
   if(compatible&&mode!=='first'){
@@ -75,6 +77,11 @@ export class Camera {
   this.pages=pages??new PagePool(gl,q,textures.catalog)
   this.portraits=new Portraits(gl,q!=='compact'&&b.used.has(117))
   const program=this.set.bind()
+  const tray=trayLight(b)
+  if(tray){
+   this.receipt={pose:this.rig.transforms[tray.actor],roller:tray.roller}
+   program.v4('uPaperFace',...tray.face);program.v4('uPaperEdge',...tray.edge)
+  }
   // One lookup per vertex, independent of the browser's uniform vector
   // limit. Unit 16 is a vertex texture unit, leaving 0..15 for fragments.
   const lookup=new Float32Array(SURFACE_CAPACITY*4)
@@ -110,6 +117,7 @@ export class Camera {
    strips('staff',2.182,[-5.54,-9.31,-13.49,-17.59],[2.275,6.58,10.832],true),
    strips('plant',2.42,[5.34,9.82,14.39,18.62],[2.18,5.52,7.69,11.61]),
    strips('lobby',6.466,[0],[18.262,19.812]))
+  program.xy('uLightStep',1/b.level.lightWidth,1/b.level.lightHeight)
   program.f('uFloorWear',layer('floorWear'))
   program.v4('uWear',layer('grime'),layer('screen'),layer('rain'),layer('glass'))
   program.v4('uExtra',layer('vinyl'),layer('pigment'),layer('optical'),layer('charcoal'))
@@ -201,6 +209,7 @@ export class Camera {
   program.f('uSpecular',this.options.gloss)
   program.f('uTime',time);program.f('uGainLight',this.options.lux)
   gl.uniform1fv(program.u('uPower[0]'),this.rig.circuits)
+  gl.uniform3fv(program.u('uContactStroke'),this.rig.contactStroke)
   const L=basis(frame.yaw,frame.pitch)
   program.xyz('uForward',...L);program.f('uTorch',+(shot.torch??false))
   if(shot.guide){
@@ -270,6 +279,8 @@ export class Camera {
   const pulse=shot.dialogue?agents.indexOf(shot.dialogue):-1
   const bind=(room:Room,pose:Matrix4)=>{
    if(pose!==previous){
+    const page=this.receipt
+    if(page&&(pose===page.pose||previous===page.pose))p.f('uRoller',pose===page.pose?page.roller:0)
     if(this.motion17)p.i('uStationary',+pose.equals(fixedWorld))
     p.matrix('uWorld',pose);previous=pose
    }
@@ -303,6 +314,7 @@ export class Camera {
    p.i('uKind',kind)
    this.visibility.draw(kind,bind)
   }
+  if(this.receipt&&previous===this.receipt.pose)p.f('uRoller',0)
   this.physical+=this.visibility.triangles
   this.drawCalls+=this.visibility.draws
   gl.depthMask(true);gl.disable(gl.BLEND);gl.frontFace(gl.CCW)

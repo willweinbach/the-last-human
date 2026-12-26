@@ -29,6 +29,7 @@ export class Rig{
  sky:Box3[]=[]
  level:LevelIndex
  circuits=new Float32Array(18)
+ contactStroke=new Float32Array(3)
  dim=new Map<Room,number>()
  end=0
  constructor(d:LevelIndex){
@@ -190,7 +191,12 @@ export class Rig{
      }
      break
     }
-    case 'uplink':v.makeTranslation(0,-.22*ease(+(s.people[spec.id].stance==='withdraw'),8),0);break
+    case 'uplink':{
+     const k=ease(+(s.people[spec.id].stance==='withdraw'),8)
+     this.contactStroke[agents.indexOf(spec.id)]=k
+     v.makeTranslation(0,-.22*k,0)
+     break
+    }
    }
   }
   const warning=remaining(s)<60||s.safety

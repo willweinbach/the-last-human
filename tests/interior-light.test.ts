@@ -102,7 +102,9 @@ test('bare socket solve excludes the removable actor and preserves unrelated sur
  const sample=new Uint8Array(38*4).fill(100)
  sample[4*(2+14)]=121
  applyReceivers(address,sample,rgba,tex)
- assert.deepEqual([...rgba.filter((_,i)=>i%4===0)],[0,0,0,100,121,100,0])
+ assert.deepEqual([...rgba.filter((_,i)=>i%4===0)],[0,0,0,100,91,100,0])
+ assert.equal(rgba[4*4+3],100)
+ assert.equal(tex[4*(5*64+7)],91)
  assert.equal(tex.filter(v=>v!==0).length,36*4)
  assert.throws(()=>applyReceivers(address,sample.slice(1),rgba,tex),/Truncated/)
 })

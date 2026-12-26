@@ -11,6 +11,8 @@ layout(location=6) in vec4 surface;
 layout(location=7) in vec4 energy;
 uniform mat4 uClip;
 uniform mat4 uWorld;
+uniform vec2 uLightStep;
+uniform vec3 uContactStroke;
 #ifdef PACKED_SCENE
 uniform bool uStationary;
 uniform highp sampler2D uStock;
@@ -27,7 +29,7 @@ centroid out vec3 wp;
 centroid out vec3 N;
 centroid out vec2 tex;
 centroid out vec2 deposit;
-centroid out vec2 irradianceCoord;
+centroid out vec2 bakedCoord;
 centroid out vec4 corner;
 centroid out vec2 tileSide;
 flat out vec4 tint;
@@ -41,7 +43,7 @@ flat out int layer;
 void main(){
 #ifdef PACKED_SCENE
  vec3 wp,N;
- vec2 tex,tileSide,deposit;
+ vec2 tex,tileSide,deposit,bakedCoord;
  int layer;
  vec4 mat;
  vec4 pos=vec4(position,1.);
@@ -73,6 +75,23 @@ void main(){
  // Stable metric coordinates independent of the primary UVs. Keep the
  // film on moving switches, pistons and doors through their whole stroke.
  deposit=vec2(position.x+.639*position.y,(position.z-.769*position.y)*1.7777778)*mat.w+vec2(.412,.17);
+ bakedCoord=lightUV;
+ corner=energy;
+ // Visibility cannot fall below 0.1 in a baked sample. The unused codes
+ // 1–24 instead address five exposures of the contact guides. Compute
+ // the frame before interpolation so idle hardware still needs one tap.
+ int link=int(energy.a*255.+.5)-1;
+ if(link>=0&&link<24){
+  ivec3 b=ivec3(energy.rgb*255.+.5);
+  int bits=b.r|(b.g<<8)|(b.b<<16)|((link&7)<<24);
+  float progress=link<8?uContactStroke.x:link<16?uContactStroke.y:uContactStroke.z;
+  float t=4.*clamp(progress,0.,1.);
+  float upper=float((bits>>21)&1);
+  vec2 pixel=vec2(.5*float(bits&4095),16.*float((bits>>12)&511)+4.5+55.*upper);
+  bakedCoord=pixel*uLightStep+vec2(.125*floor(t),0.);
+  corner=vec4(upper,.5*float(bits>>22)*uLightStep.y,0.,1.);
+  tileSide=vec2(2.,fract(t));
+ }
 #ifdef PACKED_SCENE
  // The two original gap intervals are disjoint for every gasket.
  // Capture their class along with the low five lighting bus bits.
@@ -83,17 +102,15 @@ void main(){
  pointMetal=vec4(wp,surface.r);
  normalLight=vec4(N,surface.g);
  chartFilm=vec4(tex,deposit);
- chartEdges=vec4(lightUV,tileSide);
+ chartEdges=vec4(bakedCoord,tileSide);
  tint=albedo;
 #else
  // The physical span has already been applied to deposit.
  mat.w=fract(mat.x)*64.;
  mat.x=floor(mat.x);
- irradianceCoord=lightUV;
  tint=albedo;
  info=surface;
  signal=bus&31;
 #endif
- corner=energy;
  gl_Position=uClip*pos;
 }

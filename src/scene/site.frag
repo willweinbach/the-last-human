@@ -15,7 +15,7 @@ flat in vec4 tint;
 #define N (normalLight.xyz)
 #define tex (chartFilm.xy)
 #define deposit (chartFilm.zw)
-#define irradianceCoord (chartEdges.xy)
+#define bakedCoord (chartEdges.xy)
 #define tileSide (chartEdges.zw)
 #define layer (int(faceTag.x)&2047)
 #else
@@ -23,7 +23,7 @@ centroid in vec3 wp;
 centroid in vec3 N;
 centroid in vec2 tex;
 centroid in vec2 deposit;
-centroid in vec2 irradianceCoord;
+centroid in vec2 bakedCoord;
 centroid in vec4 corner;
 centroid in vec2 tileSide;
 flat in vec4 tint;
@@ -77,7 +77,9 @@ uniform vec4 uGuide;
 uniform vec3 uGuideColor;
 uniform float uTorch;
 uniform float uExposure;
-uniform float uAct;
+uniform float uRoller;
+uniform vec4 uPaperFace;
+uniform vec4 uPaperEdge;
 uniform int uLimit;
 uniform int uFloor;
 uniform vec3 uVertical;
@@ -385,11 +387,29 @@ void main(){
 #endif
  float alpha=1.;
  float trim=0.;
+ // Carry the shadow with the moving contact between poses. Fade
+ // displacement to zero near the fixed collars at both ends.
+ vec2 irradianceCoord=bakedCoord;
+ float travel=0.;
+ if(tileSide.x>1.5){
+  travel=corner.y*smoothstep(0.,.34,min(corner.x,1.-corner.x));
+  irradianceCoord.y+=tileSide.y*travel;
+ }
  vec4 ir=texture(uIrradiance,irradianceCoord);
  vec2 pix=irradianceCoord*vec2(textureSize(uIrradiance,0));
  vec2 deriv=fwidth(pix);
  float weighted=step(.01,pix.x)*(1.-smoothstep(1.75,4.2,max(deriv.x,deriv.y)));
  vec4 transport=mix(corner,ir,weighted);
+ if(tileSide.x>1.5){
+  transport=ir;
+  if(tileSide.y>.0001)transport=mix(ir,texture(uIrradiance,irradianceCoord+vec2(.125,-travel)),tileSide.y);
+ }
+ // A fixed shadow under the 12.8 mm feed roller. Evaluate in world space
+ // so the penumbra stays at the mouth as the sheet glides onto the tray.
+ if(uRoller!=0.&&n0.y>=0.){
+  float outfeed=smoothstep(-.001,.012,wp.z-uRoller);
+  transport=mix(transport,mix(uPaperEdge,uPaperFace,n0.y),outfeed);
+ }
  vec3 flux=decoded(transport.rgb);
  float sunlight=clamp((transport.a-.1)/.9,0.,1.);
  vec2 panelUV=tex;

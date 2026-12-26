@@ -3,6 +3,7 @@ import {packCorners} from '../../shared/corner-light.ts'
 import {gzipSync,constants} from 'node:zlib'
 import sharp from 'sharp'
 import {fixtureCorners} from './interiors.ts'
+import {contactLight} from './links.ts'
 import {receiverLight} from './receiver.ts'
 import {apron} from './apron.ts'
 import {probes} from '../../shared/probe.ts'
@@ -20,6 +21,7 @@ if(tex.length!==width*height*4||corners.length!==4*d.nVerts)throw Error('Truncat
 const fixtures=fixtureCorners(root,d,corners)
 console.log('Recovered hidden paper samples',fixtures.pages,'and task lamp corners',fixtures.liners)
 receiverLight(root,d,corners,tex)
+console.log('Uplink guide light samples',contactLight(root,d,corners,tex))
 // Keep the authored exposure. Browser decodes the non-linear HDR transfer function.
 const pass=sharp(tex,{raw:{width,height,channels:4}})
 const [full,low]=await Promise.all([

@@ -17,6 +17,9 @@ float3 incoming(Hit h,float3 dir,device const Vertex *vertices,device const uint
  }else{
   E=energy(corners[tri.x])*b.x+energy(corners[tri.y])*b.y+energy(corners[tri.z])*b.z;
  }
+ // Contact charts use the scene white point. Undo the already
+ // applied exposure before integrating light from their surroundings.
+ if(a.order)E/=max(.001f,a.white);
  return min(float3(1.72f),pigment*E*mix(.94f,.46f,float(v.mix.r)/255.f));
 }
 

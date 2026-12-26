@@ -228,6 +228,7 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   if(p){
    const quote='You said “'+p.said.slice(0,90)+'” '
    if(p.status==='broken')return quote+'That’s the promise you broke. '+guidance
+   if(p.handedOver)return quote+'You kept your word. We agreed the repaired route could take over.'
    if(p.status==='released')return quote+'I let you out of it.'
    if(/\b(break|broke|breaking|fail|can’t keep|can't keep)\b/i.test(m.lastHeard))return quote+'Break that and I can’t stand down. We can renegotiate first.'
    if(p.status==='honored'&&hasBroken(m))return quote+'You kept that one. We still have a different promise to talk about.'

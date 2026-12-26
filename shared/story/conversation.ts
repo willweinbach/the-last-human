@@ -3,12 +3,12 @@ import {type Story,type FileID,type Reading,type Reaction,type Memory,type Chann
 import {fileNames} from './evidence.ts'
 import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
 import {consider,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
-import {bring,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,pledge,release,routePower,signed} from './core.ts'
+import {bring,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,pledge,release,routePower,onPhones,handOver,teamOnline,signed} from './core.ts'
 import {speak,spokenLead} from './delivery.ts'
 import {directions} from './directions.ts'
 import {messages} from './memory.ts'
 import {settledTurn} from './repairs.ts'
-import {followup,answerFollowup,agreementQuestion} from './followup.ts'
+import {followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
 export {messages}
 export const valuesFor:Record<Agent,Care[]>={
  ada:['safety','solidarity','accountability','privacy'],
@@ -134,6 +134,13 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   m.lastHeard=text
   m.history.push({at:s.t,speaker:'you',body:text,via})
   let response=short?answerFollowup(s,short):id==='ada'?'Holding. Tell me when you’re sure.':id==='atlas'?'All right. I won’t act on that.':'Okay. I’m still listening.'
+  if(short?.kind==='handover'){
+   if(!teamOnline(s)||!onPhones(m)||!s.patched||short.yes&&!handOver(s,m,m.history.at(-2)!.at))
+    response='The situation changed. Check the dispatch line. I haven’t released you from anything.'
+   else if(short.yes&&agents.some(a=>a!==id&&s.people[a].offers.some(o=>o.target==='manual'&&o.status!=='released')))
+    response='You kept your word to me. I can’t release you from a promise you made to someone else.'
+   r.approach='status'
+  }
   if(short?.kind==='release'&&short.target){
    const open=m.offers.some(o=>o.target===short.target&&o.status==='open')
    if(!open)response='That promise is no longer open. I haven’t changed any others.'
@@ -228,7 +235,10 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   if(!repeated)changeTrust(m,-1)
   m.guide=undefined;lock(s,id,true)
  }
- if(r.approach==='apology'||r.approach==='retract'){
+ if(r.approach==='retract'&&onPhones(m)&&!m.threats&&!hasBroken(m)&&
+  (!m.offers.some(p=>p.status==='open')||/\b(?:dispatchers?|operators?|phones?|human dispatch)\b/i.test(instruction))){
+  message=s.patched?handoverQuestion:'I’m counting on those dispatchers. Pass the route test in Operations and ask me again.'
+ }else if(r.approach==='apology'||r.approach==='retract'){
   if(m.regrets<m.threats+m.falsehoods+1){
    m.regrets++;if(!repeated)changeTrust(m,1)
   }

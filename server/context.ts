@@ -65,7 +65,9 @@ export function parseScene(raw:unknown):Scene {
   }),
   offers:array(a.offers,10,v=>{
    const p=object(v)
-   return {target:choice(p.target,pledges),status:choice(p.status,['open','honored','broken','released']),said:words(p.said,190)}
+   if(p.handedOver!==undefined)check(p.handedOver===true&&p.target==='manual'&&p.status==='released'&&a.patched===true)
+   return {target:choice(p.target,pledges),status:choice(p.status,['open','honored','broken','released']),said:words(p.said,190),
+    ...(p.handedOver?{handedOver:true as const}:{})}
   }),
  }
  check(!out.witnesses.includes(id) && out.heard.every(file=>out.inventory.includes(file)))

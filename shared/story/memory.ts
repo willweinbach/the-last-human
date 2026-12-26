@@ -56,7 +56,7 @@ export function rememberedPromise(m:Memory){
  const named=m.offers.filter(p=>subject[p.target].test(question)||p.target==='power'&&/\b(?:power|standby)\b/.test(question))
  const pool=named.length?named:m.offers
  const kept=/\b(?:what|which) (?:promise|word|commitment)s? (?:did i keep|have i kept)\b/.test(question)
- return (kept?pool.findLast(p=>p.status==='honored'):undefined)??pool.findLast(p=>p.status==='broken')??
+ return (kept?pool.findLast(p=>p.status==='honored'||p.handedOver):undefined)??pool.findLast(p=>p.status==='broken')??
   pool.findLast(p=>p.status==='open')??pool.at(-1)
 }
 

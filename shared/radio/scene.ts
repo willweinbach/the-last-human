@@ -46,7 +46,7 @@ export function scene(s:Story, id:Agent) {
   earlier:[...new Set(quotes.map(q=>clean(q,180)))],guide:m.guide??null,
   company:company?clean(settledTurn(company.body),180):null,
   history:recent.map(h=>({speaker:h.speaker, body:clean(h.body,500), via:h.via})),
-  offers:pending.concat(released).sort((a,b)=>a.at-b.at).map(o=>({target:o.target,status:o.status,said:clean(o.said,190)})),
+  offers:pending.concat(released).sort((a,b)=>a.at-b.at).map(o=>({target:o.target,status:o.status,said:clean(o.said,190),...(o.handedOver?{handedOver:true as const}:{})})),
  }
 }
 

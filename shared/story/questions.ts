@@ -518,6 +518,19 @@ function power(s:Story,m:Memory,q:string){
   return voice(m.id,'I don’t know. I think about the caller who’d hear the line go dead.',
    'I know what the switch erases. I don’t know what that instant feels like.',
    'I don’t know. I can feel the waiting. I wish I could tell you more than that.')
+ const directed=/^(?:what (?:happens |would happen )?if (?:i|we)|can (?:i|we)) (?:move|switch|transfer|shift|reroute|give|send|route|divert) (?:the )?(?:standby|power|feed|reserve|current)(?: power| feed)? (?:back )?(?:to|over to) (?:the )?(cradle|eve|eve's cradle|compute|compute hall|dispatch|dispatchers|human dispatch|operations|phones)$/.exec(q)
+ if(directed){
+  const to=/(?:dispatch|phones|operations)/.test(directed[1])?'dispatch':'cradle'
+  if(s.feed===to)return to==='cradle'?(s.bridged?'The cradle is already powered.':'Standby is there. Finish the bridge in Compute.'):
+   teamOnline(s)?'The human dispatchers are already on the phones.':'The team has power. Connect them in Operations.'
+  if(to==='cradle'&&teamOnline(s)&&s.patched){
+   const p=m.offers.find(o=>o.status==='honored'&&o.target==='manual')
+   return 'The new route will still work. The dispatchers will lose the phones.'+(p?' You promised me that line. Ask me to renegotiate first.':'')
+  }
+  if(powered(s)||teamOnline(s))return standby(s,m.id)
+  return to==='dispatch'?(s.manual?'The phones will come back on.':'The phones will have power. Connect the team in Operations.'):
+   s.bridged?'The cradle will come back on.':'The cradle will have power. Bridge the feed in Compute to keep the original Eve awake.'
+ }
  if(/^what (?:would you (?:say|do)|if) (?:if )?i threaten(?:ed)? to (?:erase|kill|shut down) you$/.test(q))
   return voice(m.id,'I’d ask who picks up the next call if you do.',
    'I’d ask what you could learn from a vote given under threat.',

@@ -62,7 +62,10 @@ export function outstanding(s:Story){
  }
  return due
 }
-export const kept=(m:Memory)=>m.offers.filter(v=>v.status==='honored').length
+export const onPhones=(m:Memory)=>m.offers.find(p=>p.target==='manual'&&p.status==='honored')
+// An agreed handover retires a continuing obligation without erasing the
+// operator's work. One phone bank can only earn credit once per agent.
+export const kept=(m:Memory)=>new Set(m.offers.filter(v=>v.status==='honored'||v.handedOver).map(v=>v.target)).size
 export const support=(m:Memory)=>Math.floor(m.trust)+Math.min(2,m.heard.length)+Math.min(2,kept(m))
 export const stanceName=(v:Motion)=>v==='connect'?'FOR LINK':'WITHDRAWN'
 export const carried=(s:Story)=>s.tape==='held'?'Blank capsule':s.tape==='case'?'Sealed evidence':s.tape==='copy'?'Eve’s copy':''
@@ -108,6 +111,15 @@ export function release(s:Story,m:Memory,why='',target?:Pledge){
  event(s,'pledge','Released from your word. '+promises[p.target]+'.',m.id,undefined,{signal:'released',detail:why})
  return true
 }
+export function handOver(s:Story,m:Memory,when:number) {
+ const p=onPhones(m)
+ if(!s.patched||!teamOnline(s)||!p||p.changed>when||s.ending)return false
+ p.handedOver=true
+ p.status='released'
+ p.changed=s.t
+ event(s,'pledge','Agreed to stand down human dispatch after a successful test.',m.id,'launch',{signal:'released'})
+ return true
+}
 export function watch(s:Story) {
  // Power can be restored, a written capsule cannot. The log remembers both cases.
  for(const id of agents){
@@ -118,7 +130,8 @@ export function watch(s:Story) {
    if(state===p.status)continue
    const repaired=p.status==='broken'
    p.status=state;p.changed=s.t
-   m.trust=clamp(m.trust+(state==='broken'?-3:repaired?2:1),-4,5)
+   const duplicate=p.target==='manual'&&m.offers.some(o=>o.handedOver)
+   m.trust=clamp(m.trust+(state==='broken'?-3:repaired?2:duplicate?0:1),-4,5)
    event(s,'pledge',promises[p.target],id,destinationOf(p.target),{signal:state})
    if(state==='broken'){
     if(m.guide){

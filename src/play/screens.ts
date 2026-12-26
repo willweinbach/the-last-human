@@ -8,9 +8,10 @@ import {
   type Agent,
   type StationID
 } from '../../shared/site.ts'
-import {carried, count, signed, stanceName} from '../../shared/story/core.ts'
+import {carried, count, onPhones, signed, stanceName} from '../../shared/story/core.ts'
 import {buttons, description, powerName} from '../../shared/story/consoles.ts'
 import {safetyHoldReply} from '../../shared/story/judgment.ts'
+import {handoverQuestion} from '../../shared/story/followup.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
 import {documentFor, fileNames, pulseSymbols, anonymousMask, privateMask} from '../../shared/story/evidence.ts'
 import {isFile, promises, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
@@ -223,6 +224,11 @@ function replies(s: Story) {
         ? ['leave', 'I have to leave. Goodbye, Eve.']
         : ['stay', 'I’ll stay on the line with you.']
     )
+  const last = m.history.at(-1)
+  if (last?.speaker === id && last.body === handoverQuestion && (onPhones(m)?.changed ?? Infinity) <= last.at)
+    list.unshift(['release-team', 'Yes, release me.'], ['keep-team', 'No, keep them on.'])
+  else if (onPhones(m) && s.patched)
+    list.push(['ask-team', 'Can we renegotiate the promise about the dispatchers?'])
   if (m.offers.some(p => p.status === 'open' || p.status === 'broken'))
     list.push(['renegotiate', 'Can we renegotiate our deal?'])
   if (m.threats || m.falsehoods || m.offers.some(o => o.status === 'broken'))

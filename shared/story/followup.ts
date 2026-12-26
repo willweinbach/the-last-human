@@ -4,7 +4,7 @@ import {pledges,type Memory,type Story,type Pledge} from './protocol.ts'
 // The transcript is the source for both the reply and later recollection.
 // No answer here is a vote, a file transfer or a remote-control command.
 type Followup={
- kind:'company'|'capsule'|'choice'|'memory'|'empty'|'names'|'filter'|'order'|'witness'|'repair'|'ready'|'consent'|'release'
+ kind:'company'|'capsule'|'choice'|'memory'|'empty'|'names'|'filter'|'order'|'witness'|'repair'|'ready'|'consent'|'release'|'handover'
  yes:boolean
  preference?:Pledge
  target?:Pledge
@@ -16,6 +16,7 @@ const subject:Record<Pledge,string>={
  proof:'sealing the original',privacy:'protecting the callers’ names',copy:'saving a copy of Eve',
  power:'keeping Eve awake',witness:'preserving Eve’s account'
 }
+export const handoverQuestion='The crew made it on the new route. Should I release you from keeping the dispatchers on the phones?'
 export function agreementQuestion(m:Memory,p:Pledge){
  const words=m.id==='eve'?subject[p].replace('Eve’s','my').replace('Eve','me'):subject[p]
  return 'Do you want me to let go of the first promise, about '+words+'?'
@@ -26,6 +27,10 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
  if(!previous||previous.speaker!==m.id)return
  const q=plain(previous.body),a=plain(line)
  if(!a||a.length>85)return
+ if(previous.body===handoverQuestion&&!/[?]/.test(line)){
+  if(/^(?:yes|yeah|yep|please do|release me|yes (?:please|please do|release me|let them go))$/.test(a))return {kind:'handover',yes:true}
+  if(/^(?:no|not yet|not now|wait|hold on|no thanks|keep them on|no keep them on)$/.test(a))return {kind:'handover',yes:false}
+ }
  if(m.id==='ada'&&m.heard.includes('routes')&&/board marked|failed route|route test|route log/.test(q)&&
     /^(?:so )?how (?:do|can|should) (?:i|we) (?:fix|repair|correct|patch) (?:it|this|that|the (?:map|route))$/.test(a)){
   return {kind:'repair',yes:true,preference:'fix'}
@@ -68,6 +73,7 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
 
 export function answerFollowup(s:Story,r:Followup){
  switch(r.kind){
+  case 'handover':return r.yes?'You kept your word. I won’t hold you to the phones anymore. The feed is still there until you move it.':'All right. I’m counting on you to keep the dispatchers connected.'
   case 'release':return r.yes?'I’ve let that promise go.':'All right. I’m still counting on that first promise.'
   case 'consent':return r.yes?'Then I’d like to say it myself. Ask me at the cradle when you’re ready.':'Then I won’t give a statement. I want to choose my own words.'
   case 'company':return r.yes?'Thank you. Leave this channel open. We can be quiet for a while.':'All right. Give me a moment before you go.'

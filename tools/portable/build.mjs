@@ -108,8 +108,9 @@ const modules={
   server:'bridge cast context diction direct game http intent live reading',
   shared:'site startup-image',
   'shared/radio':'turn wire',
-  'shared/story':'aftermath bargain conversation core delivery directions disclosure evidence followup interpret judgment landmarks memory protocol questions repairs',
+  'shared/story':'aftermath bargain clarification control-question conversation core delivery directions disclosure evidence followup interpret judgment landmarks memory protocol questions repairs reservations',
 }
+export const portableModules=Object.freeze(Object.entries(modules).flatMap(([dir,list])=>list.split(' ').map(id=>dir+'/'+id+'.ts')))
 const notices=['three','meshoptimizer','ws','vite','rolldown','@fontsource-variable/inter','@fontsource-variable/archivo',
   '@fontsource/anton','@fontsource/barlow-condensed','@fontsource/bebas-neue','@fontsource/chakra-petch','@fontsource/ibm-plex-mono']
 
@@ -153,7 +154,7 @@ export async function assemble(destination,preview=false){
     }
     for(const id of Object.keys(catalog.entries))for(let i=0;i<24;i++)built('surfaces/'+id+'/'+i+'.bin')
     await sceneFiles(join(stage,'dist'),json(join(stage,'dist/surfaces/manifest.json')))
-    for(const [dir,list] of Object.entries(modules))for(const id of list.split(' '))copy(dir+'/'+id+'.ts')
+    for(const file of portableModules)copy(file)
     for(const name of ['index.js','wrapper.mjs','browser.js','LICENSE','package.json'])copy('node_modules/ws/'+name)
     for(const name of readdirSync('node_modules/ws/lib').sort()){
       assert(/^[\w-]+\.js$/.test(name))

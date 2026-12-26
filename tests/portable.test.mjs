@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {assemble,checkSurfaces,sceneFiles} from '../tools/portable/build.mjs'
+import {assemble,checkSurfaces,sceneFiles,portableModules} from '../tools/portable/build.mjs'
 
 function scratch(t){
   // On macOS /var is an alias for /private/var. Check the physical file path.
@@ -21,6 +21,34 @@ test('a portable export never replaces an existing player folder',async t=>{
   writeFileSync(save,'remain')
   await assert.rejects(assemble(root,true),/new output folder/)
   assert.equal(readFileSync(save,'utf8'),'remain')
+})
+
+test('the portable radio includes its runtime imports and leaves the local credential reader behind',()=>{
+  // Run the real loader in a fresh process. No connections or captures.
+  const script=`
+    import {registerHooks} from 'node:module'
+    import {relative,sep} from 'node:path'
+    import {fileURLToPath} from 'node:url'
+    const paths=new Set()
+    const hook=registerHooks({resolve(spec,ctx,next){
+      const r=next(spec,ctx)
+      if(r.url.startsWith('file:')){
+        const path=relative(process.cwd(),fileURLToPath(r.url)).split(sep).join('/')
+        if(!path.startsWith('node_modules/'))paths.add(path)
+      }
+      return r
+    }})
+    await import('./server/game.ts')
+    await import('./server/bridge.ts')
+    hook.deregister()
+    console.log(JSON.stringify([...paths].sort()))
+  `
+  const check=spawnSync(process.execPath,['--input-type=module','--eval',script],{
+    cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8',env:{},timeout:8000
+  })
+  assert.equal(check.status,0,check.stderr)
+  assert.deepEqual([...portableModules].sort(),JSON.parse(check.stdout))
+  assert(!portableModules.some(path=>path.includes('credential')||path.endsWith('/start.ts')))
 })
 
 test('a same-length 4K page swap cannot pass the original surface manifest',t=>{

@@ -103,3 +103,22 @@ test('Ada distinguishes the old route log from June’s call and sends nothing o
  assert.deepEqual(s.people.ada.heard,[])
  assert(transmit(s,id,'routes')?.accepted)
 })
+
+test('where after a spoken objective gives a landmark without turning on the guide',()=>{
+ for(const [seed,id,expected] of [
+  [0,'ada',/Plant.*round selector/i],[1,'ada',/Operations.*street map/i],[2,'ada',/Shift Office.*two reels/i],
+  [0,'atlas',/North Hall.*capsule.*opposite/i],[1,'atlas',/Intake.*signature pad/i],[2,'atlas',/Archive Vault.*open binder/i],
+  [0,'eve',/North Hall.*capsule.*opposite/i],[4,'eve',/Plant.*round selector/i],[5,'eve',/Plant.*round selector/i]
+ ] as const){
+  const s=newIncident(seed),m=s.people[id]
+  tune(s,id)
+  radioBeat(s,id,initialLine(s,id),undefined,'contact')
+  playTurn(s,id,'What do you need from me?','text')
+  const r=playTurn(s,id,'Where is it?','voice',stale)
+  assert.match(r.response,expected)
+  assert.deepEqual(r.effects,[])
+  assert(!m.petition&&!m.guide&&!m.offers.length&&!s.inventory.length)
+  radioBeat(s,id,'Are you there?')
+  assert.equal(clarification(s,m,'Where?'),undefined)
+ }
+})

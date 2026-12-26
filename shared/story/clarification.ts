@@ -1,5 +1,6 @@
 import {signed} from './core.ts'
 import type {Agent,StationID} from '../site.ts'
+import {spokenLead} from './delivery.ts'
 import {directions} from './directions.ts'
 import {fileNames,heading} from './evidence.ts'
 import {lead} from './judgment.ts'
@@ -45,7 +46,7 @@ function reason(id:Agent,target:StationID){
  if(id==='ada'){
   if(target==='routes')return 'Someone has to tell the dispatchers where we lost the crew. The log can do that.'
   if(target==='call')return 'I know when the screen said the crew arrived. I want to hear how long June kept waiting after that.'
-  return 'At dawn they’ll see the new result. I want someone on record who remembers the first one.'
+  return 'When they ask who saw that first test, I need to give them a name.'
  }
  if(id==='atlas')return target==='consent'?
   'Sealing a recording keeps it safe. It tells me nothing about who has permission to hear it.':
@@ -81,7 +82,17 @@ export function clarification(s:Story,m:Memory,line:string){
  const ask=question(line,m.id)
  if(!ask||!m.history.length)return
  const aim=lead(s,m.id)
- const topic=aim.request&&heardRequest(m,aim)
+ // Before there is an objection, a spoken task can still give "where?"
+ // a referent. A new instruction, an urgent appeal or the vote panel
+ // should never be inferred from a generic question about a place.
+ if(!aim.request){
+  const last=m.history.at(-1)!,target=aim.target
+  if(ask!=='where'||aim.urgent||target==='kill'||target==='vote'||last.speaker!==m.id||
+     !last.body.endsWith(spokenLead(s,m,aim)))return
+  if(isFile(target)&&s.inventory.includes(target))return 'Open Files on this channel and look for '+fileNames[target]+'.'
+  return directions(s,target)
+ }
+ const topic=heardRequest(m,aim)
  if(!topic||ask==='guide'&&topic!=='other')return
  let target=aim.target
  if(ask==='other'||topic==='other'){

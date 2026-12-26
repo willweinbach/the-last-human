@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Headset} from '../src/radio/audio.ts'
 import {Radio} from '../src/radio/index.ts'
 import {newIncident,radioBeat} from '../shared/story/core.ts'
 import {advance} from '../shared/story/clock.ts'
@@ -169,6 +170,41 @@ test('a zero voice level or a muted channel preserves the greeting without reque
   r.dispose()
  }
  assert.equal(probes,2)
+})
+
+test('losing playback closes the performance and forces captions for the full reading time',async t=>{
+ let probes=0,aborted=false,running=true,now=500
+ t.mock.method(performance,'now',()=>now)
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>running)
+ t.mock.method(globalThis,'fetch',(_url:string,options:RequestInit)=>{
+  if(++probes===1)return Promise.resolve(Response.json({online:true}))
+  return new Promise<Response>((_,reject)=>options.signal!.addEventListener('abort',()=>{
+   aborted=true
+   reject(new Error('Cancelled'))
+  },{once:true}))
+ })
+ const s=newIncident(41)
+ const r=new Radio(s,{online:true})
+ t.after(()=>r.dispose())
+ await r.enable()
+ r.tune('atlas',false)
+ const line='I heard the phone. I was still on the line when the dispatcher told me that everyone had already gone home.'
+ radioBeat(s,'ada',line)
+ r.update()
+ assert(r.state.busy)
+ running=false
+ r.update()
+ assert(aborted&&!r.state.busy&&r.state.online)
+ assert.equal(s.active,'atlas')
+ now+=5900
+ r.update()
+ assert.equal(r.state.output,line)
+ assert.match(r.state.notice,/Captions are on/)
+ now+=1000
+ r.update()
+ assert.equal(r.state.output,'')
+ assert.equal(r.state.notice,'')
 })
 
 test('a restored power feed supersedes a queued or playing interruption',()=>{

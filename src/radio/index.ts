@@ -47,6 +47,7 @@ const notices:Record<Fault,string>={
  unavailable:'Live radio unavailable. Type to continue locally.',
  offline:'Live connection lost. Type locally or hold Talk to reconnect.',
 }
+const playbackNotice='Voice playback unavailable. Captions are on.'
 const captionLength=(s:string)=>Math.max(3000,Math.min(10500,1150+s.length*48))
 const urgent=(e:Beat)=>e.signal==='broken'||e.signal==='recall'
 
@@ -93,6 +94,7 @@ export class Radio {
   return this.active||(!this.disposed&&!this.paused&&this.s.ending==='isolated'&&this.current?.deciding===true)
  }
  private get sound(){return this.audible&&this.volume>0}
+ private get playbackLost(){return this.sound&&this.state.online&&!this.headset.ready}
  private get play(){return this.receiving&&this.sound&&this.headset.ready}
  private blur=()=>{if(this.current)this.suspend()}
  private visibility=()=>{if(document.hidden)this.blur()}
@@ -116,7 +118,7 @@ export class Radio {
   const canPlay=await audio
   if(this.disposed||token!==this.probe||!this.live)return
   this.checking=false
-  if(!canPlay && online && this.sound)this.publish({notice:'Voice playback unavailable. Captions are on.'})
+  if(!canPlay && online && this.sound)this.publish({notice:playbackNotice})
   const queued=this.current
   if(queued?.kind==='cue'&&!queued.link)this.playCue(queued)
  }
@@ -278,8 +280,13 @@ export class Radio {
   this.headset.silence()
   // The session transcript times the live subtitles. Only the approved
   // answer committed by the game belongs in the character's memory.
-  this.captionUntil=t.answer?performance.now()+(t.audio&&t.done?1900:captionLength(t.answer)):0
-  this.publish({busy:false,listening:false,speaking:false,level:0,input:'',output:t.answer,from:t.id,phase:this.state.online?'idle':'offline'})
+  // If the audio context stopped, keep captions visible even when the
+  // player normally hides them. Allow time to read the complete answer.
+  const lost=!!t.answer&&this.playbackLost
+  this.captionUntil=t.answer?performance.now()+(t.audio&&t.done&&!lost?1900:captionLength(t.answer)):0
+  this.publish({busy:false,listening:false,speaking:false,level:0,input:'',output:t.answer,from:t.id,
+   phase:this.state.online?'idle':'offline',...(lost?{notice:playbackNotice}:{})})
+  if(lost)this.noticeUntil=Math.max(this.noticeUntil,this.captionUntil)
  }
  private cue(id:Agent,line:string,event?:Beat) {
   if(!this.active||!line)return
@@ -466,7 +473,8 @@ export class Radio {
   this.finalizeTurn()
   if(!this.receiving)return
   if(this.airing&&!this.stillTrue(this.airing))this.interrupt()
-  if(this.current?.done&&!this.headset.playing)this.finish(this.current)
+  const turn=this.current
+  if(turn&&(turn.done&&!this.headset.playing||turn.answer&&turn.link&&this.playbackLost))this.finish(turn)
   if(this.state.speaking&&now-this.lastLevel>=30) {
    this.lastLevel=now
    const power=Math.max(this.headset.signal,this.state.level*.68)

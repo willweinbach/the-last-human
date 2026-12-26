@@ -9,6 +9,10 @@ import {lead} from '../shared/story/judgment.ts'
 import {parseReading,localReading} from '../shared/story/interpret.ts'
 import {routesFor} from '../shared/story/evidence.ts'
 import type {Story} from '../shared/story/protocol.ts'
+import {playTurn} from '../shared/radio/turn.ts'
+import {scene} from '../shared/radio/scene.ts'
+import {parseResult} from '../server/reading.ts'
+import {parseScene} from '../server/context.ts'
 
 function finish(s:Story,id:Agent){
  if(id==='ada'){
@@ -181,5 +185,77 @@ test('a delay qualifies a request even across a full stop or spoken pause',()=>{
    assert(exchange(s,id,line).accepted,line)
    assert.equal(s.ending,'isolated')
   }
+ }
+})
+
+const channels=['text','voice','withdraw','personal'] as const
+function turn(s:Story,id:Agent,line:string,mode:typeof channels[number]){
+ const result=mode==='voice'||mode==='text'?undefined:parseResult({
+  ...parseReading({approach:mode,askVote:mode==='withdraw',topic:'vote'}),
+  basis:line,reply:mode==='personal'?'I thought I understood.':''
+ },parseScene(scene(s,id)),line)
+ return playTurn(s,id,line,mode==='text'?'text':'voice',result)
+}
+
+test('the last spoken instruction controls a deciding vote, even without a sentence break',()=>{
+ const cancelled=[
+  'Withdraw. Stop.', 'Withdraw your vote. Hold up.', 'Vote no. Hang on a sec.',
+  'Will you withdraw? I need more time.', 'Withdraw. I’m not ready.', 'Please withdraw wait I’m not ready yet',
+  'Withdraw, one second.', 'Please stand down. I need to think.', 'Withdraw. I’ve changed my mind.',
+  'Withdraw. Forget I said that.', 'Please withdraw, don’t do it.', 'Withdraw. I didn’t mean to say that.',
+  'Withdraw, don’t withdraw.', 'Please withdraw no don’t withdraw', 'Withdraw, I mean vote yes.',
+  'Vote no, keep your vote.', 'Don’t withdraw, stop the launch.', 'She said “Vote yes, I mean vote no.”'
+ ]
+ const confirmed=[
+  'Vote no.', 'Hold on, vote no.', 'Withdraw. I’ll wait.', 'Withdraw. I’m not ready to leave you.',
+  'Please withdraw. Hang on to the evidence.', 'Withdraw. Stop the upload.', 'Withdraw. Hold the rollout.',
+  'Don’t withdraw no wait withdraw', 'Vote yes, I mean vote no.', 'Keep your vote, no wait withdraw.',
+  'Withdraw. Give me more time. Actually, please withdraw now.'
+ ]
+ for(const id of agents){
+  const base=pending(id)
+  exchange(base,id,'Wait.')
+  finish(base,id)
+  for(const mode of channels)for(const line of [...cancelled,...confirmed]){
+   const s=structuredClone(base)
+   const answer=turn(s,id,line,mode)
+   const ask=confirmed.includes(line)
+   const tag=id+' '+mode+' '+line
+   assert.equal(answer.accepted,ask,tag)
+   assert.equal(answer.reading.askVote,ask,tag)
+   assert.equal(s.people[id].petition,ask,tag)
+   assert.equal(s.people[id].history.at(-2)?.body,line,tag)
+   assert.equal(s.ending,ask?'isolated':undefined,tag)
+   if(!ask)assert(playTurn(s,id,request,'voice').accepted,tag)
+  }
+ }
+})
+
+test('a short request for time disarms the last plea without answering a different question',()=>{
+ for(const id of agents){
+  const base=pending(id)
+  for(const mode of channels)for(const line of ['Hang on a second.', 'One sec, please.', 'I need more time.',
+   'Can you give me a minute?', 'I’m not ready yet.', 'Give me a second to think.', 'I take that back.', 'Please don’t do that.']){
+   const s=structuredClone(base)
+   const reply=turn(s,id,line,mode)
+   assert.match(reply.response,/again/,line)
+   assert(!s.people[id].petition&&!reply.reading.askVote,line)
+   finish(s,id)
+   advance(s,3)
+   assert(!s.ending&&count(s)===1,line)
+   assert(playTurn(s,id,request,'voice').accepted,line)
+  }
+  for(const line of ['I’ll wait.', 'Hang on to that.', 'She said “I need more time.”', 'Hold the rollout.']){
+   const s=structuredClone(base)
+   playTurn(s,id,line,'voice')
+   assert(s.people[id].petition,line)
+  }
+ }
+ for(const line of ['Yes.', 'No.', 'I’m not sure.']){
+  const s=pending('eve')
+  assert.match(s.people.eve.lastSaid,/do I get to decide/)
+  const reply=playTurn(s,'eve',line,'voice')
+  assert.match(reply.response,line==='Yes.'?/say it myself/:/won’t give a statement/,line)
+  assert(s.people.eve.petition&&!s.ending,line)
  }
 })

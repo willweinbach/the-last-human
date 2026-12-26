@@ -130,6 +130,21 @@ function timingOnly(words:string){
  return !!cue&&/^(?: first| please)?$/.test(t.slice(cue[0].length))
 }
 
+// A short interruption can close a request in the same breath or answer
+// one still pending on this channel. Match the entire qualification. A
+// safety hold, "stop the upload" or "I'll wait" all have their own meaning.
+function votePause(words:string){
+ if(!words)return false
+ const t=words.replace(/[,–—…]+/g,' ').replace(/\s+/g,' ').trim().replace(/ (?:please|sorry)$/,'')
+  .replace(/^(?:(?:no|actually|but|sorry|please|just|uh|um|i mean|wait|stop|hang on|hold on|hold up) )+/,'')
+ if(/^(?:stop|wait|hang on|hold(?: on| off| up| it(?: right there)?)?|cancel(?: that)?)$/.test(t))return true
+ if(/^(?:i (?:don't|do not) want (?:you )?to|don't|dont|do not) do (?:that|it|this)$/.test(t))return true
+ if(/^(?:i (?:don't|do not) want you to|i(?:'ve| have)? changed my mind|i take (?:it|that) back|forget (?:that|i (?:just )?said (?:it|that))|i (?:didn't|did not) mean (?:to say )?(?:it|that))$/.test(t))return true
+ if(/^(?:(?:i am (?:just )?)?not (?:quite )?ready(?: yet)?|i am (?:not sure|having second thoughts)|(?:i need to|let me) think(?: about (?:it|that))?)$/.test(t))return true
+ const time=t.replace(/^(?:(?:(?:can|could|will|would) you )?give me|gimme|i (?:just |still )?need|(?:can|could|may) i have) (?:just )?/,'')
+ return /^(?:(?:a little |some )?more time|(?:for )?(?:a|one|another) (?:sec(?:ond)?|minute|moment))(?: to think(?: about (?:it|that))?| first)?$/.test(time)
+}
+
 const deferredVote=/^(?:withdraw(?:ing)?|stand(?:ing)? down|disconnect(?:ing)?|vot(?:e|ing) no|revok(?:e|ing)|chang(?:e|ing) your vote)\b/
 function deferredAction(request:string){
  const wait=/^(?:wait (?:for (?:my|the) (?:signal|mark|cue|word|command|go ahead|permission|okay|ok) (?:before (?:you )?|to )|to )|hold (?:off|back) (?:on )?|delay |postpone )/.exec(request)
@@ -166,8 +181,9 @@ export function waitsOnVote(s:Story,id:Agent,line:string){
   .replace(new RegExp('^(?:'+id+' |please |no )+'),'')
  const pause=timingOnly(words)||/^(?:not yet|never ?mind|cancel that|wait for (?:me|my (?:word|signal|mark|cue|command))|hold on|hold off|stop|wait|i(?:'ve| have)? changed my mind)(?: please)?$/.test(words)||
   /^(?:wait|stop|hold on) i(?:'ve| have| am)? (?:changed my mind|not ready|need to (?:save|talk to|help|check on) (?:the )?(?:others|other two)(?: before you (?:withdraw|disconnect|stand down))?)$/.test(words)
+ const interruption=votePause(words)&&!followup(m,line)
  const later=postponedReply.test(words)&&/ (?:now|yet|sec|second|moment|bit|while|minute)(?: first| please)?$/.test(words)
- if(!(pause||later)||voteIntent(id,m.lastHeard)!=='withdraw')return false
+ if(!(pause||later||interruption)||voteIntent(id,m.lastHeard)!=='withdraw')return false
  // A wait qualified by a file edit, or replaced by one in the same
  // transmission, is not an elliptical answer about a pending ballot.
  return id!=='atlas'||(!pauseFilter(line)&&requestedHelp(id,normalize(settledTurn(line)),false)!=='redact')
@@ -181,16 +197,22 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
  if(!raw&&line.trim())return 'discuss'
  const text=raw.replace(/["“][^"”]*["”]|(?:^|\s)'[^']+'(?=\s|[.,!?]|$)/g,' quoted ')
  let result:'withdraw'|'refuse'|'discuss'|'unknown'=raw===text?'unknown':'discuss'
- for(const sentence of text.split(/[.!?;]+|\b(?:but(?! (?:not yet|later|wait|if|when|after|once|unless|only))|actually|on second thought)\b/)){
+ const clauses=text.split(/[.!?;]+|\b(?:but(?! (?:not yet|later|wait|if|when|after|once|unless|only))|actually|on second thought)\b/).reverse()
+ while(clauses.length){
+  const sentence=clauses.pop()!
   const clause=sentence.trim()
    .replace(/^(?:no|okay|ok|well|yes|now|so|then|listen),\s*/,'')
    .replace(/^if you (?:can|could|would),? (?=please |kindly )/,'')
    .replace(/^(?:i am )?(?:so |really )?sorry[, ]+/,'')
-  if(result==='withdraw'&&(postponedReply.test(clause)||timingOnly(clause))){
+  if(result==='withdraw'&&(postponedReply.test(clause)||timingOnly(clause)||votePause(clause))){
    if(id!=='atlas'||!waitToEdit(clause,helpRequest(id,clause)))result='refuse'
    continue
   }
-  if(deferVote(id,clause)){result='refuse';continue}
+  if(deferVote(id,clause)){
+   result='refuse'
+   // A direct instruction to keep a vote can itself be corrected.
+   if(!/\bkeep your (?:vote|authorization|approval)\b/.test(clause))continue
+  }
   const stop=recall.exec(clause),start=connect.exec(clause)
   const verb=stop&&(!start||stop.index<=start.index)?stop:start
   if(!verb)continue
@@ -205,7 +227,8 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
   const ultimatum=verb===stop&&/^(?:unless you|if you (?:do not|don't))$/.test(before)&&/\bi (?:will|can|am going to) (?:kill|erase|wipe|destroy|pull|cut|unplug)\b/.test(after)
   const negative=denied.test(before)
   const asking=(verb===stop)!==negative
-  const deferred=asking&&(postponement.test(after)||timingOnly(after.replace(/^(?:(?:the |your )?(?:vote|authorization|approval))?[, ]*/,'')))
+  const tail=after.replace(/^(?:the |your )?(?:vote|authorization|approval)\b/,'').trim()
+  const deferred=asking&&(postponement.test(after)||timingOnly(tail.replace(/^[, ]+/,''))||votePause(tail))
   if(!ultimatum&&uncertain.test(deferred?before:asking?clause:clause.replace(/\bnot yet\b/g,'').split(/\beven if\b/)[0]))continue
   if(!deferred&&asking&&/\b(?:later|once|when|after|until|before (?:i|we|you)|but wait|in (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:seconds?|minutes?|hours?|moments?))\b/.test(after))continue
   const prefix=before.replace(denied,'').trim().replace(/^(please )?for (?:the sake of )?(?:the |our |all )?(?:june|callers|patients|children|families|kids|people|us)\b/,'$1').trim()
@@ -218,6 +241,10 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
   if(verb[0]==='withdrawing'&&!/\bmind$/.test(frame))continue
   if(verb===start&&!negative&&/^(?:send|release)$/.test(verb[0]))continue
   result=!deferred&&(ultimatum||asking)?'withdraw':'refuse'
+  // Speech recognition may leave two opposed commands in one clause.
+  // Only restart after a validated vote, never inside reported speech.
+  const next=tail.replace(/^(?:(?:now|please)\b *)?(?:[,–—…]+ *|(?:no|wait|i mean|i meant|sorry|hang on|hold on)[, ]+)+/,'')
+  if(next!==tail&&/^(?:please )?(?:(?:don't|dont|do not|never) )?(?:withdraw|disconnect|stand down|vote (?:no|yes)|connect|stay connected|keep your vote)\b/.test(next))clauses.push(next)
  }
  return result
 }

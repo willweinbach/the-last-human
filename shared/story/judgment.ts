@@ -56,7 +56,9 @@ export function willingToSpeak(m:Memory){
   const turn=m.history[i]
   if(turn.speaker!=='you'||turn.via==='relay')continue
   const answer=followup(m,turn.body,i)
-  if(answer?.kind==='consent'||answer?.kind==='company')return answer.yes
+  // An answer to “Will you stay?” says nothing about Eve’s right to decide.
+  if(answer?.kind==='company')continue
+  if(answer?.kind==='consent')return answer.yes
   const intent=regardIntent(turn.body)
   if(intent)return intent==='care'
  }

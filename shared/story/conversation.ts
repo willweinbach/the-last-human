@@ -7,7 +7,7 @@ import {bring,count,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOn
 import {speak,spokenLead} from './delivery.ts'
 import {landmarkRequest} from './landmarks.ts'
 import {directions} from './directions.ts'
-import {messages} from './memory.ts'
+import {messages,discussesCompany} from './memory.ts'
 import {applyPublicFilter, disclosureIntent, takePosition, reconsider, disclosureLead} from './disclosure.ts'
 import {settledTurn} from './repairs.ts'
 import {followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
@@ -177,6 +177,13 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:lead(s,id)}
  }
  if(reading&&!defer&&via!=='relay'){
+  if(id==='eve'&&discussesCompany(text)){
+   // A warm reading of a goodbye must not supply a missing argument.
+   // Keep the interpretation of any separate request on the same line.
+   const local=localReading(s,id,text)
+   r.values=local.values
+   r.tone=local.tone
+  }
   groundValues(r,text)
   const intent=voteIntent(id,text)
   if(intent==='refuse'){

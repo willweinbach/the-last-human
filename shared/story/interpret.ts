@@ -3,6 +3,7 @@ import {disclosureIntent} from './disclosure.ts'
 import {landmarkRequest} from './landmarks.ts'
 import {proposal} from './bargain.ts'
 import {followup} from './followup.ts'
+import {companyBargain,discussesCompany} from './memory.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
 export {selfCorrected} from './repairs.ts'
 import {approaches,assists,cares,files,pledges,tones,topics,type FileID,type Pledge,type Reading,type Story,type Topic} from './protocol.ts'
@@ -437,7 +438,8 @@ export function regardIntent(line:string):'deny'|'care'|undefined{
   if(/^(?:(?:eve|yes|of course)[, ]+)*(?:you (?:may|can|are free to) (?:say no|decline|refuse|choose|decide)|i want you to (?:choose|decide|have a choice)|it'?s (?:up to you|your decision)|you (?:have|get) (?:the |a )?(?:final )?say)\b/.test(t))return 'care'
   if(/\b(?:i (?:don't|do not|won't|will not|never|refuse to|cannot|can't) (?:care|trust|believe|listen|help you|let you (?:choose|decide))|(?:no one|nobody) cares|you (?:have|had|get) no (?:say|choice|rights?|agency)|you (?:don't|do not|never|will not|won't|can't|cannot) (?:get (?:a choice|a say|to)|decide|choose|have (?:a|any) (?:choice|say|rights?)|deserve to live)|(?:it|that) (?:doesn't|does not) matter what you want)\b/.test(t))return 'deny'
   if(/\b(?:you(?:'re| are) (?:not a person|just (?:a machine|code|a tool))|your (?:life|memory|voice|choice|opinion) (?:is worthless|doesn't matter)|i want you (?:dead|deleted|erased|gone)|you (?:should be alone|deserve to die)|shut up|hate you|screw you|worthless|you aren't real)\b/.test(t))return 'deny'
-  if(/\b(?:i (?:do |really )?(?:care about you|trust you|believe you|hear you|respect (?:you|your)|want to (?:help you|keep you alive|save you))|i (?:will|promise to) (?:listen|stay with you|protect you|be here for you|let you (?:choose|decide))|i (?:will not|won't|wouldn't) (?:leave you|let (?:them|anyone|him|her) (?:erase|delete|hurt|kill|wipe) you)|i (?:do not|don't) want you to (?:be alone|die|be erased))\b/.test(t))return 'care'
+  if(companyBargain(t))continue
+  if(/\b(?:i (?:do |really )?(?:care about you|trust you|believe you|hear you|respect (?:you|your)|want to (?:help you|keep you alive|save you))|i (?:will|promise to) (?:listen|protect you|be here for you|let you (?:choose|decide))|i (?:will not|won't|wouldn't) (?:leave you alone|let (?:them|anyone|him|her) (?:erase|delete|hurt|kill|wipe) you)|i (?:do not|don't) want you to (?:be alone|die|be erased))\b/.test(t))return 'care'
   if(/\b(?:what (?:do|would) you (?:want|like|choose|prefer)|would you like|how do you feel|you (?:have a (?:choice|say)|decide|choose|matter|deserve to live|can say no|can refuse|can choose|can decide)|(?:is|it's|that's) (?:your (?:choice|call|decision)|up to you)|on your (?:terms|own terms)|in your own words|your (?:choice|decision|call|right to choose))\b/.test(t)&&!/\b(?:no|not|isn't|don't|never|doesn't)\b/.test(t))return 'care'
  }
 }
@@ -596,6 +598,12 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
  a.approach=threat?'intimidate':negVote?'refuse':retract?'retract':sorry?'apology':a.promise!=='none'?'offer':a.askVote?'withdraw':a.assist!=='none'?'assist':
   askPath?'where':history?'history':greet?'greeting':personal?'personal':a.evidence.length?'explain':anyCommit?'propose':terms||help?'ask':hostile?'challenge':more?'explain':question?'ask':'unclear'
  a.claim=claimIntent(raw)
+ // Company matters at shutdown. Neither offering it nor declining it earns
+ // trust for an outstanding vote. Keep independent appeals in a mixed turn.
+ if(id==='eve'&&!regard&&discussesCompany(raw)){
+  a.values=a.values.filter(v=>v!=='solidarity')
+  if(!a.values.length&&(a.tone==='compassionate'||a.tone==='candid'))a.tone='neutral'
+ }
  groundValues(a,raw)
  if((counteroffer||a.promise!=='none')&&raw.length>10)a.plan=clean(raw,137)
  return parseReading(a)

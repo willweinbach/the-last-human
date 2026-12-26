@@ -5,7 +5,7 @@ import {agreementQuestion} from './followup.ts'
 import {aftermath} from './aftermath.ts'
 import {orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
-import {acknowledgeName,companyBargain,promisedCompany,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
+import {acknowledgeName,companyBargain,promisedCompany,staying,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
 import {type Reading,type Story,type Memory,type Task,type FileID,type Approach,type Motion} from './protocol.ts'
 import {remaining,displayTime,motive,hasBroken,count,possible,dispatch,teamOnline,powered,recordSafe} from './core.ts'
 import {availableWitness,consentLine} from './judgment.ts'
@@ -252,6 +252,10 @@ export function speak(s:Story,m:Memory,d:Situation):string {
    }
    const info=orientation(s,m,r,guidance)
    if(info)return info
+   if(id==='eve'&&r.tone!=='hostile'){
+    const stay=staying(m.lastHeard)
+    if(stay!==undefined)return stay?'I’m still hurt. I’d like you to stay anyway.':'All right. I wish we’d had time to talk about what happened.'
+   }
   }
   return guidance
  }

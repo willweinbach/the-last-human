@@ -26,15 +26,26 @@ function companyIn(t:string){
  if(/\b(if|unless|maybe|might|could|would|can i|what|should|not sure|as long as|in exchange|in return)\b|\?/.test(t))return
  if(farewell.test(t))return false
  // Leaving the room and leaving this channel are different things.
- if(/\b(i (can't|cannot|won't|will not|can no longer) (stay|keep you company)|i (have|need) to (go|leave|hang up)|i(?:'m| am) (?:hanging up|not staying|leaving)(?! (?:this|the|my) (?:desk|room|office|plant|hall|building|vault)))\b/.test(t))return false
+ if(/\b(i (can't|cannot|won't|will not|can no longer|don't want to|do not want to) (stay|keep you company)|i (have|need) to (go|leave|hang up)|i(?:'m| am) (?:hanging up|not staying|leaving)(?! (?:this|the|my) (?:desk|room|office|plant|hall|building|vault)))\b/.test(t))return false
  if(/\bi(?:'m| am) (?:still )?(?:staying (?:with you|here|on (?:the |this )?(?:phone|line|channel))|not (?:leaving you|hanging up)|keeping you company)\b/.test(t))return true
  if(/\bi(?:'ll| will| promise to|'m going to| am going to) (?:(?:stay|wait|sit) (?:with you|here|on (?:the |this )?(?:line|phone|channel))|be (?:right )?here with you|keep (?:you company|(?:this|the|your) (?:channel|line) open))\b/.test(t))return true
  if(/\bi (?:won't|will not|promise not to) (?:leave you|hang up)\b/.test(t))return true
 }
 
+// A proposal can use the past tense. Only an actual offer belongs in
+// promisedCompany, even when we understand the subject of a hypothetical.
+function companySubject(t:string){
+ return /\bi(?:'ll| will| would| can| promise(?:d)? to)? stay(?:ed)?(?=$|[,.?!;]| (?:if|until)\b)/.test(t)||
+  /\b(?:(?:stay|wait)(?:ed|ing)?|sit(?:ting)?|sat) (?:with you|here|on (?:(?:the|this) )?(?:line|phone|channel))\b/.test(t)||
+  /\b(?:keep(?:ing)?|kept) (?:you company|(?:the|this|your) (?:line|channel) open)\b/.test(t)||
+  /\b(?:not(?: to)?|won't) leav(?:e|ing) you\b/.test(t)
+}
+export function discussesCompany(words:string){
+ return companySubject(words.toLowerCase().replace(/[’‘]/g,"'"))||staying(words)!==undefined
+}
 export function companyBargain(words:string){
- const t=withoutQuotes(settledTurn(words)).toLowerCase()
- return /\b(?:stay(?:ing)? (?:with you|here|on (?:(?:the|this) )?(?:line|channel))|keep(?:ing)? (?:you company|(?:the|this|your) (?:line|channel) open)|not leav(?:e|ing) you|sit with you)\b/.test(t)
+ const t=withoutQuotes(settledTurn(words)).toLowerCase().replace(/[’‘]/g,"'")
+ return companySubject(t)
   &&/\b(?:withdraw|your vote|vote no|stand down|cancel the link)\b/.test(t)
   &&/\b(?:if|in exchange|in return|provided|as long as|unless|would you)\b/.test(t)
 }

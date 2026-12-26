@@ -74,10 +74,13 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
   if(target&&(agree||no||/^(?:no )?(?:keep it|keep the first promise|don't|don't let it go)$/.test(a)))return {kind:'release',target,yes:agree}
  }
  if(/will you send it to me/.test(q)&&/^(?:yes |but |yes but )?(?:only )?(?:after|once|when|let me read)\b/.test(a))return {kind:'order',yes:false}
+ if(m.id==='eve'&&!line.includes('?')&&/(?:stay with me|stay on (?:the |this )?line with me|keep me company)/.test(q)){
+  const stay=/^(?:(?:yes|okay|ok|sure) )?i(?:(?:'ll| will| can) stay| (?:won't|will not) leave you(?: alone)?)(?: eve)?$/.test(a)
+  if(stay||yes||no)return {kind:'company',yes:stay||yes}
+ }
  if(!yes&&!no)return
  if(m.id==='eve'){
   if(/do i get (a choice|to decide)/.test(q))return {kind:'consent',yes}
-  if(/(?:stay with me|stay on (?:the |this )?line with me|keep me company)/.test(q))return {kind:'company',yes}
   if(q.includes('ask you something about the capsule'))return {kind:'capsule',yes}
   if(q.includes('remember what we heard'))return {kind:'memory',yes,preference:yes?'witness':undefined}
   if(q.includes('keeping me here')||q.includes('making a copy'))return {kind:'choice',yes}

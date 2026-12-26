@@ -59,6 +59,12 @@ The choice to stay has no score, vote bonus or equipment reward. Making it usefu
 
 An open request to withdraw stays with the listener. In case 41, if Eve is waiting for evidence that the operator will listen, even “What do you want for yourself?” can change her vote. Quick replies flag that risk. Use “Wait for my signal” before continuing if there’s still work to do. The [last-vote tests](../tests/play-final-warning.test.ts) exercise both choices.
 
+### Three choices to try in conversation
+
+- Ask Eve why she wants you to stay. Answer her question, then ask whether she wants to make a statement. She can remember the offer of company and still want to decide for herself. [Channel memory tests](../tests/briefing-radio.test.ts)
+- Sign at Intake to secure a hearing. Tell Atlas whether you will testify. A written objection, a promise to appear and an explicit refusal leave different records. [Hearing tests](../tests/story-testimony-receipt.test.ts)
+- With one vote already withdrawn, tell the other agent “Withdraw. I’m not ready.” The second thought keeps that request from closing the link. A later explicit request can still settle the vote. You can also ask “Say that again” to hear the agent’s answer without issuing your last command twice. [Interruptions](../tests/story-deferrals.test.ts) and [radio repeats](../tests/radio-repeat.test.ts)
+
 ## Design reading and playtesting
 
 Tynan Sylvester’s [*Designing Games*](https://tynansylvester.com/book/) informed the chain from a rule to a felt event. The single reserve feed makes an ordinary switch consequential. A radio promise makes the same switch personal. The [power and obligation tests](../tests/story-team.test.ts) check whether a player can knowingly keep, break or renegotiate that promise.

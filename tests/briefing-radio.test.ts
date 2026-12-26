@@ -161,7 +161,7 @@ test('Ada recognizes a typed introduction without inventing a voice call',()=>{
 
 test('Eve can ask the last question of the briefing again without making company a bargain',()=>{
  const stale={reading:parseReading({approach:'personal',tone:'compassionate'}),reply:'I’m glad you came back.'}
- for(const prompt of ['Why did you ask me to stay?', 'Do you want me to stay with you?', 'Would you like me to keep you company?']){
+ for(const prompt of ['Why did you ask me to stay?', 'Why do you want me to stay?', 'Why are you asking me to stay on this line?', 'Do you want me to stay with you?', 'Would you like me to keep you company?']){
   for(const answer of ['Yes, I will.', 'I’ll be here.', 'I won’t leave.', 'No.', 'Yes?', 'I’ll stay if you withdraw.']){
    const s=open('eve'),m=s.people.eve
    const before=m.trust

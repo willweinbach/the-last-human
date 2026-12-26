@@ -79,7 +79,7 @@ export class Camera {
   on(.04,'Opening Kestrel')
   const b=cached??await building()
   on(.15,'Reading the floor plan')
-  const tex=await prepare(gl,q,b,on)
+  const tex=await prepare(gl,q,b,on,opts.fourK)
   on(.93,'Focusing the camera')
   const c=new Camera(canvas,gl,q,b,tex,opts)
   const error=gl.getError()
@@ -109,7 +109,7 @@ export class Camera {
   const [primary,reflected,a,b,c,d]=this.targets
   gl.activeTexture(gl.TEXTURE0)
   this.pages.frame()
-  this.textures.displays.update(story,time,false,shot.tapeTime)
+  this.textures.displays.update(story,time,false,shot.tapeTime,frame)
   camera.position.set(frame.x,frame.y,frame.z)
   camera.rotation.set(frame.pitch,-frame.yaw,frame.roll,'YXZ')
   camera.aspect=this.w/this.h
@@ -118,6 +118,8 @@ export class Camera {
   this.eye.copy(camera.position)
   gl.bindVertexArray(this.geo.mesh)
   const program=this.set.bind()
+  const panel=this.textures.displays
+  program.v4('uPanelLayout',panel.ratioX,panel.ratioY,panel.selected,Math.min(1,panel.scale/4))
   const list=['uBase','uDetail','uText','uIrradiance','uSky','uPanels','uMachines']
   for(const [i,name] of list.entries())program.sampler(name,i,this.textures.stack[i],i<2?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
   program.sampler('uLamps',7,this.clusters[0])

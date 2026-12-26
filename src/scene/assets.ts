@@ -1,4 +1,5 @@
 import {isPrint,sheetID,surfaceID,encodedBus,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
+import {nearestInstrument,type Viewpoint} from './focus.ts'
 import {registry,type Catalog} from './paging.ts'
 import {finishIndex} from '../../shared/finish.ts'
 import {unpackCorners} from '../../shared/corner-light.ts'
@@ -178,35 +179,61 @@ class MonitorPair{
  textures:WebGLTexture[]=[]
  gl:GL
  last=[-1,-1]
- revision=-1;status=''
- constructor(gl:GL){
+ status=''
+ detail?:HTMLCanvasElement
+ selected=-1
+ scale=0
+ ratioX=1;ratioY=1
+ constructor(gl:GL,q:Quality,native:boolean){
   this.gl=gl
+  if(q!=='compact'&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096){
+   this.scale=native&&q==='high'?6:q==='high'?4:3
+   this.detail=document.createElement('canvas')
+   this.detail.width=SCREEN_W*this.scale
+   this.detail.height=SCREEN_H*this.scale
+  }
   for(let i=0;i<2;i++){
    const c=document.createElement('canvas');c.width=SCREEN_W*4;c.height=SCREEN_H*4
    this.canvas.push(c)
    const tex=handle(gl)
    this.textures.push(tex)
    gl.bindTexture(gl.TEXTURE_2D,tex)
-   gl.texStorage2D(gl.TEXTURE_2D,1+Math.floor(Math.log2(c.width)),gl.RGBA8,c.width,c.height)
+   const width=i===0?Math.max(c.width,this.detail?.width??0):c.width
+   const height=i===0?c.height+(this.detail?.height??0):c.height
+   if(i===0){this.ratioX=c.width/width;this.ratioY=c.height/height}
+   gl.texStorage2D(gl.TEXTURE_2D,1+Math.floor(Math.log2(Math.max(width,height))),gl.RGBA8,width,height)
    filtering(gl,gl.TEXTURE_2D,true,false,4)
   }
  }
- update(s:Story,time:number,force=false,tapeTime?:number){
+ update(s:Story,time:number,force=false,tapeTime?:number,eye?:Viewpoint){
+  const selected=this.detail&&eye?nearestInstrument(eye,this.selected):-1
   const key=[s.log.length,s.trial,s.audit,s.sequence,s.safety,s.ending,tapeTime===undefined?'stop':Math.floor(5*tapeTime)].join('/')
   for(let k=0;k<2;k++){
    const now=k===0?Math.ceil(600-s.t):Math.floor(time/3)
-   if(now===this.last[k]&&!force&&(k===1||key===this.status))continue
-   this.last[k]=now
-   if(k===0)this.status=key
+   const refresh=now!==this.last[k]||force||(k===0&&key!==this.status)
+   const focus=this.detail
+   const near=k===0&&selected>=0&&(refresh||selected!==this.selected)
+   if(k===0)this.selected=selected
+   if(!refresh&&!near)continue
    const c=this.canvas[k],gl=this.gl
-   drawScreenBank(c.getContext('2d',{alpha:false})!,s,time,k,1,tapeTime)
    gl.bindTexture(gl.TEXTURE_2D,this.textures[k])
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c)
+   if(refresh){
+    this.last[k]=now
+    if(k===0)this.status=key
+    drawScreenBank(c.getContext('2d',{alpha:false})!,s,time,k,1,tapeTime)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c)
+   }
+   if(near&&focus){
+    const ctx=focus.getContext('2d',{alpha:false})!
+    ctx.setTransform(1,0,0,1,-(selected%4)*focus.width,-(selected>>2)*focus.height)
+    drawScreenBank(ctx,s,time,0,this.scale,tapeTime,selected)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,c.height,gl.RGBA,gl.UNSIGNED_BYTE,focus)
+   }
    gl.generateMipmap(gl.TEXTURE_2D)
   }
  }
 }
-export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress):Promise<Textures>{
+export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false):Promise<Textures>{
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
  const catalog:Catalog=await fetch('/surfaces/manifest.json').then(r=>r.json()).then(data=>registry(data,b.used)).catch(()=>[])
@@ -244,6 +271,6 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress):Promise<Text
   gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
  }
  const [labels,light,sky,gloss,cast]=extra
- const displays=new MonitorPair(gl)
+ const displays=new MonitorPair(gl,q,native)
  return {catalog,stack:[...textures,labels,light,sky,...displays.textures,gloss,page,cast],layers,ids,displays,photoIDs}
 }

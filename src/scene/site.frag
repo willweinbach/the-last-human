@@ -24,6 +24,7 @@ uniform sampler2D uText;
 uniform sampler2D uIrradiance;
 uniform sampler2D uSky;
 uniform sampler2D uPanels;
+uniform vec4 uPanelLayout;
 uniform sampler2D uMachines;
 uniform sampler2D uCast;
 uniform vec4 uCastFrame;
@@ -304,7 +305,14 @@ void main(){
   base=(portrait*gain+vec3(.011,.022,.026))*(1.+pebbles*.144);
   rough=.236;metal=.094;
  }else{
-  vec3 displayColor=layer==DISPLAY?texture(uPanels,panelUV).rgb:texture(uMachines,panelUV).rgb;
+  // The current console gets a second live draw at 3–6x linear detail.
+  // Its smaller real-time representation remains valid everywhere else.
+  vec2 grid=panelUV*4.;
+  vec2 origin=floor(grid);
+  float index=dot(origin,vec2(1.,4.));
+  vec2 uv=panelUV*uPanelLayout.xy;
+  if(index==uPanelLayout.z)uv=vec2(0.,uPanelLayout.y)+fract(grid)*vec2(uPanelLayout.w,1.-uPanelLayout.y);
+  vec3 displayColor=layer==DISPLAY?texture(uPanels,uv).rgb:texture(uMachines,panelUV).rgb;
   float mask=texture(uBase,vec3(panelUV*3.13,uWear.y)).r;
   base=displayColor*(.944+.081*mask);
   rough=.186+.245*(mask-.74);

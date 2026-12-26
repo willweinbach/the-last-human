@@ -1,4 +1,5 @@
 /** Instrument artwork is drawn from live case state in play and from the same views on the film set. */
+import {witnessTrace,witnessSeconds} from './trace.ts'
 import {agentName,agents,people,stations,stationNames,type StationID,type Agent} from './site.ts'
 import {remaining,displayTime,count,signed,powered,dispatch,recordSafe} from './story/core.ts'
 import {docket,defect,pulseText,routesFor} from './story/evidence.ts'
@@ -7,10 +8,11 @@ export const SCREEN_W=640,SCREEN_H=360
 export const PANEL_RATE=6
 const frost='#e4eff4',dim='#80a3b6',dark='#091116',green='#85d9b4',red='#ff3343',amber='#ffb95c'
 type Context=CanvasRenderingContext2D
-export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1){
+export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:number,slot=-1){
  const W=SCREEN_W,H=SCREEN_H
  c.save();c.scale(scale,scale)
  for(let i=0;i<16;i++){
+  if(slot>=0&&i!==slot)continue
   c.save()
   c.translate(W*(i%4),H*Math.floor(i/4));c.beginPath();c.rect(0,0,W,H);c.clip()
   const rect=(x:number,y:number,w:number,h:number,color:string)=>{ c.fillStyle=color;c.fillRect(x,y,w,h) }
@@ -104,8 +106,16 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1){
     label(id==='echo'?pulseText(s):(s.sequence.map(n=>'0'+(n+1)).join(' · ')||'– · – · – · –'),32,262,37,color)
    }else if(id==='call'){
     label('041',22,126,103,amber,'chakra-petch')
-    label('11 : 00',396,131,45,frost)
-    graph(29,199,584,88,232,amber,true)
+    const cursor=Math.min(1,Math.max(0,(tapeTime??0)/witnessSeconds))
+    label(tapeTime===undefined?'CUED':'PLAY',368,112,22,dim)
+    label('19 cm/s',367,148,21,frost)
+    label((tapeTime??0).toFixed(1)+'s',465,128,46,frost)
+    for(let j=0;j<=4;j++)line(29,199+j*22,613,199+j*22,'#20313b')
+    for(const [j,v] of witnessTrace.entries()){
+     const u=j/witnessTrace.length,x=29+u*584,a=Math.max(.75,43*v/255)
+     line(x,243-a,x,243+a,u<cursor?frost:amber,1.59)
+    }
+    line(29+cursor*584,195,29+cursor*584,288,frost,3)
    }else if(id==='power'){hero('STANDBY',s.feed==='cradle'?'COMPUTE   /   03':s.feed==='dispatch'?'OPERATIONS   /   07':'AVAILABLE');caption('1.5 MW    /    AUXILIARY TRANSFER')}
    else if(id==='kill'){hero(s.safety?'ARMED':'GUARDED','EMERGENCY ISOLATION');caption('PERMANENT DATA LOSS')}
    else if(id==='signature'){hero(signed(s)?'SIGNED':'AFFIDAVIT',s.callsign);caption('INDEPENDENT REVIEW   /   INTAKE')}

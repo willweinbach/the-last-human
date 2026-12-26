@@ -6,6 +6,7 @@ import type {Vec} from '../../../shared/site.ts'
 import * as M from '../material.ts'
 import {O,Z,bezier} from '../frame.ts'
 import {fabric,mould,tray} from './shape.ts'
+import {push} from './switches.ts'
 import {grommet,gunmetal} from './furniture.ts'
 import {paper,form} from './traces.ts'
 
@@ -128,8 +129,9 @@ function scanner(b:Model){
   b.face([px(104),.004,.0102],.054,.024,lcd)
   b.disc([px(171),.016,.008],Z,.0017,M.pilot,12)
   for(const u of [173,200,226]){
-   b.box([px(u),-.0003,.009],[.011,.0076,.004],grey,.0017)
-   b.face([px(u),-.0003,.0112],.009,.006,swatch(u-7,102,u+7,112))
+   push(b,[px(u),-.0003,.009],[.011,.0076,.004],.00194,.00081,grey,{
+    sides:4,rolls:3,draft:.00012,photo:swatch(u-7,102,u+7,112)
+   })
   }
  },-.322)
  b.box([0,.217,-.012],[.411,.013,.375],grey,.004)

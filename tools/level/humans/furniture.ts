@@ -155,6 +155,19 @@ export function pedestal(b:Model,p:Vec,yaw:number,open=0,ops=false){
   }
  })
 }
+/** Two-piece compression ring for the small single-lead openings. A soft
+ * tapered collar sits inside the hard flange and grips the cable jacket. */
+export function gland(b:Model,p:Vec,r:number,wire:number){
+ b.at(p,0,()=>{
+  const inner=wire+.00215
+  b.lathe([0,-.0005,0],[0,.00365,0],[[0,r-.00024],[.53,r],[.73,r-.00008],[.89,r-.00043],
+   [.975,r-.00104],[1,r-.00166],[1,inner+.00071],[.947,inner+.00027],[.81,inner]],M.abs,32,false)
+  fabric(b,32,3,(u,v)=>{
+   const [d,h]=[[inner+.00017,.00271],[inner,.00397],[wire+.00083,.00486],[wire-.000055,.00478]][Math.round(3*v)]
+   return [d*Math.cos(u*TAU),h,-d*Math.sin(u*TAU)]
+  },M.tint(M.boot,'#383434'),true)
+ })
+}
 export function grommet(b:Model,p:Vec,r=.031){
  const [x,y,z]=p
  if(r>.029){

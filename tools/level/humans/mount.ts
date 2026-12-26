@@ -2,7 +2,8 @@ import type {Model} from '../geometry.ts'
 import * as M from '../material.ts'
 import {O,Y,X,bezier} from '../frame.ts'
 import {domeScrew} from '../wayplates.ts'
-import {top,gunmetal} from './furniture.ts'
+import {top,gunmetal,gland} from './furniture.ts'
+import {join} from './shape.ts'
 
 const railZ=-.37
 const anodized=M.surface('#505c66',.378,.566,'aluminum')
@@ -59,8 +60,17 @@ export function consoleRail(b:Model,left:number,right:number,height:number){
     b.light([0,0,.025],[0,-.342,.9397],'#f1e6d4',.927,[width-.034,.018],.779,'work',X)
    })
    b.box([s*span*.5,y,.005],[.015,.147,.052],sliding,.004)
-   b.cable(bezier([s*(span*.5-.13),.16,-.026],[s*span*.416,.049,-.024],[s*span*.328,.078,.027],[s*(span*.5-.211),-.016,.034],10),.0041,M.rubber,6)
-   b.cylinder([s*(span*.5-.211),0,.034],[s*(span*.5-.211),.006,.034],.014,M.abs,10)
+   // Leave the upright through a strain-relief collar and return
+   // vertically into the desktop ferrule, inside its centre opening.
+   const upright=s*(span*.5-.124),port=s*(span*.5-.211)
+   const bow=port-s*Math.min(.099,span*.036)
+   b.cylinder([upright-s*.032,.157,-.032],[upright-s*.048,.157,-.032],.00725,M.abs,16,true,.0052)
+   b.cable(join(
+    bezier([upright-s*.046,.157,-.032],[upright-s*.097,.157,-.032],[bow,.092,-.013],[bow,.065,.012],18),
+    bezier([bow,.065,.012],[bow,.039,.036],[port,.042,.034],[port,.011,.034],19),
+    [[port,.011,.034],[port,-.002,.034]]
+   ),.0041,M.rubber,12)
+   gland(b,[port,0,.034],.014,.0041)
   }
  })
 }

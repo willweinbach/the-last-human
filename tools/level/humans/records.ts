@@ -4,7 +4,7 @@ import type {Model} from '../geometry.ts'
 import {stations,type Vec} from '../../../shared/site.ts'
 import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
-import {meter,station,pilot,patch,roundKey,ledOrange,handle} from '../instrument.ts'
+import {meter,station,patch,ledOrange,handle} from '../instrument.ts'
 import {Z,O,X,TAU,bezier} from '../frame.ts'
 import {domeScrew} from '../wayplates.ts'
 import {desk,top,gunmetal,flax,blue,felt,chair} from './furniture.ts'
@@ -13,6 +13,7 @@ import {display,keyboard,mouse,lamp} from './terminal.ts'
 import {paper,note,coffee,kraft,pen,stack,pencilCup,green,credentials,print,form,souvenir,coral} from './traces.ts'
 import {printer} from './printer.ts'
 import {fabric} from './shape.ts'
+import {bezel,push,lightSlot} from './switches.ts'
 
 const bakelite=M.surface('#302826',.421,.16,'varnish')
 const deck=M.surface('#a3a39a',.399,.579,'swirls')
@@ -202,6 +203,35 @@ function tapeRun(b:Model){
   fabric(b,count,1,(u,v)=>tape(local(u),2*v-1,q),M.tint(oxide,'#996945'),false,(q<0)!==!!side)
  }
 }
+/** Thumb flutes are moulded into the perimeter. They die out at both
+ * ends of the skirt so no separate ribs jut through the escutcheon. */
+function transportDial(b:Model,x:number,angle:number){
+ b.at([x,-.195,.012],0,()=>{
+  b.lathe([0,0,-.00112],[0,0,.00544],
+   [[0,.0341],[.18,.03495],[.35,.0351],[.74,.03481],[.94,.0341],[1,.0334]],M.rubber,72)
+  b.cylinder([0,0,.0051],[0,0,.00634],.0288,M.iron,64)
+  const rows=[[.00591,.0292,0],[.00714,.03018,0],[.00889,.03082,0],
+   [.0102,.03095,.51],[.0117,.031,1],[.0205,.031,1],[.0219,.03092,.58],
+   [.02281,.03055,0],[.02466,.02963,0],[.02604,.02792,0],[.02658,.026,0]]
+  const n=144
+  fabric(b,n,rows.length-1,(u,v)=>{
+   const [z,r,a]=rows[Math.round(v*(rows.length-1))]
+   const d=r-.00115*a*(.5-.5*Math.cos(18*u*TAU))**2
+   return [d*Math.cos(TAU*u),d*Math.sin(TAU*u),z]
+  },bakelite,true)
+  b.disc([0,0,.02658],Z,.026,bakelite,n)
+  push(b,[0,.0176,.02667],[.0024,.0134,.00039],.00111,.00016,M.ivory,{sides:4,rolls:2})
+ },0,angle)
+}
+
+function transportLamp(b:Model,x:number,lens:M.Paint){
+ b.at([x,.177,-.016],0,()=>{
+  b.lathe([0,0,-.002],[0,0,.006],[[0,.00835],[.22,.00892],[.59,.00865],[.9,.00778],[1,.00719]],M.ferrule,44)
+  b.cylinder([0,0,.0059],[0,0,.00796],.00723,M.abs,44)
+  b.lathe([0,0,.00781],[0,0,.01117],[[0,.00639],[.41,.00586],[.72,.0047],[.94,.00267],[1,.00075]],lens,44)
+ })
+}
+
 function voiceDeck(b:Model){
  const y=stations.call.p[1]
  b.at([0,y,0],0,()=>{
@@ -231,8 +261,8 @@ function voiceDeck(b:Model){
     b.box([s*.356+t*.031,-.124,-.008],[.038,.038,.031],M.iron,.004)
    }
    b.box([s*.353,-.144,.012],[.098,.026,.037],bakelite,.004)
-   b.face([s*.353,-.144,.031],.081,.016,rim)
-   b.text([s*.353,-.144,.032],.058,.006,s<0?'RECORD':'REPRO',K.char,'micro')
+   push(b,[s*.353,-.144,.03062],[.081,.016,.00076],.00247,.00031,rim,{sides:5,rolls:3})
+   b.text([s*.353,-.144,.03106],.058,.006,s<0?'RECORD':'REPRO',K.char,'micro')
    b.box([s*.353,-.202,-.014],[.256,.082,.008],M.iron,.002)
    b.face([s*.353,-.202,-.009],.251,.077,M.meshWire)
    for(let j=0;j<7;j++)b.box([s*.353,-.231+j*.01,-.006],[.249,.003,.009],gunmetal,.001)
@@ -243,17 +273,20 @@ function voiceDeck(b:Model){
   b.light([0,.019,.057],Z,'#ffcd91',.67,[.341,.193],1.13,'read',X)
   b.box([0,-.194,-.003],[.419,.104,.028],gunmetal,.003)
   for(const s of [-1,1]){
-   roundKey(b,[s*.159,-.195,.012],.031,bakelite,-s*.52)
-   b.text([s*.159,-.154,.01142],.061,.007,s<0?'MONITOR':'SHUTTLE',K.one,'micro')
-   pilot(b,[s*.204,.177,-.016],.0064,s===1?M.pilot:ledOrange)
+   transportDial(b,s*.159,-s*.52)
+   b.text([s*.159,-.154,.01106],.061,.007,s<0?'MONITOR':'SHUTTLE',K.one,'micro')
+   transportLamp(b,s*.204,s===1?M.pilot:ledOrange)
   }
   const keys=['REW','STOP','PLAY','FWD','REC']
   for(const [i,text] of keys.entries()){
    const x=(i-2)*.043
-   b.box([x,-.193,.015],[.041,.056,.009],M.rubber,.002)
-   b.box([x,-.193,.024],[.037,.052,.017],i===2?amber:i===4?M.seal:flax,.003)
-   b.text([x,-.201,.0335],.026,.007,text,i===4?K.one:K.char,'micro')
-   b.face([x,-.179,.03291],.016,.004,i===2?ledOrange:M.iron)
+   bezel(b,[x,-.193,.015],[.041,.056,.009],.0062,.00138,6)
+   b.box([x,-.193,.0137],[.025,.037,.0064],M.rubber)
+   const tone=i===2?amber:i===4?M.seal:flax
+   push(b,[x,-.193,.024],[.037,.052,.017],.00472,.00251,M.surface(tone.color,.474,.02,'keycap'),{
+    sides:8,rolls:6,draft:.00059,holes:[lightSlot(.014,.016,.004,i===2?ledOrange:undefined)]
+   })
+   b.text([x,-.201,.03256],.026,.007,text,i===4?K.one:K.char,'micro')
   }
   // Recessed rack rear, with locking terminations and cable boots.
   b.at([0,-.018,-.377],Math.PI,()=>{
@@ -301,9 +334,9 @@ export function recording(b:Model){
   lamp(b,[-1.204,top,-.148],.602,M.ochre,6.1)
   telephone(b,[-.779,top,.169],.016,true,true)
   keyboard(b,[-.086,top,.353],.025,false)
-  mouse(b,[.219,top,.359],-.054,true,1)
+  mouse(b,[.219,top,.359],-.054,true,1,true)
   coffee(b,[.563,top,.34],-.74)
-  mic(b,[.884,top,.288],-.205)
+  mic(b,[.884,top,.288],-.205,false,true)
   stack(b,[1.176,top,.191],-.152,3,.012)
   pen(b,[1.223,top+.015,.214],.287)
   pencilCup(b,[1.211,top,-.086])
@@ -345,7 +378,7 @@ export function order(b:Model){
   lamp(b,[-.433,top,-.154],.756,green,5.72)
   pencilCup(b,[-.518,top,.13])
   keyboard(b,[.585,top,.343],-.074,true)
-  mouse(b,[.971,top,.36],-.213,true,2)
+  mouse(b,[.971,top,.36],-.213,true,2,true)
   stack(b,[-.092,top,.325],.078,2,.022,.205,.281,gunmetal)
   pen(b,[-.037,top+.026,.34],.493)
   stack(b,[-.375,top,.341],-.135,0,.006)

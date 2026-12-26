@@ -8,14 +8,15 @@ import {Z,O,TAU,bezier} from '../frame.ts'
 import {desk,top,grommet,gunmetal,felt,chair} from './furniture.ts'
 import {telephone,mic} from './voice.ts'
 import {display,keyboard,mouse,lamp} from './terminal.ts'
-import {note,coffee,pen,stack,credentials,print,form,coral,china,flask} from './traces.ts'
+import {note,coffee,pen,penInk,stack,credentials,print,form,coral,china,flask} from './traces.ts'
 import {bin} from './paper.ts'
 import {fabric} from './shape.ts'
+import {bezel,push,gripMarks,lightSlot} from './switches.ts'
 import {consoleRail} from './mount.ts'
 
-const ivory=M.surface('#d3c8ad',.426,.063,'keycap')
+const ivory=M.surface('#d3c8ad',.482,.018,'keycap')
 const dark=M.surface('#242a31',.406,.148,'keycap')
-const burnt=M.surface('#c86429',.427,.21,'enamel')
+const burnt=M.surface('#c86429',.434,.049,'keycap')
 const hot=M.bright('#ffae59',3.16,'rada')
 
 function manualKeys(b:Model){
@@ -65,32 +66,34 @@ function manualKeys(b:Model){
   const display=stationNames.indexOf('launch')
   for(let i=0;i<3;i++){
    const u=(i-1)*.171-.077
-   b.box([u,0,.017],[.163,.134,.005],M.lacquer,.002)
+   push(b,[u,0,.017],[.163,.134,.005],.0054,.00134,M.lacquer,{sides:8})
    // Three narrow character displays share the live route monitor.
    // Selecting A/B/C changes the exact chosen unit, crossing and door.
    const rect=M.video((display%4+(31+i*197)/SCREEN_W)/4,
     (Math.floor(display/4)+244/SCREEN_H)/4,157/(4*SCREEN_W),28/(4*SCREEN_H),1.84)
-   b.box([u,.044,.02],[.15,.034,.003],M.rubber,.0013)
+   push(b,[u,.044,.02],[.15,.034,.003],.0027,.00113,M.rubber,{sides:7})
    b.face([u,.044,.0218],.14,.025,rect)
    b.face([u,.044,.0223],.143,.028,M.clear)
    for(let j=0;j<3;j++){
     const x=u+(j-1)*.048
-    b.box([x,-.01,.022],[.045,.071,.008],M.rubber,.002)
+    bezel(b,[x,-.01,.02256],[.0458,.0702,.0066],.00682,.00145,9)
+    b.box([x,-.01,.0213],[.031,.044,.0046],M.rubber)
     b.at([x,-.01,.033],0,()=>{
-     b.box(O,[.041,.062,.023],ivory,.004)
-     b.text([0,-.007,.0119],.016,.019,'ABC'[j],K.char,'label')
-     b.box([0,.017,.012],[.017,.004,.003],M.iron,.001)
-     for(let k=0;k<3;k++)b.box([0,-.021-.0024*k,.0119],[.024,.0011,.001],M.putty,.00042)
+     push(b,[0,0,.00065],[.041,.062,.0217],.00574,.00275,ivory,{
+      sides:11,rolls:7,draft:.00058,holes:[...gripMarks(),lightSlot(.017,.0178,.00455)]
+     })
+     b.text([0,-.007,.01156],.016,.019,'ABC'[j],K.char,'label')
     },.071)
    }
-   for(let j=0;j<3;j++)b.box([u+(j-1)*.048,-.056,.021],[.03,.004,.003],gunmetal,.001)
+   for(let j=0;j<3;j++)push(b,[u+(j-1)*.048,-.056,.02032],[.03,.004,.002],.00187,.00078,gunmetal)
   }
-  b.box([.261,0,.019],[.144,.134,.006],M.lacquer,.002)
-  b.text([.261,.051,.023],.111,.012,'VALIDATE',K.one,'wide')
-  b.box([.261,.001,.028],[.127,.068,.015],M.rubber,.005)
-  b.box([.261,.001,.041],[.117,.055,.024],burnt,.005)
-  b.text([.261,.002,.054],.069,.017,'TEST',K.one,'wide')
-  b.box([.261,-.05,.024],[.074,.007,.004],hot,.001)
+  push(b,[.261,0,.019],[.144,.134,.006],.0054,.00136,M.lacquer,{sides:8})
+  b.text([.261,.051,.02206],.111,.012,'VALIDATE',K.one,'wide')
+  bezel(b,[.261,.001,.0284],[.127,.068,.014],.0104,.00352,11)
+  b.box([.261,.001,.0265],[.103,.04,.01],M.rubber)
+  push(b,[.261,.001,.041],[.117,.055,.024],.0078,.00406,burnt,{sides:12,rolls:8,draft:.0012})
+  b.text([.261,.002,.05306],.069,.017,'TEST',K.one,'wide')
+  push(b,[.261,-.05,.023],[.081,.012,.003],.0049,.0016,gunmetal,{sides:8,holes:[lightSlot(0,.074,.007,hot)]})
   K.rivets(b,[0,0,.017],.709,.136,.0043)
  },-.261)
 }
@@ -146,24 +149,41 @@ function voteFlag(b:Model,p:Vec){
    }
   }
   b.box([0,.634,.001],[.209,.089,.018],gunmetal,.005)
-  for(let i=0;i<9;i++)b.box([-.083+i*.021,.634,.011],[.013,.043,.007],i%5===2?M.iron:hot,.001)
-  b.box([-.065,.406,.003],[.066,.334,.012],M.abs,.004)
-  b.box([-.065,.406,.011],[.029,.291,.006],M.obsidian,.002)
-  for(const s of [-1,1])b.cylinder([-.065+s*.023,.259,.017],[-.065+s*.023,.553,.017],.0046,M.ferrule,9)
+  for(let i=0;i<9;i++)push(b,[-.083+i*.021,.634,.011],[.013,.043,.007],.0021,.00103,i%5===2?M.iron:hot,{sides:4,rolls:3})
+  push(b,[-.065,.406,.0015],[.066,.334,.015],.00546,.0022,M.abs)
+  bezel(b,[-.065,.406,.011],[.029,.291,.006],.00451,.003)
+  // Fixed saddles support the rails beyond both ends of the stroke.
+  for(const s of [-1,1]){
+   const x=-.065+s*.023
+   b.cylinder([x,.258,.016],[x,.554,.016],.0038,M.ferrule,24)
+   for(const y of [.258,.554]){
+    push(b,[x,y,.0154],[.015,.0155,.015],.0038,.0017,gunmetal,{sides:4,rolls:3})
+    b.cylinder([x,y,.0227],[x,y,.0237],.0032,M.patina,16)
+    b.disc([x,y,.02378],Z,.00161,M.rubber,6)
+   }
+  }
   b.act([-.065,.516,.02],{type:'uplink',id:'ada'},()=>{
-   b.box([-.065,.516,.023],[.071,.048,.027],burnt,.004)
-   b.box([-.065,.516,.037],[.059,.006,.004],hot,.001)
+   // The bushings travel on the guide rods with a 0.2 mm running gap.
+   for(const s of [-1,1]){
+    const x=-.065+s*.023
+    b.lathe([x,.497,.016],[x,.535,.016],[[0,.004],[0,.0051],[.022,.00592],[.978,.00592],[1,.0051],[1,.004]],M.iron,24,false)
+    fabric(b,24,1,(u,v)=>[x+.004*Math.cos(u*TAU),.497+.038*v,.016+.004*Math.sin(u*TAU)],M.rubber,true)
+   }
+   b.box([-.065,.516,.01537],[.019,.028,.01326],M.obsidian,.0013)
+   push(b,[-.065,.516,.02866],[.071,.048,.01568],.00621,.00304,burnt,{
+    sides:8,rolls:5,draft:.00076,holes:[lightSlot(0,.059,.006,hot)]
+   })
   })
-  b.text([.044,.518,-.003],.116,.022,'CONNECT',K.one,'label')
-  b.text([.044,.297,-.003],.116,.022,'WITHDRAW',K.one,'label')
+  b.text([.044,.518,-.00494],.116,.022,'CONNECT',K.one,'label')
+  b.text([.044,.297,-.00494],.116,.022,'WITHDRAW',K.one,'label')
   for(let j=0;j<12;j++){
    const x=.005+(j%3)*.034,y=.351+Math.floor(j/3)*.033
-   b.box([x,y,.001],[.026,.023,.01],gunmetal,.002)
-   b.box([x,y,.007],[.019,.017,.006],(j+2)%4===0?M.pilot:j%3?hot:M.iron,.001)
+   push(b,[x,y,.00025],[.026,.023,.0115],.00337,.00135,gunmetal,{sides:4,rolls:3})
+   push(b,[x,y,.007],[.019,.017,.006],.00228,.00121,(j+2)%4===0?M.pilot:j%3?hot:M.iron,{sides:3,rolls:3})
   }
-  b.text([0,.206,-.003],.185,.014,'CHANNEL   /   01',K.silver,'micro')
-  b.box([0,.132,.001],[.209,.081,.01],M.abs,.002)
-  b.face([0,.132,.007],.197,.074,M.meshWire)
+  b.text([0,.206,-.00494],.185,.014,'CHANNEL   /   01',K.silver,'micro')
+  b.box([0,.132,.00025],[.209,.081,.0115],M.abs,.002)
+  b.face([0,.132,.00609],.197,.074,M.meshWire)
   for(let j=0;j<5;j++)b.box([0,.101+.015*j,.009],[.191,.004,.008],gunmetal)
   b.at([0,.341,-.191],Math.PI,()=>{
    K.grille(b,[0,.117,0],.182,.193)
@@ -190,8 +210,8 @@ function radioModule(b:Model,p:Vec,j:number){
   for(const [u,v,r] of [[71,104,50],[485,104,49],[72,236,33],[483,236,33]]){
    const x=(u-320)*size,y=(160-v)*size,rad=r*size
    b.at([x,y,.0015],0,()=>{
-    b.lathe(O,[0,0,rad*.873],[[0,rad],[.17,rad],[.22,rad*.93],[.87,rad*.93],[1,rad*.836]],dark,16)
-    b.disc([0,0,rad*.886],Z,rad*.826,crop(u-r*.826,v-r*.826,r*1.652,r*1.652),16)
+    b.lathe(O,[0,0,rad*.873],[[0,rad],[.17,rad],[.22,rad*.93],[.87,rad*.93],[.971,rad*.891],[1,rad*.836]],dark,40)
+    b.disc([0,0,rad*.877],Z,rad*.826,crop(u-r*.826,v-r*.826,r*1.652,r*1.652),40)
     for(let i=0;i<12;i++)b.at(O,0,()=>b.box([0,rad*.922,.538*rad],[.0012,.001,.568*rad],M.rubber),0,i*TAU/12)
     if(r>40)b.face([0,rad*.624,rad*.901],.0011,.004,M.ivory)
    },0,(j+1)*v*.047)
@@ -199,8 +219,9 @@ function radioModule(b:Model,p:Vec,j:number){
   for(let i=0;i<5;i++){
    const u=162+i*60.5
    const x=(u-320)*size,y=-.026
-   b.box([x,y,.0037],[.017,.019,.005],dark,.0017)
-   b.face([x,y,.00634],.015,.016,crop(u-24,218,48,52))
+   push(b,[x,y,.0037],[.017,.019,.005],.0021,.00109,dark,{
+    sides:4,rolls:3,draft:.00023,photo:crop(u-24,218,48,52)
+   })
   }
   b.cylinder([.081,-.033,.001],[.081,-.033,.003],.0064,M.ferrule,11)
   b.disc([.081,-.033,.0031],Z,.0047,M.rubber,11)
@@ -241,16 +262,16 @@ export function dispatch(b:Model){
   radio(b,[1.156,top,.079],-.24)
   display(b,[1.176,1.318,-.057],-.248,.531,7,-.096,1.05,1.25)
   keyboard(b,[-.032,top+.004,.36],-.014,true,true,true)
-  mouse(b,[.352,top,.366],-.136)
-  mic(b,[-.638,top,.299],.197,true)
+  mouse(b,[.352,top,.366],-.136,true,0,true)
+  mic(b,[-.638,top,.299],.197,true,true)
   coffee(b,[-1.072,top,.369],-.248,china,.051,true)
-  telephone(b,[-1.423,top,.171],.26)
-  lamp(b,[-1.765,top,-.143],.68,burnt,4.18)
+  telephone(b,[-1.423,top,.171],.26,false,false,true)
+  lamp(b,[-1.765,top,-.143],.68,burnt,4.18,true)
   stack(b,[.778,top,.326],.14,2,.013)
-  pen(b,[.814,top+.016,.283],.584)
+  pen(b,[.814,top+.016,.283],.584,penInk,true)
   credentials(b,[1.598,top,.356],.336)
-  flask(b,[1.767,top,.145])
-  lamp(b,[1.77,top,-.16],-.647,dark,3.07)
+  flask(b,[1.767,top,.145],undefined,true)
+  lamp(b,[1.77,top,-.16],-.647,dark,3.07,true)
  })
  b.part('radio / operator',()=>{
   chair(b,[-1.38,0,-18.084],Math.PI-.662,7)
@@ -274,13 +295,13 @@ export function routes(b:Model){
    b.box([0,.807,.014],[.789,.014,.049],M.patina,.003)
   })
   keyboard(b,[.091,top,.332],.041,true)
-  mouse(b,[.446,top,.344],-.201,true,3)
-  mic(b,[.913,top,.304],-.25)
+  mouse(b,[.446,top,.344],-.201,true,3,true)
+  mic(b,[.913,top,.304],-.25,false,true)
   lamp(b,[-1.576,top,-.093],.459,M.ochre,5.31)
   stack(b,[-.753,top,.298],-.146,0,.036,.334,.281)
   pen(b,[-.781,top+.039,.344],-.788)
   coffee(b,[-.397,top,.308],2.616)
-  telephone(b,[1.464,top,.134],-.262,false,true)
+  telephone(b,[1.464,top,.134],-.262,false,true,true)
   flask(b,[1.214,top,.367],coral)
  })
  b.part('logs / operator',()=>chair(b,[-8.673,0,-18.251],Math.PI-.58,4,felt))

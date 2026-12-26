@@ -92,8 +92,35 @@ export function stack(b:Model,p:Vec,yaw:number,index:number,thickness=.009,w=.20
   }
  })
 }
-export function pen(b:Model,p:Vec,yaw:number,col=penInk){
+/** Retractable pen at the handover. Both ends of the barrel rest on
+ * the page slope. Dimensions in the turning profiles are millimetres. */
+function ballpoint(b:Model,col:M.Paint){
+ b.at([0,.005044,0],0,()=>{
+  const turn=(rows:[number,number][],m:M.Paint,n=32,caps=false)=>{
+   const start=rows[0][0],end=rows.at(-1)![0]
+   b.lathe([0,0,start*.001],[0,0,end*.001],rows.map(([z,r])=>[(z-start)/(end-start),r*.001]),m,n,caps)
+  }
+  turn([[-66,2.43],[-65.81,2.82],[-65.49,3.04],[-65,3.12],[-61.2,3.12]],col,24,true)
+  turn([[-62,3.22],[-62,4.3],[-61.85,4.71],[-61.5,4.92],[-60.9,4.96],[-49.7,4.96],[-49.4,4.82],[-49.2,4.67]],M.ferrule)
+  turn([[-49.2,4.67],[-48.91,4.58],[-48.4,4.66],[-46.7,4.7],[25.5,4.7],[26,4.72]],col)
+  const grip=M.surface('#75828f',.36,.78,'steel',4.6)
+  for(let j=0;j<3;j++){
+   const z=26+j*4
+   turn([[z,4.72],[z+.14,4.86],[z+.37,4.89],[z+1.74,4.89],[z+1.9,4.83],[z+2,4.72]],grip)
+   turn([[z+2,4.72],[z+4,4.72]],col)
+  }
+  turn([[38,4.72],[49,4.72],[49.8,4.6],[50,4.48]],col)
+  turn([[50,4.48],[50.3,4.64],[50.98,4.64],[51.35,4.51],[59,2.68],[64,1.48],[64.38,1.18],[64.4,.84]],M.ferrule)
+  turn([[64.27,.89],[66.77,.84],[67.75,.38]],M.patina,18,true)
+  b.sphere([0,0,.0677],[.000354,.000354,.000354],M.surface('#353945',.29,.67,'chrome',12),12,7)
+  b.tube(join(bezier([.0025,.0037,-.055],[.0035,.0076,-.054],[.0033,.0074,-.05],[.0033,.0074,-.046],7),
+   bezier([.0033,.0074,-.046],[.0033,.0074,-.025],[.0033,.0074,-.017],[.0033,.0041,-.016],12)),.00078,M.ferrule,12)
+  b.sphere([.00327,.00395,-.016],[.00107,.00116,.00123],M.ferrule,14,7)
+ },.0039)
+}
+export function pen(b:Model,p:Vec,yaw:number,col=penInk,close=false){
  b.at(p,yaw,()=>{
+  if(close)return ballpoint(b,col)
   b.cylinder([0,.0047,-.059],[0,.0047,.052],.0047,col,10)
   b.cylinder([0,.0047,.05],[0,.0047,.065],.0048,M.ferrule,10,true,.0014)
   b.cylinder([0,.0047,.064],[0,.0047,.068],.0013,M.blackInk,7)
@@ -147,42 +174,87 @@ export function pencilCup(b:Model,p:Vec){
  })
 }
 
+/** The glaze continues across the handle. At each root a quarter round
+ * blends the oval section into the local taper of the ceramic wall. */
+function cupHandle(b:Model,glaze:M.Paint,close:boolean){
+ const wall=(y:number)=>y<.065?.039+.004*(y-.0113)/.0537:.043+(y-.065)*.00072/.019
+ const y0=.0753,y1=.0321,fillet=.00265
+ const ends=[wall(y0)+.00525,wall(y1)+.00525]
+ const steps=close?6:2
+ const curve=join(
+  bezier([ends[0],y0,0],[.0527,y0,0],[.0547,.07655,0],[.0588,.07655,0],steps+1),
+  bezier([.0588,.07655,0],[.0689,.07655,0],[.0744,.0704,0],[.0744,.0615,0],steps*3),
+  bezier([.0744,.0615,0],[.0744,.0492,0],[.0634,y1,0],[ends[1],y1,0],steps*5)
+ )
+ const tangent=curve.map((p,k)=>k===0?[1,0]:k===curve.length-1?[-1,0]:unit(sub(curve[k+1],curve[k-1])))
+ const length=curve.length-1,pitch=steps+1
+ fabric(b,close?32:12,length+pitch*2,(u,v)=>{
+  const i=Math.round(v*(length+pitch*2))-pitch
+  const cs=Math.cos(TAU*u),sn=Math.sin(TAU*u)
+  if(i<0||i>length){
+   const j=i<0?0:1,a=(steps+1-Math.abs(i-j*length))/steps*Math.PI/2
+   const dr=fillet*(1-Math.sin(a))
+   const y=(j?y1:y0)+(j?-1:1)*(.00588+dr)*cs,z=(.00733+dr)*sn
+   const r=wall(y)
+   return [Math.sqrt(r*r-z*z)+fillet*(1-Math.cos(a))-(close?.00014:.00032),y,z]
+  }
+  const [x,y]=curve[i],[dx,dy]=tangent[i],belly=Math.sin(Math.PI*i/length)**2
+  const r=(.00588+.00056*belly)*cs
+  return [x-dy*r,y+dx*r,(.00733-.00045*belly)*sn]
+ },glaze,true)
+}
+
 export function coffee(b:Model,p:Vec,yaw=0,glaze=M.stoneware,level=.066,coaster=false){
+ const close=coaster&&glaze===china,n=close?112:36
  if(coaster){
   const cork=M.surface('#b58a61',.79,.024,'packing',8)
-  b.lathe(p,add(p,[0,.009,0]),[[0,.045],[.19,.05],[.72,.05],[1,.049]],cork,22,false)
-  b.cylinder(add(p,[0,.0035,0]),add(p,[0,.006,0]),.047,cork,22)
-  b.cylinder(add(p,[0,.009,0]),add(p,[0,.006,0]),.046,cork,22,false)
-  fabric(b,22,1,(u,v)=>add(p,[(.049-v*.003)*Math.cos(TAU*u),.009,-(.049-v*.003)*Math.sin(TAU*u)]),cork,true)
-  fabric(b,16,1,(u,v)=>add(p,[(.043-v*.0018)*Math.cos(4.28*u),.00615,-(.043-v*.0018)*Math.sin(4.28*u)]),M.tint(cork,'#714736'))
+  b.lathe(p,add(p,[0,.009,0]),[[0,.045],[.19,.0494],[.3,.05],[.72,.05],[.945,.0496],[1,.049]],cork,n,false)
+  b.cylinder(add(p,[0,.0035,0]),add(p,[0,.006,0]),.047,cork,n)
+  b.cylinder(add(p,[0,.009,0]),add(p,[0,.006,0]),.046,cork,n,false)
+  fabric(b,n,1,(u,v)=>add(p,[(.049-v*.003)*Math.cos(TAU*u),.009,-(.049-v*.003)*Math.sin(TAU*u)]),cork,true)
+  fabric(b,close?80:23,1,(u,v)=>add(p,[(.043-v*.0018)*Math.cos(4.28*u),.00615,-(.043-v*.0018)*Math.sin(4.28*u)]),M.tint(cork,'#714736'))
  }
  b.at(offset(p,Y,coaster?.006:0),yaw,()=>{
-  const a:Vec=[0,0,0],rim:Vec=[0,.099,0]
-  b.lathe(a,rim,[[0,.032],[.027,.033],[.049,.037],[.114,.039],[.653,.043],[.963,.044],[.995,.0435],[1,.0425]],glaze,30,false)
-  const wall=[[0,.0425],[.022,.0404],[.22,.0398],[.93,.035],[1,.032]]
-  fabric(b,30,4,(u,v)=>{
-   const [t,r]=wall[Math.round(4*v)]
-   return [r*Math.cos(TAU*u),.099-.089*t,-r*Math.sin(TAU*u)]
-  },M.stoneware,true)
-  b.disc([0,.01,0],Y,.032,M.stoneware,28)
-  b.cylinder([0,.084,0],[0,.086,0],.04394,glaze===M.stoneware?china:M.stoneware,30,false)
-  b.cylinder([0,.089,0],[0,.09,0],.04407,glaze===M.stoneware?china:M.stoneware,30,false)
-  const r=.035+.005*(level-.016)/.064
-  if(level>.01){
-   b.disc([0,level,0],Y,r,M.portion(M.area('coffee','#eef1df',.247,.012),.21875,0,.5625,1),32)
-   b.cylinder([0,level,0],[0,level+.0015,0],r-.0008,M.coffee,30,false,r+.0004)
+  const ring=glaze===M.stoneware?china:M.stoneware
+  b.lathe(O,[0,.084,0],[[0,.032],[.032,.033],[.058,.037],[.092,.0385],[.0113/.084,.039],
+   [.065/.084,.043],[1,.04372]],glaze,n,false)
+  // Colour bands share the same circumference as the vessel at every
+  // boundary. There is no sleeve standing off from the glazed surface.
+  const heights=[.084,.086,.089,.09]
+  const radius=(y:number)=>.04372+(y-.084)*.00072/.019
+  for(let i=0;i<3;i++){
+   const y=heights[i],h=heights[i+1]
+   b.cylinder([0,y,0],[0,h,0],radius(y),i===1?glaze:ring,n,false,radius(h))
   }
-  b.tube(join(bezier([.0472,.079,0],[.067,.089,0],[.079,.068,0],[.073,.054,0],9),bezier([.073,.054,0],[.07,.038,0],[.052,.023,0],[.0443,.032,0],10)),.0064,glaze,10)
-  b.sphere([.0468,.078,0],[.0058,.008,.008],glaze,10,5)
-  b.sphere([.0435,.033,0],[.0054,.007,.008],glaze,10,5)
+  b.lathe([0,.09,0],[0,.099,0],[[0,radius(.09)],[.58,.04409],[.78,.04402],[.89,.04372],
+   [.966,.04318],[.995,.04258],[1,.04195]],glaze,n,false)
+  const wall=[[.099,.04195],[.09892,.04136],[.09854,.04078],[.09786,.04038],[.09648,.04022],
+   [.07942,.0398],[.01623,.035],[.01185,.03384],[.01052,.032],[.01,.03]]
+  fabric(b,n,wall.length-1,(u,v)=>{
+   const [y,r]=wall[Math.round((wall.length-1)*v)]
+   return [r*Math.cos(TAU*u),y,-r*Math.sin(TAU*u)]
+  },M.stoneware,true)
+  b.disc([0,.01,0],Y,.03,M.stoneware,n)
+  if(level>.01){
+   const r=.035+.0048*(level-.01623)/.06319
+   b.disc([0,level,0],Y,r-.00058,M.portion(M.area('coffee','#eef1df',.247,.012),.21875,0,.5625,1),n)
+   b.cylinder([0,level+.00097,0],[0,level,0],r+.00027,M.coffee,n,false,r-.00058)
+  }
+  cupHandle(b,glaze,close)
  })
 }
-export function flask(b:Model,p:Vec,coat=green){
+export function flask(b:Model,p:Vec,coat=green,close=false){
  b.at(p,0,()=>{
-  b.lathe(O,[0,.226,0],[[0,.038],[.04,.041],[.835,.041],[.925,.039],[1,.034]],coat,20)
-  b.cylinder(O,[0,.015,0],.0412,M.darkSteel,20)
-  b.cylinder([0,.212,0],[0,.232,0],.038,M.ferrule,20)
-  b.cylinder([0,.232,0],[0,.266,0],.039,M.abs,20)
+  const n=close?64:20
+  if(close){
+   b.lathe(O,[0,.015,0],[[0,.037],[.04,.03885],[.185,.0407],[.321,.0412],[.92,.0412],[.99,.04107],[1,.04065]],M.darkSteel,n)
+   b.lathe([0,.0145,0],[0,.216,0],[[0,.04049],[.008,.041],[.835,.041],[.889,.04075],[.955,.0395],[1,.0375]],coat,n,false)
+  }else{
+   b.lathe(O,[0,.226,0],[[0,.038],[.04,.041],[.835,.041],[.925,.039],[1,.034]],coat,n)
+   b.cylinder(O,[0,.015,0],.0412,M.darkSteel,n)
+  }
+  b.cylinder([0,.212,0],[0,.232,0],.038,M.ferrule,n)
+  b.cylinder([0,.232,0],[0,.266,0],.039,M.abs,n)
   b.box([0,.267,.009],[.042,.007,.039],M.rubber,.002)
   for(let j=0;j<20;j++)b.at(O,j*TAU/20,()=>b.box([0,.245,.039],[.003,.019,.003],M.iron))
  })

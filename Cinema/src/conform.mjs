@@ -25,7 +25,8 @@ const env=process.env
 const source=env.NEGATIVES||'work/master'
 const press=env.PRESS||'work/press'
 const dest=command==='leader'?'work/check/leader':env.CONFORM||'work/conform'
-const mix=env.MIX||'../Intro/production/mix.wav'
+const releaseMix='sound/print.flac'
+const mix=env.MIX||releaseMix
 const profile=env.FORMAT||'h264'
 const web=profile==='h264'
 const ext=web?'mp4':'mov', spool=dest+'/'+profile, temp=process.pid
@@ -67,7 +68,14 @@ function checkEdit(){
   assert.deepEqual(selection,shots.slice(start,start+selection.length).map(s=>s.name))
  }
  if(['publish','finish','verify'].includes(command))assert(!selection.length,'No partial publications')
- if(command==='publish')assert(web&&source==='work/master'&&press==='work/press'&&mix==='../Intro/production/mix.wav','Publish only the game master')
+ if(command==='publish')assert(web&&source==='work/master'&&press==='work/press'&&mix===releaseMix,'Publish only the game master')
+ const audio=probe(mix,['-show_streams']).streams.filter(s=>s.codec_type==='audio')
+ assert.equal(audio.length,1,'Supply one stereo program')
+ const [program]=audio
+ assert.equal(program.sample_rate,'48000')
+ assert.equal(program.channels,2)
+ assert.equal(program.time_base,'1/48000')
+ assert.equal(Number(program.duration_ts),pos*2000,'The mix must span every frame at 2,000 samples per frame')
  mkdirSync(spool,{recursive:true});mkdirSync(dest+'/review',{recursive:true})
 }
 function input(s){

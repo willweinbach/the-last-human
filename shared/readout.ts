@@ -7,6 +7,15 @@ import type {Story} from './story/protocol.ts'
 export const SCREEN_W=640,SCREEN_H=360
 export const PANEL_RATE=6
 const frost='#e4eff4',dim='#80a3b6',dark='#091116',green='#85d9b4',red='#ff3343',amber='#ffb95c'
+// Bank zero depends on control state and the clock. Entering a room or
+// chatting on the radio alone doesn't change any of the sixteen faces.
+// The case and callsign are fixed by the seed. During recording playback
+// keep the existing five updates per second plus event-time samples.
+export function panelState(s:Story,tapeTime?:number){
+ return [s.seed,s.trial,s.audit,s.sequence,s.safety,s.ending,s.tape,s.release,s.access,remaining(s)<60,
+  s.feed,s.manual,s.patched,s.stay,s.bridged,signed(s),s.people.ada.stance,s.people.atlas.stance,s.people.eve.stance,
+  tapeTime===undefined?'stop':Math.floor(5*tapeTime)+'/'+s.log.length].join('/')
+}
 type Context=CanvasRenderingContext2D
 export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:number,slot=-1,view:'live'|'briefing'='live'){
  // Every playthrough sees the same film. Only show facts established

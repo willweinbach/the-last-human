@@ -11,7 +11,7 @@ import {readScene,unpackBody} from './stream.ts'
 import {type LevelIndex,STRIDE,WINDOW} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
 import {scans,sheets,type Sheet} from '../../shared/library.ts'
-import {SCREEN_W,SCREEN_H,drawScreenBank} from '../../shared/readout.ts'
+import {SCREEN_W,SCREEN_H,drawScreenBank,panelState} from '../../shared/readout.ts'
 import {type Story} from '../../shared/story/protocol.ts'
 export type GL=WebGL2RenderingContext
 export type Quality='compact'|'standard'|'high'
@@ -265,6 +265,7 @@ class MonitorPair{
  status=''
  detail?:HTMLCanvasElement
  selected=-1
+ private resident=-1
  scale=0
  ratioX=1;ratioY=1
  get layout(){return detailLayout(this.selected)}
@@ -291,14 +292,19 @@ class MonitorPair{
  }
  update(s:Story,time:number,force=false,tapeTime?:number,eye?:Viewpoint){
   const selected=this.detail&&eye?nearestInstrument(eye,this.selected):-1
-  const key=[s.log.length,s.trial,s.audit,s.sequence,s.safety,s.ending,tapeTime===undefined?'stop':Math.floor(5*tapeTime)].join('/')
+  const key=panelState(s,tapeTime)
   for(let k=0;k<2;k++){
    // Refresh the secondary OUTSIDE indicator on the deciding frame too.
    const now=k===0?Math.ceil(600-s.t):Math.floor(time/3)+(s.ending ? .5 : 0)
    const refresh=now!==this.last[k]||force||(k===0&&key!==this.status)
    const focus=this.detail
-   const near=k===0&&selected>=0&&(refresh||selected!==this.selected)
-   if(k===0)this.selected=selected
+   const near=k===0&&selected>=0&&(refresh||selected!==this.resident)
+   if(k===0){
+    // Looking away doesn't overwrite the high-resolution strip. A state
+    // change while it is offscreen invalidates it before the next visit.
+    this.selected=selected
+    if(near||refresh)this.resident=selected
+   }
    if(!refresh&&!near)continue
    const c=this.canvas[k],gl=this.gl
    gl.bindTexture(gl.TEXTURE_2D,this.textures[k])

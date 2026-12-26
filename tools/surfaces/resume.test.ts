@@ -11,7 +11,9 @@ import {resolve,join} from 'node:path'
 
 const script=resolve('tools/surfaces.ts')
 const audit=resolve('tools/surfaces/audit.ts')
-const plate='tapeSpines',sheet='groundSlate'
+// This fitted face has varying PNG alpha. Its resident proxy must be
+// checked against the same unassociated RGB as the native page samples.
+const plate='vaultGpuA',sheet='groundSlate'
 const env={...process.env,UV_THREADPOOL_SIZE:'1'}
 test('resume a forced stop, detect corrupt cache and keep incomplete groups unpublished',async t=>{
  const cwd=mkdtempSync(resolve('tools/surfaces/.recovery-'))

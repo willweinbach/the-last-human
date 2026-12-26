@@ -83,7 +83,11 @@ async function audit(name:Name){
   const proxyBytes=file('base.webp')
   base+=proxyBytes.length
   const image=await decode(proxyBytes,n,n)
-  const target=await sharp(ref.source).removeAlpha().toColourspace('srgb').resize(n,n,{fit:'fill',kernel:sharp.kernel.lanczos3}).raw().toBuffer()
+  // Plates preserve the decoded, unassociated RGB values. If removeAlpha
+  // and resize share one libvips pipeline, resizing can premultiply first.
+  // That changes dark edge samples on RGBA plates such as vaultGpuA.
+  const target=await sharp(rgb,{raw:{width:ref.width,height:ref.height,channels:3}})
+   .resize(n,n,{fit:'fill',kernel:sharp.kernel.lanczos3}).raw().toBuffer()
   for(let i=0;i<image.length;i+=3)proxy.compare(image,i,target,i)
  }
  assert.equal(bytes,entry.bytes,name+' lengths')

@@ -19,6 +19,9 @@ export function keepLocal(line:string,reading:Reading,guess?:Reading) {
  // Do not let a plausible personal reply swallow an explicit command, a
  // warning or a refusal. Likewise, discussing a threat is not making one.
  if(guess){
+  // Preserve the recognition window for a spoken request. Once a
+  // complete reply arrives it cannot substitute an action for guidance.
+  if(reading.assist==='guide')return true
   if(reading.askVote&&!guess.askVote)return true
   if(reading.approach==='refuse'&&guess.approach!=='refuse')return true
   if(reading.approach==='intimidate'&&guess.approach!=='intimidate')return true

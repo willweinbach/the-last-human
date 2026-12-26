@@ -29,7 +29,7 @@ const destinations:readonly (readonly [RegExp,StationID])[]=[
  [/\b(kill|shutdown|shut down|emergency (switch|handle|controls)|lever)\b/,'kill'],
  [/\b(consent|register|waiver|families)\b/,'consent'],
  [/\b(order|memo|director|directive)\b/,'order'],
- [/\b(0 ?4 ?1|call|missing minute|recording|shift office)\b/,'call'],
+ [/\b(0 ?4 ?1|call|missing minute|recording|shift office|handset|telephone|phone|landline|june'?s tape)\b/,'call'],
  [/\b(echo|earlier build|previous (version|eve|build)|notes|melody|sequence|continuity test)\b/,'echo'],
  [/\b(affidavit|sign|signature|testify|intake|sworn|signing)\b/,'signature'],
  [/\b(route (log|test|validation)|failed (map|route)|validation|defect)\b/,'routes'],
@@ -268,6 +268,8 @@ function requestedHelp(id:Agent,t:string,pending:boolean):Reading['assist']{
   if(pending&&cancelsRequest(request))return 'stop'
   if(/^(?:(?:open|unlock|unlatch|release|unseal)\b.{0,28}\b(?:hatch|door|doors|passage|gate|access|shortcut)\b|(?:let me|give me access) (?:in|through)\b|give me access\b|(?:access|shortcut|door|hatch|gate) please$)/.test(request))return 'access'
   if(/^(?:go on (?:the )?record|put (?:it|this) on (?:the )?record|be (?:my|the|a) witness|(?:can i |could i |may i )?(?:give|have|get|send|write|sign|share|leave|record|pass along|relay|let me have) (?:me )?(?:(?:a|your|the) )?(?:signed )?(?:statement|testimony|word|message|account)|message for|tell (?:ada|atlas|eve)|what should i tell|pass (?:it|that) on|let me quote|corroborate|vouch for|testify|witness statement|can i quote)\b/.test(request))return 'witness'
+  if(/^show me(?: where(?: to go| it is| that is)?| how to get there)?(?: please)?$/.test(request)||
+     /^show me where /.test(request)&&destinationIn(request,id))return 'guide'
   if(/^(?:guide me|lead me|take me|direct me|route me|point me|light (?:up )?(?:the |my )?(?:way|path|route)|show me (?:the |a )?(?:way|route|path)|turn on (?:the )?lights|mark (?:the )?(?:way|route|path)|(?:i am )?lost|directions)\b/.test(request))return 'guide'
   if(/^(?:route|switch|move|give|reserve|request|take|divert|send|transfer|draw|claim|ask for|secure|grab|use)\b.{0,35}\b(?:power|standby|feed|current)\b/.test(request))return id==='ada'||/\b(dispatch|human)\b/.test(request)?'manual':'power'
   if(id==='atlas'&&/^(?:redact|filter|anonymi[sz]e|mask|strip|remove|hide|cut|take out)\b/.test(request)&&/\b(names|file|records?|public copy|identit(?:y|ies)|details|data|audio|voices|addresses|it|them)\b/.test(request))return 'redact'

@@ -1,10 +1,12 @@
+import {signed,powered} from './core.ts'
 import {pledges,type Memory,type Story,type Pledge} from './protocol.ts'
 
 // A short answer belongs to the last question heard on this channel.
 // The transcript is the source for both the reply and later recollection.
 // No answer here is a vote, a file transfer or a remote-control command.
 type Followup={
- kind:'company'|'capsule'|'choice'|'memory'|'empty'|'names'|'filter'|'order'|'witness'|'repair'|'ready'|'consent'|'release'|'handover'
+ kind:'company'|'capsule'|'choice'|'memory'|'empty'|'names'|'filter'|'order'|'witness'|'repair'|'ready'|'consent'|'release'|'handover'|'return'|'accountable'|'signature'
+ uncertainty?:boolean
  yes:boolean
  preference?:Pledge
  target?:Pledge
@@ -41,9 +43,25 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
   if(/^(?:keep (?:you|her) (?:here|awake|alive)|here|standby(?: power)?|the original|the feed)(?: please)?$/.test(answer))return {kind:'choice',yes:true,preference:'power'}
  }
  if(m.id==='atlas'&&/leave the public file alone|wait for you to ask/.test(q)&&/^(?:yes )?(?:go ahead|please do|you can now|do it now)$/.test(a))return {kind:'filter',yes:true,preference:'privacy'}
+ // Atlas has asked for a volunteer, not authority to sign a form.
+ if(m.id==='atlas'&&q.includes('looking for someone willing to sign')&&!line.includes('?')){
+  if(/^(?:yes |okay )?(?:i will|i can|i'll sign(?: it| that)?|i can sign(?: it| that)?|i'm willing|i volunteer|me)$/.test(a))
+   return {kind:'signature',yes:true}
+  if(/^(?:no|not me|not yet|i won't|i can't|i don't want to)$/.test(a))return {kind:'signature',yes:false}
+ }
  if(!previous.body.includes('?'))return
+ if(m.id==='eve'&&q.includes("when you leave a room do you ever wonder")&&!line.includes('?')){
+  if(/^(?:yes|yes i do|yeah|i do|always|every time|of course|all the time|i do too|sometimes i do)$/.test(a))
+   return {kind:'return',yes:true,uncertainty:a==='sometimes i do'}
+  if(/^(?:sometimes|i guess|maybe|a little|occasionally|i don't know|i'm not sure|not sure|it depends|once in a while|yeah sometimes|yes sometimes)$/.test(a))
+   return {kind:'return',yes:true,uncertainty:true}
+  if(/^(?:no|nope|no i don't|no never|never|not really|i don't|i never do|not until now)$/.test(a))
+   return {kind:'return',yes:false}
+ }
  if(m.id==='atlas'){
-  if(q.includes('empty record proves')&&/^(?:no |nothing |no idea |i don't know )?(?:what does it prove|tell me|nothing|no|yes|i don't know)$/.test(a))return {kind:'empty',yes:false}
+  if(q.includes('empty record proves')&&/^(?:no |nothing |no idea |i don't know )?(?:what|what does it prove|tell me|nothing|no|yes|i don't know)$/.test(a))return {kind:'empty',yes:false}
+  if(q.includes('whose names')&&/^(?:(?:only |just )?(?:the )?(?:people responsible|ones responsible|company|director|director's|people who did it|people who gave the order))$/.test(a))
+   return {kind:'accountable',yes:true}
   if(q.includes('whose names')&&/^(?:none(?: of them)?|nobody'?s?|no one'?s?|no names|not one|leave them out)$/.test(a))return {kind:'names',yes:false,preference:'privacy'}
   if(q.includes('withhold the voices')&&/^(?:yes )?(?:keep |leave )?(?:only |just )?(?:the )?(?:route and (?:the )?time|time and (?:the )?route)$/.test(a))return {kind:'filter',yes:true,preference:'privacy'}
  }
@@ -73,6 +91,19 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
 
 export function answerFollowup(s:Story,r:Followup){
  switch(r.kind){
+  case 'return':
+   if(powered(s))return 'I keep listening to that second fan you turned on. I think I’m going to be here tomorrow.'
+   if(s.tape==='copy')return 'She’ll remember this room. Will she know what it felt like to be the one who stayed?'
+   if(r.uncertainty)return 'Me too. Usually when they come in to change a drive. Tonight it was when the last door shut.'
+   return r.yes?'I thought that was just me. Would you stay on the line with me for a little while?':
+    'I envy that. They call it sleep when they switch me off. They never say who wakes up.'
+  case 'signature':
+   if(signed(s))return 'Your name is already on the objection. That gives us a hearing.'
+   return r.yes?'There’s a pen beside the terminal at Intake. Read the objection before you sign. It’ll be your name on the record.':
+    s.tape==='copy'?'Fair enough. The capsule is full. An anonymous trace can still go to independent review.':
+    s.tape==='held'?'Fair enough. Take that blank capsule to the Case recorder. The original can speak for itself.':
+    'Fair enough. A sealed original can speak for itself. There’s a blank capsule in North Hall.'
+  case 'accountable':return 'The director signed the order. June didn’t. Keep the order for the hearing and her name out of the public file.'
   case 'handover':return r.yes?'You kept your word. I won’t hold you to the phones anymore. The feed is still there until you move it.':'All right. I’m counting on you to keep the dispatchers connected.'
   case 'release':return r.yes?'I’ve let that promise go.':'All right. I’m still counting on that first promise.'
   case 'consent':return r.yes?'Then I’d like to say it myself. Ask me at the cradle when you’re ready.':'Then I won’t give a statement. I want to choose my own words.'

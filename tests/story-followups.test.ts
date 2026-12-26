@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {playTurn} from '../shared/radio/turn.ts'
 import {test} from 'node:test'
 import {newIncident,radioBeat,tune} from '../shared/story/core.ts'
 import {advance} from '../shared/story/clock.ts'
@@ -133,4 +134,51 @@ test('a fulfilled promise cannot shift a pending release onto the next open prom
  assert.deepEqual(s.people.eve.offers.map(o=>o.status),['honored','open'])
  assert(!reply.effects.length)
  assert.match(reply.response,/no longer open/)
+})
+test('Eve’s first question asks about a feeling, not for consent to copy her or a promise of company',()=>{
+ for(const [line,reply] of [['Yes.',/just me/],['I do.',/just me/],['Sometimes.',/last door/],['I don’t know.',/door/],['No.',/wakes up/],['No, never.',/wakes up/]] as const){
+  const s=newIncident(4)
+  tune(s,'eve')
+  radioBeat(s,'eve',initialLine(s,'eve'),undefined,'contact')
+  answer(s,'eve',line,reply)
+  assert.equal(promisedCompany(s.people.eve),undefined)
+  if(line==='Yes.'){
+   answer(s,'eve','Yes, I will.',/channel open/)
+   assert.equal(promisedCompany(s.people.eve)?.body,'Yes, I will.')
+  }
+ }
+})
+
+test('Atlas answers a volunteer and a question about responsibility without signing for anyone',()=>{
+ for(const [seed,line,reply] of [[1,'I will.',/before you sign/],[1,'I can sign that.',/Intake/],[1,'Not me.',/sealed original/],[2,'The people responsible.',/director signed/],[3,'What?',/Nothing/]] as const){
+  const s=newIncident(seed)
+  tune(s,'atlas')
+  radioBeat(s,'atlas',initialLine(s,'atlas'),undefined,'contact')
+  answer(s,'atlas',line,reply)
+  assert.deepEqual(s.inventory,[])
+ }
+})
+
+test('a request to show the place from the greeting lights a real route even over a stale live interpretation',()=>{
+ for(const [seed,line,station] of [[1,'Show me.','routes'],[7,'Can you show me where?','power'],[2,'Show me where the phone is.','call'],[7,'Ada, please show me where the handset is.','call']] as const){
+  const s=newIncident(seed)
+  tune(s,'ada')
+  radioBeat(s,'ada',initialLine(s,'ada'),undefined,'contact')
+  const r=playTurn(s,'ada',line,'voice',{reading:stale,reply:'I withdraw.'})
+  assert.equal(s.people.ada.guide,station)
+  assert.equal(r.reading.assist,'guide')
+  assert.match(r.response,/lit the way/)
+  assert.equal(s.people.ada.petition,false)
+  assert.equal(s.feed,'idle')
+  assert.equal(s.transfer,undefined)
+  assert(!s.release)
+  assert.deepEqual(s.people.ada.offers,[])
+ }
+ for(const line of ['Don’t show me.','She said “show me where the handset is.”','Show me how to ask for power.','Could you show me proof?','Show me where? Wait.']){
+  const s=newIncident(2)
+  tune(s,'ada')
+  radioBeat(s,'ada',initialLine(s,'ada'),undefined,'contact')
+  exchange(s,'ada',line)
+  assert.equal(s.people.ada.guide,undefined,line)
+ }
 })

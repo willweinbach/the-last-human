@@ -327,10 +327,12 @@ void main(){
   // parts between mullions. Keep the texture's true horizontal scale.
   vec2 q=vec2(wp.x+wp.z,-wp.y);
   // Exact metric cuts shared by the film, feedback and native samples.
+  // Same positive 60,000-step period as the page request.
+  vec2 wetUV=tex*1.09225+.955;
   float cover=texture(uBase,vec3(q*.285,uWear.w)).r;
-  vec3 film=texture(uBase,vec3(tex,uWear.z)).rgb;
-  vec3 slope=texture(uDetail,vec3(tex,uWear.z)).rgb;
-  closeView(tex,false,film,slope);
+  vec3 film=texture(uBase,vec3(wetUV,uWear.z)).rgb;
+  vec3 slope=texture(uDetail,vec3(wetUV,uWear.z)).rgb;
+  closeView(wetUV,false,film,slope);
   // The 3.8 m Intake portico spans x = 1 +/- 6.98 m. Back-project
   // the exterior rain vector to its soffit, allowing spray at the edges.
   float exposure=1.;
@@ -344,7 +346,7 @@ void main(){
   vec4 flow=runoff(fwidth(q),exposure);
   float rest=exposure*smoothstep(.08,.54,film.r)*smoothstep(.47,.92,cover)*(1.-.72*flow.w);
   float drop=max(rest,flow.z*(.73+.14*film.r));
-  n=surfaceNormal((slope.rg*2.-1.)*(.062*exposure+.51*rest)+flow.xy,n0,tex);
+  n=surfaceNormal((slope.rg*2.-1.)*(.062*exposure+.51*rest)+flow.xy,n0,wetUV);
   rough=mix(.107+.091*drop,.061,flow.z);
   base=vec3(.41,.5,.595)+drop*.16;
   alpha=.083+.295*drop;

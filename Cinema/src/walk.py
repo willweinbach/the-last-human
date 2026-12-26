@@ -196,6 +196,18 @@ def addmesh(title,ix,face,glass):
  signal=(keys>=112)&(keys<1024)
  uv[~signal]=V['uv'][~signal].view(np.float16).astype('f')
  uv[signal]=V['uv'][signal]/65535.
+ if glass:
+  # Match the fixed rain offsets in assets.ts before flipping V. Keep
+  # continuous coordinates across triangles and let the image repeat.
+  wet=keys==115
+  if np.any(wet):
+   point=V['p'][wet]
+   x=point[:,0]+point[:,2]
+   y=-point[:,1]
+   rain_u=np.sin((x+.25*y)*2.8)
+   rain_v=np.sin((y-.25*x)*5.5)
+   uv[wet,0]+=1.+(-.0045*rain_u+.009*rain_v)
+   uv[wet,1]+=1.+(.032*rain_u+.004*rain_v)
  if panel is not None:
   tri=face[keys[face[:,0]]==113]
   if len(tri):

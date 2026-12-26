@@ -6,7 +6,7 @@ import {registry,type Catalog,type DecodeGate} from './paging.ts'
 import {finishIndex} from '../../shared/finish.ts'
 import {unpackCorners} from '../../shared/corner-light.ts'
 import {readScene,unpackBody} from './stream.ts'
-import {type LevelIndex,STRIDE} from '../../shared/level.ts'
+import {type LevelIndex,STRIDE,WINDOW} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
 import {scans,sheets,type Sheet} from '../../shared/library.ts'
 import {SCREEN_W,SCREEN_H,drawScreenBank} from '../../shared/readout.ts'
@@ -57,9 +57,19 @@ export async function building(report?:(fraction:number)=>void):Promise<Bundle>{
   }
   level.prints=plates.join(',')
  }
+ const wetView=new DataView(vertices.buffer,vertices.byteOffset,vertices.byteLength)
  const present=new Uint8Array(SURFACE_CAPACITY)
  for(let j=15;j<vertices.length;j+=STRIDE){
   const id=surfaceID(vertices[j],vertices[j+15])
+  if(id===WINDOW){
+   // Match the film's fixed rain positions. Keep 60,000 integer steps
+   // per repeat with space for the offsets on both sides of each cut.
+   const k=j-15,x=wetView.getFloat32(k,true)+wetView.getFloat32(k+8,true),y=-wetView.getFloat32(k+4,true)
+   const a=Math.sin((x+.25*y)*2.8),b=Math.sin((y-.25*x)*5.5)
+   const u=wetView.getUint16(k+16,true)/65535,v=wetView.getUint16(k+18,true)/65535
+   wetView.setUint16(k+16,Math.round(2700+60000*(u-.0045*a+.009*b)),true)
+   wetView.setUint16(k+18,Math.round(2700+60000*(v+.032*a+.004*b)),true)
+  }
   if(!present[id]){present[id]=1;used.add(id)}
  }
  for(const id of [...used])used.add(finishIndex(id))

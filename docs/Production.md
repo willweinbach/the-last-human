@@ -80,3 +80,14 @@ FROM=hall TO=out RATE=30 ALIGN=35 node tools/gameplay/develop.mjs .local/gamepla
 ```
 
 Adding `LIVE=1` to the recording command with a new take name opts into billable radio calls. This demonstration uses three authored player lines performed with a synthetic voice. The [operator harness](../tools/gameplay/operator.mjs) checks those recordings against known hashes and substitutes them for the browser's microphone before loading the game. It holds the ordinary Talk control and waits for each live response. The recorder saves the simulated operator and game mix in separate channels. The rehearsal uses the same words as typed input. All takes skip the film and use incident seed 41 for a repeatable starting point.
+
+### One shift through all seven rooms
+
+The [full walk](../tools/gameplay/circuit.mjs) uses the offline radio and the ordinary game controls. It reads the dispatch log and uses its three clues in Operations. The final decision is whether to give Eve the recording she requests. The recorder checks the live vote tally along the way and reads the verdict and individual findings from the case report. This run contains ending spoilers.
+
+```sh
+TAKE=circuit node tools/gameplay/record.mjs circuit
+FROM=hall TO=out RATE=30 ALIGN=35 node tools/gameplay/develop.mjs .local/gameplay/circuit
+```
+
+Screen recording adds work to each frame. Use the separate [motion test](../tools/motion.mjs) for frame times.

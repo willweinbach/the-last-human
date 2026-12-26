@@ -14,6 +14,7 @@ import {artSlot} from '../art-slot.mjs'
 import {capture} from './capture.mjs'
 import {approach} from './walk.mjs'
 import {hearing} from './hearing.mjs'
+import {circuit} from './circuit.mjs'
 import {installOperator} from './operator.mjs'
 import {createGame} from '../../server/game.ts'
 import {readCredential} from '../../server/credential.ts'
@@ -55,7 +56,8 @@ export async function staging(live=false){
 const sample='Why did June stay on the line?'
 export async function record(tag,{live=false,scenario='call',width=1920,height=1080,fourK=width>=3840,quality=95}={}){
  assert(/^[a-z0-9][a-z0-9_-]{0,50}$/i.test(tag))
- assert(['call','hearing'].includes(scenario))
+ assert(['call','hearing','circuit'].includes(scenario))
+ assert(!(live&&scenario==='circuit'),'The seven-room walkthrough uses only local dialogue')
  const spoken=scenario==='hearing'&&live
  assert(Number.isInteger(width)&&width>=960&&width<=4096&&Number.isInteger(height)&&height>=540&&height<=2160)
  assert(Number.isInteger(quality)&&quality>=85&&quality<=100)
@@ -80,7 +82,7 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   const wait=ms=>page.waitForTimeout(ms)
   const mark=async name=>{
    await take.mark(name)
-   const time=await visible('.timer time').innerText()
+   const time=await visible('.timer time').count()?await visible('.timer time').innerText():null
    report.marks.push({name,time,packets:report.packets})
    console.log(name,time)
   }
@@ -126,7 +128,8 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   const input=visible('#message input')
   await input.waitFor()
   await mark('sent')
-  if(scenario==='hearing')await hearing(page,{mark,report})
+  if(scenario==='circuit')await circuit(page,{mark,report})
+  else if(scenario==='hearing')await hearing(page,{mark,report})
   else{
    await wait(live?7900:4700)
    await input.click()

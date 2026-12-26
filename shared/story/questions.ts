@@ -35,7 +35,12 @@ function question(words:string,id:Agent){
 // The caller's own history determines who they can name and whether a
 // recording arrived. Keep a personal question about that memory open.
 export function asksCallFact(line:string,id:Agent){
- const ask=/^(.+?) (?:the )?(?:call |case )?041(?: recording)?$/.exec(question(line,id))?.[1]
+ const q=question(line,id)
+ if(matches(q,
+  /^(?:why did june stay|why june stayed|why was june still|what kept june) on(?: the (?:line|phone|call))?$/,
+  /^why (?:didn't june hang up|did june not hang up|june didn't hang up|did june (?:keep waiting|wait so long)|was june left waiting)$/,
+  /^what happened to june$/))return true
+ const ask=/^(.+?) (?:the )?(?:call |case )?041(?: recording)?$/.exec(q)?.[1]
  return !!ask&&matches(ask,
   /^what (?:is|was|happened (?:in|on|to|during))$/,
   /^who (?:cut|erased|deleted|buried|hid|removed|covered up)$/,

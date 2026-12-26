@@ -140,14 +140,16 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  // conversational reading without a requested action can stay intact.
  const exploring=reading&&via!=='relay'&&(reading.plan||reading.askVote||reading.assist!=='none'||reading.promise!=='none'||
   ['withdraw','refuse','offer','assist','retract','intimidate','propose'].includes(reading.approach))&&exploringOptions(text)
- const place=via==='relay'||position||short||defer?undefined:landmarkRequest(id,instruction,m.history.at(-1))
+ const clarificationTurn=via==='relay'||position||help||short||defer?undefined:clarification(s,m,text)
+ const place=via==='relay'||position||short||defer?undefined:
+  typeof clarificationTurn==='object'?clarificationTurn:landmarkRequest(id,instruction,m.history.at(-1))
  const pause=id==='atlas'&&via!=='relay'&&pauseFilter(text)
  // A stale interpretation cannot lift a hold, or swallow a new direct instruction.
  const localFilter=reading&&id==='atlas'&&via!=='relay'&&(m.filterPaused||reading.approach==='refuse')?localReading(s,id,text):undefined
  const guardFilter=pause||localFilter&&(localFilter.assist==='redact'||m.filterPaused&&reading?.assist==='redact')
  const r=reading&&!help&&!place&&!position&&!short&&!defer&&!guardFilter&&!exploring&&instruction===text?parseReading(reading):localFilter??localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
- const detail=via==='relay'||position||help||short||defer?undefined:clarification(s,m,text)
+ const detail=typeof clarificationTurn==='string'?clarificationTurn:undefined
  if(position||help||detail){
   m.turns++
   m.lastHeard=text

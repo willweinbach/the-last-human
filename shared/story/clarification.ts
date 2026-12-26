@@ -13,6 +13,7 @@ function question(line:string,id:Agent){
  const q=line.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/[?!.…]+$/,'')
   .replace(/^(?:so|ok|okay|hey)[, ]+/,'').replace(/^(ada|atlas|eve)[, ]+/,(all,name)=>name===id?'':all)
   .replace(/,? please$/,'').replace(/\s+/g,' ')
+ if(/^(?:(?:can|will|could|would) you )?(?:please )?(?:(?:take|guide|lead|direct) me(?: there| to (?:it|that))?|show me(?: the way| where(?: it is)?)?|light (?:up )?(?:the|my) way(?: to it)?)$/.test(q))return 'guide'
  if(/^(?:why(?: do you (?:need|want) (?:it|that|this))?|how come|what do you mean|why does (?:it|that) matter)$/.test(q))return 'why'
  if(/^(?:where(?:(?: is|'s) (?:it|that)| (?:do|can) i (?:find|get) (?:it|that))?|how (?:do|can) i get there|which way)$/.test(q))return 'where'
  if(q==='how')return 'how'
@@ -81,11 +82,12 @@ export function clarification(s:Story,m:Memory,line:string){
  if(!ask||!m.history.length)return
  const aim=lead(s,m.id)
  const topic=aim.request&&heardRequest(m,aim)
- if(!topic)return
+ if(!topic||ask==='guide'&&topic!=='other')return
  let target=aim.target
  if(ask==='other'||topic==='other'){
   const [place,answer]=alternative(s,m.id,target)
   if(ask==='other'||ask==='why'||place==='vote')return answer
+  if(ask==='guide'&&(!isFile(place)||!s.inventory.includes(place)))return {target:place,light:true as const,question:undefined}
   if(!isFile(place))return ask==='where'?directions(s,place):answer
   target=place
  }

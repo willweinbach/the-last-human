@@ -166,20 +166,20 @@ function share(s:Story,id:Agent,f:FileID){
   task(f,'Send '+label+' to '+n,'Open the radio on '+n+' and share '+label+'.'):
   task(f,'Find '+label,'Take '+label+' from '+heading(f)+' and share it with '+n+'.')
 }
-function finalWarning(s:Story){
+export function finalWarning(s:Story){
  const due=outstanding(s),unsafe=dispatch(s)==='unsafe'
  if(due){
   const name=agentName(due.id)
   return (unsafe?'The route is unsafe. ':'')+(possible(s,due.p.target)?
    promises[due.p.target]+' or renegotiate with '+name+'.':'Talk to '+name+' about the broken promise.')
  }
- return unsafe?'The failed route is still due to ship.':!recordSafe(s)?'The case still needs protection.':!powered(s)&&s.tape!=='copy'?'Eve is still scheduled for erasure.':'Ask by radio when you’re ready.'
+ return unsafe?'The failed route is still due to ship.':!recordSafe(s)?'The case still needs protection.':!powered(s)&&s.tape!=='copy'?'Eve is still scheduled for erasure.':''
 }
 export function lead(s:Story,id:Agent):Task {
  const m=s.people[id]
  const broken=m.offers.find(o=>o.status==='broken')
  const vote=task('vote','Ask '+agentName(id)+' to withdraw',count(s)?
-  'This second vote ends the incident. '+finalWarning(s):
+  'This second vote ends the incident. '+(finalWarning(s)||'Ask by radio when you’re ready.'):
   'Use the radio to ask for a vote against the link.')
  // A possible second vote must still warn about every outstanding deal,
  // including cases where the operator has chosen to keep Eve awake.

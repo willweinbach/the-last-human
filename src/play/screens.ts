@@ -10,7 +10,7 @@ import {
 } from '../../shared/site.ts'
 import {carried, count, onPhones, signed, stanceName} from '../../shared/story/core.ts'
 import {buttons, description, powerName} from '../../shared/story/consoles.ts'
-import {safetyHoldReply} from '../../shared/story/judgment.ts'
+import {safetyHoldReply, finalWarning} from '../../shared/story/judgment.ts'
 import {backing} from '../../shared/story/disclosure.ts'
 import {handoverQuestion} from '../../shared/story/followup.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
@@ -255,12 +255,22 @@ export function replyFor(s: Story, key: string) {
 }
 
 export function quick(s: Story) {
+  const id = s.active ?? 'ada'
+  // Warn before a direct request without predicting anyone’s answer.
+  const deciding = count(s) === 1 && s.people[id].stance === 'connect'
+  const risk = deciding ? finalWarning(s) : ''
   return shell(
     'quick',
     'One tap to transmit',
     `To ${agentName(s.active ?? 'ada')}`,
     `<div class="scroll stack">${replies(s)
-      .map(({line, key}) => `<button data-go="say/${key}">${esc(line)}</button>`)
+      .map(({line, key}) => {
+        const request = key === id + '-withdraw'
+        const warn = deciding && (request || key.startsWith(id + '-hold-'))
+        const note = request && risk ? ' ' + esc(risk) : ''
+        const body = warn ? `<span>${esc(line)}<em class="vote-risk">A second withdrawal ends this shift.${note}</em></span>` : esc(line)
+        return `<button data-go="say/${key}">${body}</button>`
+      })
       .join('')}</div>
     <footer><button class="minor" data-go="tab/talk">Back to radio</button></footer>`,
     'tab/talk'

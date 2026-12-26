@@ -1,7 +1,8 @@
 import {agents, agentName, isAgent, type Agent, type StationID} from '../../shared/site.ts'
 import {execute} from '../../shared/story/consoles.ts'
 import {transmit} from '../../shared/story/conversation.ts'
-import {count, dispatch, powered, recordSafe, tune} from '../../shared/story/core.ts'
+import {count, tune} from '../../shared/story/core.ts'
+import {finalWarning} from '../../shared/story/judgment.ts'
 import {anonymousMask, routesFor} from '../../shared/story/evidence.ts'
 import {isFile, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
 
@@ -20,14 +21,8 @@ function preview(s: Story, condition: string, apply: (after: Story) => void) {
   if (after.ending !== 'isolated') return
   const names = pending.filter(id => after.people[id].stance === 'withdraw').map(agentName)
   if (!names.length) return
-  const stake =
-    dispatch(after) === 'unsafe'
-      ? ' The failed route is still due to ship.'
-      : !recordSafe(after)
-        ? ' The case still needs protection.'
-        : !powered(after) && after.tape !== 'copy'
-          ? ' Eve is still scheduled for erasure.'
-          : ''
+  const risk = finalWarning(after)
+  const stake = risk ? ' ' + risk : ''
   return `${names.join(' and ')} may withdraw ${condition}, ending the shift.${stake} Ask ${names.length > 1 ? 'them' : names[0]} to wait in Quick replies.`
 }
 

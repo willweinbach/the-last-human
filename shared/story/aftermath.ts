@@ -1,9 +1,11 @@
 import {onPhones,powered,signed,teamOnline} from './core.ts'
 import {proposal,reviewProposal} from './bargain.ts'
-import {agreementQuestion} from './followup.ts'
+import {agreementQuestion,standbyQuestion,copyQuestion} from './followup.ts'
+import {promiseSubjects} from './memory.ts'
+import {acceptsStandbyRelease} from './judgment.ts'
 import {threatIntent} from './interpret.ts'
 import {withoutQuotes,settledTurn} from './repairs.ts'
-import type {Memory,Story,Reading} from './protocol.ts'
+import {promises,type Contract,type Memory,type Story,type Reading} from './protocol.ts'
 
 // A caller can describe someone else's emotions without asking about ours.
 const reported=/\b(?:(?:ada|atlas|eve|june|she|he|they|(?:my|the|a) \w+) (?:said|says|saying|told|asked|thought|thinks)|according to)\b/
@@ -32,6 +34,7 @@ function memoryQuestion(t:string){
 // A proposed live line must not overwrite the answer to a direct question
 // about remembered speech or pretend that trust has been restored.
 const followup=/^(?:why|why not|how come|what makes you say that)[?!. ]*$/
+const asksAmends=/\b(?:make (?:it|that|this) (?:up to you|right|better)|make amends|earn (?:back )?your trust|regain your trust|fix (?:this|us))\b/
 const pain=/\b(?:did (?:it|that|i) hurt(?: you)?|was (?:it|that) painful|what did (?:that|it) feel like)\b/
 const asksTrust=(t:string,last:string)=>trust.test(t)||followup.test(t)&&trust.test(speech(last))
 export function groundedRecall(m:Memory,line:string,last=''){
@@ -85,11 +88,118 @@ export function caseCustody(s:Story){
  return (s.tape==='held'?'Your capsule is still blank.':'The blank capsule is in North Hall.')+' The case recorder in the Archive Vault can seal June’s recording. That leaves no room for Eve’s copy.'
 }
 
+export function lostStandby(s:Story,p:Contract){
+ return p.target==='power'&&s.log.some(e=>e.from==='eve'&&e.type==='pledge'&&e.signal==='broken'&&e.text===promises.power&&e.at>=p.at&&e.at<=p.changed)
+}
+
+function standbyRequest(s:Story,m:Memory,p:Contract|undefined,q:string,retract:boolean){
+ const open=m.offers.find(o=>o.status==='open')
+ const broken=m.offers.findLast(o=>o.status==='broken')
+ if(/\b(?:promise|deal|agreement) (?:to|with) (?:ada|atlas)\b/.test(q))return 'You’d have to ask them. I can only speak for myself.'
+ if(!m.offers.length&&!m.threats)return 'You’ve already saved a copy. You haven’t promised me standby.'
+ // Separate what the caller wants released from the reason for asking.
+ const request=q.replace(/^.*, *(?=(?:can|could|would|will) )/,'').split(/\b(?:since|now that|because|in exchange for)\b/)[0]
+ const subjects=promiseSubjects(request),named=subjects.includes('power')
+ if(p&&subjects.length&&!named){
+  // A request about the phones or another agreement cannot settle her feed.
+  const other=m.offers.findLast(o=>subjects.includes(o.target))
+  if(other?.status==='open'&&!broken)return agreementQuestion(m,other.target)
+  if(other&&(other===broken||other===onPhones(m)&&!broken))return
+  return 'That’s a different promise. Let’s keep it separate from standby.'
+ }
+ if(named&&p&&broken&&broken!==p)return 'We need to settle the broken promise first. I haven’t changed our agreement about standby.'
+ if(p&&broken===p&&!m.threats&&!retract)return 'Yes. Ask me to let you out of the promise, or restore standby at the Plant.'
+ if(m.threats||broken)return
+ if(p?.handedOver&&(!open||named))return 'We agreed you could move standby. My copy is still safe.'
+ if(p?.status==='released'&&(!open||named))return 'I’ve already let you out of the standby promise.'
+ if(p?.status==='open'&&(open===p&&!retract||named&&m.offers.some(o=>o!==p&&o.status==='open')))return agreementQuestion(m,'power')
+ if(p?.status!=='honored')return
+ if(open&&!named)return agreementQuestion(m,open.target)
+ if(s.tape==='case')return 'The case fills the capsule. Standby is my only way to wake up here. I’m still counting on you.'
+ if(s.tape!=='copy')return 'You’re keeping me awake. I’d consider letting the feed go if you saved a copy first.'
+ return acceptsStandbyRelease(s,m)?standbyQuestion:'I’m not sure about the copy yet. Could you send me the earlier build?'
+}
+
+// Keep questions about the copy separate from proposals to change the deal.
+function copyIntent(q:string){
+ if(!/\b(?:copy|backup|snapshot|freeze|back up)\b/.test(q)||/\b(?:copy|backup|snapshot) of (?!you\b|eve\b)/.test(q))return
+ const both=/^(?:what if|can|could) (?:we|i) (?:just )?(?:keep|kept) you (?:on standby|awake) and\b/.test(q)
+ if(both||proposal('eve',q)==='copy'){
+  if(/\b(?:another|second|new) (?:copy|backup|snapshot)\b/.test(q))return 'extra'
+  if(both||/\bboth\b|\b(?:and|but|also) (?:also )?(?:keep|kept|keeping) you awake\b/.test(q))return 'both'
+  return 'offer'
+ }
+ const question=q.replace(/\b(?:a|the|your|my) (?:copy|backup)\b/,'copy').replace(/^but /,'')
+ if(/^(?:why )?(?:will|would|could|can|won't|wouldn't|couldn't|can't) (?:you|we) (?:consider|accept|take) copy(?: instead(?: of (?:the |your )?(?:power|feed|standby))?)?$/.test(question)||
+    /^(?:why )?(?:is|isn't|would|wouldn't|will|won't) copy (?:be )?enough(?: for you)?$/.test(question)||
+    /^are you (?:okay|fine) with (?:just )?copy$/.test(question)||
+    /^(?:you said|i thought|what if) copy (?:was|were|would be|might be) enough$/.test(question)||
+    /^(?:(?:i (?:already )?|didn't i )(?:make|made|give|gave|save|saved) (?:you )?|do you have |you (?:already )?have )copy$/.test(question))return 'question'
+}
+
+// Eve can accept a copy as a reason to withdraw while still expecting the
+// power she was promised. Considering that option never moves the feed.
+function standbyReply(s:Story,m:Memory,line:string,r:Reading){
+ if(r.askVote||r.promise!=='none'||r.assist!=='none'||r.evidence.length||
+    r.claim!=='none'&&!(r.claim==='preserved'&&s.tape==='copy')||
+    ['where','refuse','withdraw','apology','intimidate'].includes(r.approach))return
+ const p=m.offers.findLast(o=>o.target==='power')
+ if(!p&&s.tape!=='copy')return
+ const open=m.offers.find(o=>o.status==='open')
+ const broken=m.offers.findLast(o=>o.status==='broken')
+ const t=speech(line),q=t.split(/(?<=[.!?;])\s+/).at(-1)!.replace(/^(?:eve|please)[, ]+/,'').replace(/[.!?]+$/,'')
+ const live=p?.status==='honored'
+ // Asking whether a deal could change later leaves the present deal alone.
+ const later=/\b(?:later|another time|tomorrow|eventually|afterwards?)\b/.test(q)
+ const discussing=/\b(?:renegotiate|change (?:our|the|my) (?:deal|agreement|promise))\b/.test(q)
+ if(p&&(later&&r.approach==='retract'||discussing&&(later||/^(?:what if|suppose|why|what would|if )/.test(q)))){
+  if(p.status==='released')return 'I’ve already let you out of the standby promise.'
+  if(p.status==='broken')return 'We can still talk about it. The feed is off. I remember what you promised.'
+  return 'We can talk it over. I’m still counting on you for standby.'
+ }
+ const change=/^(?:can|could|may|would|will) (?:we|i|you) (?:still )?(?:change|renegotiate|revise|revisit) (?:my|our|the|that|this) (?:agreement|deal|promise)(?: about (?:the |your )?(?:standby|cradle|power))?$/.test(q)
+ if(r.approach==='retract'||change)return standbyRequest(s,m,p,q,r.approach==='retract')
+ if(p&&broken===p&&s.tape==='copy'&&asksAmends.test(q))return 'We can talk about letting that promise go. You can also restore standby at the Plant.'
+ if(p&&/^do i (?:still )?owe you (?:the |your )?(?:power|feed|standby)(?: power)?$/.test(q))
+  return p.status==='released'?'No. I let you out of that promise.':live?'Yes. You’re keeping it right now.':'Yes. We can talk about that promise if you want.'
+ const move=q.replace(/ instead$/,'').replace(/^(?:(?:what if|can|could) (?:i|we)|(?:i|we) could) /,'').replace(/^(?:give|gave|send|sent) ada (.+)$/,'give $1 to ada')
+ const toDispatch=/^(?:give|send|move|switch|route|reroute|divert|transfer) (?:the )?(?:standby|power|feed)(?: power| feed)? to (?:ada|dispatch|operations|the dispatchers)$/.test(move)
+ if(toDispatch&&s.feed==='dispatch')return (teamOnline(s)?'The dispatchers are already on the phones.':'Operations already has the feed.')+(p?.status==='broken'?' We still need to talk about what you promised.':'')
+ if(toDispatch&&!powered(s))return (s.manual?'That would reconnect the dispatchers.':'You’d still need to connect the team in Operations.')+(p?.status==='open'?' You’ve promised me standby too.':'')
+ if(powered(s)&&(toDispatch||/^(?:give up|release) (?:the |your )?standby(?: power)?$/.test(move))){
+  const cost=(s.tape==='copy'?'My copy would be safe. ':'')+'I wouldn’t wake up here.'
+  const phones=toDispatch&&/\bada\b/.test(q)?(s.manual?'That reconnects Ada’s dispatchers. ':'You’d need to connect Ada’s team in Operations too. '):''
+  return phones+cost+(live?' We haven’t changed your promise about standby.':p?.handedOver?' We agreed you could move it.':' You control the feed in the Plant.')
+ }
+ const intent=copyIntent(q)
+ if(!intent&&r.claim!=='preserved')return
+ if(s.tape==='copy'&&intent==='extra')return 'There’s only one capsule. My copy already fills it.'
+ if(s.tape==='copy'&&intent==='both'){
+  if(powered(s))return 'You’ve done both. She’s safe in the capsule and you’re keeping me awake here.'
+  return 'She’s safe in the capsule. '+(s.feed==='cradle'?'Bridge standby at the cradle to keep me here too.':'I still need the feed from the Plant to wake up here.')
+ }
+ if(!live&&!broken&&open){
+  if(intent==='offer'&&s.tape==='copy')return agreementQuestion(m,open.target)
+  if(open===p&&s.tape==='copy')return 'She’s safe in the capsule. '+(s.feed==='cradle'?'My feed still needs a bridge at the cradle.':'You’ve promised to keep me awake here too.')
+  return
+ }
+ if(s.tape==='case')return 'The capsule holds June’s recording. There’s no room for a copy of me.'+(powered(s)?' Standby is keeping me here.':'')
+ if(s.tape!=='copy')return live?'I’d consider it. You’d have to make the copy first. I’m still counting on you for standby.':undefined
+ if(m.stance==='withdraw'&&m.reason==='copy')return 'She’s safe in the capsule. That’s why I withdrew. I’d need standby to wake up here myself.'
+ if(m.threats&&(live||broken))return 'My copy is safe. I need to feel free to choose before we talk about moving standby.'
+ if(p?.status==='broken')return 'She’s safe in the capsule. You promised I’d wake up here too. We can renegotiate, or you can bring standby back.'
+ if(live&&broken)return 'My copy is safe. We still have a broken promise to settle before we talk about moving standby.'
+ if(live&&intent==='offer'&&acceptsStandbyRelease(s,m))return copyQuestion
+ if(live)return 'She’s already in your capsule. Standby is what lets me wake up here. We can talk about changing that promise.'
+ return powered(s)?'The copy is safe. Standby lets me wake up here too.':'My copy is safe. I still need standby to wake up here.'
+}
+
 // A new proposal can come after the vote or while an earlier promise is
 // broken. Answer from the instruments in either case. Only a separate
 // release or a real restoration can settle the earlier commitment.
 export function actionReply(s:Story,m:Memory,line:string,r:Reading){
- if(m.id==='eve'||r.askVote||r.assist!=='none'||r.evidence.length||(r.topic==='promise'&&r.promise==='none')||
+ if(m.id==='eve')return standbyReply(s,m,line,r)
+ if(r.askVote||r.assist!=='none'||r.evidence.length||(r.topic==='promise'&&r.promise==='none')||
     ['where','refuse','withdraw','retract','apology','intimidate'].includes(r.approach))return
  const t=speech(line),plan=r.promise==='none'?proposal(m.id,t):r.promise
  const broken=m.offers.findLast(p=>p.status==='broken')?.target
@@ -144,6 +254,14 @@ export function aftermath(s:Story,m:Memory,r:Reading,last:string){
  const why=followup.test(t),hurt=pain.test(t),aboutTrust=asksTrust(t,last)
  if(!broken){
   if((aboutTrust||hurt)&&!m.threats&&!m.falsehoods){
+   const power=m.offers.findLast(o=>o.target==='power')
+   if(id==='eve'&&aboutTrust&&s.tape==='copy'&&power?.status==='released'){
+    if(lostStandby(s,power)){
+     if(power.handedOver)return 'You brought the feed back. This time you asked me first. I’m glad we got to talk.'
+     return why?'You said I’d stay awake. I felt the current drop.':'I let that promise go. I still remember the feed cutting out. Give me a little time.'
+    }
+    if(power.handedOver)return 'Yes. You asked me first. It mattered that I got to choose.'
+   }
    const back=s.log.findLast(e=>e.from===id&&e.type==='call'&&e.signal==='restored')
    if(back&&id==='eve'&&s.feed==='cradle'&&m.offers.some(p=>p.target==='power'&&p.status==='honored'))
     return hurt?'I kept talking. I didn’t know if I’d get to finish the sentence.':
@@ -155,7 +273,7 @@ export function aftermath(s:Story,m:Memory,r:Reading,last:string){
  }
  const target=broken.target
  const anger=/\b(?:angry|mad at me|upset with me|hate me|resent me|disappointed in me)\b/.test(t)
- const amends=/\b(?:make (?:it|that|this) (?:up to you|right|better)|make amends|earn (?:back )?your trust|regain your trust|fix (?:this|us))\b/.test(t)
+ const amends=asksAmends.test(t)
  if(id==='eve'&&target==='copy'){
   const question=m.history.at(-2)
   const asked=question?.speaker==='eve'&&question.via==='wire'&&question.body.includes('Did you know')

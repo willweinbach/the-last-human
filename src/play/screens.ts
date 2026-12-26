@@ -8,11 +8,11 @@ import {
   type Agent,
   type StationID
 } from '../../shared/site.ts'
-import {carried, count, onPhones, signed, stanceName} from '../../shared/story/core.ts'
+import {carried, count, onPhones, onStandby, signed, stanceName} from '../../shared/story/core.ts'
 import {buttons, description, powerName} from '../../shared/story/consoles.ts'
-import {safetyHoldReply, finalWarning} from '../../shared/story/judgment.ts'
+import {acceptsStandbyRelease, safetyHoldReply, finalWarning} from '../../shared/story/judgment.ts'
 import {backing} from '../../shared/story/disclosure.ts'
-import {handoverQuestion} from '../../shared/story/followup.ts'
+import {asksStandby, handoverQuestion} from '../../shared/story/followup.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
 import {documentFor, fileNames, pulseSymbols, anonymousMask, privateMask} from '../../shared/story/evidence.ts'
 import {isFile, promises, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
@@ -233,6 +233,10 @@ function replies(s: Story) {
         : ['stay', 'I’ll stay on the line with you.']
     )
   const last = m.history.at(-1)
+  if (last?.speaker === id && asksStandby(last.body) && (onStandby(m)?.changed ?? Infinity) <= last.at)
+    list.unshift(['release-standby', 'Yes, release me.'], ['keep-standby', 'No, keep it on.'])
+  else if (acceptsStandbyRelease(s, m))
+    list.push(['ask-standby', 'Can we renegotiate the promise about standby?'])
   if (last?.speaker === id && last.body === handoverQuestion && (onPhones(m)?.changed ?? Infinity) <= last.at)
     list.unshift(['release-team', 'Yes, release me.'], ['keep-team', 'No, keep them on.'])
   else if (onPhones(m) && s.patched)

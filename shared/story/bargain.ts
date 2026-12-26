@@ -66,10 +66,11 @@ export function proposal(id:Agent,line:string):Pledge|undefined {
   if((save.test(choice)||/^(?:record\w*|leave|left|write|wrote|give|gave)\b/.test(choice))&&/\b(?:statement|testimony|story|account|words)\b/.test(choice)||
      /^(?:remember you|(?:your |a )?(?:signed )?(?:statement|testimony|words|account))$/.test(choice))return 'witness'
   if(original.test(choice))return
+  if(/^(?:trade|swap|replace) (?:the |your )?(?:standby|feed|power)(?: power)? (?:for|with) (?:a|the|your) (?:copy|backup)$/.test(choice))return 'copy'
   if(/^(?:copy|copied|freeze|froze|back up|backed up)\b/.test(choice)||
      save.test(choice)&&/\b(?:copy|capsule|backup|snapshot)\b/.test(choice)||
      /^(?:a |the )?(?:copy|capsule|backup|snapshot)$/.test(choice))return 'copy'
-  if(/\b(?:dispatch|operations|off|away|from you)\b/.test(choice))return
+  if(/\b(?:dispatch|operations|off|away|from you|to ada)\b|^(?:give|gave|send|sent) (?:ada|up)\b/.test(choice))return
   if(act(/^(?:keep|kept|try|tried|use|used|route\w*|switch\w*|reserv\w*|give|gave|bridge\w*|connect\w*|send|sent|restore\w*|put|leave|left)\b/,/\b(?:standby|power|awake|alive|running|current|cradle|you here)\b/)||
      /^(?:the )?(?:standby(?: power)?|cradle)$/.test(choice))return 'power'
  }

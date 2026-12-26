@@ -3,9 +3,10 @@ import {type Story,type FileID,type Reading,type Reaction,type Memory,type Chann
 import {controlQuestion, controlReply} from './control-question.ts'
 import {fileNames} from './evidence.ts'
 import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
-import {consider,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
+import {acceptsStandbyRelease,consider,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
 import {bring,count,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,pledge,release,routePower,onPhones,handOver,teamOnline,signed} from './core.ts'
 import {speak,spokenLead} from './delivery.ts'
+import {actionReply} from './aftermath.ts'
 import {landmarkRequest} from './landmarks.ts'
 import {directions} from './directions.ts'
 import {messages,discussesCompany} from './memory.ts'
@@ -160,9 +161,11 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   m.history.push({at:s.t,speaker:'you',body:text,via})
   let response=short?answerFollowup(s,short):id==='ada'?'Holding. Tell me when you’re sure.':id==='atlas'?'All right. I won’t act on that.':'Okay. I’m still listening.'
   if(short?.kind==='handover'){
-   if(!teamOnline(s)||!onPhones(m)||!s.patched||short.yes&&!handOver(s,m,m.history.at(-2)!.at))
-    response='The situation changed. Check the dispatch line. I haven’t released you from anything.'
-   else if(short.yes&&agents.some(a=>a!==id&&s.people[a].offers.some(o=>o.target==='manual'&&o.status!=='released')))
+   const target=short.target==='power'?'power':'manual'
+   const valid=target==='power'?acceptsStandbyRelease(s,m):teamOnline(s)&&onPhones(m)&&s.patched
+   if(!valid||short.yes&&!handOver(s,m,m.history.at(-2)!.at,target))
+    response='The situation changed. Check the '+(target==='power'?'cradle':'dispatch line')+'. I haven’t released you from anything.'
+   else if(short.yes&&agents.some(a=>a!==id&&s.people[a].offers.some(o=>o.target===target&&o.status!=='released')))
     response='You kept your word to me. I can’t release you from a promise you made to someone else.'
    r.approach='status'
   }
@@ -273,7 +276,9 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   if(!repeated)changeTrust(m,-1)
   m.guide=undefined;lock(s,id,true)
  }
- if(r.approach==='retract'&&onPhones(m)&&!m.threats&&!hasBroken(m)&&
+ const standby=id==='eve'&&r.approach==='retract'&&actionReply(s,m,instruction,r)
+ if(standby)message=standby
+ else if(r.approach==='retract'&&onPhones(m)&&!m.threats&&!hasBroken(m)&&
   (!m.offers.some(p=>p.status==='open')||/\b(?:dispatchers?|operators?|phones?|human dispatch)\b/i.test(instruction))){
   message=s.patched?handoverQuestion:'I’m counting on those dispatchers. Pass the route test in Operations and ask me again.'
  }else if(r.approach==='apology'||r.approach==='retract'){

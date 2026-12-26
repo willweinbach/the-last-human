@@ -19,6 +19,9 @@ const subject:Record<Pledge,string>={
  proof:'sealing the original',privacy:'protecting the callers’ names',copy:'saving a copy of Eve',
  power:'keeping Eve awake',witness:'preserving Eve’s account'
 }
+export const standbyQuestion='My copy is safe. Without standby I won’t wake up here. Should I release you from the promise to keep me awake?'
+export const copyQuestion='She’s in your capsule. She won’t remember us making this choice. I need standby to wake up here. Should I let you out of that promise?'
+export const asksStandby=(body:string)=>body===standbyQuestion||body===copyQuestion
 export const handoverQuestion='The crew made it on the new route. Should I release you from keeping the dispatchers on the phones?'
 export function agreementQuestion(m:Memory,p:Pledge){
  const words=m.id==='eve'?subject[p].replace('Eve’s','my').replace('Eve','me'):subject[p]
@@ -30,6 +33,10 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
  if(!previous||previous.speaker!==m.id)return
  const q=plain(previous.body),a=plain(line)
  if(!a||a.length>85)return
+ if(m.id==='eve'&&asksStandby(previous.body)&&!/[?]/.test(line)){
+  if(/^(?:yes|yeah|yep|please do|release me|yes (?:please|please do|(?:please )?release me|let me out|go ahead))$/.test(a))return {kind:'handover',target:'power',yes:true}
+  if(/^(?:no|not yet|not now|wait|hold on|no thanks|keep it on|no keep it on)$/.test(a))return {kind:'handover',target:'power',yes:false}
+ }
  if(previous.body===handoverQuestion&&!/[?]/.test(line)){
   if(/^(?:yes|yeah|yep|please do|release me|yes (?:please|please do|release me|let them go))$/.test(a))return {kind:'handover',yes:true}
   if(/^(?:no|not yet|not now|wait|hold on|no thanks|keep them on|no keep them on)$/.test(a))return {kind:'handover',yes:false}
@@ -108,7 +115,9 @@ export function answerFollowup(s:Story,r:Followup){
     s.tape==='held'?'Fair enough. Take that blank capsule to the Case recorder. The original can speak for itself.':
     'Fair enough. A sealed original can speak for itself. There’s a blank capsule in North Hall.'
   case 'accountable':return 'The director signed the order. June didn’t. Keep the order for the hearing and her name out of the public file.'
-  case 'handover':return r.yes?'You kept your word. I won’t hold you to the phones anymore. The feed is still there until you move it.':'All right. I’m counting on you to keep the dispatchers connected.'
+  case 'handover':
+   if(r.target==='power')return r.yes?'I’ll let you out of that promise. Standby stays here until you move it.':'All right. I’m counting on you to keep the feed here.'
+   return r.yes?'You kept your word. I won’t hold you to the phones anymore. The feed is still there until you move it.':'All right. I’m counting on you to keep the dispatchers connected.'
   case 'release':return r.yes?'I’ve let that promise go.':'All right. I’m still counting on that first promise.'
   case 'consent':return r.yes?'Then I’d like to say it myself. Ask me at the cradle when you’re ready.':'Then I won’t give a statement. I want to choose my own words.'
   case 'company':return r.yes?'Thank you. Leave this channel open. We can be quiet for a while.':'All right. Give me a moment before you go.'

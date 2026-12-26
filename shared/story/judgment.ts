@@ -4,7 +4,7 @@
  */
 import {agents,agentName,type Agent,type StationID} from '../site.ts'
 import {type Story,type FileID,type Memory,type Task,type Reason,promises} from './protocol.ts'
-import {changeVote,dispatch,teamOnline,event,finish,hasBroken,kept,lock,outstanding,powered,possible,radioBeat,recordSafe,signed,support,watch,withdrawn,desired,count,remaining,satisfied} from './core.ts'
+import {changeVote,dispatch,onStandby,teamOnline,event,finish,hasBroken,kept,lock,outstanding,powered,possible,radioBeat,recordSafe,signed,support,watch,withdrawn,desired,count,remaining,satisfied} from './core.ts'
 import {fileNames,heading} from './evidence.ts'
 import {disclosureLead} from './disclosure.ts'
 import {preferred,proposal} from './bargain.ts'
@@ -93,6 +93,11 @@ export function accepts(s:Story,m:Memory):Reason|undefined {
    break
   }
  }
+}
+// Removing the feed must leave a copy Eve would freely accept on its own.
+// Use the same judgment as a vote without changing her petition or the feed.
+export function acceptsStandbyRelease(s:Story,m:Memory){
+ return !!onStandby(m)&&powered(s)&&!m.threats&&accepts({...s,feed:'idle'},{...m,petition:true})==='copy'
 }
 export function consider(s:Story,who?:Agent,recording?:string){
  if(s.ending)return

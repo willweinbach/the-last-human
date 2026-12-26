@@ -1,6 +1,6 @@
 import {agentName,type Agent} from '../site.ts'
 import {defect,fileNames} from './evidence.ts'
-import type {Memory,Story,Reading,Pledge} from './protocol.ts'
+import {pledges,type Memory,type Story,type Reading,type Pledge} from './protocol.ts'
 import {independentRecord,powered} from './core.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
 import {followup} from './followup.ts'
@@ -73,10 +73,14 @@ const subject:Record<Pledge,RegExp>={
  power:/\b(?:awake|alive|cradle|keep (?:you|eve|her) running)\b/,
  witness:/\b(?:statement|testimony|account|your words|your story|what you heard)\b/
 }
+export function promiseSubjects(question:string){
+ return pledges.filter(target=>subject[target].test(question)||target==='power'&&/\b(?:power|standby)\b/.test(question))
+}
 // A kept commitment and a broken one can belong to the same listener.
 export function rememberedPromise(m:Memory){
  const question=withoutQuotes(m.lastHeard).toLowerCase()
- const named=m.offers.filter(p=>subject[p.target].test(question)||p.target==='power'&&/\b(?:power|standby)\b/.test(question))
+ const subjects=promiseSubjects(question)
+ const named=m.offers.filter(p=>subjects.includes(p.target))
  const pool=named.length?named:m.offers
  const kept=/\b(?:what|which) (?:promise|word|commitment)s? (?:did i keep|have i kept)\b/.test(question)
  return (kept?pool.findLast(p=>p.status==='honored'||p.handedOver):undefined)??pool.findLast(p=>p.status==='broken')??

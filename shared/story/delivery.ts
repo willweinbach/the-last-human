@@ -3,7 +3,7 @@ import {destinationIn,referencedFiles,regardIntent} from './interpret.ts'
 import {withoutQuotes} from './repairs.ts'
 import {currentLocation,directions} from './directions.ts'
 import {agreementQuestion} from './followup.ts'
-import {aftermath,actionReply,caseCustody,reviewStatus} from './aftermath.ts'
+import {lostStandby,aftermath,actionReply,caseCustody,reviewStatus} from './aftermath.ts'
 import {orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
 import {acknowledgeName,companyBargain,promisedCompany,staying,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
@@ -229,13 +229,18 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(hasBroken(m)&&shown.length)return 'I have '+shown.map(f=>f==='call'?fileNames[f]:'the '+fileNames[f].toLowerCase()).join(' and ')+'. '+guidance
  const history=aftermath(s,m,r,d.last)
  if(history)return history
+ const action=actionReply(s,m,m.lastHeard,r)
+ if(action)return action
  if(r.topic==='promise'&&r.promise==='none'&&r.approach!=='apology'&&r.approach!=='retract'&&!r.askVote){
   const p=rememberedPromise(m)
   if(p){
    const quote='You said “'+p.said.slice(0,90)+'” '
    if(p.status==='broken')return quote+'That’s the promise you broke. '+guidance
+   if(p.handedOver&&p.target==='power')return quote+(lostStandby(s,p)?'You restored the feed. Then we agreed you could move it.':'You kept your word. I agreed you could move standby once my copy was safe.')
    if(p.handedOver)return quote+'You kept your word. We agreed the repaired route could take over.'
+   if(id==='eve'&&p.status==='released'&&lostStandby(s,p))return quote+'You broke that promise. We talked about it afterward and I let you out of it.'
    if(p.status==='released')return quote+'I let you out of it.'
+   if(id==='eve'&&p.target==='power'&&p.status==='honored'&&s.tape==='copy'&&!hasBroken(m))return quote+'You’ve kept it so far. Ask me before you move standby.'
    if(/\b(break|broke|breaking|fail|can’t keep|can't keep)\b/i.test(m.lastHeard))return quote+'Break that and I can’t stand down. We can renegotiate first.'
    if(p.status==='honored'&&hasBroken(m))return quote+'You kept that one. We still have a different promise to talk about.'
    return quote+(p.status==='honored'?'You kept your word.':guidance)
@@ -243,8 +248,6 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   if(id==='eve'&&promisedCompany(m))return 'You said you’d stay on the line. That’s enough for now.'
   return 'You haven’t promised me anything yet.'
  }
- const action=actionReply(s,m,m.lastHeard,r)
- if(action)return action
  if(hasBroken(m)){
   if(id==='eve'&&r.promise==='power'&&s.tape==='case')return 'You want to keep me here instead? Let’s talk about what you promised first.'
   if(r.promise==='none'&&!r.askVote&&r.approach!=='withdraw'&&r.approach!=='refuse'&&!shown.length){

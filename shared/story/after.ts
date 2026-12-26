@@ -216,7 +216,8 @@ export function aftermath(s:Story):Aftermath{
  if(company&&off)bonds.push('“'+shorten(company.body)+'” '+(s.active==='eve'?'Eve’s channel stayed open to the end.':s.active?'The last open channel was '+agentName(s.active)+'.':'The radio was off when you pulled the handle.'))
  for(const id of agents){
   const m=s.people[id],n=agentName(id)
-  if(m.offers.some(o=>o.handedOver))bonds.push(n+' agreed to release the dispatchers after the new route passed.')
+  if(m.offers.some(o=>o.handedOver&&o.target==='power'))bonds.push('Eve agreed you could move standby once her copy was safe.')
+  if(m.offers.some(o=>o.handedOver&&o.target==='manual'))bonds.push(n+' agreed to release the dispatchers after the new route passed.')
   const recorded=m.offers.filter(o=>o.status!=='released')
   for(const o of recorded){
    const tag=promiseOutcome(s,o)

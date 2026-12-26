@@ -109,7 +109,10 @@ export class Walking {
    const g=gates[id],d=this.doors[id]
    const dx=Math.abs(g.x-this.x),dz=Math.abs(g.z-this.z)
    const across=g.axis==='x'?dx:dz,along=g.axis==='x'?dz:dx
-   const safe=across<.49&&along<g.width/2+.09
+   // A closed leaf is not an occupancy sensor. A person waiting against
+   // its face is already RADIUS + DOOR_DEPTH away. Hold an open passage
+   // only when some of the capsule would be inside the closing sweep.
+   const safe=d.open>0&&across<RADIUS+DOOR_DEPTH-.0001&&along<g.width/2+.09
    const near=across<2.36&&along<g.width/2+.66
    const locked=!!locks[id]
    const style=g.kind==='glass'?1:1.12

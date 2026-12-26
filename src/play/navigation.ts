@@ -1,5 +1,7 @@
 import {
   people,
+  clamp,
+  mix,
   rooms,
   walls,
   gates,
@@ -22,9 +24,9 @@ import {isFile, type Story} from '../../shared/story/protocol.ts'
 import {numbered, shell, esc} from './view.ts'
 
 export const stationCode = (id: StationID) => numbered(stationNames.indexOf(id) + 1)
-export const tail = (path: Point[], metres: number): Point => {
+export const tail = (path: Point[], metres: number, start = path[0]): Point => {
   for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1],
+    const a = i === 1 ? start : path[i - 1],
       b = path[i],
       dx = b[0] - a[0],
       dz = b[1] - a[1],
@@ -51,6 +53,7 @@ export class Navigation {
   stamp = -1
   until = -1
   lights?: {p: Vec; color: Vec}
+  private litAt = 0
   private followed?: StationID
   private silenced?: StationID
   private cursor = 0
@@ -161,9 +164,10 @@ export class Navigation {
   }
   update(s: Story, auto: boolean, force = false) {
     const w = this.field.walk
+    const previous = this.target,
+      lockTag = this.field.lockTag
     const moved = Math.hypot(w.x - this.origin[0], w.z - this.origin[1])
     if (force || this.stamp < 0 || s.t - this.stamp > 0.19 || moved > 0.68 || this.cursor !== s.log.length) {
-      const previous = this.target
       this.updateTarget(s, auto)
       const locks = gateNames.filter(id => s.gates[id]).join('/')
       if (force || this.stamp < 0 || previous !== this.target || moved > 0.12 || this.field.lockTag !== locks) {
@@ -171,20 +175,53 @@ export class Navigation {
         this.field.update(s.gates)
         this.path = this.target ? this.route(this.target, s) : []
         this.field.path = this.path
-        this.metres = pathLength(this.path)
+        const remaining = pathLength(this.path)
+        // A quiet walk to Operations can take 28 seconds. Keep a requested
+        // lead for the next turn only while walking directly along it.
+        if (
+          !auto && this.until > s.t && this.target && previous === this.target &&
+          moved > 0.12 && this.metres - remaining > 0.8 * moved && Math.abs(this.bearing) < 0.65
+        ) this.until = Math.max(this.until, s.t + 1.5)
+        this.metres = remaining
         this.next = rooms[nextRoom(this.path, w.room, s.gates)].name
       }
       this.stamp = s.t
     }
+    const old = this.lights
     this.lights = undefined
     if (!this.target) return
+    // Keep the collision-checked plan intact. Only its first leg changes
+    // length as we move between planner updates.
+    const here: Point = [w.x, w.z]
     const node = stations[this.target],
-      near = this.metres < 1.2 || this.path.length < 2
-    const [x, z] = near ? [node.p[0], node.p[2]] : tail(this.path, Math.min(this.metres, 1.65))
-    this.bearing = angle(heading(x - w.x, z - w.z) - w.yaw)
+      [from, next] = this.path
+    const remaining = next
+      ? this.metres + Math.hypot(next[0] - w.x, next[1] - w.z) - Math.hypot(next[0] - from[0], next[1] - from[1])
+      : 0
+    const reach = 1.2, lookAhead = 1.65, lead = 3.1
+    const [x, z] = tail(this.path, lookAhead, here)
+    const aim = clamp((lookAhead - remaining) / (lookAhead - reach))
+    this.bearing = angle(heading(mix(x, node.p[0], aim) - w.x, mix(z, node.p[2], aim) - w.z) - w.yaw)
     if (this.agent && s.people[this.agent].guide === this.target) {
-      const [x, z] = tail(this.path, 3.1)
-      this.lights = {p: near ? [...node.p] : [x, 0.17, z], color: agentColor[this.agent]}
+      const [x, z] = tail(this.path, lead, here)
+      // Once the light reaches the end of the floor route, raise it above
+      // the desk before moving it across to the control.
+      const t = clamp((lead - remaining) / (lead - reach))
+      const k = t * t * (3 - 2 * t)
+      const p: Vec = [mix(x, node.p[0], k * k), mix(0.17, node.p[1], k * (2 - k)), mix(z, node.p[2], k * k)]
+      const color = agentColor[this.agent]
+      // Ease local adjustments when a shorter segment opens at a corner.
+      // A new route must not sweep its light through the intervening walls.
+      const step = 6.5 * (w.time - this.litAt)
+      if (old && old.color === color && previous === this.target && lockTag === this.field.lockTag && step > 0) {
+        const a = old.p
+        const gap = Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2])
+        if (step < gap && gap <= 1.4) {
+          for (let i = 0; i < 3; i++) p[i] = mix(a[i], p[i], step / gap)
+        }
+      }
+      this.litAt = w.time
+      this.lights = {p, color}
     }
   }
 }

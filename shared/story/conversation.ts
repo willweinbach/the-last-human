@@ -5,6 +5,7 @@ import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReadi
 import {consider,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
 import {bring,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,pledge,release,routePower,onPhones,handOver,teamOnline,signed} from './core.ts'
 import {speak,spokenLead} from './delivery.ts'
+import {landmarkRequest} from './landmarks.ts'
 import {directions} from './directions.ts'
 import {messages} from './memory.ts'
 import {applyPublicFilter, disclosureIntent, takePosition, reconsider, disclosureLead} from './disclosure.ts'
@@ -33,7 +34,7 @@ function untrue(s:Story,r:Reading) {
  }
  return ''
 }
-export function perform(s:Story,m:Memory,act:Assist,aim:Task){
+export function perform(s:Story,m:Memory,act:Assist,aim:Task,landmark?:StationID){
  const id=m.id
  const announce=(signal:string,info:string,text:string,spot?:StationID)=>{
   event(s,'action',info,id,spot,{signal,target:spot})
@@ -50,7 +51,7 @@ export function perform(s:Story,m:Memory,act:Assist,aim:Task){
  if(act==='none')return ''
  if(m.trust<0||hasBroken(m))return 'We have unfinished business. Tell me what happened before I do you a favor.'
  if(act==='guide'){
-  const requested=destinationIn(m.lastHeard,id)
+  const requested=landmark??destinationIn(m.lastHeard,id)
   const target=requested??aim.target
   if(target==='tape'&&s.tape!=='rack')return directions(s,target)
   if(!requested&&target==='vote')return spokenLead(s,m,aim)
@@ -132,7 +133,8 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  // conversational reading without a requested action can stay intact.
  const exploring=reading&&via!=='relay'&&(reading.plan||reading.askVote||reading.assist!=='none'||reading.promise!=='none'||
   ['withdraw','refuse','offer','assist','retract','intimidate','propose'].includes(reading.approach))&&exploringOptions(text)
- const r=reading&&!position&&!short&&!defer&&!exploring&&instruction===text?parseReading(reading):localReading(s,id,text)
+ const place=via==='relay'||position||short||defer?undefined:landmarkRequest(id,instruction,m.history.at(-1))
+ const r=reading&&!place&&!position&&!short&&!defer&&!exploring&&instruction===text?parseReading(reading):localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
  if(position){
   m.turns++
@@ -277,7 +279,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  }
  if(r.promise!=='none'&&!conflict)pledge(s,m,r.promise,instruction)
  if(r.plan&&r.approach!=='intimidate'&&!conflict)m.suggestion=r.plan
- const answer=perform(s,m,r.assist,lead(s,id))
+ const answer=place?.question??(place&&!place.light?directions(s,place.target):perform(s,m,r.assist,lead(s,id),place?.target))
  if(answer)message=answer
  const priorMoves=m.moves.slice(-4)
  m.moves.push(r.approach)

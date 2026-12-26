@@ -1,5 +1,6 @@
 import type {Agent} from '../shared/site.ts'
 import type {Reading} from '../shared/story/protocol.ts'
+import {landmarkRequest} from '../shared/story/landmarks.ts'
 import {destinationIn} from '../shared/story/interpret.ts'
 
 const station=/^(?:the )?(?:shift office|operations|dispatch|archive|vault|compute|intake|plant|north hall|control panel|call (?:041|0 4 1)|recorder|case recorder|cradle|capsule|blank|consent register|standby|power|feed|kill switch|lever|echo|earlier build|order|directive|affidavit|route log|failed route|ada|atlas|eve|you)$/
@@ -18,6 +19,8 @@ export function directRequest(id:Agent,words:string,r:Reading){
  s=s.replace(/^(?:please,? )?(?:(?:can|will|could|would) you (?:please )?)?/,'').replace(/,? please$/,'')
  if(r.approach==='withdraw'&&r.askVote)return /^(?:withdraw(?: your (?:vote|approval|authorization))?|stand down|revoke your vote|vote no|stay offline)(?: now)?$/.test(s)
  if(r.askVote)return false
+ const physical=landmarkRequest(id,words)
+ if(physical)return physical.light?r.approach==='assist'&&r.assist==='guide':r.approach==='where'&&r.assist==='none'
  if(r.topic==='clock'&&r.assist==='none')return clock.test(s)
  if(r.approach==='where'){
   if(/^(?:where (?:am i|are we)|what room (?:am i|are we) in)(?: (?:right )?now)?$/.test(s))return true

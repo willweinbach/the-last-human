@@ -1,5 +1,6 @@
 import type {Agent,StationID} from '../site.ts'
 import {disclosureIntent} from './disclosure.ts'
+import {landmarkRequest} from './landmarks.ts'
 import {proposal} from './bargain.ts'
 import {followup} from './followup.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
@@ -451,6 +452,8 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
  if(waitsOnVote(s,id,line))return {...empty,approach:'refuse',topic:'vote',values:[],evidence:[]}
  if(followup(s.people[id],line))return {...empty,approach:'status',topic:'other',values:[],evidence:[]}
  const raw=settledTurn(clean(line))
+ const place=landmarkRequest(id,raw,s.people[id].history.at(-1))
+ if(place)return {...empty,approach:place.light?'assist':'where',assist:place.light?'guide':'none',topic:'other',values:[],evidence:[]}
  if(!raw&&line.trim())return {...empty,values:[],evidence:[]}
  const t=normalize(raw)
  const q=(r:RegExp)=>r.test(t)

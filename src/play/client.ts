@@ -1136,6 +1136,7 @@ export class Client {
           ? Math.min(hold.source === 'latched' ? 0.8 : 1, (performance.now() - hold.start) / 1000 / hold.duration)
           : 0,
       dialogue: r.output || r.speaking ? r.from : undefined,
+      transmitting: r.listening,
       strength: r.level,
       lowMotion: low
     })

@@ -44,7 +44,9 @@ async function main(){
    w.step(dt,{forward:k('KeyW')-k('KeyS'),right:k('KeyD')-k('KeyA'),run:key.has('ShiftLeft'),quiet:key.has('AltLeft')},story.gates)
    w.cues=[]
   }
-  camera.draw({walking:w,frame:manual??w.pose(),story,time,dt,torch:lamp,fov,lowMotion:poster})
+  // Optical test only. The location scout has no microphone or network link.
+  camera.draw({walking:w,frame:manual??w.pose(),story,time,dt,torch:lamp,fov,lowMotion:poster,
+   transmitting:key.has('KeyV')||query.has('talkLamp')})
   step++
  }
  const run=(now:number)=>{

@@ -647,6 +647,9 @@ void main(){
   int signal=(int(faceTag.x)>>11)&31;
 #endif
   float modulate=uPower[signal];
+  // The talk lamp belongs to the operator's desk. Use floor distance so
+  // the reflected camera reads the same state as the direct view.
+  if(signal==12)modulate*=1.-smoothstep(2.65,3.05,length(sight.xz));
   if(signal==4||signal==5||signal==17){
    float seed=hash(floor(wp*18.91)+vec3(signal));
    modulate*=.1+.9*smoothstep(.265,.48,fract(seed*9.105+uTime*(1.4+seed*1.87)));

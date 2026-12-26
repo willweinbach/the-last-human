@@ -64,10 +64,27 @@ try{
  await page.goto(url+'/lab.html?still&q='+q+(options.EXTRA||''))
  await page.waitForFunction(()=>document.title.startsWith('Scout '),undefined,{timeout:90000})
  if((await page.title()).endsWith('error'))throw Error(await page.locator('output').textContent())
- const m=await page.evaluate(()=>lab.metrics)
+ const view=await page.evaluate(()=>({
+  metrics:lab.metrics,manifest:lab.camera.level.manifest,
+  fourK:!!lab.camera.options.fourK,poster:new URLSearchParams(location.search).has('poster'),
+  talkLamp:new URLSearchParams(location.search).has('talkLamp')
+ }))
+ const m=view.metrics
+ report.view={manifest:view.manifest,fourK:view.fourK,poster:view.poster,talkLamp:view.talkLamp}
  console.log('Stage ready',Date.now()-start,'ms',m.renderer,m.width+'x'+m.height,m.hdr?'HDR':'SDR',m.samples+'x')
  report.startup=Date.now()-start;report.render=m
  if(options.LAMP)await page.evaluate(()=>lab.lock(true))
+ if(options.PRINT_STUB==='1'){
+  // Exercise the same signed action and paper motion as a playthrough.
+  report.stub=await page.evaluate(()=>{
+   lab.inspect(lab.story,'signature')
+   if(!lab.execute(lab.story,'signature','sign',1.3).success)throw Error('Signature rejected')
+   lab.shot(1.65)
+   const i=lab.camera.level.actors.findIndex(a=>a.spec.type==='station'&&a.spec.part==='paper'&&a.spec.id==='signature')
+   return lab.camera.rig.transforms[i].elements[14]
+  })
+  if(Math.abs(report.stub-.155)>.0001)throw Error('Incomplete paper travel')
+ }
  for(const k of tests){
   if(!plates[k])throw Error('Unknown frame '+k)
   const {uri,stats}=await page.evaluate(async([args,count,opening,resolvePages])=>{

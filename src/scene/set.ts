@@ -8,7 +8,7 @@ export type Direction={p:Vec;color:Vec}
 export interface Shot {
  frame:Pose;story:Story;walking:Walking;time:number;dt:number
  torch?:boolean; path?:Point[];guide?:Direction; focus?:StationID; hold?:number; writing?:number; station?:StationID
- dialogue?:Agent;strength?:number;endTime?:number;fov?:number;intro?:number;lowMotion?:boolean;tapeTime?:number
+ dialogue?:Agent;transmitting?:boolean;strength?:number;endTime?:number;fov?:number;intro?:number;lowMotion?:boolean;tapeTime?:number
 }
 const A=new Matrix4(),B=new Matrix4()
 export const identity=new Matrix4()
@@ -207,7 +207,11 @@ export class Rig{
   const levels:Record<Circuit,number>={
    always:1,house:cut,server:cut*(1-.4*broadcast),
    hazard:(.28+phase*.86)*cut*ok,blink:cut,standby:(s.feed==='idle'?.21:1)*cut,
-   chase:cut,read:cut,work:cut,rada:1,ratlas:1,reve:1,pilot:cut,
+   chase:cut,read:cut,work:cut,rada:1,ratlas:1,reve:1,
+   // A dim unpowered lens occupies one 8-bit radiance step. Drive the
+   // talk lamp only while input is actually open, never on keydown,
+   // permission prompts, transcription, typing or agent playback.
+   pilot:shot.transmitting&&!s.ending?118:0,
    alert:(warning?.87+.19*phase:.73+.19*phase)*ok*cut,blade:cut,switch:cut,outcome:broadcast,idle:cut
   }
   for(const a of agents){

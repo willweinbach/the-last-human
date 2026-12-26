@@ -13,7 +13,7 @@ async function read(){
   if(tick<=previous)return
   previous=tick
   port.postMessage({fraction})
- })
+ },images=>port.postMessage({images}))
  const plan=planVisibility(bundle)
  bundle.visibilityPlan=plan
  const {vertices,indices,corners}=bundle

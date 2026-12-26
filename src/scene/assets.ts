@@ -16,6 +16,7 @@ export type GL=WebGL2RenderingContext
 export type Quality='compact'|'standard'|'high'
 export type Progress=(n:number,stage:string)=>void
 export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;used:Set<number>;inventory?:unknown;visibilityPlan?:VisibilityPlan}
+export type ImageSources=Pick<Bundle,'used'|'inventory'>&{fullRate?:Promise<void>}
 export async function fetchLocal(path:string,signal?:AbortSignal){
  const r=await fetch(path,{signal})
  if(!r.ok)throw Error('Asset unavailable  '+path+' ('+r.status+')')
@@ -29,13 +30,45 @@ function schemaMatches(schema:string,all:readonly string[]){
 function inventory(signal?:AbortSignal){
  return fetch('/surfaces/manifest.json',{signal}).then(r=>r.json()).catch(()=>null)
 }
-export async function building(report?:(fraction:number)=>void):Promise<Bundle>{
+export function includeFinishes(used:Set<number>){
+ for(const id of [...used])used.add(finishIndex(id))
+ for(const name of ['vinyl','screen','glass','rain','grime','pigment','frost','optical','charcoal','swirls','fingerprint','scuff','ventDust','floorWear'] as Sheet[])used.add(sheetID(sheets.indexOf(name)))
+}
+
+export type EntryImages=Pick<Bundle,'used'|'inventory'>&{stage:string}
+// The published catalog is only a scheduling hint. The scene decoder
+// still determines the complete set and verifies the paired lighting.
+export function entryImages(index:unknown):EntryImages|undefined{
+ if(!index||typeof index!=='object'||!('entry' in index))return
+ const {entry}=index
+ if(!entry||typeof entry!=='object'||!('stage' in entry)||!('ids' in entry)||
+  typeof entry.stage!=='string'||!/^[0-9a-f]{16}$/.test(entry.stage)||
+  !Array.isArray(entry.ids)||!entry.ids.length||entry.ids.length>SURFACE_CAPACITY||
+  entry.ids.some((id:unknown)=>typeof id!=='number'||!Number.isInteger(id)||id<0||id>=SURFACE_CAPACITY))return
+ const used=new Set<number>(entry.ids)
+ // A color array cannot have zero layers, even during a stale hint.
+ if(used.size!==entry.ids.length||!sheets.some((_,i)=>used.has(sheetID(i))))return
+ // A missing proxy normally selects a full photograph. Only make that
+ // expensive decision after the real scene has confirmed it is needed.
+ try{
+  const catalog=registry(index,used)
+  for(const id of used)if(isPrint(id)&&!catalog[id])return
+ }catch{return}
+ return {stage:entry.stage,used,inventory:index}
+}
+export async function building(report?:(fraction:number)=>void,early?:(images:EntryImages)=>void):Promise<Bundle>{
  const controller=new AbortController()
  const {signal}=controller
  const [{level,vertices,indices},extra,index]=await Promise.all([
   fetchLocal('/site/kestrel.lh',signal).then(r=>readScene(r,report)),
   fetchLocal('/site/corners.lh',signal).then(unpackBody).then(body=>new Response(body).arrayBuffer()),
-  inventory(signal)
+  inventory(signal).then(index=>{
+   if(early){
+    const entry=entryImages(index)
+    if(entry)early(entry)
+   }
+   return index
+  })
  ]).catch(error=>{controller.abort();throw error})
  if(extra.byteLength<8)throw Error('Incomplete light package')
  const lightID=Array.from(new Uint8Array(extra,0,8),v=>v.toString(16).padStart(2,'0')).join('')
@@ -73,8 +106,7 @@ export async function building(report?:(fraction:number)=>void):Promise<Bundle>{
   }
   if(!present[id]){present[id]=1;used.add(id)}
  }
- for(const id of [...used])used.add(finishIndex(id))
- for(const name of ['vinyl','screen','glass','rain','grime','pigment','frost','optical','charcoal','swirls','fingerprint','scuff','ventDust','floorWear'] as Sheet[])used.add(sheetID(sheets.indexOf(name)))
+ includeFinishes(used)
  return {level,vertices,indices,corners,inventory:index,used}
 }
 export function required<T>(o:T|null|undefined,what:string):T{
@@ -115,17 +147,25 @@ class PictureQueue{
  controller=new AbortController()
  free=6
  waiting:Array<()=>void>=[]
+ constructor(fullRate?:Promise<void>){
+  // Hold back four slots only while the scene worker needs CPU time.
+  // Keep the ordinary transfer window full and preserve FIFO admission.
+  if(!fullRate)return
+  this.free=2
+  void fullRate.then(()=>{for(let i=0;i<4;i++)this.give()})
+ }
+ private give(){
+  const next=this.waiting.shift()
+  if(next)next()
+  else this.free++
+ }
  async admit<T>(job:()=>Promise<T>){
   if(this.free)this.free--
   else await new Promise<void>(ready=>this.waiting.push(ready))
   try{
    if(this.controller.signal.aborted)throw this.controller.signal.reason
    return await job()
-  }finally{
-   const next=this.waiting.shift()
-   if(next)next()
-   else this.free++
-  }
+  }finally{this.give()}
  }
  async use<T>(path:string,size:number|undefined,upload:(img:ImageBitmap)=>T|Promise<T>,fallback?:string):Promise<T>{
   const {signal}=this.controller
@@ -275,13 +315,18 @@ class MonitorPair{
   }
  }
 }
-export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false,prime?:(catalog:Catalog,admit:DecodeGate)=>void):Promise<Textures>{
+export async function prepare(gl:GL,q:Quality,b:ImageSources,on:Progress,native=false,prime?:(catalog:Catalog,admit:DecodeGate)=>void,controller?:AbortController):Promise<Textures>{
+ if(controller?.signal.aborted)throw controller.signal.reason
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
- const index=b.inventory===undefined?await inventory():b.inventory
+ const index=b.inventory===undefined?await inventory(controller?.signal):b.inventory
  let catalog:Catalog=[]
  if(index)try{catalog=registry(index,b.used)}catch{ /* No usable page catalog. */ }
- const queue=new PictureQueue()
+ const queue=new PictureQueue(b.fullRate)
+ if(controller){
+  if(controller.signal.aborted)throw controller.signal.reason
+  queue.controller=controller
+ }
  if(catalog.length)queue.images=index?.images
  const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used,catalog,queue)
  const extra:WebGLTexture[]=[]
@@ -307,6 +352,7 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false,
  try{
   prime?.(catalog,job=>queue.admit(job))
   await Promise.all(work)
+  if(queue.controller.signal.aborted)throw queue.controller.signal.reason
  }catch(error){
   // A failed load must not keep decoding or uploading into a retry.
   queue.controller.abort()

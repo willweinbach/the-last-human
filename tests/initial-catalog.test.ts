@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {building} from '../src/scene/assets.ts'
+import {building,entryImages} from '../src/scene/assets.ts'
+import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {entryHint,stampImages} from '../tools/stamp-images.ts'
 import {packScene} from '../tools/level/pack-scene.ts'
 import {sheets,type Sheet} from '../shared/library.ts'
 import {plates,PRINT} from '../shared/plates.ts'
@@ -53,4 +57,58 @@ test('the catalog travels with both binary assets and an unavailable catalog sta
    assert.deepEqual([...bundle.used],[...expected])
   }
  }finally{globalThis.fetch=previous}
+})
+
+test('the production hint lists the exact layers even across the low-byte boundary',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'scene-boot-'))
+ const original=globalThis.fetch
+ t.after(()=>{globalThis.fetch=original;rmSync(dir,{recursive:true,force:true})})
+ const {file,corners,expected}=await scene()
+ const catalog=join(dir,'surfaces','manifest.json')
+ assert.equal(await entryHint(dir),undefined)
+ mkdirSync(join(dir,'site'))
+ mkdirSync(join(dir,'surfaces'))
+ writeFileSync(join(dir,'site','kestrel.lh'),file)
+ const entries=Object.fromEntries([plates[0],plates.at(-1)!].map(name=>[name,{portrait:false,hash:'0'.repeat(64)}]))
+ writeFileSync(catalog,JSON.stringify({version:1,columns:6,rows:4,width:640,height:540,gutter:16,entries}))
+ const hint=await entryHint(dir)
+ assert(hint)
+ assert.deepEqual(hint.ids,[...expected])
+ stampImages(dir,hint)
+ const metadata=JSON.parse(readFileSync(catalog,'utf8'))
+ assert.deepEqual(entryImages(metadata)?.used,expected)
+ assert.equal(entryImages({...metadata,entries:{}}),undefined)
+ let release!:()=>void
+ const gate=new Promise<void>(resolve=>{release=resolve})
+ const done:string[]=[]
+ globalThis.fetch=async url=>{
+  if(url==='/surfaces/manifest.json')return Response.json(metadata)
+  await gate
+  done.push(String(url))
+  return new Response(url==='/site/corners.lh'?corners:file)
+ }
+ const b=await building(undefined,images=>{
+  assert.equal(done.length,0)
+  done.push('hint')
+  assert.deepEqual(images.used,expected)
+  assert.equal(images.stage,hint.stage)
+  assert.deepEqual(images.inventory,metadata)
+  release()
+ })
+ assert.equal(done[0],'hint')
+ assert.deepEqual(b.used,expected)
+ assert.equal(b.level.manifest,hint.stage)
+ // A repeated stamp without a verified hint must clear the old marker.
+ stampImages(dir)
+ assert(!('entry' in JSON.parse(readFileSync(catalog,'utf8'))))
+})
+
+test('old, malformed or duplicated image hints never start the optional queue',()=>{
+ const stage='15263456abcc7212'
+ const index={version:1,columns:6,rows:4,width:640,height:540,gutter:16,entries:{}}
+ assert.equal(entryImages({...index,entry:{stage,ids:[1]}})?.stage,stage)
+ for(const ids of [undefined,[],{},[1,1],[-1],[0],[112],[PRINT],[3.5],[2047],[2048],['1'],Array(2049).fill(1)])
+  assert.equal(entryImages({...index,entry:{stage,ids}}),undefined)
+ for(const value of [null,{},'missing',{entry:{stage:'old',ids:[1]}}])
+  assert.equal(entryImages(value),undefined)
 })

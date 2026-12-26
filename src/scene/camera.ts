@@ -10,7 +10,7 @@ import {plates,PRINT} from '../../shared/plates.ts'
 import {remaining} from '../../shared/story/core.ts'
 import {probes,type Grid} from '../../shared/probe.ts'
 import {basis} from '../../shared/walk.ts'
-import {openScene} from './open-scene.ts'
+import {prepareScene,startEarly} from './open-scene.ts'
 import {prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
 import {Rig,type Shot} from './set.ts'
 import {Portraits} from './portraits.ts'
@@ -86,19 +86,25 @@ export class Camera {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'})
   if(!gl)throw Error('Enable WebGL 2 to enter the facility.')
   on(.04,'Opening Kestrel')
-  const b=cached??await openScene(on)
-  on(.15,'Reading the floor plan')
   let pages:PagePool|undefined
-  const pulse:Progress=(v,m)=>{
-   on(v,m)
-   if(pages&&!document.hidden)pages.warm(performance.now())
-  }
   try{
-   const lead=direct&&q==='high'&&opts.fourK&&opts.pages!==false&&!document.hidden
-   const tex=await prepare(gl,q,b,pulse,opts.fourK,lead?(catalog,admit)=>{
-    pages=new PagePool(gl,q,catalog)
-    pages.prime(admit)
-   }:undefined)
+   // Keep the compact retry and touch-first path at their previous peak.
+   const early=q!=='compact'&&startEarly(direct,document.hidden,navigator)
+   const [b,tex]=await prepareScene(on,cached,early,(source,controller,report)=>{
+    const pulse:Progress=(v,m)=>{
+     report(v,m)
+     if(pages&&!document.hidden)pages.warm(performance.now())
+    }
+    const lead=direct&&q==='high'&&opts.fourK&&opts.pages!==false&&!document.hidden
+    return prepare(gl,q,source,pulse,opts.fourK,lead?(catalog,admit)=>{
+     pages=new PagePool(gl,q,catalog)
+     pages.prime(admit)
+    }:undefined,controller)
+   },stale=>{
+    pages?.dispose()
+    pages=undefined
+    if(stale)for(const t of stale.stack)gl.deleteTexture(t)
+   })
    on(.93,'Focusing the camera')
    const c=new Camera(canvas,gl,q,b,tex,opts,pages)
    const error=gl.getError()

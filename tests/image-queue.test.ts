@@ -118,3 +118,53 @@ test('only valid image revisions affect the request, without touching proxy fall
   assert(state.paths.includes('/plates/'+plates[1]+'.webp'))
  },false,table)
 })
+
+test('cancelling a staged scene drains its decodes and removes all of its textures',()=>fixture(async(gl,source,s)=>{
+ const stop=new AbortController()
+ const loading=prepare(gl,'high',source,()=>stop.abort(),false,undefined,stop)
+ await assert.rejects(loading,{name:'AbortError'})
+ assert.equal(s.live,0)
+ assert(s.textures.length>=3&&s.textures.every(t=>t.deleted))
+ assert.equal(s.signal,stop.signal)
+}))
+
+test('a cancelled scene cannot start a new inventory or allocate storage after an outstanding read',()=>fixture(async(gl,source,s)=>{
+ const stopped=new AbortController()
+ stopped.abort()
+ await assert.rejects(prepare(gl,'high',source,()=>{},false,undefined,stopped),{name:'AbortError'})
+ assert.deepEqual(s.paths,[])
+ const reading=new AbortController()
+ const pending=prepare(gl,'high',source,()=>{},false,undefined,reading)
+ reading.abort()
+ await assert.rejects(pending,{name:'AbortError'})
+ assert.deepEqual(s.paths,['/surfaces/manifest.json'])
+ assert.equal(s.signal,reading.signal)
+ assert.equal(s.textures.length,0)
+}))
+
+test('overlap keeps two active decodes until geometry arrives and then restores six',()=>fixture(async(gl,source,s)=>{
+ let release!:()=>void
+ const fullRate=new Promise<void>(resolve=>{release=resolve})
+ let uploads=0
+ const result=await prepare(gl,'high',{...source,fullRate},()=>{
+  uploads++
+  if(uploads===4){
+   assert.equal(s.peak,2)
+   release()
+  }
+ })
+ assert.equal(uploads,25)
+ assert.equal(s.peak,6)
+ assert.equal(s.live,0)
+ assert.equal(result.stack.length,10)
+}))
+
+test('an abandoned overlap drains both active and waiting slots without a release',()=>fixture(async(gl,source,s)=>{
+ const stop=new AbortController()
+ const fullRate=new Promise<void>(()=>{})
+ const pending=prepare(gl,'high',{...source,fullRate},()=>stop.abort(),false,undefined,stop)
+ await assert.rejects(pending,{name:'AbortError'})
+ assert.equal(s.live,0)
+ assert.equal(s.peak,2)
+ assert(s.textures.length>=3&&s.textures.every(t=>t.deleted))
+}))

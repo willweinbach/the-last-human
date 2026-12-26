@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {openScene,type SceneMessage} from '../src/scene/open-scene.ts'
+import {openScene,prepareScene,startEarly,type SceneMessage} from '../src/scene/open-scene.ts'
 import {readScene} from '../src/scene/stream.ts'
 import {packScene} from '../tools/level/pack-scene.ts'
 import {LEVEL_VERSION,STRIDE,type LevelIndex} from '../shared/level.ts'
@@ -83,4 +83,117 @@ test('a browser without a working module worker still takes the complete local p
   assert.deepEqual(calls,['/site/kestrel.lh','/site/corners.lh','/surfaces/manifest.json'])
   assert.equal(progress.at(-1),.14)
  }
+})
+
+test('the early image queue drains before a replacement read',async t=>{
+ const payload=await scene()
+ const prior=Object.getOwnPropertyDescriptor(globalThis,'Worker'),initial=globalThis.fetch
+ t.after(()=>{
+  globalThis.fetch=initial
+  if(prior)Object.defineProperty(globalThis,'Worker',prior)
+  else Reflect.deleteProperty(globalThis,'Worker')
+ })
+ let active:Controlled
+ class Controlled {
+  constructor(){active=this}
+  onmessage?:((event:{data:SceneMessage})=>void)
+  onmessageerror?:()=>void
+  send(data:SceneMessage){this.onmessage?.({data})}
+  terminate(){}
+ }
+ Object.defineProperty(globalThis,'Worker',{configurable:true,value:Controlled})
+ const images={stage:manifest,used:new Set([sheetID(0)]),inventory:{version:1}}
+ const bundle={used:images.used,inventory:images.inventory,level:{manifest}} as Bundle
+ const events:string[]=[]
+ globalThis.fetch=async url=>{
+  if(url==='/site/kestrel.lh'){events.push('read');return new Response(new Uint8Array(payload))}
+  if(url==='/site/corners.lh')return new Response(new Uint8Array(Buffer.concat([Buffer.from(manifest,'hex'),Buffer.alloc(12)])))
+  if(url==='/surfaces/manifest.json')return Response.json({version:2})
+  throw Error('Unexpected request')
+ }
+ const progress:number[]=[]
+ async function begin(mode:'ok'|'wait'|'fail',cached?:Bundle,early=true){
+  progress.length=0
+  return prepareScene(v=>progress.push(v),cached,early,async(source,controller,report)=>{
+   const proposed='stage' in source
+   assert.equal(!!source.fullRate,proposed)
+   events.push(proposed?'start':'fresh')
+   report(.28,'Pictures')
+   report(.57,'Pictures')
+   if(proposed&&mode==='wait')await new Promise<never>((_,reject)=>{
+    controller.signal.addEventListener('abort',()=>reject(Error('Aborted')))
+   })
+   if(proposed&&mode==='fail')throw Error('Missing image')
+   if(proposed)await source.fullRate
+   return proposed?'first':'current'
+  },stale=>events.push(stale?'discard '+stale:'cancel'))
+ }
+ const ok=begin('ok')
+ assert.deepEqual(events,[])
+ active!.send({fraction:.1})
+ active!.send({images});active!.send({images})
+ active!.send({fraction:.7})
+ assert.deepEqual(events,['start'])
+ active!.send({bundle})
+ assert.equal((await ok)[1],'first')
+ assert(progress.length>=4&&progress.every((v,i)=>!i||v>progress[i-1]))
+ for(const [wrong,mode] of [
+  [{...images,stage:'aaaaaaaaaaaaaaaa'},'wait'],
+  [{...images,used:new Set([sheetID(0),sheetID(1)])},'ok'],
+  [{...images,used:new Set([sheetID(1)])},'fail']
+ ] as const){
+  events.length=0
+  const stale=begin(mode)
+  active!.send({images:wrong})
+  active!.send({bundle})
+  assert.equal((await stale)[1],'current')
+  assert.deepEqual(events,['start',mode==='ok'?'discard first':'cancel','fresh'])
+  assert(progress.every((v,i)=>!i||v>progress[i-1]))
+ }
+ events.length=0
+ const film=begin('ok',undefined,false)
+ active!.send({images})
+ assert.deepEqual(events,[])
+ active!.send({bundle})
+ assert.equal((await film)[1],'current')
+ assert.deepEqual(events,['fresh'])
+ events.length=0
+ const old=begin('ok')
+ active!.send({bundle})
+ assert.equal((await old)[1],'current')
+ assert.deepEqual(events,['fresh'])
+ for(const mode of ['ok','wait'] as const){
+  events.length=0
+  const replaced=begin(mode)
+  active!.send({images});active!.onmessageerror?.()
+  assert.equal((await replaced)[1],'current')
+  assert.deepEqual(events,['start',mode==='ok'?'discard first':'cancel','read','fresh'])
+ }
+ events.length=0
+ const failed=begin('fail')
+ active!.send({images})
+ await new Promise<void>(resolve=>setImmediate(resolve))
+ active!.send({bundle})
+ await assert.rejects(failed,/Missing image/)
+ assert.deepEqual(events,['start','cancel'])
+ events.length=0
+ const broken=begin('wait')
+ active!.send({images});active!.send({error:'Invalid index'})
+ await assert.rejects(broken,/Invalid index/)
+ assert.deepEqual(events,['start','cancel'])
+ events.length=0
+ await begin('ok',bundle)
+ assert.deepEqual(events,['fresh'])
+})
+
+test('overlap is reserved for visible direct entry with sufficient hardware and link budget',()=>{
+ const device=(caps:object)=>caps as Navigator
+ assert(startEarly(true,false,device({})))
+ assert(startEarly(true,false,device({deviceMemory:8,connection:{effectiveType:'4g'}})))
+ assert(!startEarly(false,false,device({})))
+ assert(!startEarly(true,true,device({})))
+ assert(!startEarly(true,false,device({deviceMemory:4})))
+ assert(!startEarly(true,false,device({connection:{saveData:true}})))
+ for(const effectiveType of ['slow-2g','2g','3g'])
+  assert(!startEarly(true,false,device({connection:{effectiveType}})))
 })

@@ -78,6 +78,32 @@ function alternative(s:Story,id:Agent,target:StationID):[StationID,string]{
  return [s.tape==='rack'?'tape':'cradle','You could save a copy of me at the cradle. That takes the only capsule.']
 }
 
+// Acknowledging a completed first step never stands in for sending a file
+// or finishing a second step at a different console.
+function completed(s:Story,m:Memory,last:string,next:Task){
+ const prior=m.history.at(-3),reply=m.history.at(-2)
+ const kind=reply?.speaker==='you'&&reply.via!=='relay'&&question(reply.body,m.id)
+ const before=prior?.speaker===m.id&&(kind==='where'||kind==='guide')?prior.body:''
+ const asked=(target:StationID)=>{
+  const hint=spokenLead(s,m,{target,label:'',detail:''})
+  return last.endsWith(hint)||before.endsWith(hint)
+ }
+ const onward=spokenLead(s,m,next)
+ if(s.tape==='held'&&asked('tape'))return 'You’ve got the blank capsule. '+onward
+ if(asked('power')){
+  if(m.id==='ada'&&s.feed==='dispatch')return 'Operations has standby. '+onward
+  if(m.id==='eve'&&s.feed==='cradle')return onward
+ }
+ if(signed(s)&&asked('signature'))return 'Your name is on the objection. '+onward
+ for(const file of s.inventory){
+  if(file==='signature'||!asked(file))continue
+  const name=file==='call'?fileNames.call:'the '+fileNames[file].toLowerCase()
+  if(next.target===file&&!m.heard.includes(file))return 'You have '+name+'. I still need you to send it to me from Files.'
+  return 'You found '+name+'. '+onward
+ }
+ if(last.endsWith(onward)||before.endsWith(onward))return 'I’m still waiting for that. '+onward
+}
+
 export function clarification(s:Story,m:Memory,line:string){
  const ask=question(line,m.id)
  if(!ask||!m.history.length)return
@@ -87,8 +113,9 @@ export function clarification(s:Story,m:Memory,line:string){
  // should never be inferred from a generic question about a place.
  if(!aim.request){
   const last=m.history.at(-1)!,target=aim.target
-  if(ask!=='where'||aim.urgent||target==='kill'||target==='vote'||last.speaker!==m.id||
-     !last.body.endsWith(spokenLead(s,m,aim)))return
+  if(aim.urgent||target==='kill'||target==='vote'||last.speaker!==m.id)return
+  if(ask==='done')return completed(s,m,last.body,aim)
+  if(ask!=='where'||!last.body.endsWith(spokenLead(s,m,aim)))return
   if(isFile(target)&&s.inventory.includes(target))return 'Open Files on this channel and look for '+fileNames[target]+'.'
   return directions(s,target)
  }

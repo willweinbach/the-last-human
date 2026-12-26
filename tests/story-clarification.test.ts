@@ -122,3 +122,29 @@ test('where after a spoken objective gives a landmark without turning on the gui
   assert.equal(clarification(s,m,'Where?'),undefined)
  }
 })
+
+test('the operator can report the first step after asking for directions, but the instruments decide what happened',()=>{
+ for(const [seed,id,task,expected] of [
+  [0,'ada','power',/Operations has standby.*human team/],[1,'ada','routes',/found the route log.*route test/i],
+  [2,'ada','call',/have Call 041.*send it to me/i],[0,'atlas','tape',/blank capsule.*seal the original/i],
+  [1,'atlas','signature',/name is on the objection/i],[2,'atlas','consent',/found the consent form.*recorder/i],
+  [0,'eve','tape',/blank capsule.*earlier build/i],[4,'eve','power',/cradle has power.*Compute/i]
+ ] as const){
+  const s=newIncident(seed),m=s.people[id]
+  tune(s,id)
+  playTurn(s,id,'What do you need from me?','text')
+  const falseStart=structuredClone(s)
+  const wrong=playTurn(falseStart,id,'I already did that.','voice',stale)
+  assert.match(wrong.response,/still waiting/)
+  assert.deepEqual(wrong.effects,[])
+  playTurn(s,id,'Where is it?','text')
+  inspect(s,task)
+  if(task==='power')execute(s,task,id==='ada'?'dispatch':'cradle',2)
+  if(task==='signature')execute(s,task,'sign',2)
+  if(task==='tape')execute(s,task,'collect')
+  const reply=playTurn(s,id,'I already did that.','voice',stale)
+  assert.match(reply.response,expected)
+  assert.deepEqual(reply.effects,[])
+  assert(!m.heard.length&&!m.petition&&!m.offers.length&&!s.release)
+ }
+})

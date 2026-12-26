@@ -30,8 +30,11 @@ console.log('Environment reflections',env.list.length,(reflection.size/1e6).toFi
 
 // The previous playable set remains available during construction and tracing.
 // Check all output before the first rename. These live on the same volume.
+const output=process.env.PREVIEW_SET?'.local/compare/'+process.env.PREVIEW_SET+'/site':'public/site'
+if(process.env.PREVIEW_SET&&!/^[a-zA-Z0-9_-]+$/.test(process.env.PREVIEW_SET))throw Error('Invalid preview name')
+mkdirSync(output,{recursive:true})
 const items=['lettering.webp','irradiance.webp','irradiance-half.webp','gloss.webp','corners.lh','kestrel.lh']
 for(const file of ['lettering.webp','kestrel.lh'])copyFileSync(root+file,dst+file)
 if(readFileSync(root+'encoded','utf8')!==id||JSON.parse(readFileSync(root+'site.json','utf8')).manifest!==id)throw Error('Site changed during lighting export')
-for(const file of items)renameSync(dst+file,'public/site/'+file)
-console.log('Published matching geometry and light',id)
+for(const file of items)renameSync(dst+file,output+'/'+file)
+console.log('Published matching geometry and light',id,output)

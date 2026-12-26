@@ -13,7 +13,7 @@ export async function exportSite(m:Model){
  const dir='.local/site'
  mkdirSync(dir,{recursive:true});mkdirSync('public/site',{recursive:true})
  const labelDim=+(process.env.LABEL_DIM??4096),target=+(process.env.PITCH??30)
- const map=lightAtlas(m,4096,target,6144,dir)
+ const map=lightAtlas(m,4096,target,8192,dir)
  await labels(m,labelDim,dir)
  const parts=[...m.sections.values()].filter(v=>v.count>0).sort((a,b)=>a.mode.localeCompare(b.mode)||a.room.localeCompare(b.room)||a.distance-b.distance)
  const nVerts=parts.reduce((s,p)=>s+p.vertices,0),nIndices=parts.reduce((s,p)=>s+p.count,0)

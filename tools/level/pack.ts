@@ -1,3 +1,4 @@
+import {closeSurface} from './contact.ts'
 import {planarFaces,projectLight} from './patch-light.ts'
 import {createCanvas,GlobalFonts,type SKRSContext2D} from '@napi-rs/canvas'
 import {writeFileSync,mkdirSync} from 'node:fs'
@@ -31,30 +32,35 @@ function uv(s:Segment,v:number,offset:number,l:number,t:number,w:number,h:number
   d.setUint16(k,Math.round(U*65535),true);d.setUint16(k+2,Math.round(V*65535),true)
  }
 }
-type ChartPack=Rect&{source:Segment;item:Chart;turn:boolean}
+type ChartPack=Rect&{source:Segment;item:Chart;turn:boolean;contact:number}
 export function lightAtlas(model:Model,edge:number,desired:number,maxHeight:number,dir:string) {
  const packs:ChartPack[]=[]
  let extra=0
  for(const source of model.sections.values()){
-  for(const item of source.charts)packs.push({source,item,x:0,y:0,w:0,h:0,turn:false})
+  for(const item of source.charts)packs.push({source,item,contact:closeSurface(source,item),x:0,y:0,w:0,h:0,turn:false})
   const spec=source.actor===undefined?null:model.actors[source.actor].spec
   if(spec&&(spec.type==='fan'||spec.type==='droid'||spec.type==='camera'||spec.type==='beacon'))continue
   for(const item of planarFaces(source)){
-   packs.push({source,item,x:0,y:0,w:0,h:0,turn:false})
+   packs.push({source,item,contact:closeSurface(source,item),x:0,y:0,w:0,h:0,turn:false})
    extra++
   }
  }
  console.log('Connected cut and moulded light surfaces',extra)
- let pitch=desired,used=0
+ let pitch=desired,used=0,contact=1
  do {
   for(const b of packs){
-   const w=len(b.item.u),h=len(b.item.t),k=b.item.density*pitch
+   const w=len(b.item.u),h=len(b.item.t),k=Math.max(b.item.density*pitch,b.contact*contact)
    b.turn=h>w
    b.w=Math.min(edge,Math.max(4,Math.ceil(Math.max(w,h)*k)+3))
    b.h=Math.max(4,Math.ceil(Math.min(w,h)*k)+3)
   }
   used=arrange(packs,edge)
-  if(used>maxHeight)pitch-=.5
+  if(used>maxHeight){
+   // Release extra worktop detail first. Expanding the workbench should
+   // never soften the corridor, racks, walls or floor elsewhere.
+   if(contact>0&&packs.some(b=>b.contact*contact>b.item.density*pitch))contact=Math.max(0,contact-.035)
+   else pitch-=.5
+  }
   if(pitch<2)throw Error('Charts exceed budget')
  }while(used>maxHeight)
  const height=Math.max(64,Math.ceil(used/64)*64)
@@ -68,6 +74,7 @@ export function lightAtlas(model:Model,edge:number,desired:number,maxHeight:numb
   chart.set([x,y,w,h,...item.p,turn?1:0,...item.u,0,...item.t,0,...N,0],i*20)
   net+=w*h
  }
+ console.log('Contact lighting',packs.filter(b=>b.contact*contact>b.item.density*pitch).length,'receivers,',Math.round(100*contact)+'%')
  console.log('Lightmaps',packs.length,'charts,',pitch,'texels/m,',edge,'x',height,'fill',Math.round(net*100/(height*edge))+'%')
  for(const s of model.sections.values())s.finishBevels()
  writeFileSync(dir+'/charts.bin',chart)

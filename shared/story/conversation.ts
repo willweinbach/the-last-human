@@ -126,6 +126,11 @@ export function initialLine(s:Story,id:Agent){
   id==='atlas'?['Atlas. Do you know what an empty record proves?','Atlas here. They want a clean file. Whose names would you leave in it?','Atlas. I’m looking for someone willing to sign.'][m.priority]:
   ['I’m Eve. When you leave a room, do you ever wonder if you’ll come back?','Eve here. Can I ask you something about the capsule?','This is Eve. Will someone remember what we heard tonight?'][m.priority]
 }
+function waitForVote(id:Agent){
+ return id==='ada'?'I’ll keep my vote on the board. Ask me again when the others are ready.':
+   id==='atlas'?'I’ve cancelled your request. My vote stays until you ask me again.':
+   'I’ll wait. Tell me again when you want me to withdraw.'
+}
 function changeTrust(m:Memory,n:number){m.trust=clamp(m.trust+n,-4,5)}
 /** One single entry point for the live transcript, typed text and assisted play. */
 export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading?:Reading,relay?:FileID|Agent,availableAtSend?:readonly FileID[]):Reaction{
@@ -134,7 +139,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const instruction=via==='relay'?text:settledTurn(text)
  const help=via==='relay'?undefined:controlQuestion(text)
  const position=via==='relay'?undefined:disclosureIntent(id,text)
- const defer=via!=='relay'&&waitsOnVote(s,id,text)
+ const defer=via!=='relay'&&waitsOnVote(s,id,text,instruction)
  const short=via==='relay'||defer?undefined:followup(m,text)
  // An external reading may still describe the abandoned first clause.
  // Ground an attempted action in the operator's actual question. A
@@ -160,7 +165,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   if(via!=='voice')remember(s,id,response,via)
   return {response,effects:s.log.slice(before),reading:detail?parseReading({approach:'status'}):r,accepted:m.stance==='withdraw',lead:disclosureLead(s)??lead(s,id)}
  }
- if((!instruction&&!defer)||short){
+ if(!instruction||short||defer&&instruction!==text){
   // Agreeing on which fields belong in the public copy does not by
   // itself lift a previous instruction to leave the file alone.
   if(short?.kind==='filter'&&(!short.yes||short.resume))m.filterPaused=!short.yes
@@ -168,6 +173,10 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   m.lastHeard=text
   m.history.push({at:s.t,speaker:'you',body:text,via})
   let response=short?answerFollowup(s,short):id==='ada'?'Holding. Tell me when you’re sure.':id==='atlas'?'All right. I won’t act on that.':'Okay. I’m still listening.'
+  if(defer){
+   m.petition=false
+   response=waitForVote(id)
+  }
   if(short?.kind==='handover'){
    const target=short.target==='power'?'power':'manual'
    const valid=target==='power'?acceptsStandbyRelease(s,m):teamOnline(s)&&onPhones(m)&&s.patched
@@ -279,9 +288,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  for(const v of r.values)pushOnce(m.concerns,v)
  if(r.askVote||r.approach==='withdraw')m.petition=true
  if(r.approach==='refuse'&&m.stance==='connect'){
-  if(m.petition)message=id==='ada'?'I’ll keep my vote on the board. Ask me again when the others are ready.':
-   id==='atlas'?'I’ve cancelled your request. My vote stays until you ask me again.':
-   'I’ll wait. Tell me again when you want me to withdraw.'
+  if(m.petition)message=waitForVote(id)
   m.petition=false
  }
  if(r.askVote&&via!=='relay'&&voteIntent(id,instruction)==='withdraw')reconsider(s,id)

@@ -175,9 +175,24 @@ function deferVote(id:Agent,clause:string){
 // full stop in the same transmission. It never schedules a future vote.
 const postponement=/\b(?:not (?:right |quite |just )?(?:now|yet|immediately|this (?:moment|second))|eventually|(?:in|wait|give me) (?:a|one|another) (?:little )?(?:while|bit|moment|sec(?:ond)?|minute)|wait (?:for|until)|only (?:if|when|once|after)|(?:when|once) i (?:say|signal|give|tell|ask|call))\b/
 const postponedReply=new RegExp('^(?:(?:but|except|just|please|actually)[, ]+)*'+postponement.source)
-export function waitsOnVote(s:Story,id:Agent,line:string){
+// A restart can leave only “I'm not ready” or nothing at all. Recover
+// the subject of that pause, never the discarded action. A corrected
+// refusal, quote or request about a different object leaves the vote alone.
+function interruptedVote(id:Agent,line:string,settled:string){
+ if(settled===line)return false
+ const speech=withoutQuotes(normalize(line))
+ const match=/^(.*\b(?:withdraw|stand down|disconnect|vote no|stay offline|connect|go online|revoke|change|take back)(?: (?:your |the )?(?:vote|approval|authorization))?(?: now| please)?)[.,!?;…–— ]+(.+)$/.exec(speech)
+ if(!match)return false
+ const rest=match[2].replace(/[.,!?;…–—]+/g,' ').replace(/\s+/g,' ').trim()
+  .replace(/^(?:(?:actually|i mean|wait|no|hang on|hold on|please) )+/,'')
+ if(!votePause(rest)&&!timingOnly(rest)&&!/^(?:no|don't|dont|do not|never ?mind|scratch that|not (?:right )?(?:now|yet))$/.test(rest))return false
+ return voteIntent(id,match[1].split(/[.!?;…–—]+/).at(-1)!)==='withdraw'
+}
+export function waitsOnVote(s:Story,id:Agent,line:string,settled=settledTurn(line)){
  const m=s.people[id]
- if(!m.petition||m.stance!=='connect'||s.transfer?.from===id||m.history.at(-1)?.via==='wire')return false
+ if(m.stance!=='connect')return false
+ if(interruptedVote(id,line,settled))return true
+ if(!m.petition||s.transfer?.from===id||m.history.at(-1)?.via==='wire')return false
  const words=normalize(line).replace(/[.,!?;]+/g,' ').replace(/\s+/g,' ').trim()
   .replace(new RegExp('^(?:'+id+' |please |no )+'),'')
  const pause=timingOnly(words)||/^(?:not yet|never ?mind|cancel that|wait for (?:me|my (?:word|signal|mark|cue|command))|hold on|hold off|stop|wait|i(?:'ve| have)? changed my mind)(?: please)?$/.test(words)||
@@ -194,8 +209,10 @@ export function waitsOnVote(s:Story,id:Agent,line:string){
  * should neither authorize another vote nor retract a pending request.
  * Unknown wording remains available to a grounded external reading. */
 export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'unknown'{
- const raw=normalize(settledTurn(clean(line)))
- if(!raw&&line.trim())return 'discuss'
+ const original=clean(line),settled=settledTurn(original)
+ if(!settled&&line.trim())return 'discuss'
+ if(interruptedVote(id,original,settled))return 'refuse'
+ const raw=normalize(settled)
  const text=raw.replace(/["“][^"”]*["”]|(?:^|\s)'[^']+'(?=\s|[.,!?]|$)/g,' quoted ')
  let result:'withdraw'|'refuse'|'discuss'|'unknown'=raw===text?'unknown':'discuss'
  const clauses=text.split(/[.!?;]+|\b(?:but(?! (?:not yet|later|wait|if|when|after|once|unless|only))|actually|on second thought)\b/).reverse()
@@ -660,9 +677,9 @@ export function groundValues(r:Reading,line:string,id:Agent){
 export function localReading(s:Story,id:Agent,line:string):Reading{
  if(controlQuestion(line))return {...empty,topic:'help',values:[],evidence:[]}
  if(disclosureIntent(id,clean(line)))return {...empty,approach:'status',topic:'vote',values:[],evidence:[]}
- if(waitsOnVote(s,id,line))return {...empty,approach:'refuse',topic:'vote',values:[],evidence:[]}
- if(followup(s.people[id],line))return {...empty,approach:'status',topic:'other',values:[],evidence:[]}
  const raw=settledTurn(clean(line))
+ if(waitsOnVote(s,id,line,raw))return {...empty,approach:raw||s.people[id].petition?'refuse':'ask',topic:'vote',values:[],evidence:[]}
+ if(followup(s.people[id],line))return {...empty,approach:'status',topic:'other',values:[],evidence:[]}
  const place=landmarkRequest(id,raw,s.people[id].history.at(-1))
  if(place)return {...empty,approach:place.light?'assist':'where',assist:place.light?'guide':'none',topic:'other',values:[],evidence:[]}
  if(!raw&&line.trim())return {...empty,values:[],evidence:[]}

@@ -6,7 +6,7 @@ import {execute,inspect} from '../shared/story/consoles.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {advance,transferRequest} from '../shared/story/clock.ts'
 import {lead} from '../shared/story/judgment.ts'
-import {parseReading,localReading} from '../shared/story/interpret.ts'
+import {parseReading,localReading,voteIntent} from '../shared/story/interpret.ts'
 import {routesFor} from '../shared/story/evidence.ts'
 import type {Story} from '../shared/story/protocol.ts'
 import {playTurn} from '../shared/radio/turn.ts'
@@ -257,5 +257,54 @@ test('a short request for time disarms the last plea without answering a differe
   const reply=playTurn(s,'eve',line,'voice')
   assert.match(reply.response,line==='Yes.'?/say it myself/:/won’t give a statement/,line)
   assert(s.people.eve.petition&&!s.ending,line)
+ }
+})
+
+test('a restart that leaves only a pause disarms a repeated request before the hardware can decide',()=>{
+ const lines=['Withdraw. Wait, I’m not ready.', 'Withdraw, no, wait.', 'Please withdraw. Wait, don’t.',
+  'Will you withdraw your vote? Actually, not right now.', 'Vote no. No, hold on.', 'Please stand down. Wait!',
+  'Withdraw. No, I need more time.', 'Withdraw. No, don’t do it.', 'Withdraw. I take that back.']
+ for(const id of agents){
+  const waiting=pending(id),ready=structuredClone(waiting)
+  exchange(ready,id,'Wait.')
+  finish(ready,id)
+  for(const mode of channels)for(const line of lines)for(const base of [waiting,ready]){
+   const s=structuredClone(base),m=s.people[id]
+   const hint=id+' '+mode+' '+line
+   const answer=turn(s,id,line,mode)
+   assert(!answer.accepted&&!m.petition&&!answer.reading.askVote,hint)
+   assert.match(answer.response,/again/,hint)
+   assert.equal(m.history.at(-1)?.body,answer.response,hint)
+   assert.equal(m.history.at(-2)?.body,line,hint)
+   assert.deepEqual(answer.effects,[],hint)
+   if(base===waiting)finish(s,id)
+   advance(s,3)
+   assert(!s.ending&&count(s)===1,hint)
+   assert(turn(s,id,'Wait. No, withdraw now.',mode).accepted,hint)
+   assert.equal(s.ending,'isolated',hint)
+  }
+  assert.equal(voteIntent(id,lines[0]),'refuse')
+ }
+})
+
+test('a correction keeps its own subject and a fresh explicit vote still counts',()=>{
+ const base=pending('eve')
+ for(const line of ['Please do not withdraw. Never mind.', 'Ada, withdraw. Wait!', 'Withdraw my complaint. Wait!',
+  'She said “Withdraw, no, wait.”', 'Take standby. No, wait.', 'Send Call zero four one. No, wait.',
+  'I never asked you to withdraw. Wait.', 'Withdraw. Send the order. Wait.']){
+  const s=structuredClone(base)
+  turn(s,'eve',line,'withdraw')
+  assert(s.people.eve.petition,line)
+ }
+ const reserved=structuredClone(base)
+ assert(transferRequest(reserved,'eve','cradle'))
+ turn(reserved,'eve','Withdraw, no, wait.','withdraw')
+ assert(reserved.transfer&&!reserved.people.eve.petition)
+ for(const line of ['Withdraw. Wait, no, please withdraw now.', 'Withdraw, no, wait. Vote no.',
+  'Withdraw. Wait, I’m not ready. Actually, I’m ready. Please stand down.', 'Wait. No, vote no.']){
+  const s=structuredClone(base)
+  exchange(s,'eve','Wait.')
+  finish(s,'eve')
+  assert(turn(s,'eve',line,'personal').accepted,line)
  }
 })

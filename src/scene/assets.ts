@@ -1,6 +1,7 @@
 import {isPrint,sheetID,surfaceID,encodedBus,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import {registry,type Catalog} from './paging.ts'
 import {finishIndex} from '../../shared/finish.ts'
+import {unpackCorners} from '../../shared/corner-light.ts'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {type LevelIndex,STRIDE,LEVEL_VERSION} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
@@ -34,11 +35,10 @@ export async function building():Promise<Bundle>{
  const level:LevelIndex=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,16,header)))
  const lightID=Array.from(new Uint8Array(extra,0,8),v=>v.toString(16).padStart(2,'0')).join('')
  if(level.version!==LEVEL_VERSION||!schemaMatches(level.schema,sheets)||typeof level.prints!=='string'||!level.prints||level.stride!==STRIDE||level.manifest!==lightID)throw Error('The light and building versions differ. Reload the game.')
+ const corners=unpackCorners(new Uint8Array(extra,8),level.nVerts)
  const vertices=new Uint8Array(level.nVerts*STRIDE),indices=new Uint32Array(level.nIndices)
  MeshoptDecoder.decodeVertexBuffer(vertices,level.nVerts,STRIDE,new Uint8Array(raw,16+header,v))
  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer),level.nIndices,4,new Uint8Array(raw,16+header+v,i))
- const corners=new Uint8Array(extra,8)
- if(corners.length!==level.nVerts*4)throw Error('Missing light samples')
  const used=new Set<number>()
  // Working sets built against a previous printing can differ in index
  // order. Map by image identity and reject any absent *visible* source.

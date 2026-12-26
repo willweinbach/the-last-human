@@ -8,7 +8,7 @@ out vec4 frag;
 vec3 cut(vec3 color){
  if(start==0)return color;
  float m=max(color.r,max(color.g,color.b));
- return color*(max(.0,m-.83)/(m+.001));
+ return color*(max(.0,m-.83)/((m+.001)*(1.+.168*max(m-1.23,0.))));
 }
 void main(){
  vec3 c=cut(texture(uFrame,v).rgb)*.227027;

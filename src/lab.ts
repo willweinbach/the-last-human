@@ -14,7 +14,7 @@ const number=(id:string,def:number)=>query.has(id)?Number(query.get(id)):def
 const canvas=document.querySelector('canvas')!
 async function main(){
  const camera=await Camera.ready(canvas,(query.get('q')??'high') as Quality,(v,m)=>read.textContent=Math.floor(100*v)+'   '+m,{
-  pages:!query.has('base'),gloss:number('gloss',1),aa:number('aa',(query.get('q')??'high')==='high'?4:0),mirror:!query.has('flat'),exposure:number('ev',1.26),lux:number('lux',2.78),scale:number('pixel',1),glow:number('glow',.38),contact:!query.has('na')
+  fourK:query.get('fourK')==='1',pages:!query.has('base'),gloss:number('gloss',1),aa:number('aa',(query.get('q')??'high')==='high'?4:0),mirror:!query.has('flat'),exposure:number('ev',1.26),lux:number('lux',2.78),scale:number('pixel',1),glow:number('glow',.38),contact:!query.has('na')
  })
  const gl=camera.gl
  const info=gl.getExtension('WEBGL_debug_renderer_info')

@@ -20,7 +20,9 @@ centroid out vec2 irradianceCoord;
 centroid out vec4 corner;
 centroid out vec2 tileSide;
 flat out vec4 tint;
-flat out vec4 info;
+// The final few centimetres of a prism fade under the shell. Preserve
+// emission at each vertex, independent of index rotation during compression.
+centroid out vec4 info;
 flat out vec4 mat;
 flat out int signal;
 flat out int layer;

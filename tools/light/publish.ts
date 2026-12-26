@@ -1,5 +1,6 @@
 import {readFileSync,writeFileSync,copyFileSync,renameSync,mkdirSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {packCorners} from '../../shared/corner-light.ts'
+import {gzipSync,constants} from 'node:zlib'
 import sharp from 'sharp'
 import {probes} from '../../shared/probe.ts'
 import {type LevelIndex} from '../../shared/level.ts'
@@ -18,13 +19,13 @@ const [full,low]=await Promise.all([
  pass.clone().resize(width/2,height/2).webp({quality:94,alphaQuality:82,effort:4}).toFile(dst+'irradiance-half.webp')
 ])
 const header=Buffer.from(id,'hex')
-const bytes=gzipSync(Buffer.concat([header,corners]),{level:5})
+const bytes=gzipSync(Buffer.concat([header,packCorners(corners)]),{level:5,strategy:constants.Z_FILTERED})
 writeFileSync(dst+'corners.lh',bytes)
 console.log('Light and shadow',(full.size/1e6).toFixed(2),'MB,',(low.size/1e6).toFixed(2),'MB compact,',(bytes.length/1e6).toFixed(2),'MB vertex data')
 
 const env=probes(d.solids)
-const reflection=await sharp(readFileSync(root+'specular.raw'),{raw:{width:env.width,height:env.height,channels:4}}).removeAlpha()
- .webp({quality:91,effort:4,smartSubsample:true}).toFile(dst+'gloss.webp')
+const reflection=await sharp(readFileSync(root+'specular.raw'),{raw:{width:env.width,height:env.height,channels:4}})
+ .webp({quality:91,alphaQuality:90,effort:4,smartSubsample:true}).toFile(dst+'gloss.webp')
 console.log('Environment reflections',env.list.length,(reflection.size/1e6).toFixed(2),'MB')
 
 // The previous playable set remains available during construction and tracing.

@@ -98,7 +98,11 @@ func run(_ name:String,items:Int,output:MTLBuffer,step:Int=131072) {
   params.offset=UInt32(i*step);params.span=UInt32(min(step,items-i*step))
   pass.setBytes(&params,length:MemoryLayout<Input>.stride,index:2)
   pass.setBuffer(cards,offset:0,index:0);pass.setBuffer(labels,offset:0,index:1)
-  if name == "exposure"{
+  if name == "heel" {
+   pass.setBuffer(sites,offset:0,index:0)
+   pass.setBuffer(output,offset:0,index:10)
+   pass.setAccelerationStructure(glossyWorld!,bufferIndex:11)
+  }else if name == "exposure"{
    for (slot,buf) in [sites,sources,sites,verts,glossy,raw,perCorner].enumerated() where slot != 2{pass.setBuffer(buf,offset:0,index:slot)}
    pass.setBuffer(output,offset:0,index:10)
    pass.setAccelerationStructure(glossyWorld!,bufferIndex:11)
@@ -154,6 +158,23 @@ do{
  if let error=cmd.error {fatalError("\(error)")}
 }
 run("exposure",items:mirrorSize,output:probePixels,step:524288)
+// Reuse the glossy allocation once the RGB probe field is complete.
+// Only static near-floor triangles contribute. The fourth channel stores
+// a continuous world projection, independent of the probe grid.
+glossyWorld=nil
+do{
+ let feet=load("feet")
+ desc.indexBuffer=feet;desc.triangleCount=feet.length/12
+ let bounds=device.accelerationStructureSizes(descriptor:geometry)
+ glossyWorld=device.makeAccelerationStructure(size:bounds.accelerationStructureSize)!
+ let cmd=queue.makeCommandBuffer()!
+ let scratch=allocate(bounds.buildScratchBufferSize,"ground scratch")
+ let encoder=cmd.makeAccelerationStructureCommandEncoder()!
+ encoder.build(accelerationStructure:glossyWorld!,descriptor:geometry,scratchBuffer:scratch,scratchBufferOffset:0)
+ encoder.endEncoding();cmd.commit();cmd.waitUntilCompleted()
+ if let error=cmd.error {fatalError("\(error)")}
+}
+run("heel",items:mirrorSize,output:probePixels,step:262144)
 save(probePixels,"specular.raw")
 try! meta.manifest.write(toFile:base+"ready",atomically:true,encoding:.utf8)
 report("Wrote surfaces and corner samples")

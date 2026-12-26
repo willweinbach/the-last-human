@@ -18,6 +18,23 @@ for(const seg of d.batches){
 }
 const geo=Buffer.concat(list)
 writeFileSync(D+'static.bin',geo)
+// Build a short-range receiver pass from hardware that actually stands
+// on the floor. A travelling gate, a passing cart or a moving lens must
+// never leave a fixed imprint in a walkable area.
+const anchors=d.batches.filter(b=>b.mode==='surface'&&b.actor===undefined&&b.bounds[0][1]<.34&&b.bounds[1][1]>.006)
+const samples=readFileSync(D+'vertices.bin')
+const idx=new Uint32Array(raw.buffer,raw.byteOffset,raw.length/4)
+const pos=new Float32Array(samples.buffer,samples.byteOffset,samples.length/4),stride=d.stride/4
+const feet=new Uint32Array(anchors.reduce((s,b)=>s+b.count,0))
+let end=0
+for(const b of anchors)for(let i=b.first;i<b.first+b.count;i+=3){
+ const a=idx[i],m=idx[i+1],c=idx[i+2]
+ const y=pos[a*stride+1],v=pos[m*stride+1],k=pos[c*stride+1]
+ if(Math.min(y,v,k)>.34||Math.max(y,v,k)<=.006)continue
+ feet[end++]=a;feet[end++]=m;feet[end++]=c
+}
+writeFileSync(D+'feet.bin',feet.subarray(0,end))
+console.log('Stationary floor contacts',end/3,'candidate triangles')
 const count=24
 const lamps=d.lamps
 const floats=new Float32Array(lamps.length*16)
@@ -45,7 +62,6 @@ writeFileSync(D+'groups.bin',ids)
 // Diffuse response of every scan for indirect illumination. Keep chromatic bounce.
 const mean=new Float32Array(SURFACE_CAPACITY*4).fill(1)
 const used=new Set<number>()
-const samples=readFileSync(D+'vertices.bin')
 for(let j=15;j<samples.length;j+=d.stride)used.add(surfaceID(samples[j],samples[j+15]))
 for(const [i,name] of sheets.entries()) {
  if(!used.has(sheetID(i)))continue

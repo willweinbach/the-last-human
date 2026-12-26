@@ -296,3 +296,29 @@ kernel void exposure(device const float4 *locations [[buffer(0)]], device const 
  // Fourth root transfer holds a large dynamic range in ordinary WebP.
  result[i]=uchar4(uchar3(round(255.f*sqrt(sqrt(clamp(radiance/(8.f*float(rays)),0.f,1.f))))),255);
 }
+// Cosine-weighted projection onto the raised deck, including casters and
+// slender adjusters that can fit between two regular lightmap samples. The
+// alpha plane uses 74 samples per metre across all rooms. A 6 mm receiver
+// bias clears the thin vinyl tape and joins between tiles.
+kernel void heel(device const float4 *header [[buffer(0)]],constant Input &a [[buffer(2)]],
+ device uchar4 *result [[buffer(10)]],primitive_acceleration_structure env [[buffer(11)]],
+ uint k [[thread_position_in_grid]]) {
+ if(k>=a.span)return;
+ uint i=k+a.offset, width=uint(header[0].x);
+ float2 xz=(float2(i%width,i/width)+.5f)/74.f-float2(21.5f,24.5f);
+ if(any(xz<float2(-21.f,-24.f))||any(xz>float2(21.f,22.2f)))return;
+ if(abs(xz.x)>11.4f&&abs(xz.y)>13.2f)return;
+ uint n=clamp(a.indirect,32u,160u);
+ float occlusion=0.f;
+ uint seed=toss(i+907);
+ for(uint j=0;j<n;j++){
+  float3 dir=hemisphere(seq(j,n,seed),float3(0,1,0));
+  float3 p=float3(xz.x,.006f,xz.y);
+  // Stratify the footprint of a 13.5 mm alpha pixel as well as the
+  // hemisphere. This keeps a narrow foot stable as the viewer moves.
+  p.xz+=(seq(j,n,toss(seed+331))*2.f-1.f)*(.5f/74.f);
+  Hit h=trace(env,p,dir,.317f);
+  if(h.ok)occlusion+=1.f-smoothstep(.012f,.306f,h.t);
+ }
+ result[i].w=uchar(round(255.f*(1.f-.735f*occlusion/float(n))));
+}

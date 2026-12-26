@@ -13,13 +13,14 @@ import {Rig,type Shot} from './set.ts'
 import {PagePool} from './pages.ts'
 import {Visibility} from './visibility.ts'
 import {Program,Target,cluster,geometry} from './gpu.ts'
+import {raster} from './raster.ts'
 import fullVS from './full.vert?raw'
 import siteVS from './site.vert?raw'
 import siteFS from './site.frag?raw'
 import shineFS from './light.frag?raw'
 import finishFS from './finish.frag?raw'
 export type {Shot,Quality}
-type Options={scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number;pages?:boolean}
+type Options={fourK?:boolean;scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number;pages?:boolean}
 export class Camera {
  canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
  rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
@@ -35,7 +36,7 @@ export class Camera {
  constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options){
   this.canvas=canvas;this.gl=gl;this.q=q
   this.hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
-  this.options={scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,pages:true,...options}
+  this.options={fourK:false,scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,pages:true,...options}
   this.fields=probes(b.level.solids).grids
   this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
   this.visibility=new Visibility(gl,b)
@@ -92,8 +93,8 @@ export class Camera {
   const rect=this.canvas.getBoundingClientRect()
   const w=width||Math.floor((rect.width||innerWidth)*ratio*this.options.scale)
   const h=height||Math.floor((rect.height||innerHeight)*ratio*this.options.scale)
-  const factor=Math.min(1,Math.sqrt((q==='high'?4450000:q==='compact'?1450000:2860000)/Math.max(1,w*h)))
-  const W=Math.max(4,Math.floor(w*factor)),H=Math.max(4,Math.floor(h*factor))
+  const limit=Math.min(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE),this.gl.getParameter(this.gl.MAX_RENDERBUFFER_SIZE))
+  const [W,H]=raster(w,h,q,this.options.fourK,limit)
   if(W===this.w&&H===this.h)return
   const gl=this.gl
   this.canvas.width=this.w=W;this.canvas.height=this.h=H
@@ -174,6 +175,7 @@ export class Camera {
   gl.frontFace(mirror?gl.CW:gl.CCW)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   p.xy('uScreen',target.w,target.h)
+  if(!mirror)p.xyz('uVertical',clip.elements[4],clip.elements[5],clip.elements[7])
   let projection=clip
   if(mirror){
    // Make the floor the reflected camera's near plane. Projected XY is

@@ -11,7 +11,9 @@ centroid in vec2 irradianceCoord;
 centroid in vec4 corner;
 centroid in vec2 tileSide;
 flat in vec4 tint;
-flat in vec4 info;
+// The final few centimetres of a prism fade under the shell. Preserve
+// emission at each vertex, independent of index rotation during compression.
+centroid in vec4 info;
 flat in vec4 mat;
 flat in int signal;
 flat in int layer;
@@ -59,6 +61,7 @@ uniform float uExposure;
 uniform float uAct;
 uniform int uLimit;
 uniform int uFloor;
+uniform vec3 uVertical;
 out vec4 frag;
 const float PI=3.141592654;
 float sq(float x){return x*x;}
@@ -246,7 +249,7 @@ void main(){
    float wearA=texture(uBase,vec3(uvA,uFloorWear)).r-.734;
    float wearB=texture(uBase,vec3(uvB,uFloorWear)).r-.734;
    float wheel=mix(wearB*.37,wearA,aisle)+turn*wearB*.64;
-   rough=clamp(rough+grime*.38+tracks*.56-.48*wheel,.1,.97);
+   rough=clamp(mix(tint.a,rough,.49)+grime*.32+tracks*.46-.39*wheel,.1,.97);
    base*=1.+grime*.31+tracks*.126+min(0.,wheel)*.314;
   }
  }else if(layer>=128){
@@ -341,19 +344,30 @@ void main(){
    float seed=hash(floor(wp*18.91)+vec3(signal));
    modulate*=.1+.9*smoothstep(.265,.48,fract(seed*9.105+uTime*(1.4+seed*1.87)));
   }
-  color+=dye*light*modulate;
+  // Calibrate the prism emission for the luminous aperture of the fixture.
+  float overhead=step(2.25,wp.y)*smoothstep(.16,.66,-n0.y)*smoothstep(1.7,3.8,light);
+  color+=dye*light*modulate*(1.+overhead*5.6);
+ }
+ if(uPass==0&&wp.y<.022&&n0.y>.91){
+  // Ground occlusion lives in a separate projection in the environment
+  // atlas alpha. Its mip chain stays continuous across room boundaries.
+  vec2 receiver=(wp.xz+vec2(21.5,24.5))*74./vec2(textureSize(uField,0));
+  float contact=textureGrad(uField,receiver,dFdx(receiver),dFdy(receiver)).a;
+  color*=contact;
  }
  if(uPass==0&&wp.y<.022&&n0.y>.91&&uFloor>0){
   vec2 hit=gl_FragCoord.xy/uScreen;
-  vec2 shift=(n.xz-n0.xz)*(.011+.023*rough);
+  vec2 shift=(n.xz-n0.xz)*(.005+.014*rough);
   vec2 film=clamp(hit+shift,.001,.999);
   // Polished resilient flooring broadens the reflected strip fixtures along
   // the line of sight. Integrate their footprint in the reflected camera.
-  vec2 centre=vec2(.5,.485);
-  vec2 stretch=normalize(film-centre+vec2(0.,.155))*vec2(.22,1.);
-  float spread=clamp(rough*rough*.73,.008,.102);
+  // Project the vertical into this pixel, using the actual lens, yaw,
+  // pitch and camera roll. A specular lobe shortens when viewed head-on.
+  vec2 axis=uVertical.xy-(2.*hit-1.)*uVertical.z;
+  vec2 stretch=axis*inversesqrt(max(.048,dot(axis,axis)))*(1.-.54*facing*facing);
+  float spread=clamp(rough*rough*.89,.006,.157);
   vec2 d=stretch*spread;
-  float lod=clamp((rough-.106)*14.3+1.07+.68*log2(max(.5,uScreen.y/1080.)),.11,6.05);
+  float lod=clamp(log2(max(1.,(.12+.33*facing)*rough*rough*uScreen.y*.50)),.31,6.15);
   vec3 mirror=textureLod(uMirror,film,lod).rgb*.28;
   mirror+=.218*(textureLod(uMirror,clamp(film+d*.44,.001,.999),lod+.22).rgb+textureLod(uMirror,clamp(film-d*.44,.001,.999),lod+.22).rgb);
   mirror+=.142*(textureLod(uMirror,clamp(film+d,.001,.999),lod+.49).rgb+textureLod(uMirror,clamp(film-d,.001,.999),lod+.49).rgb);

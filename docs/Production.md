@@ -20,9 +20,10 @@ At assembly `2096ca646a832718`, the mesh contains 9,456,692 physical triangles a
 
 The [source register](../design/native/verified.json) records 294 individual GPT-Image-2.6 Sunburst images, including plates and surfaces used only in film. Each is a native 3840 × 2160 or 2160 × 3840 image. The material tools derive correlated shading data from the same images to keep relief, wear and color registered. The browser uses smaller resident copies and selected high-resolution pages. Moving displays, character loops, lettering, calculated lighting and shadows have separate production paths. See the [object index](../design/references/README.md) for image reuse and actual coverage.
 
-To verify registered image hashes and the UVs on a rebuilt scene, run this from the game directory.
+To check a rebuilt scene, run these commands from the game directory with the original images in `output/imagegen`. The [material index](../tools/material-index.mjs) reads the packed mesh and counts both image sources for each ordinary material. It checks each master file, then reads back the published pages in their original order and compares their combined hash against the catalog. Append `--json` for a per-room breakdown, including the six special layers.
 
 ```sh
+node tools/material-index.mjs .local/site --hash
 node tools/verify-surface-coverage.ts .local/site --masters --fail-collapse --json .local/coverage.json
 ```
 

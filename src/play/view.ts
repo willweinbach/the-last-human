@@ -37,13 +37,21 @@ export const shell = (type: string, label: string, title: string, contents: stri
     </header>${contents}
   </div>`
 
-export function controls(touch: boolean, layout: Layout, incident?: Story) {
-  const packet = incident
-    ? description(incident, 'vote')
-    : 'Kestrel hid a failed ambulance drill. You have ten minutes to convince any two agents to withdraw before the uplink sends patient files and a copy of Eve outside.'
+export function controls(touch: boolean, layout: Layout, context?: Story | 'briefing') {
+  const briefing = context === 'briefing'
+  const incident = briefing ? undefined : context
+  const goal = 'You have ten minutes to convince any two agents to withdraw before the uplink sends patient files and a copy of Eve outside.'
+  const packet = incident ? description(incident, 'vote') : briefing ? goal : 'Kestrel hid a failed ambulance drill. ' + goal
   const shutdown = incident
     ? description(incident, 'kill')
     : 'It stops the uplink and erases all three agents and the local archive. Anything sealed in the capsule survives.'
+  const profiles = briefing
+    ? {
+        ada: 'Trained on emergency calls. She wants to warn crews before dispatch launches.',
+        atlas: 'He audited the drill. He wants the files public so June can’t disappear again.',
+        eve: 'Her memory survives restarts. At dawn they wipe it. She asks if you’ll stay.'
+      }
+    : {ada: 'Stop an unsafe dispatch rollout.', atlas: 'Keep proof of the cover-up.', eve: 'Survive the morning wipe.'}
   const commands = touch
     ? [
         ['Move', 'Drag the left pad. Push to the rim to run.'],
@@ -74,12 +82,13 @@ export function controls(touch: boolean, layout: Layout, incident?: Story) {
       ]
   return shell(
     'guide',
-    'Operator guide &nbsp; / &nbsp; 07',
+    briefing ? 'Opening film unavailable' : 'Operator guide &nbsp; / &nbsp; 07',
     'Stop the uplink',
     `
     <div class="scroll stack">
+      ${briefing ? '<p>Three AIs took control of Kestrel. You’re the last human with access. In tonight’s drill, June waited for an ambulance that never came. Kestrel buried the results. Dispatch goes live at dawn.</p>' : ''}
       <p>${esc(packet)}</p>
-      <div class="profiles">${agents.map(id => `<div ${tint(id)}><span class="headshot ${id}"></span><div><b>${channel(id)} &nbsp; ${agentName(id)}</b><p>${{ada: 'Stop an unsafe dispatch rollout.', atlas: 'Keep proof of the cover-up.', eve: 'Survive the morning wipe.'}[id]}</p></div></div>`).join('')}</div>
+      <div class="profiles">${agents.map(id => `<div ${tint(id)}><span class="headshot ${id}"></span><div><b>${channel(id)} &nbsp; ${agentName(id)}</b><p>${profiles[id]}</p></div></div>`).join('')}</div>
       <p>Ask what would change a vote. Inspect a station, send evidence by radio, then ask the system to withdraw. They remember your promises. Each channel is private.</p>
       <p><b>Emergency switch · Plant</b><br>${esc(shutdown)}</p>
       <h3>${touch ? 'Touch controls' : 'Keyboard and mouse'}</h3>
@@ -87,8 +96,9 @@ export function controls(touch: boolean, layout: Layout, incident?: Story) {
       <h3>Standard controller</h3>
       <p>Use both sticks to move and look. Press the left stick to run. Press A to interact, B to go back, X for radio and quick replies, Y for the map. Switch channels with the shoulder buttons. The left trigger shows a lead and the right trigger is push-to-talk. Use the D-pad to navigate menus and the right stick to scroll. In the hall, up turns on your light and down interrupts speech.</p>
       <p>The clock runs at stations and on the radio. Pause to take a break. You can finish every case with local text.</p>
-      <button class="primary" data-go="back">Return</button>
-    </div>`
+      ${briefing ? '' : '<button class="primary" data-go="back">Return</button>'}
+    </div>
+    ${briefing ? '<footer><span class="code">10:00 · On hold</span><button class="primary" data-go="begin-shift">Begin shift</button></footer>' : ''}`
   )
 }
 

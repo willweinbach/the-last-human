@@ -28,10 +28,18 @@ export class Film {
   private extra?: boolean
   private source = this.media.querySelector('source')
   run = 0
-  constructor(skip: () => void) {
-    this.media.addEventListener('ended', skip)
-    this.media.addEventListener('error', skip)
-    this.media.querySelector('source')?.addEventListener('error', skip)
+  private active = false
+  private finish: (failed: boolean) => void
+  constructor(done: (failed: boolean) => void) {
+    // A failed source, the media element and play() can report the same failure.
+    this.finish = failed => {
+      if (!this.active) return
+      this.active = false
+      done(failed)
+    }
+    this.media.addEventListener('ended', () => this.finish(false))
+    this.media.addEventListener('error', () => this.finish(true))
+    this.source?.addEventListener('error', () => this.finish(true))
     for (const event of ['pointermove', 'pointerdown', 'focusin'])
       this.root.addEventListener(event, () => this.reveal())
     this.media.addEventListener('timeupdate', () => {
@@ -114,11 +122,14 @@ export class Film {
   }
   play() {
     const run = ++this.run
-    void this.media.play().catch(() => {
-      if (run === this.run && !this.root.hidden) this.transport()
+    void this.media.play().catch(error => {
+      if (run !== this.run || this.root.hidden || !this.active) return
+      if (error?.name === 'NotSupportedError') this.finish(true)
+      else this.transport()
     })
   }
   start() {
+    this.active = true
     if (this.source && !this.source.isConnected) this.media.prepend(this.source)
     this.extra = undefined
     if (this.media.textTracks[0]) this.media.textTracks[0].mode = 'hidden'
@@ -132,6 +143,7 @@ export class Film {
     this.media.pause()
   }
   stop() {
+    this.active = false
     // Pause retains the decoder and may keep buffering the film alongside
     // texture streaming. Chromium may ignore preload="none" after play().
     this.pause()

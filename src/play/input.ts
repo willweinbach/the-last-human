@@ -158,7 +158,7 @@ export class Input {
       if (index === 0 || index === 1) this.h.go('report')
       return
     }
-    if (stage === 'wait') {
+    if (stage === 'wait' && $('#modal').hidden) {
       const recovery = $('#recovery')
       if (recovery.hidden) return
       if (index === 0 && recovery.contains(document.activeElement)) (document.activeElement as HTMLElement).click()

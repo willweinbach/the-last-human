@@ -30,7 +30,7 @@ import {Input, focusFirst} from './input.ts'
 import {Instruments, phase, channelCue} from './hud.ts'
 
 type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'ending'
-type Menu = 'help' | 'pause' | 'settings' | 'quit' | 'live' | 'bindings'
+type Menu = 'briefing' | 'help' | 'pause' | 'settings' | 'quit' | 'live' | 'bindings'
 type Panel = 'station' | 'map' | 'radio' | 'quick'
 const query = new URLSearchParams(location.search)
 const talkHint = 'Hold Talk to speak. Release when you’re done.'
@@ -49,7 +49,8 @@ export class Client {
   controls: Input
   home = $('#home')
   opening = $('#opening')
-  film = new Film(() => this.skipFilm())
+  film = new Film(failed => this.skipFilm(failed))
+  private needsBriefing = false
   load = $('#wait')
   stage = $('#stage')
   canvas = $<HTMLCanvasElement>('#view')
@@ -249,8 +250,9 @@ export class Client {
       this.open(undefined)
     }
   }
-  start(film: boolean) {
+  start(film: boolean, needsBriefing = false) {
     if (this.loading) return
+    this.needsBriefing = needsBriefing
     this.dispose()
     this.ending.replaceChildren()
     this.epilogue = undefined
@@ -350,14 +352,21 @@ export class Client {
     this.enter('wait')
     focusFirst(this.load)
   }
-  skipFilm() {
+  skipFilm(failed = false) {
     if (this.status !== 'opening') return
+    this.needsBriefing = failed
     this.enter('wait')
     this.film.stop()
     if (this.error) this.failed(this.error)
     else if (!this.loading) this.begin()
   }
   begin() {
+    // Keep both the ten-minute clock and Ada's first call behind an explicit
+    // start if the player requested the film but couldn't watch it.
+    if (this.needsBriefing) {
+      this.overlay('briefing')
+      return
+    }
     this.enter('play')
     this.canvas.focus({preventScroll: true})
     this.camera!.resize()
@@ -442,8 +451,8 @@ export class Client {
       this.modal.innerHTML =
         next === 'pause'
           ? paused(this.s)
-          : next === 'help'
-            ? controls(this.pref.touch, this.pref.keys, playing ? this.s : undefined)
+          : next === 'help' || next === 'briefing'
+            ? controls(this.pref.touch, this.pref.keys, next === 'briefing' ? 'briefing' : playing ? this.s : undefined)
             : next === 'bindings'
               ? bindings(this.pref.keys)
               : next === 'settings'
@@ -451,6 +460,7 @@ export class Client {
                 : confirm(next)
       focusFirst(this.modal, '.scroll button,.scroll input,.scroll select')
       if (next === 'help') focusFirst(this.modal, '.close')
+      if (next === 'briefing') focusFirst(this.modal, '[data-go="begin-shift"]')
       if (next === 'live') focusFirst(this.modal, '[data-go="local"]')
       if (next === 'settings') {
         this.onlineSettings()
@@ -507,6 +517,10 @@ export class Client {
   }
   back() {
     if (this.menu) {
+      if (this.menu === 'briefing') {
+        this.go('home')
+        return
+      }
       if (this.menu === 'bindings') {
         this.overlay('settings')
         return
@@ -874,11 +888,17 @@ export class Client {
       case 'skip-film':
         this.skipFilm()
         break
+      case 'begin-shift':
+        if (this.menu !== 'briefing' || this.status !== 'wait') break
+        this.needsBriefing = false
+        this.overlay(undefined)
+        this.begin()
+        break
       case 'retry':
         if (this.loading) break
         this.pref.quality = 'compact'
         if (this.recovering) void this.prepare()
-        else this.start(false)
+        else this.start(false, this.needsBriefing)
         break
       case 'live':
         if (!this.linked) {

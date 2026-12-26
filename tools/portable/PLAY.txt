@@ -1,0 +1,50 @@
+THE LAST HUMAN
+Kestrel 07
+
+Three systems have voted to open the uplink. You have ten minutes to change
+two minds. You are the last person on site.
+
+PLAY
+
+You need Node.js 24 or later and a desktop browser with WebGL 2 and hardware
+acceleration. The entire incident works offline. Headphones help you separate
+the radio from machinery.
+
+1. Unpack the whole folder onto your computer. Keep all the files together.
+2. On macOS, open Play.command. On Windows, open Play.cmd. On any platform,
+   open a terminal in this folder and run
+
+   node play.mjs
+
+3. Open the address printed in the terminal. It leads to this computer.
+   Leave the terminal open until you finish playing. Press Control-C in the
+   terminal to stop the local server.
+
+If a shortcut won't run, use the terminal command. If the game starts slowly,
+let the opening film play while the rooms load. Try a lower graphics setting
+on laptops with limited graphics memory.
+
+FIRST SHIFT
+
+Choose Begin shift. The ten minutes start when you enter the hall.
+Move with W A S D. Look with the mouse or arrow keys. Use E to inspect.
+Press H for the next lead, M for the floor plan and P to pause.
+Call Ada, Atlas or Eve with 1, 2 or 3. T lets you type. Q opens quick replies.
+Ask Ada what happened to June. Sending someone evidence is a separate choice.
+See Operator guide for the remaining controls.
+
+OPTIONAL LIVE RADIO
+
+The shortcuts always start offline. To use your own OpenAI account, supply
+OPENAI_API_KEY in the server process environment and run
+
+   node play.mjs --radio-env
+
+Keep the key private. Never put it in this folder, on a command line or in
+a shared file. In the game, choose Enable live voice. Hold V to speak and
+release to send. X interrupts a reply. The server can send audio during a
+hold, typed words and relevant case history to OpenAI. API charges may apply.
+You can play with local dialogue instead at any time by restarting without
+the option.
+
+Credits for the included software and fonts are in the notices folder.

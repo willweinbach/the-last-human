@@ -1,0 +1,73 @@
+/** Read-only installation check. No browser, microphone or external requests. */
+import assert from 'node:assert/strict'
+import {once} from 'node:events'
+import {spawn,spawnSync} from 'node:child_process'
+import {existsSync,lstatSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
+import {join,sep} from 'node:path'
+import {parseArgs} from 'node:util'
+import {checkSurfaces,finalFilm,sceneFiles} from './build.mjs'
+
+const {values,positionals}=parseArgs({allowPositionals:true,options:{preview:{type:'boolean'},all:{type:'boolean'}}})
+assert.equal(positionals.length,1)
+const root=realpathSync(positionals[0]),dist=join(root,'dist')
+const preview=!!values.preview
+assert.equal(existsSync(join(root,'PREVIEW.txt')),preview,'Unexpected preview or release')
+if(!preview)await finalFilm(dist)
+const names=readdirSync(root,{recursive:true})
+for(const name of names){
+  const safe=name.split(sep).join('/')
+  assert(!/(?:^|\/)(?:\.|credential\.|start\.ts|.*\.(?:pem|key|map)$)/.test(safe),'Review package inventory')
+  assert(!lstatSync(join(root,name)).isSymbolicLink(),'The game must survive relocation')
+  if(safe.startsWith('node_modules/'))assert(/^node_modules\/ws(?:\/|$)/.test(safe))
+}
+const catalog=JSON.parse(readFileSync(join(dist,'surfaces/manifest.json')))
+await sceneFiles(dist,catalog)
+const summary=checkSurfaces(dist)
+const launch=['--permission','--allow-fs-read='+root,'--no-global-search-paths',join(root,'play.mjs')]
+const env=process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{}
+const absent=spawnSync(process.execPath,[...launch,'--radio-env'],{env,encoding:'utf8',timeout:8000})
+assert.equal(absent.status,1)
+assert.match(absent.stderr,/needs OPENAI_API_KEY/)
+const child=spawn(process.execPath,[...launch,'--port','0'],{env:{...env,OPENAI_API_KEY:'unused-offline-fixture'}})
+const ended=once(child,'exit')
+const timer=setTimeout(()=>child.kill(),30000)
+try{
+  let out=''
+  for await(const chunk of child.stdout){
+    out+=chunk
+    if(out.includes('Offline dialogue'))break
+  }
+  const url=/http:\/\/127\.0\.0\.1:\d+\//.exec(out)?.[0]
+  assert(url,'The relocated copy did not start in offline mode')
+  assert(!out.includes('unused-offline-fixture'))
+  clearTimeout(timer)
+  async function get(path,init={},status=200){
+    const result=await fetch(url+path,{redirect:'error',signal:AbortSignal.timeout(10000),...init})
+    assert.equal(result.status,status,path)
+    return result
+  }
+  const html=await (await get('')).text()
+  assert.match(html,/<title>The Last Human<\/title>/)
+  const modules=[...html.matchAll(/(?:src|href)="\/(assets\/[\w.-]+)"/g)].map(m=>m[1])
+  assert(modules.length>=2)
+  const test=['film/briefing.vtt','site/kestrel.lh','site/corners.lh','surfaces/manifest.json',...modules]
+  for(const name of test)await get(name,{method:'HEAD'})
+  const clip=await get('film/briefing.mp4',{headers:{range:'bytes=0-15'}},206)
+  assert.equal(Buffer.from(await clip.arrayBuffer()).toString('ascii',4,8),'ftyp')
+  const radio=await get('api/radio',{headers:{'x-kestrel-radio':'kestrel.radio.1','x-kestrel-connect':'1'}})
+  assert.deepEqual(await radio.json(),{online:false})
+  let fetched=0
+  for(const id of Object.keys(catalog.entries)){
+    for(let i=0;i<24;i+=values.all?1:24){
+      const file='surfaces/'+id+'/'+i+'.bin'
+      const reply=await get(file,{method:'HEAD'})
+      assert.equal(Number(reply.headers.get('content-length')),lstatSync(join(dist,file)).size)
+      fetched++
+    }
+  }
+  console.log({...summary,preview,httpPages:fetched,server:'offline',filmRange:'passed'})
+}finally{
+  clearTimeout(timer)
+  child.kill('SIGTERM')
+  await ended
+}

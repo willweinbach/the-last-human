@@ -62,3 +62,14 @@ open .local/gameplay/shift/gameplay.mp4
 ```
 
 The [exporter](../tools/gameplay/develop.mjs) orders the frames by browser presentation time. JPEGs can arrive late. It samples the most recent complete frame at each output time, preserving stalls. The audio offset is in milliseconds. Recheck it when changing capture devices. The timing report lists every chosen frame, the audio drift, gaps and the longest wait between source pictures. Measure frame rates separately without recording.
+
+### The hearing demonstration
+
+The [second take](../tools/gameplay/hearing.mjs) continues past the first conversation to an objection at Intake. The player has to walk there, sign and make another request. The uplink panel confirms the result. Use the following commands for an offline rehearsal.
+
+```sh
+TAKE=hearing node tools/gameplay/record.mjs rehearsal
+FROM=hall TO=out RATE=30 ALIGN=35 node tools/gameplay/develop.mjs .local/gameplay/rehearsal
+```
+
+Adding `LIVE=1` to the recording command with a new take name opts into billable radio calls. This demonstration uses three authored player lines performed with a synthetic voice. The [operator harness](../tools/gameplay/operator.mjs) checks those recordings against known hashes and substitutes them for the browser's microphone before loading the game. It holds the ordinary Talk control and waits for each live response. The recorder saves the simulated operator and game mix in separate channels. The rehearsal uses the same words as typed input. All takes skip the film and use incident seed 41 for a repeatable starting point.

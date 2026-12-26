@@ -9,7 +9,7 @@ import {playTurn} from '../shared/radio/turn.ts'
 import {scene} from '../shared/radio/scene.ts'
 import {brief} from '../server/cast.ts'
 import {parseScene} from '../server/context.ts'
-import {receiver} from '../src/play/screens.ts'
+import {receiver,station} from '../src/play/screens.ts'
 import {shiftResult} from '../src/play/comparison.ts'
 
 function hearing(){
@@ -72,5 +72,37 @@ test('all three endings distinguish a filed objection from testimony that was de
   assert.match(outcome.bonds.join(' '),/Signed only.*testify/)
   assert.match(record.events['Your word'],/Signed only/)
   assert.equal(record.events.Objection,'Signed under your pass number')
+ }
+})
+
+test('a signature forces a hearing and leaves the choice to speak open',()=>{
+ for(const route of ['shutdown','paper','original']){
+  const s=newIncident(41)
+  const text=station(s,'signature')
+  assert.match(text,/independent hearing.*permanently.*decide whether to testify/)
+  assert.match(text,/I request a hearing, with protection for the callers/)
+  assert(execute(s,'signature','sign',2).success)
+  if(route==='shutdown'){
+   execute(s,'kill','lift',1)
+   execute(s,'kill','pull',3)
+  }else{
+   if(route==='original'){
+    execute(s,'tape','collect')
+    execute(s,'recorder','write',2)
+   }
+   for(const [i,v] of s.case.patch.entries())execute(s,'launch','path-'+i+'-'+v)
+   execute(s,'launch','test')
+   execute(s,'power','cradle',2)
+   execute(s,'cradle','bridge')
+   inspect(s,'call')
+   transmit(s,'eve','call')
+   assert(playTurn(s,'ada','Withdraw.','text').accepted)
+   assert(playTurn(s,'eve','Withdraw.','text').accepted)
+  }
+  const fact=shiftResult(s).outcome.facts.find(f=>f.name==='The record')!
+  assert.doesNotMatch(fact.head,/testify|named witness/)
+  assert.match(fact.story,/pass number/)
+  assert.match(fact.story,route==='shutdown'?/printed objection/:/hearing/)
+  assert.doesNotMatch(fact.story,/testif|take the stand|will face|will hear you/i)
  }
 })

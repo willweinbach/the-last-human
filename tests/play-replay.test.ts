@@ -102,7 +102,8 @@ test('a signed objection carries a personal cost in either kind of broadcast', (
       assert.equal(before.outcome.title, after.outcome.title)
       assert.equal(before.outcome.facts.some(f => f.name === 'Your objection'), false)
       const record = after.outcome.facts.find(f => f.name === 'Your objection')!
-      assert.match(record.head, /testify/)
+      assert.equal(record.head, 'Your objection is on file')
+      assert.match(record.story, /hearing/)
       assert.match(record.story, /pass number/)
       assert.match(record.story, masked ? /callers stayed anonymous/ : /copies/)
       assert.equal(before.record.events.Uplink, after.record.events.Uplink)

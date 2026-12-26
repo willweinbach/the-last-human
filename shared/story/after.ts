@@ -80,7 +80,8 @@ export function aftermath(s:Story):Aftermath{
  const original=s.tape==='case'
  const masked=s.release
  const review=signed(s)||s.access
- const declined=signed(s)&&witnessEvidence(s.people.atlas)?.yes===false
+ const appearance=signed(s)?witnessEvidence(s.people.atlas)?.yes:undefined
+ const declined=appearance===false
  const written='The clerk read your printed objection and your pass number into the record. You didn’t take the stand.'
  const account=accountSaved(s)
  const witnesses=agents.filter(id=>!!s.people[id].message)
@@ -119,7 +120,8 @@ export function aftermath(s:Story):Aftermath{
     'I told them how long June waited. I was hoping that would be enough to stop them.'
   }else if(!recordSafe(s)){
    short=pairNames(held)+' withdrew. '+(signed(s)?'Only your complaint goes to review.':'Case 041 stayed inside Kestrel.')
-   head=signed(s)?'The hearing will come down to your word.':'The morning report left June out.'
+   head=!signed(s)?'The morning report left June out.':appearance?'The hearing will come down to your word.':
+    'The board has your objection. The original stayed behind.'
    line=last==='atlas'?'Your name got us a hearing. I wish we could play them that minute.':
     last==='eve'?(survivor?'I’ll remember what June said. Will anyone take my word for it?':'She’ll remember June. Make sure somebody asks her.'):
     safe==='manual'?'The phones are ringing again. Who’s going to believe us about June?':
@@ -156,8 +158,8 @@ export function aftermath(s:Story):Aftermath{
  }
  if(open&&signed(s)){
   if(declined)fact('operator','Your objection','The hearing went ahead',written)
-  else fact('operator','Your objection','You’ll testify at the hearing',masked?
-   'The callers stayed anonymous. Your pass number is on the sworn statement. The board has to hear what you saw on shift.':
+  else fact('operator','Your objection',appearance?'You’ll testify at the hearing':'Your objection is on file',masked?
+   'The callers stayed anonymous. Your pass number is on the sworn statement. '+(appearance?'The board has to hear what you saw on shift.':'The board will contact you about the hearing.'):
    'Your signed objection asked the board to protect the callers. Your pass number stays on file for the hearing. The board can’t call back the copies.')
  }
  if(!off){
@@ -169,7 +171,8 @@ export function aftermath(s:Story):Aftermath{
   else fact('ada','First shift','They shipped it anyway','At '+s.case.deadline+', the same dispatch engine went into service. At the first missed call there was nobody in the room to warn them.')
  }
  if(original){
-  const hearing=signed(s)&&!open?(declined?written:'The board will hear you under your own pass number.'):
+  const hearing=signed(s)&&!open?(declined?written:appearance?'The board will hear you under your own pass number.':
+   'Your pass number is on the objection that secured a hearing.'):
    review?'An inquiry is already waiting.':'Only you can decide where the capsule goes.'
   const filing=s.access?' Atlas also filed an anonymous trace with the board.':''
   fact('atlas','The record','The original survived','You left carrying a sealed copy of case 041. An independent examiner can hear June’s missing minute. '+hearing+filing)
@@ -179,9 +182,12 @@ export function aftermath(s:Story):Aftermath{
    const paper=declined?' '+written:signed(s)?' Your printed objection carries your name.':''
    fact('atlas','The record','A public trace survived','Atlas filed the anonymous route and time with the independent board.'+paper+' The board can verify the failure without hearing June’s voice.'+clip)
   }else if(signed(s)){
-   const heading=off?'Your account survived':masked?'The case went to review':'One named witness'
-   const hearing=declined?written+(masked?' Reviewers also get the route and time.':''):off?'The signed copy was printed at Intake. Your testimony must stand in for the destroyed recording.':
-    'Your pass number is on the permanent complaint. '+(masked?'Reviewers get a route and a time, with no private audio.':'You will face the director at a public hearing.')
+   const heading=off?'Your account survived':masked?'The case went to review':appearance?'One named witness':'One signed objection'
+   const hearing=declined?written+(masked?' Reviewers also get the route and time.':''):
+    off?(appearance?'The signed copy was printed at Intake. Your testimony must stand in for the destroyed recording.':
+     'Your printed objection and pass number survived at Intake. The original recording was destroyed.'):
+    'Your pass number is on the permanent complaint. '+(masked?'Reviewers get a route and a time, with no private audio.':
+     appearance?'You will face the director at a public hearing.':'The board will contact you about the hearing.')
    fact('atlas','The record',heading,hearing+clip)
   }else if(off)fact('atlas','The record','No original remains','The full recording disappeared with the server. The morning report contains no mention of 041.'+clip)
   else fact('atlas','The record','The missing minute stayed missing','The director removed the case from the morning report.'+(clip||' Nobody outside Kestrel heard June ask if she should stay on the line.'))

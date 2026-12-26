@@ -63,7 +63,7 @@ export function description(s:Story,id:StationID):string{
   case 'power':return 'One feed for two systems. '+(s.transfer?agentName(s.transfer.from)+' requested a transfer to '+powerName(s.transfer.for)+' in '+Math.ceil(s.transfer.until-s.t)+'s.':'Standby now · '+powerName(s.feed))
   case 'tape':return s.tape==='rack'?n.hint:carried(s)+' is with you. The rack is empty.'
   case 'kill':return shutdownNotice(s)
-  case 'signature':if(!signed(s))return 'A named objection forces independent review. The company will know who challenged the release. Your name cannot be removed.'
+  case 'signature':if(!signed(s))return 'Signing forces an independent hearing. Kestrel keeps your name on file permanently. You decide whether to testify.'
  }
  return isFile(id)?documentFor(s,id).note:n.hint
 }

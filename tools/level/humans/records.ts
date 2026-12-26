@@ -18,7 +18,7 @@ import {bezel,push,lightSlot} from './switches.ts'
 const bakelite=M.surface('#302826',.421,.16,'varnish')
 const deck=M.surface('#a3a39a',.399,.579,'swirls')
 const rim=M.surface('#bebcb6',.337,.76,'aluminum')
-const oxide=M.surface('#402720',.34,.15,'lead')
+const oxide=M.surface('#402720',.34,.15,'magneticOxide')
 const amber=M.surface('#bb702e',.477,.184,'enamel')
 const cork=M.surface('#eae5dc',.824,.01,'officeCork')
 
@@ -141,8 +141,9 @@ function reel(b:Model,x:number,y:number,r:number,offset:number){
     return [radius*Math.cos(TAU*u),radius*Math.sin(TAU*u),.017]
    },oxide,true,true)
    // Wound edge of the 6.35 mm recording layer. Sample concentric
-   // brushing on its own annulus, with a slight unevenness across the wind.
-   const pack=M.portion(M.area('induction','#82503a',.467,.123),.21875,0,.5625,1)
+   // oxide windings on their own annulus, with a slight unevenness across the pack.
+   const u=r/.36,v=r/.2025
+   const pack=M.portion(M.area('oxideWind','#82503a',.467,.108),.5-u,.5-v,2*u,2*v)
    fabric(b,wind,9,(u,v)=>{
     const radius=r-(r-.043)*v
     return [radius*Math.cos(TAU*u),radius*Math.sin(TAU*u),.02335+.00012*Math.sin(Math.PI*v)*Math.sin(22*v+2*Math.sin(TAU*u))]

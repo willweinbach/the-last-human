@@ -6,7 +6,7 @@ import type {Model} from '../geometry.ts'
 import {TAU,sub,cross,unit,mul,dot} from '../frame.ts'
 import * as M from '../material.ts'
 
-const resin=M.surface('#44484c',.378,.21,'varnish')
+const resin=M.surface('#44484c',.378,.21,'toughCase')
 const scoured=M.surface('#7b7975',.39,.29,'swirls')
 const rubber=M.surface('#2b2b2b',.581,.018,'grip')
 

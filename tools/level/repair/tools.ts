@@ -7,7 +7,7 @@ import {amber,cast,edge,pan,rubber,sides} from './stock.ts'
 
 const tan=M.surface('#eee5c6',.783,.013,'paper')
 const cedar=M.surface('#ffeee5',.597,.015,'wood',37)
-const black=M.surface('#171718',.478,.038,'varnish')
+const black=M.surface('#171718',.478,.038,'toughCase')
 const red=M.surface('#ae2821',.365,.071,'enamel')
 const dark=M.surface('#151922',.45,.249,'titan')
 const grip=M.surface('#2b2e32',.749,.019,'grip')

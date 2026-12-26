@@ -9,8 +9,8 @@ import {form} from './formed.ts'
 
 const zinc=M.surface('#bcc1c2',.418,.663,'zinc')
 const worn=M.surface('#969b9d',.382,.654,'swirls')
-const resin=M.surface('#bc5829',.478,.057,'scuff')
-const core=M.surface('#cf713a',.491,.099,'varnish')
+const resin=M.surface('#bc5829',.478,.057,'toughCase')
+const core=M.surface('#cf713a',.491,.099,'toughCase')
 const black=M.surface('#1e2122',.545,.031,'abs')
 const shoe=M.surface('#242628',.699,.011,'rubberBoot')
 const pivot=M.surface('#6a7174',.437,.779,'iron')
@@ -102,8 +102,8 @@ function ladder(b:Model){
 }
 
 const polymer=M.surface('#31363a',.569,.089,'abs')
-const guard=M.surface('#3c4143',.504,.085,'scuff')
-const mould=M.surface('#252a2d',.417,.092,'varnish')
+const guard=M.surface('#3c4143',.504,.085,'toughCase')
+const mould=M.surface('#252a2d',.417,.092,'toughCase')
 
 function clasps(b:Model){
  for(const x of [-.312,-.174,.174,.312])b.at([x,.381,.279],0,()=>{

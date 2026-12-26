@@ -9,7 +9,7 @@ import {domeScrew} from '../wayplates.ts'
 export const stone=M.surface('#f4f0eb',.287,.117,'intakeStone')
 export const pewter=M.surface('#898d87',.326,.68,'swirls')
 export const bronze=M.surface('#d6cebf',.41,.676,'brassPull')
-export const ink=M.surface('#223538',.419,.241,'varnish')
+export const ink=M.surface('#223538',.419,.241,'machineSatin')
 export const walnut=M.tint(M.wood,'#a69a8d')
 export const birch=M.tint(M.wood,'#ebdfca')
 export const black=M.surface('#1b2123',.463,.117,'abs')

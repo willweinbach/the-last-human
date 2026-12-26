@@ -12,7 +12,7 @@ import {grip,nickel,phosphor,sides,pin,slate} from './common.ts'
 const pitch=.04445*5
 const h=pitch-.0052
 const toolSteel=M.surface('#6e7378',.376,.57,'swirls')
-const black=M.surface('#27282d',.48,.196,'varnish')
+const black=M.surface('#27282d',.48,.196,'machineSatin')
 const overmold=M.surface('#34363b',.489,.064,'abs')
 const rubber=M.surface('#26272b',.571,.054,'lead')
 const block=M.surface('#a5a5a1',.377,.756,'casting')

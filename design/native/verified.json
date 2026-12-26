@@ -248,6 +248,14 @@
       "referenceDigest": "3056073c7089c693e548ec5ed8116719ad2a45e2e3f885bab0df273a0754636a"
     },
     {
+      "id": "carrotFibre",
+      "sourceDigest": "0cdb4c464925403db32b97fbbb0f8b834a6ba00fd69619c56ed0ae79f4cba89c",
+      "promptFile": "shift-lunch.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
       "id": "carry",
       "sourceDigest": "b8b294d124c9738bc9c0989fc505133b6dc328b0cdd1b8b39510b156ab4ee34b",
       "promptFile": "native/house.jsonl",
@@ -576,6 +584,14 @@
       "reference": false
     },
     {
+      "id": "dispatchCork",
+      "sourceDigest": "849ff35f671e27979df718883f75d95bb87968c4dfb4148e9b4d4667e5cd7685",
+      "promptFile": "dispatch-cork.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
       "id": "distribution",
       "sourceDigest": "f460733e1df36a34fb6305849ad34f3db1f78faa90af000c4404bfc70561af26",
       "promptFile": "native/hardware.jsonl",
@@ -648,6 +664,14 @@
       "promptFile": "handled.jsonl",
       "width": 2160,
       "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "edgeLaminate",
+      "sourceDigest": "09127ea857b52d1a468b992f1a53e750304421e53956b8fb591e06ce818b6ae6",
+      "promptFile": "reel-electronics.jsonl",
+      "width": 3840,
+      "height": 2160,
       "reference": false
     },
     {
@@ -745,6 +769,14 @@
       "id": "fleetGrime",
       "sourceDigest": "c2f02e9cb65baa60e202c9afdea2f1d61f58a9f89cfed838ee1e01a09b3d7c19",
       "promptFile": "equipment-study.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "fleetTopcoat",
+      "sourceDigest": "63e4c5ec48cc127441dcc984d0105cdba9b5cfe91ea54aae0d8eb0a421990f99",
+      "promptFile": "machine-skin.jsonl",
       "width": 3840,
       "height": 2160,
       "reference": false
@@ -1150,6 +1182,22 @@
       "reference": false
     },
     {
+      "id": "machineSatin",
+      "sourceDigest": "aca4eaaaac8e92dd2be567c68e0d8d4533b06d46097e9d3e9db2b8d0d21e5957",
+      "promptFile": "machine-skin.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "magneticOxide",
+      "sourceDigest": "ff24188f7a2e1f9f4a2f23cbb63d4fd14c2bb6b92ae8c96027eb57e98dbc734d",
+      "promptFile": "reel-electronics.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
       "id": "matting",
       "sourceDigest": "cad969cab126865ddc257dc0aea744c55e1c2dca4ecae1761e3cd15b8fd58d14",
       "promptFile": "native/architecture.jsonl",
@@ -1272,6 +1320,14 @@
       "reference": false
     },
     {
+      "id": "oxideWind",
+      "sourceDigest": "85832d81360212ca4a0a84592a939fc393af57e4630289bdb48c692e58b3a9dc",
+      "promptFile": "wound-master.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
       "id": "packing",
       "sourceDigest": "4b99942821d834bcd459461e1e3cfe124cb6b7171e2e29dffc02b41156576817",
       "promptFile": "native/house.jsonl",
@@ -1333,6 +1389,14 @@
       "id": "pearlCeramic",
       "sourceDigest": "884b9d5516360ff905987caa7a9a2830b62de7efec9107010299c085cb76122b",
       "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "peaSkin",
+      "sourceDigest": "9e2ea2d2a04a48a1bf2c6c7215daef740c6f381a1aec35e2d767cdd14348b989",
+      "promptFile": "shift-lunch.jsonl",
       "width": 3840,
       "height": 2160,
       "reference": false
@@ -1720,6 +1784,14 @@
       "reference": false
     },
     {
+      "id": "resistFilm",
+      "sourceDigest": "d3cc3e47187cf44eb5316996172f754ec26e0cb1d5488c29c8e42058b577f249",
+      "promptFile": "reel-electronics.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
       "id": "returnBand",
       "sourceDigest": "e62260b346a459126e6893f07483454f42bd9d59b934ef32d756b8eacf23f98b",
       "promptFile": "titlebody.jsonl",
@@ -1739,6 +1811,14 @@
       "id": "ribbon",
       "sourceDigest": "7f019bbe24b706c99402c2767924a183fcd94dec927751a29c0bdbc3f06a8957",
       "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "riceStarch",
+      "sourceDigest": "196a63d55158e818c8b1d17a8e66e4aa282ae6bdd6f5ae0bd95be25a0a71a3e3",
+      "promptFile": "shift-lunch.jsonl",
       "width": 3840,
       "height": 2160,
       "reference": false
@@ -1832,6 +1912,14 @@
       "height": 3840,
       "reference": true,
       "referenceDigest": "f28d6994778d5436c2a9ffae00059935298a903a3bc0b2ee42fa37570bc00eaf"
+    },
+    {
+      "id": "serviceEnamel",
+      "sourceDigest": "c0ad93b0962015a10ec243ae575630d024ff118bffb7092eef4d82909eba7f89",
+      "promptFile": "machine-skin.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
     },
     {
       "id": "serviceKeycaps",
@@ -2059,6 +2147,14 @@
       "reference": false
     },
     {
+      "id": "toughCase",
+      "sourceDigest": "477866e9bf45d9f1033c5e6d9863d836525e67a20bafd2d03291f0720927e241",
+      "promptFile": "machine-skin.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
       "id": "transformer",
       "sourceDigest": "0dd08515fe53b001c7d64b0efc0d82792fd82dba3cd81fcde0323a4bfe43a00f",
       "promptFile": "native/hardware.jsonl",
@@ -2079,6 +2175,14 @@
       "id": "tripPatina",
       "sourceDigest": "bee12feacfc56f0c7b0076f42fece8144e34cbae94e5703e878daa6610b29318",
       "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "trivetGranules",
+      "sourceDigest": "dd9b53d0a4a3259c1c3e149a9c3dbf4d75cac361a867e4848695e3c74b1a962a",
+      "promptFile": "dispatch-cork.jsonl",
       "width": 3840,
       "height": 2160,
       "reference": false
@@ -2262,6 +2366,14 @@
       "promptFile": "equipment-skins.jsonl",
       "width": 2160,
       "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "wokOil",
+      "sourceDigest": "47e1e330699aaadc3fe1c39c0eb115132c38ada80103846cf84c0f97016d80af",
+      "promptFile": "shift-lunch.jsonl",
+      "width": 3840,
+      "height": 2160,
       "reference": false
     },
     {

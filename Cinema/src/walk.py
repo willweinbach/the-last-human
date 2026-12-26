@@ -137,6 +137,12 @@ def surface(ix,glass=False):
  emit=fn('MULTIPLY',signals[1],16.0,-382,-642)
  link(emit,bs.inputs['Emission Strength'])
  m.cycles.emission_sampling='NONE'
+ if name in ['riceStarch','peaSkin','carrotFibre']:
+  # Steamed food holds water under a very thin, directional skin.
+  bs.inputs['Subsurface Weight'].default_value=.13 if name=='riceStarch' else .086
+  bs.inputs['Subsurface Scale'].default_value=.00034
+  bs.inputs['Subsurface Radius'].default_value=(1.,.63,.41)
+  bump.inputs['Distance'].default_value=.000063
  if role=='applied type':link(alpha,bs.inputs['Alpha'])
  if glass:
   # Coloured adhesive photographs belong on the metal, never on the clear lite.
@@ -153,6 +159,12 @@ def surface(ix,glass=False):
    bump.inputs['Strength'].default_value=.64
    link(fn('ADD',.028,fn('MULTIPLY',.15,albedo,-390,135),-164,185),bs.inputs['Roughness'])
   elif name=='glass':
+   # The shutdown cover has a clear front and lightly dyed side returns.
+   # A warm paint sample on the same batch carries the optical dye.
+   red,green,_=split(tint[0],-1124,969)
+   amount=fn('GREATER_THAN',fn('SUBTRACT',red,green,-892,992),.2,-709,992)
+   dye=vec('SCALE',(.031,-.081,-.116),amount,-527,992)
+   link(vec('ADD',(.956,.978,.991),dye,-321,992),bs.inputs['Base Color'])
    bump.inputs['Distance'].default_value=.00008
    bump.inputs['Strength'].default_value=.05
   # Direct illumination still travels through rough thin panels.

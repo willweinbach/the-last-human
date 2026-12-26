@@ -78,7 +78,7 @@ def palette():
             axes.location=(-1380,-320)
             tree.links.new(im.inputs['Vector'].links[0].from_socket,axes.inputs[0])
             tree.links.new(axes.outputs['Vector'],im.inputs['Vector'])
-        if file in ('rainCrete','zinc','asphalt','concrete','highwayPaint','iron','scuff','servicemetal'):
+        if file in ('rainCrete','zinc','asphalt','concrete','highwayPaint','iron','scuff','servicemetal','fleetTopcoat'):
             # Recover chromatic weather marks as a separate channel from pigment.
             color=bs.inputs['Base Color']
             grain=tree.nodes.new('ShaderNodeVectorMath')
@@ -137,7 +137,7 @@ def palette():
     skin('fern','firNeedles',(.029,.067,.031),.41,.013,.92,.003,.625,.36)
     skin('fir',scan('firNeedles','ventDust'),(.023,.043,.03),.61,.015,1.3,.011,.85,.2)
     skin('moss',scan('firNeedles','ventDust'),(.048,.063,.032),.59,.01,.97,.005,.88,.4)
-    skin('fleet','scuff',(.452,.457,.434),.291,.17,1.97,.00024,.174,.528)
+    skin('fleet','fleetTopcoat',(.452,.457,.434),.291,.17,1.61,.00016,.122,.423)
     skin('tinted','rain',(.016,.023,.033),.079,.34,1.477,.00084,.154,.8)
     hazard=skin('hazard','frost',GOLD,.28,.045,.15,.0006,.104,.34,18)
     for frame in range(-14,146,20):

@@ -14,9 +14,9 @@ import {rebate,enamel,nickel,slate,coal,blue,sides,pin,indigo,grip,oxidized,skin
 /** The two rooms put different mechanisms where a person would look for a face.
  * The archive's two flanges carry a single loop through a vacuum-column reader.
  * Compute uses a pair of counter-rotating impellers behind spun wire guards. */
-const oxide=M.surface('#4b2b1e',.346,.436,'varnish')
-const tapeEdge=M.surface('#98714e',.52,.39,'iron')
-const tapeSkin=M.surface('#613e2b',.37,.44,'varnish')
+const oxide=M.surface('#4b2b1e',.346,.436,'magneticOxide')
+const tapeEdge=M.surface('#98714e',.52,.19,'magneticOxide')
+const tapeSkin=M.surface('#613e2b',.37,.44,'magneticOxide')
 const reelEdge=M.surface('#bbbbaf',.298,.71,'aluminum')
 
 /** Roll with cutaway flange, keyed hub and three tapered spokes. Local +Z lies

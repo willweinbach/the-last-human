@@ -13,7 +13,7 @@ import {pair,satin,gun,navy,panelScrews} from './hardware.ts'
 import {mug,loosePacket} from './personal.ts'
 import {bronze,ink,black,pewter} from './affidavit.ts'
 const rubber=M.surface('#2f3030',.584,.06,'rubberBoot')
-const charcoal=M.surface('#252428',.448,.072,'varnish')
+const charcoal=M.surface('#252428',.448,.072,'toughCase')
 const grey=M.surface('#383839',.419,.253,'titan')
 
 function keyboard(b:Model,p:Vec,yaw:number){
@@ -403,7 +403,7 @@ function intercom(b:Model,p:Vec,yaw:number){
 /** The upper tray is half empty. A turned-in sheet covers the powder-coated mesh. */
 function inTray(b:Model,p:Vec){
  b.at(p,Math.PI-.095,()=>{
-  const edge=M.surface('#343736',.374,.391,'varnish')
+  const edge=M.surface('#343736',.374,.391,'machineSatin')
   const paper=M.surface('#f5ecd6',.696,.022,'paper')
   const buff=M.surface('#c89e60',.71,.067,'packing')
   for(const s of pair)for(const t of pair){

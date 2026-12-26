@@ -252,7 +252,7 @@ function downflow(b:Model,s:number){
  I.meter(b,[0,2.117,.625],.249,s<0?4:8,1.24,false)
  I.pilot(b,[.173,2.128,.6106],.012)
 }
-const oil=M.surface('#232528',.439,.228,'varnish')
+const oil=M.surface('#232528',.439,.228,'machineSatin')
 export function cooling(b:Model){
  b.room='compute'
  b.part('compute/exchanger',()=>b.at([19.842,0,-6.6],-Math.PI/2,()=>skid(b)))

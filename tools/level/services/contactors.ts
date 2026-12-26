@@ -10,7 +10,7 @@ import {pair,gun,satin,stud,dinRail,mountingSheet} from './hardware.ts'
 
 const bone=M.surface('#c9c9c1',.467,.091,'consoleCream')
 const blue=M.surface('#96abc5',.453,.061,'abs')
-const grey=M.surface('#646968',.457,.179,'varnish')
+const grey=M.surface('#646968',.457,.179,'machineSatin')
 const red=M.surface('#a54338',.46,.044,'lead')
 const dark=M.surface('#363536',.482,.035,'lead')
 const neutral=M.surface('#446191',.453,.047,'lead')

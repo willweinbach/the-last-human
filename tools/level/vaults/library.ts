@@ -10,7 +10,7 @@ import {driveBank,faceFit,power} from './faces.ts'
 import {magazine,picker} from './picker.ts'
 import {seeded,type Vec} from '../../../shared/site.ts'
 
-const oil=M.surface('#252526',.489,.223,'varnish')
+const oil=M.surface('#252526',.489,.223,'machineSatin')
 const apron=M.surface('#5a777f',.537,.285,'servicemetal')
 const W=5.327,D=1.281,H=2.557
 /** Full mechanical enclosure; the cold aisle is behind interlocked panels.
@@ -27,7 +27,7 @@ function pack(b:Model,x:number,i:number,north:boolean){
     b.box([0,1.509,.094],[.785,1.408,.01],M.darkSteel,.004)
     b.face([0,1.509,.0994],.774,1.388,M.photograph('vaultPowerDoor','#e9e8de',.456,.408))
     louver(b,[0,.558,.104],.647,.241,slate,8)
-    b.box([0,.316,.099],[.739,.088,.02],M.surface('#9c9b93',.564,.346,'scuff'),.003)
+    b.box([0,.316,.099],[.739,.088,.02],M.surface('#9c9b93',.564,.346,'serviceEnamel'),.003)
    }else b.face([0,1.242,.094],.774,1.94,M.portion(M.photograph('wallService',i%3?'#c0cbd0':'#e0ded5',.514,.263),.034+.071*i,.013,.581,.974))
    if(i!==4){
     louver(b,[0,.523,.102],.644,.31,apron,9)

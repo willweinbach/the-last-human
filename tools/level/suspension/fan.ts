@@ -8,7 +8,7 @@ import {O,TAU,Z} from '../frame.ts'
 import {bolt} from '../sitekit.ts'
 import {anodized,epdm,patch,rolled,signs,stock,zincPlate} from './metal.ts'
 
-const blade=M.surface('#4d5053',.421,.226,'varnish')
+const blade=M.surface('#4d5053',.421,.226,'machineSatin')
 const tip=M.surface('#737272',.382,.663,'swirls')
 const motor=M.surface('#c3c6c4',.51,.588,'casting')
 const burnished=M.surface('#c1c6c5',.335,.725,'trayPolish')

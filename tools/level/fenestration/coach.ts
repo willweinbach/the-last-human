@@ -9,7 +9,7 @@ import type {Model} from '../geometry.ts'
 import * as M from '../material.ts'
 import {mould} from './profiles.ts'
 
-export const fleet=M.surface('#bbbfbd',.266,.185,'scuff',.620)
+export const fleet=M.surface('#bbbfbd',.266,.185,'fleetTopcoat',.620)
 export const under=M.surface('#27292c',.621,.05,'lead',2.81)
 export const trim=M.surface('#292f34',.396,.196,'abs',4.758)
 export const glass=M.surface('#223143',.132,.438,'glass',.874)

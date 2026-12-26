@@ -8,7 +8,7 @@ import {section} from './profiles.ts'
 
 const inside=M.tint(M.clear,'#87abbc')
 const cover=M.surface('#454e56',.396,.587,'aluminum',1.32)
-const extrusion=M.surface('#3b4146',.429,.462,'varnish',1.824)
+const extrusion=M.surface('#3b4146',.429,.462,'machineSatin',1.824)
 const gum=M.surface('#1c1f21',.702,.026,'rubberBoot')
 const captive=M.surface('#8e989b',.415,.677,'swirls',2.207)
 const spacer=M.surface('#989b95',.491,.425,'zinc')

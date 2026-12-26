@@ -9,9 +9,9 @@ import {form,turned} from './formed.ts'
 
 const resin=M.surface('#d3d3c9',.397,.053,'consoleCream',5.3)
 const phenolic=M.surface('#b9bbb5',.501,.037,'abs',9)
-const carrier=M.surface('#3b4144',.544,.11,'varnish',9)
+const carrier=M.surface('#3b4144',.544,.11,'toughCase',9)
 const shutter=M.surface('#93afc6',.414,.034,'abs',11)
-const guide=M.surface('#617f9e',.394,.057,'varnish',12)
+const guide=M.surface('#617f9e',.394,.057,'toughCase',12)
 const button=M.surface('#7291af',.363,.041,'keycap')
 const spring=M.surface('#9d9384',.332,.705,'swirls',13)
 const pilot=M.surface('#303638',.563,.12,'lead',12)

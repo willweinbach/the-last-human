@@ -204,16 +204,67 @@ function cupHandle(b:Model,glaze:M.Paint,close:boolean){
  },glaze,true)
 }
 
+/** One die-pressed mat. Roll both shoulders of the cork stock and keep
+ * the damp arc inside the recessed seat, flush with the rest of the face.
+ * The left and right halves of the source are different cuts. */
+export function coasterMat(b:Model,p:Vec,second:boolean){
+ const dry=M.surface('#f7f0e7',.803,0,'trivetGranules')
+ const {style,s}=b.patchData(dry)
+ const damp=b.patchData({...dry,color:'#bc9275',rough:.612}).style
+ const drying=b.patchData({...dry,color:'#d5bda6',rough:.707}).style
+ // Radius and height, in mm. A short flat at each foot protects the desk.
+ const rows=[
+  [43.5,0],[45,0],[46.3,.23],[48.41,.99],[49.42,1.8],[49.94,2.76],
+  [50,3.57],[50,7.48],[49.9,8.25],[49.52,8.81],[48.94,9],
+  [47.02,9],[46.46,8.85],[46.09,8.42],[45.94,7.43],
+  [45.62,6.54],[45.1,6.13],[44.35,6],[43.09,6],[41.31,6],[40.04,6]
+ ]
+ const spokes=112,u0=second?.75:.25,v0=.5*9/16
+ // Unroll the top face over the outer edge. Leave the only cut under the foot.
+ const run=rows.map(pair=>pair[0])
+ for(let j=16;j>=0;j--)run[j]=run[j+1]+Math.hypot(rows[j][0]-rows[j+1][0],rows[j][1]-rows[j+1][1])
+ const point=(j:number,i:number,finish:typeof style=style)=>{
+  const t=TAU*(i%spokes)/spokes,c=Math.cos(t),z=-Math.sin(t)
+  let [r,h]=rows[j]
+  const shift=second?1.968:0
+  if(j===18||j===19)r+=.37*Math.sin(4*t+shift)+.126*Math.cos(19*t)
+  const radius=j>16?r:run[j]
+  const a=rows[Math.max(0,j-1)],d=rows[Math.min(rows.length-1,j+1)]
+  const N=unit([c*(d[1]-a[1]),a[0]-d[0],z*(d[1]-a[1])])
+  s.put(b.frame.world(add(p,[r*c*.001,h*.001,r*z*.001])),b.frame.axis(N),
+   u0+c*radius*.001*dry.repeat,v0+z*radius*.001*dry.repeat,finish)
+ }
+ const center=(h:number,up:number)=>{
+  const index=s.vertices
+  s.put(b.frame.world(add(p,[0,h,0])),b.frame.axis([0,up,0]),u0,v0,style)
+  return index
+ }
+ s.reserve((rows.length+4)*spokes+2,6*rows.length*spokes)
+ const bottom=center(0,-1),top=center(.006,1)
+ const first=s.vertices
+ for(let j=0;j<rows.length;j++)for(let i=0;i<spokes;i++)point(j,i)
+ for(let i=0;i<spokes;i++){
+  const next=(i+1)%spokes
+  s.tri(bottom,first+next,first+i)
+  for(let j=0;j<rows.length-1;j++){
+   const k=first+j*spokes
+   const a=(i+(second?25:0))%spokes
+   if(j===18&&a<74){
+    // Use a hard material boundary around the absorbed imprint. The
+    // shared positions stay coincident, without overlaying a floating decal.
+    const mark=a<3||a>69||a===16||a===52?drying:damp,f=s.vertices
+    point(j,i,mark);point(j,next,mark);point(j+1,next,mark);point(j+1,i,mark)
+    s.quad(f,f+1,f+2,f+3)
+   }else s.quad(k+i,k+next,k+next+spokes,k+i+spokes)
+  }
+  const last=first+(rows.length-1)*spokes
+  s.tri(top,last+i,last+next)
+ }
+}
+
 export function coffee(b:Model,p:Vec,yaw=0,glaze=M.stoneware,level=.066,coaster=false){
  const close=coaster&&glaze===china,n=close?112:36
- if(coaster){
-  const cork=M.surface('#b58a61',.79,.024,'packing',8)
-  b.lathe(p,add(p,[0,.009,0]),[[0,.045],[.19,.0494],[.3,.05],[.72,.05],[.945,.0496],[1,.049]],cork,n,false)
-  b.cylinder(add(p,[0,.0035,0]),add(p,[0,.006,0]),.047,cork,n)
-  b.cylinder(add(p,[0,.009,0]),add(p,[0,.006,0]),.046,cork,n,false)
-  fabric(b,n,1,(u,v)=>add(p,[(.049-v*.003)*Math.cos(TAU*u),.009,-(.049-v*.003)*Math.sin(TAU*u)]),cork,true)
-  fabric(b,close?80:23,1,(u,v)=>add(p,[(.043-v*.0018)*Math.cos(4.28*u),.00615,-(.043-v*.0018)*Math.sin(4.28*u)]),M.tint(cork,'#714736'))
- }
+ if(coaster)coasterMat(b,p,close)
  b.at(offset(p,Y,coaster?.006:0),yaw,()=>{
   const ring=glaze===M.stoneware?china:M.stoneware
   b.lathe(O,[0,.084,0],[[0,.032],[.032,.033],[.058,.037],[.092,.0385],[.0113/.084,.039],
@@ -290,6 +341,25 @@ export function souvenir(b:Model,p:Vec,yaw:number){
   b.tube([[-.0445,y,z],[-.036,y,z],[-.036,.00235,-.061],[.036,.00235,-.061],[.036,y,z],[.0445,y,z]],.00235,M.darkSteel,8,.0057)
  })
 }
+/** Steamed grains have soft shoulders, a shallow bend and an unequal
+ * pair of ends. Sample different areas of the same starch across the meal. */
+function grain(b:Model,half:number,starch:M.Paint,t:number){
+ const bend=.00032*Math.sin(1.17*t)
+ const spread=.00207+.00023*Math.cos(2.35*t)
+ const offset=.00012*Math.cos(.88*t)
+ const skin={...starch,uv:[.04+.58*(.5+.5*Math.cos(t)),.026+.155*(.5+.5*Math.sin(1.71*t)),spread*2.75*starch.repeat,2.28*half*starch.repeat] as [number,number,number,number]}
+ b.at([0,.00014,0],0,()=>mould(b,[
+  [-half,spread*.29,.00052,bend,offset],
+  [-half*.962,spread*.51,.00091,bend*.92,offset*.89],
+  [-half*.76,spread*.812,.00154,bend*.61,offset*.66],
+  [-half*.48,spread*.93,.00172,bend*.23,offset*.41],
+  [0,spread,.00182],[half*.49,spread*.982,.00175,bend*.24,-offset*.29],
+  [half*.74,spread*.852,.00162,bend*.57,-offset*.66],
+  [half*.926,spread*.641,.00118,bend*.85,-offset*.91],
+  [half,spread*.32,.00068,bend,-offset]
+ ],skin,14,.933),Math.PI/2)
+}
+
 /** Match grain size and locations to the 640 × 360 top view. Small,
  * rounded heaps trail off into the bare lower-right corner of the liner. */
 function meal(b:Model){
@@ -304,15 +374,27 @@ function meal(b:Model){
   return [(u-.5)*(.123+.027*(y-.002)/.071),y,(.5-v)*(.105+.027*(y-.002)/.071)]
  }
  fabric(b,34,23,point,M.photograph('saltRice','#fffaf2',.616,.025))
- const pea=M.surface('#779633',.436,.023,'pearlCeramic')
+ const pea=M.surface('#779633',.436,0,'peaSkin')
  for(const [x,y,r] of [[119,85,.0034],[156,134,.0032],[313,181,.0031],[522,120,.0035],[468,36,.0022]]){
-  b.sphere(point(x/640,1-y/360),[r,r*.849,r],pea,10,5)
+  b.at(point(x/640,1-y/360),x*.072,()=>{
+   // The hilum pulls one cheek inward as a pea cools.
+   mould(b,[
+    [-r*.88,r*.51,r*.47],[-r*.655,r*1.48,r*1.36],[-r*.35,r*1.912,r*1.81],
+    [.03*r,2*r,1.922*r],[.34*r,1.836*r,1.74*r,.047*r],
+    [.59*r,r*1.456,1.363*r,.077*r],[.744*r,1.01*r,.957*r,.107*r],
+    [.82*r,.667*r,.64*r,.15*r],[.845*r,.4*r,.358*r,.184*r],[.797*r,.196*r,.156*r,.206*r]
+   ],pea,22,.957)
+  },.12+.27*Math.sin(y))
  }
- const carrot=M.surface('#ea922b',.448,.022,'pigment')
+ const carrot=M.surface('#ea922b',.448,0,'carrotFibre')
  for(const [x,y,t] of [[206,312,-.32],[206,72,-.55],[288,65,1.21],[288,249,.02],[107,59,1.48]]){
-  b.at(point(x/640,1-y/360),t,()=>b.sphere(O,[.00131,.00115,.0057],carrot,7,4))
+  b.at(point(x/640,1-y/360),t,()=>mould(b,[
+   [-.00573,.00168,.00132,-.00018],[-.00545,.00221,.0018,-.00017],
+   [-.002,.00231,.00191,.00004],[.002,.00235,.00209,.00017],
+   [.00491,.00208,.00189,.00029],[.00526,.00156,.00141,.00038]
+  ],carrot,14,.557),Math.PI/2+.018*Math.cos(y))
  }
- const rice=['#f7dca4','#dec297','#e3bd8c','#c89763','#efcf95'].map(c=>M.surface(c,.462,.012,'pearlCeramic'))
+ const rice=['#f7dca4','#dec297','#e3bd8c','#c89763','#efcf95'].map(c=>M.surface(c,.462,0,'riceStarch'))
  // Offset groups inside the corresponding food clusters. The long axes
  // of neighbouring grains turn slightly around one common direction.
  for(const [x,y,dx,dy,count] of [[.184,.843,.13,.08,22],[.337,.746,.132,.153,34],[.485,.601,.126,.121,32],[.745,.775,.143,.104,30],[.17,.374,.094,.142,21],[.583,.557,.103,.096,16],[.331,.426,.087,.094,14]]){
@@ -321,7 +403,7 @@ function meal(b:Model){
    const r=Math.sqrt((i+.5)/count),a=i*2.39996
    const p=point(x+dx*r*Math.cos(a),y+dy*r*Math.sin(a))
    b.at(p,angle+roll()*1.68,()=>{
-    b.sphere([0,.00024,0],[.00125,.00104,.00241+.00081*roll()],rice[i%5],7,4)
+    grain(b,.00239+.00079*roll(),rice[i%5],i+x*17)
    },roll()*.441-.217)
   }
  }

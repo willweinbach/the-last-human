@@ -9,7 +9,7 @@ import {distributionDoor,riser} from './wall-fittings.ts'
 import {domeScrew} from './wayplates.ts'
 const jamb=M.surface('#888e91',.49,.53,'zinc')
 const returnEdge=M.surface('#67707a',.46,.46,'swirls')
-const marine=M.surface('#26303a',.55,.28,'varnish')
+const marine=M.surface('#26303a',.55,.28,'machineSatin')
 export function partition(b:Model,r:Room,width:number,H:number){
  const n=Math.max(1,Math.round(width/1.09)),w=width/n
  const tone=r==='archive'?'#7c9dab':r==='compute'?'#d9dbdc':'#e7e6e2'

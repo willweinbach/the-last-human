@@ -12,7 +12,7 @@ import {dial} from './standby.ts'
 
 const enamel=M.surface('#a9b4b0',.48,.328,'servicemetal')
 const paint=M.surface('#7d8681',.514,.171,'enamel')
-const scribe=M.surface('#b4c1be',.512,.265,'scuff')
+const scribe=M.surface('#b4c1be',.512,.265,'serviceEnamel')
 const phases=[M.surface('#963e2c',.386,.089,'lead'),M.surface('#326a74',.436,.1,'lead'),M.surface('#b4832c',.414,.09,'lead')]
 const steel=M.surface('#70787b',.32,.762,'swirls')
 const pilot=M.bright('#feba39',1.7,'server')

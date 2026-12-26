@@ -42,7 +42,12 @@ export const scans={
  consoleCream:[.37,.055,.073,false],
  latchBakelite:[.088,.18,.149,false],relayPBT:[.07,.187,.128,false],hubGold:[.14,.172,.107,false],
  hubSeal:[.06,.313,.135,false],hubCoil:[.031,.71,.108,false],brushFilament:[.045,.58,.19,true],
- officeCork:[1.16,.637,.115,false]
+ officeCork:[1.16,.637,.115,false],dispatchCork:[1.32,.587,.103,false],
+ trivetGranules:[.360,.512,.112,false],riceStarch:[.023,.085,.104,true],
+ peaSkin:[.031,.095,.085,true],carrotFibre:[.026,.113,.11,true],wokOil:[.027,.052,.135,true],
+ machineSatin:[.22,.163,.103,true],serviceEnamel:[1.28,.122,.113,true],toughCase:[.16,.177,.116,true],
+ fleetTopcoat:[1.61,.081,.087,true],fleetGrime:[2.27,.093,.163,true],
+ resistFilm:[.16,.081,.139,true],edgeLaminate:[.026,.231,.141,true],magneticOxide:[.16,.086,.119,true],oxideWind:[.36,.244,.104,true]
 } as const
 export type Sheet=keyof typeof scans
 export const sheets=Object.keys(scans) as Sheet[]

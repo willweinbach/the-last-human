@@ -10,10 +10,10 @@ import {pair,satin,gun,navy,ring,paper} from './hardware.ts'
 import {pen} from './personal.ts'
 
 const boot=M.surface('#d29823',.538,.074,'grip')
-const orange=M.surface('#bd521d',.373,.159,'varnish')
+const orange=M.surface('#bd521d',.373,.159,'toughCase')
 const rubber=M.surface('#181818',.657,.039,'grip')
 const metal=M.surface('#a0a8a4',.394,.691,'fingerprint')
-const shell=M.surface('#313437',.361,.184,'varnish')
+const shell=M.surface('#313437',.361,.184,'toughCase')
 const plastic=M.surface('#4e5050',.558,.175,'abs')
 const testRed=M.surface('#d83c31',.449,.03,'lead')
 const graphite=M.surface('#302e2d',.574,.097,'lead')

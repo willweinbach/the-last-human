@@ -91,7 +91,7 @@ function drivers(b:Model,p:Vec){
  * toward the floor independently of the rim, with a thick injection edge. */
 function parts(b:Model){
  const clear={...M.clear,color:'#bac5bd',rough:.32}
- const rim=M.surface('#9ea8a2',.47,.021,'varnish')
+ const rim=M.surface('#9ea8a2',.47,.021,'toughCase')
  const spade=M.surface('#ee7628',.419,.036,'pushBoot')
  const terminal=M.surface('#ebe9da',.365,.276,'consoleCream')
  const contacts=M.surface('#c88c54',.429,.704,'drawnCopper')

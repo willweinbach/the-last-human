@@ -12,9 +12,9 @@ import * as M from '../material.ts'
 import {cast,nickel,mined,resin,oxide,soot,insulator,pcb,edge,pan,sides} from './stock.ts'
 
 const silk=M.photograph('repairMask','#f2f3de',.428,.13)
-const edgePcb=M.surface('#726038',.567,.057,'varnish')
+const edgePcb=M.surface('#726038',.567,.057,'edgeLaminate')
 const trace=M.surface('#d6ae52',.274,.817,'drawnCopper')
-const dimm=M.surface('#195c4f',.374,.101,'varnish')
+const dimm=M.surface('#195c4f',.374,.101,'resistFilm')
 const black=M.surface('#292c32',.635,.043,'abs',21.22)
 const body=M.surface('#677783',.376,.527,'titan')
 const dielectric=M.surface('#405471',.376,.041,'abs')

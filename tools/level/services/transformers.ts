@@ -10,7 +10,7 @@ import {satin,gun,navy,pair,brass,tread,stud,boltBase,hinge} from './hardware.ts
 import {dial} from './standby.ts'
 
 const oxide=M.surface('#547371',.511,.328,'enamel')
-const grey=M.surface('#687b83',.528,.42,'scuff')
+const grey=M.surface('#687b83',.528,.42,'serviceEnamel')
 const enamel=M.surface('#91a5a4',.497,.43,'enamel')
 const ceramic=M.surface('#513327',.21,.074,'pearlCeramic')
 const coil=M.surface('#be722e',.28,.72,'drawnCopper')

@@ -11,7 +11,7 @@ import {button,cap,lock,barrel,grip,lip,guide,stainless,elastomer,sides} from '.
 import {environmental} from './chassis/cladding.ts'
 import {manifold} from './chassis/hydraulics.ts'
 import {rectifier,reserve} from './chassis/power.ts'
-const ink=M.surface('#282b2e',.426,.31,'varnish')
+const ink=M.surface('#282b2e',.426,.31,'machineSatin')
 const trim=M.surface('#91979b',.31,.77,'swirls')
 const block=M.surface('#49545b',.566,.48,'iron')
 const pressed=M.surface('#4c5052',.467,.49,'casting')
@@ -114,7 +114,7 @@ export function endcap(b:Model,sign:number,k:number,facing:number){
  ends(b,index,edge)
  for(const side of [-1,1]){
   const x=side*.529
-  b.box([x,1.193,.039],[.046,2.304,.044],M.lacquer,.004)
+  b.box([x,1.193,.039],[.046,2.304,.044],M.tint(ink,'#14161a'),.004)
   b.box([x+.01*side,1.18,.063],[.004,2.244,.004],trim)
   for(const v of [.228,.646,1.455,2.146]){
    b.box([x,v,.065],[.036,.124,.017],M.cast,.004)

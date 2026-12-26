@@ -7,7 +7,7 @@ import {register} from './register.ts'
 const shell=M.photograph('powerModule','#cacecf',.425,.391)
 const anodized=M.surface('#717679',.36,.689,'aluminum')
 const latch=M.surface('#b3b1a3',.449,.381,'grip')
-const controller=M.surface('#383838',.402,.113,'varnish')
+const controller=M.surface('#383838',.402,.113,'toughCase')
 const alert=M.bright('#dfa864',1.67,'idle')
 const network=M.portion(M.photograph('portBank','#b7b8b8',.331,.625),.009,.03,.151,.283)
 const trace=M.bright('#71b894',.847,'server')

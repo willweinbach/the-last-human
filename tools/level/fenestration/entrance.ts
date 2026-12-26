@@ -9,7 +9,7 @@ import {circle,round,press,triangulate,type Path} from '../formed.ts'
 import {drawnCap,mould,section} from './profiles.ts'
 import {lite,member,sight} from './curtain.ts'
 
-const dark=M.surface('#3b4046',.409,.487,'varnish',3.64)
+const dark=M.surface('#3b4046',.409,.487,'machineSatin',3.64)
 const silver=M.surface('#babdbf',.351,.776,'aluminum',3.74)
 const mill=M.surface('#a4a6a7',.369,.711,'swirls',4.11)
 const grip=M.surface('#b2b6b2',.309,.816,'chrome',4.034)
@@ -29,7 +29,7 @@ const mid=(near+far)*.5,width=far-near
 
 const anodised=M.surface('#717980',.438,.581,'titan',6.3)
 const brushed=M.surface('#d7dadd',.379,.65,'steel',2.427)
-const enamel=M.surface('#757c81',.419,.53,'varnish',5.971)
+const enamel=M.surface('#757c81',.419,.53,'machineSatin',5.971)
 const moly=M.surface('#464a4d',.454,.472,'iron',6.17)
 const neoprene=M.surface('#1c2024',.694,.027,'hubSeal',14.21)
 const socket=M.photograph('rackScrews','#d4d1cd',.356,.68)

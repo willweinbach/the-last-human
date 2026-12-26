@@ -9,11 +9,11 @@ import {rectifier} from './shelf.ts'
 import {pair,navy,gun,satin,warm,brass,stud,hinge,boltBase,mountingSheet,trunkInsert,telltale} from './hardware.ts'
 
 const grey=M.surface('#919a99',.488,.237,'enamel')
-const door=M.surface('#728585',.536,.251,'scuff')
+const door=M.surface('#728585',.536,.251,'serviceEnamel')
 const rail=M.surface('#bab8b1',.357,.72,'zinc')
 const gasket=M.surface('#32302e',.588,.012,'rubberBoot')
 const greyDuct=M.surface('#85867d',.51,.031,'abs')
-const relay=M.surface('#d1cab8',.434,.031,'varnish')
+const relay=M.surface('#d1cab8',.434,.031,'toughCase')
 const blue=M.surface('#496ead',.512,.016,'lead')
 const amber=M.surface('#e3952b',.413,.036,'lead')
 const burgundy=M.surface('#852e21',.446,.015,'lead')

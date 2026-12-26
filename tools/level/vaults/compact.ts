@@ -13,10 +13,10 @@ import {deck} from '../envelope.ts'
 
 const carcass=M.surface('#a6ada6',.411,.334,'enamel')
 const ash=M.surface('#999991',.469,.307,'servicemetal')
-const verde=M.surface('#326464',.402,.321,'varnish')
+const verde=M.surface('#326464',.402,.321,'machineSatin')
 const silicate=M.surface('#bbc2bd',.428,.614,'zinc')
 const stripe=M.surface('#cbad84',.29,.663,'brassPull')
-const scuffed=M.surface('#cdd2cf',.501,.327,'scuff')
+const scuffed=M.surface('#cdd2cf',.501,.327,'serviceEnamel')
 const reelPrint=M.photograph('reelCan','#eeefec',.373,.63)
 const metalLid=M.portion(reelPrint,.234,.021,.527,.937)
 const board=['#e7e4db','#c5cdcf','#a9bdbf','#efe5db','#999e97'].map((c,i)=>

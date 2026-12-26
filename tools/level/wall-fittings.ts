@@ -13,7 +13,7 @@ const oil=M.surface('#353939',.39,.38,'iron')
 const flexible=M.surface('#727570',.43,.43,'conduit',17)
 const brush=M.surface('#2e3337',.545,.087,'grip')
 const flange=M.surface('#a1a8ac',.46,.66,'titan')
-const insert=M.surface('#202529',.48,.48,'varnish')
+const insert=M.surface('#202529',.48,.48,'machineSatin')
 const soft=M.surface('#25272b',.71,.014,'rubberBoot')
 
 export function quarterTurn(b:Model,x:number,y:number,z:number,theta:number){

@@ -16,7 +16,7 @@ import {repairs} from './bench.ts'
 const sink=M.surface('#edab79',.26,.83,'drawnCopper')
 const chalk=M.surface('#d4d1c3',.46,.16,'abs')
 const switchBody=M.surface('#45494a',.428,.16,'keycap')
-const pcb=M.surface('#1e473b',.39,.22,'varnish')
+const pcb=M.surface('#1e473b',.39,.22,'resistFilm')
 const under=M.surface('#191c22',.44,.19,'abs')
 const tarnish=M.surface('#4d4e53',.43,.51,'steel')
 
@@ -278,7 +278,7 @@ function trial(b:Model){
 // rail by 8 mm. The feeds exit vertically so they never pinch in that gap.
 function tester(b:Model,s:number){
  const paint=M.surface(s<0?'#77858e':'#6a727a',.486,.304,'servicemetal')
- const band=M.surface('#424649',.548,.192,'varnish')
+ const band=M.surface('#424649',.548,.192,'machineSatin')
  for(const u of sides)for(const v of sides){
   const x=u*.206,z=.215*v
   b.cylinder([x,-.1985,z],[x,-.19,z],.024,grip,14)

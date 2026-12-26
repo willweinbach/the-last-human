@@ -11,7 +11,7 @@ import {form} from './fabrication.ts'
 import {cords} from '../looms.ts'
 
 export const enamel=M.surface('#e0ded0',.375,.178,'enamel')
-export const indigo=M.surface('#353947',.436,.346,'varnish')
+export const indigo=M.surface('#353947',.436,.346,'machineSatin')
 export const blue=M.surface('#235665',.404,.26,'enamel')
 export const slate=M.surface('#44535b',.41,.375,'iron')
 export const plum=M.surface('#6d5369',.432,.31,'enamel')
@@ -23,7 +23,7 @@ export const paperEdge=M.surface('#e0dac6',.908,.016,'paper',13)
 export const coal=M.surface('#16191e',.53,.36,'iron')
 export const oxidized=M.surface('#af7148',.387,.763,'drawnCopper')
 export const grip=M.surface('#343337',.563,.018,'grip')
-export const skin=M.surface('#d6d5c6',.443,.21,'varnish')
+export const skin=M.surface('#d6d5c6',.443,.21,'machineSatin')
 export const sides=[-1,1]
 
 /** Formed bezel around a glass window. Inner lip is flush with the glass,

@@ -9,7 +9,7 @@ import {pipeReturn} from './distribution.ts'
 import {pair,scarlet,brass,green,warm,gun,satin,navy,tread,boltBase,ring,stud} from './hardware.ts'
 import {dial} from './standby.ts'
 
-const jacket=M.surface('#7195a2',.419,.476,'scuff')
+const jacket=M.surface('#7195a2',.419,.476,'serviceEnamel')
 const wet=M.surface('#396779',.366,.476,'enamel')
 const motorBody=M.surface('#466471',.532,.473,'iron')
 const hot=M.surface('#a55034',.493,.237,'enamel')
@@ -247,7 +247,7 @@ function skid(b:Model,p:Vec,index:number){
 function sightGlass(b:Model,n:number){
  const level=[1.851,1.592,1.665][n-1]
  const fluid=M.surface('#6396a9',.247,.07,'glass')
- const grit=M.surface('#48695f',.39,.417,'scuff')
+ const grit=M.surface('#48695f',.39,.417,'serviceEnamel')
  b.at([.352,0,.662],0,()=>{
   const lower=.533,upper=2.316
   for(const s of pair){

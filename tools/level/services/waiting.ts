@@ -12,8 +12,8 @@ import {suitcase} from './baggage.ts'
 import {domeScrew} from '../wayplates.ts'
 
 const hide=M.surface('#253538',.54,.053,'hide')
-const spruce=M.surface('#294c4b',.433,.143,'varnish')
-const dark=M.surface('#232527',.39,.18,'varnish')
+const spruce=M.tint(M.coat,'#294c4b')
+const dark=M.surface('#232527',.39,.18,'toughCase')
 const graphite=M.surface('#444340',.454,.677,'swirls')
 
 function seatPad(b:Model,i:number){
@@ -93,7 +93,7 @@ function stand(b:Model,p:Vec){
   for(const x of [-.078,.078])b.cylinder([x,.537,-.144],[x,.537,.144],.011,ink,10)
   umbrella(b,[-.154,.051,.013],.347,-.176,M.coat)
   umbrella(b,[.016,.051,-.019],-.813,.161,spruce)
-  umbrella(b,[.139,.051,.048],2.445,.152,M.workbag)
+  umbrella(b,[.139,.051,.048],2.445,.152,M.tint(M.coat,'#42353a'))
  })
 }
 function table(b:Model,p:Vec){

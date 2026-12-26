@@ -8,7 +8,7 @@ import {cap,sides,guide,barrel,lip,zinc,stainless,grip} from './hardware.ts'
 
 const rotor=M.photograph('fanRotor','#e1e2df',.403,.139)
 const face=M.portion(rotor,.308,.149,.377,.692)
-const nylon=M.surface('#282a2d',.406,.127,'varnish')
+const nylon=M.surface('#282a2d',.406,.127,'toughCase')
 const edge=M.surface('#414346',.476,.228,'charcoal')
 const housing=M.surface('#676563',.405,.622,'aluminum')
 

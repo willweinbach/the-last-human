@@ -12,7 +12,7 @@ const plates=[
  [[222,545,-1.63],[501,545,-1.33],[781,546,-2.16],[1058,545,-1.87]]
 ]
 const wall=M.surface('#303134',.453,.159,'grip')
-const diffuser=M.surface('#393939',.543,.082,'varnish')
+const diffuser=M.surface('#393939',.543,.082,'toughCase')
 const graphite=M.photograph('bladeMesh','#c8c7c4',.472,.094)
 const rear=M.surface('#0d0e0f',.844,.021,'ventDust')
 

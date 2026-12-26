@@ -9,8 +9,8 @@ import {form} from './formed.ts'
 import {pair,satin,brass,ring} from './hardware.ts'
 import {pewter} from './joinery.ts'
 const shell=M.surface('#2a3d5e',.384,.116,'abs')
-const rim=M.surface('#253551',.429,.142,'scuff')
-const dark=M.surface('#242627',.39,.18,'varnish')
+const rim=M.surface('#253551',.429,.142,'toughCase')
+const dark=M.surface('#242627',.39,.18,'toughCase')
 const mount=M.surface('#292b32',.46,.109,'abs')
 const graphite=M.surface('#444340',.454,.677,'swirls')
 const edge=M.surface('#1e2229',.563,.022,'nylon')

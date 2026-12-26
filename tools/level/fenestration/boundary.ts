@@ -137,7 +137,7 @@ function sentry(b:Model){
   })
  })
 }
-const cover=M.surface('#485259',.438,.232,'varnish')
+const cover=M.surface('#485259',.438,.232,'machineSatin')
 export function perimeter(b:Model,r:Room){
  b.part('perimeter/'+r,()=>b.bake(0,()=>{
   if(r==='lobby'){

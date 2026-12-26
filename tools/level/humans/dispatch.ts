@@ -306,4 +306,6 @@ export function routes(b:Model){
  })
  b.part('logs / operator',()=>chair(b,[-8.673,0,-18.251],Math.PI-.58,4,felt))
 }
-const corkboard=M.surface('#7a694f',.788,.093,'packing')
+// Center the pinholes under the street map. Keep all four cut edges
+// inside the 1.32 × .7425 m scan even over a rolled bevel.
+const corkboard:M.Paint={...M.surface('#f0e7d8',.806,0,'dispatchCork'),centerUV:[.5,.5]}

@@ -16,7 +16,7 @@ const chair=M.surface('#818588',.432,.331,'servicemetal')
 const web=M.surface('#5a6166',.472,.54,'grille')
 const heat=M.area('heatexchanger','#dcdfde',.474,.589)
 const switches=M.area('switches','#d6dde4',.48,.276)
-const powder=M.surface('#242830',.473,.294,'varnish')
+const powder=M.surface('#242830',.473,.294,'machineSatin')
 const wrap=M.surface('#242526',.487,.141,'nylon')
 const lapis=M.surface('#2566ad',.392,.16,'abs')
 const garnet=M.surface('#9f352e',.436,.144,'abs')
@@ -268,7 +268,7 @@ function back(b:Model,rnd:Roll,i:number,out:intake){
   I.handle(b,[.322,1.203,.207],.29,.011)
  }
 }
-const oil=M.surface('#1f2024',.53,.259,'varnish')
+const oil=M.surface('#1f2024',.53,.259,'machineSatin')
 type intake='gpu'|'chilled'|'net'|'cache'|'storage'|'power'
 function face(b:Model,rnd:Roll,i:number,kind:intake){
  switch(kind){

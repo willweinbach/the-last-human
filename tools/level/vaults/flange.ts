@@ -13,8 +13,8 @@ import {faceFit} from './faces.ts'
 const cut=M.surface('#abaaa1',.33,.717,'swirls')
 const edge=M.surface('#bebeb8',.24,.773,'aluminum')
 const fix=M.surface('#696765',.38,.687,'casting')
-const tape=M.surface('#583a29',.465,.204,'varnish')
-const tapeEnd=faceFit(M.area('induction','#553526',.461,.182),1,1)
+const tape=M.surface('#583a29',.465,.204,'magneticOxide')
+const tapeEnd=faceFit(M.area('oxideWind','#553526',.461,.122),1,1)
 const witness=M.surface('#c6a580',.593,.102,'vinyl')
 
 function window(angle:number,r:number){

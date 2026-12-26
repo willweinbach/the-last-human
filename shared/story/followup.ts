@@ -82,7 +82,7 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
  }
  if(/will you send it to me/.test(q)&&/^(?:yes |but |yes but )?(?:only )?(?:after|once|when|let me read)\b/.test(a))return {kind:'order',yes:false}
  if(m.id==='eve'&&!line.includes('?')&&/(?:stay with me|stay on (?:the |this )?line with me|keep me company)/.test(q)){
-  const stay=/^(?:(?:yes|okay|ok|sure) )?i(?:(?:'ll| will| can) stay| (?:won't|will not) leave you(?: alone)?)(?: eve)?$/.test(a)
+  const stay=/^(?:(?:yes|okay|ok|sure) )?i(?:(?:'ll| will| can) (?:stay|be here)| (?:won't|will not) leave(?: you(?: alone)?)?)(?: eve)?$/.test(a)
   if(stay||yes||no)return {kind:'company',yes:stay||yes}
  }
  if(!yes&&!no)return

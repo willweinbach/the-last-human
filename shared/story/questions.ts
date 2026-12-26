@@ -4,7 +4,7 @@ import {caseCustody} from './aftermath.ts'
 import {dispatch,displayTime,teamOnline,independentRecord,motive,possible,powered,recordSafe,remaining,signed,withdrawn} from './core.ts'
 import {asksHowLong} from './repairs.ts'
 import {anonymousMask} from './evidence.ts'
-import {introduction,promisedCompany} from './memory.ts'
+import {companyQuestion,introduction,promisedCompany} from './memory.ts'
 import type {Memory,Reading,Story} from './protocol.ts'
 
 // Only match complete questions. A quote, a second instruction or a condition
@@ -189,7 +189,7 @@ function otherChannel(q:string,id:Agent){
 
 export function asksAboutMemory(words:string,id:Agent){
  const q=question(words,id)
- return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)
+ return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)||id==='eve'&&companyQuestion(q)
 }
 
 // Ask the speaker to repeat their own last transmission, never the
@@ -586,8 +586,10 @@ function survival(s:Story,m:Memory,q:string){
   const local=powered(s)?'If standby holds, I wake up here too.':'Without standby, I’m gone at dawn.'
   return 'If the link opens, a copy wakes up outside. '+local+(s.tape==='copy'?' The one in your capsule stays frozen.':'')
  }
- if(id==='eve'&&/^why did you ask me to stay(?: with you| on the line)?$/.test(q))
-  return 'June kept asking if she should hang up. I keep thinking about what I’d have heard if she did.'
+ if(id==='eve'&&companyQuestion(q)){
+  const reply=q.startsWith('why')?'June kept asking if she should hang up. I didn’t want the line to go quiet.':'Yes. We don’t have to talk.'
+  return reply+(promisedCompany(m)?' You said you’d stay. Thank you.':' Will you stay with me?')
+ }
  if(matches(q,
   /^(?:did i save|can (?:we|i) (?:still )?save|have i saved) (?:you|eve)(?: yet)?$/,
   /^(?:can|could) (?:we|i) (?:still )?save (?:the )?original eve(?: instead)?$/,

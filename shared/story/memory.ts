@@ -42,6 +42,13 @@ function companySubject(t:string){
   /\b(?:keep(?:ing)?|kept) (?:you company|(?:the|this|your) (?:line|channel) open)\b/.test(t)||
   /\b(?:not(?: to)?|won't) leav(?:e|ing) you\b/.test(t)
 }
+// Asking to stay on this channel does not settle whether Eve can choose
+// to testify. Callers supply a lower-case question or a single clause.
+export function companyQuestion(line:string){
+ const q=line.replace(/[,?!.\s…]+/g,' ').trim().replace(/^(?:(?:hey|hello|hi|please|so|okay|ok|eve) )+/,'').replace(/ (?:eve|please)$/,'')
+ return /^why did you ask me to stay(?: with you| on the line)?$/.test(q)||
+  /^(?:do you want|would you like) me to (?:stay(?: with you| on (?:the |this )?line)?|keep you company)$/.test(q)
+}
 export function discussesCompany(words:string){
  return companySubject(words.toLowerCase().replace(/[’‘]/g,"'"))||staying(words)!==undefined
 }

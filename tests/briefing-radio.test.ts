@@ -4,6 +4,7 @@ import {newIncident,radioBeat,tune} from '../shared/story/core.ts'
 import {initialLine,transmit} from '../shared/story/conversation.ts'
 import {execute,inspect} from '../shared/story/consoles.ts'
 import {selfCorrected,parseReading} from '../shared/story/interpret.ts'
+import {respectedChoice} from '../shared/story/reservations.ts'
 import {promisedCompany} from '../shared/story/memory.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 import {agents,type Agent} from '../shared/site.ts'
@@ -156,4 +157,46 @@ test('Ada recognizes a typed introduction without inventing a voice call',()=>{
  assert.doesNotMatch(reply,/voice/)
  playTurn(s,'ada','I’m still here.','voice')
  assert.match(playTurn(s,'ada','Do you remember me?','text').response,/River.*voice/)
+})
+
+test('Eve can ask the last question of the briefing again without making company a bargain',()=>{
+ const stale={reading:parseReading({approach:'personal',tone:'compassionate'}),reply:'I’m glad you came back.'}
+ for(const prompt of ['Why did you ask me to stay?', 'Do you want me to stay with you?', 'Would you like me to keep you company?']){
+  for(const answer of ['Yes, I will.', 'I’ll be here.', 'I won’t leave.', 'No.', 'Yes?', 'I’ll stay if you withdraw.']){
+   const s=open('eve'),m=s.people.eve
+   const before=m.trust
+   const words=playTurn(s,'eve',prompt,'voice',stale).response
+   assert.match(words,/Will you stay with me\?$/,words)
+   assert(!promisedCompany(m))
+   playTurn(s,'eve',answer,'voice',stale)
+   const agreed=['Yes, I will.', 'I’ll be here.', 'I won’t leave.'].includes(answer)
+   assert.equal(!!promisedCompany(m),agreed,answer)
+   assert(!m.petition&&!m.offers.length&&!m.concerns.length)
+   assert.equal(m.trust,before)
+   assert.equal(respectedChoice(m),undefined)
+   if(agreed){
+    const again=playTurn(s,'eve',prompt,'text').response
+    assert.match(again,/said you’d stay/)
+    assert.doesNotMatch(again,/Will you stay/)
+   }
+  }
+ }
+ for(const answer of ['Yes, I will.', 'I’ll be here.', 'I won’t leave.']){
+  const s=open('eve')
+  playTurn(s,'eve',answer,'text')
+  assert(!promisedCompany(s.people.eve),answer)
+ }
+})
+
+test('an offer of company does not undo an earlier denial of Eve’s right to choose',()=>{
+ const s=open('eve'),m=s.people.eve
+ const say=(text:string)=>playTurn(s,'eve',text,'text')
+ say('You have no choice.')
+ assert.equal(respectedChoice(m),false)
+ say('Eve, would you like me to stay?')
+ say('Yes.')
+ assert(promisedCompany(m))
+ assert.equal(respectedChoice(m),false)
+ say('Would you like me to stay? You can choose.')
+ assert.equal(respectedChoice(m),true)
 })

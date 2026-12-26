@@ -99,7 +99,14 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
      label((briefing?undefined:routesFor(s)[j].options[s.trial[j]]?.toUpperCase())??['CREW','ROUTE','ACCESS'][j],39+197*j,258,15,dim,'ibm-plex-mono',139)
     }
    }else if(id==='recorder'){
-    hero(s.tape==='case'?'SEALED':s.release?'FILTERED':'ORIGINAL','REVIEW   /   '+(recordSafe(s)?'PROTECTED':'PENDING'))
+    // The write-once capsule preserves the original. Only applying a
+    // valid field selection changes the copy that could leave the site.
+    const sealed=s.tape==='case',draft=!s.release&&s.audit!==31
+    if(s.release)hero('FILTERED',sealed?'PUBLIC ANONYMOUS   /   ORIGINAL SEALED':
+     recordSafe(s)?'PUBLIC ANONYMOUS   /   REVIEW PROTECTED':'PUBLIC ANONYMOUS   /   REVIEW PENDING',green)
+    else if(draft)hero('DRAFT','NOT APPLIED   /   PRIVATE DATA QUEUED',amber)
+    else if(sealed)hero('SEALED','ORIGINAL ONLY   /   PRIVATE DATA QUEUED',amber)
+    else hero('ORIGINAL',briefing?'REVIEW   /   PENDING':'PRIVATE DATA QUEUED')
     for(let j=0;j<5;j++){
      const c=(s.audit&(1<<j))?amber:dim
      rect(29+j*118,229,98,47,c)

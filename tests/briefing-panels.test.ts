@@ -50,3 +50,23 @@ test('the two relay changes and the cover lift remain visible during the demonst
  assert(labels(s).includes('ARMED'))
  assert(labels(s).includes('10:00'))
 })
+
+test('the recorder separates drafting and sealing from what can leave the building',()=>{
+ const s=newIncident(41)
+ const panel=()=>labels(s,0,stationNames.indexOf('recorder'),'live').join(' ')
+ assert.match(panel(),/ORIGINAL PRIVATE DATA QUEUED/)
+ assert(!labels(s).includes('PRIVATE DATA QUEUED'))
+ for(const audit of [10,30,1,0,20,29]){
+  s.audit=audit
+  for(const tape of ['case','rack'] as const){
+   s.tape=tape
+   assert.match(panel(),/DRAFT NOT APPLIED.*PRIVATE DATA QUEUED/)
+   assert.doesNotMatch(panel(),/FILTERED|PROTECTED/)
+  }
+ }
+ s.audit=31;s.tape='case'
+ assert.match(panel(),/SEALED ORIGINAL ONLY.*PRIVATE DATA QUEUED/)
+ s.release=true;s.audit=10
+ assert.match(panel(),/FILTERED PUBLIC ANONYMOUS.*ORIGINAL SEALED/)
+ assert.doesNotMatch(panel(),/DRAFT|PRIVATE DATA QUEUED/)
+})

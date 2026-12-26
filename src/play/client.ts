@@ -443,7 +443,7 @@ export class Client {
         next === 'pause'
           ? paused(this.s)
           : next === 'help'
-            ? controls(this.pref.touch, this.pref.keys)
+            ? controls(this.pref.touch, this.pref.keys, playing ? this.s : undefined)
             : next === 'bindings'
               ? bindings(this.pref.keys)
               : next === 'settings'

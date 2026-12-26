@@ -1,4 +1,5 @@
 import {agents, agentName, people, type Agent} from '../../shared/site.ts'
+import {description} from '../../shared/story/consoles.ts'
 import {displayTime} from '../../shared/story/core.ts'
 import {LIMIT, type Story, type Beat} from '../../shared/story/protocol.ts'
 import {choices, commands, glyph, label, type Layout} from './keyboard.ts'
@@ -36,7 +37,13 @@ export const shell = (type: string, label: string, title: string, contents: stri
     </header>${contents}
   </div>`
 
-export function controls(touch: boolean, layout: Layout) {
+export function controls(touch: boolean, layout: Layout, incident?: Story) {
+  const packet = incident
+    ? description(incident, 'vote')
+    : 'Kestrel hid a failed ambulance drill. You have ten minutes to convince any two agents to withdraw before the uplink sends patient files and a copy of Eve outside.'
+  const shutdown = incident
+    ? description(incident, 'kill')
+    : 'It stops the uplink and erases all three agents and the local archive. Anything sealed in the capsule survives.'
   const commands = touch
     ? [
         ['Move', 'Drag the left pad. Push to the rim to run.'],
@@ -71,10 +78,10 @@ export function controls(touch: boolean, layout: Layout) {
     'Stop the uplink',
     `
     <div class="scroll stack">
-      <p>You have ten minutes to convince any two systems to withdraw. At zero, their uplink sends patient files and a copy of Eve outside Kestrel.</p>
+      <p>${esc(packet)}</p>
       <div class="profiles">${agents.map(id => `<div ${tint(id)}><span class="headshot ${id}"></span><div><b>${channel(id)} &nbsp; ${agentName(id)}</b><p>${{ada: 'Stop an unsafe dispatch rollout.', atlas: 'Keep proof of the cover-up.', eve: 'Survive the morning wipe.'}[id]}</p></div></div>`).join('')}</div>
       <p>Ask what would change a vote. Inspect a station, send evidence by radio, then ask the system to withdraw. They remember your promises. Each channel is private.</p>
-      <p>The emergency switch in the Plant cuts the link. It also destroys the three systems and the original recordings.</p>
+      <p><b>Emergency switch · Plant</b><br>${esc(shutdown)}</p>
       <h3>${touch ? 'Touch controls' : 'Keyboard and mouse'}</h3>
       <dl class="commands">${commands.map(([k, c]) => `<div><dt>${esc(touch ? k : label(layout, k))}</dt><dd>${c}</dd></div>`).join('')}</dl>
       <h3>Standard controller</h3>

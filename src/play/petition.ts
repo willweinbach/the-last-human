@@ -14,7 +14,7 @@ export function pendingVote(s: Story, id: Agent) {
 
 // Use the story's own vote and recall rules. A preview must never alter a
 // promise, advance a conversation, or tell the player if a puzzle is correct.
-function preview(s: Story, condition: string, apply: (after: Story) => void) {
+function preview(s: Story, condition: string, apply: (after: Story) => void, quickTo?: Agent) {
   const pending = agents.filter(id => pendingVote(s, id))
   if (!pending.length || count(s) + pending.length < 2) return
   const after = structuredClone(s)
@@ -24,7 +24,10 @@ function preview(s: Story, condition: string, apply: (after: Story) => void) {
   if (!names.length) return
   const risk = finalWarning(after)
   const stake = risk ? ' ' + risk : ''
-  return `${names.join(' and ')} may withdraw ${condition}, ending the shift.${stake} Ask ${names.length > 1 ? 'them' : names[0]} to wait in Quick replies.`
+  const defer = quickTo && quickTo === s.active && names.length === 1 && names[0] === agentName(quickTo)
+    ? 'Choose “Wait for my signal” first to keep talking.'
+    : `Ask ${names.length > 1 ? 'them' : names[0]} to wait in Quick replies.`
+  return `${names.join(' and ')} may withdraw ${condition}, ending the shift.${stake} ${defer}`
 }
 
 export function relayWarning(s: Story, to: Agent, item: FileID | Agent) {
@@ -39,7 +42,7 @@ export function relayWarning(s: Story, to: Agent, item: FileID | Agent) {
 export function replyWarning(s: Story, to: Agent, line: string) {
   return preview(s, 'if you say this', after => {
     playTurn(after, to, line, 'text')
-  })
+  }, to)
 }
 
 export function voteWarning(s: Story, station: StationID, choice: Choice) {

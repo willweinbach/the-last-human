@@ -52,7 +52,7 @@ test('a personal question can settle a standing request, but never a deferred on
  assert(!say('eve-withdraw').accepted)
  const before=structuredClone(s)
  const button=(key:string)=>quick(s).split('data-go="say/'+key+'">')[1]!.split('</button>')[0]
- assert.match(button('eve-personal'),/Eve may withdraw if you say this.*ending the shift/)
+ assert.match(button('eve-personal'),/Eve may withdraw if you say this.*ending the shift.*Wait for my signal/)
  assert.doesNotMatch(button('eve-wait'),/ending the shift/)
  assert.deepEqual(s,before)
  const eager=structuredClone(s)

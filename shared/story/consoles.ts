@@ -1,6 +1,6 @@
 import {agents,agentName,people,stations,type StationID,type Agent} from '../site.ts'
 import {isFile,type Story,type Act,type Choice,type Feed} from './protocol.ts'
-import {event,ever,finish,signed,powered,independentRecord,pushOnce,routePower,tune,teamOnline,radioBeat,carried} from './core.ts'
+import {count,event,ever,finish,signed,powered,independentRecord,pushOnce,routePower,tune,teamOnline,radioBeat,carried} from './core.ts'
 import {recordFields,routesFor,anonymousMask,privateMask,fileNames,documentFor,pulseSymbols,pulses} from './evidence.ts'
 import {consider,willingToSpeak} from './judgment.ts'
 import {lightDisclosure,applyPublicFilter} from './disclosure.ts'
@@ -44,7 +44,7 @@ function shutdownNotice(s:Story){
 export function description(s:Story,id:StationID):string{
  const n=stations[id]
  switch(id){
-  case 'vote':return (!s.release&&s.audit!==31?'Privacy filter still in draft. ':'')+'At zero the uplink will send '+(s.release?'the anonymous route log':'all '+s.case.calls.toLocaleString('en-US')+' patient files')+' and Eve’s live copy. Two withdrawals cancel transmission.'
+  case 'vote':return (!s.release&&s.audit!==31?'Privacy filter still in draft. ':'')+'At zero the uplink will send '+(s.release?'the anonymous route log':'all '+s.case.calls.toLocaleString('en-US')+' patient files')+' and Eve’s live copy. '+(count(s)===1?'One more withdrawal cancels transmission.':'Two withdrawals cancel transmission.')
   case 'launch':{
    if(s.patched){
     const promised=agents.some(a=>ever(s.people[a],'manual'))

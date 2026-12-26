@@ -1,5 +1,6 @@
 import {agents,agentName,clamp,stations,type Agent,type StationID} from '../site.ts'
 import {type Story,type FileID,type Reading,type Reaction,type Memory,type Channel,type Assist,type Task,type Care} from './protocol.ts'
+import {controlQuestion, controlReply} from './control-question.ts'
 import {fileNames} from './evidence.ts'
 import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
 import {consider,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
@@ -125,6 +126,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const text=clean(line)
  const m=s.people[id],before=s.log.length
  const instruction=via==='relay'?text:settledTurn(text)
+ const help=via==='relay'?undefined:controlQuestion(text)
  const position=via==='relay'?undefined:disclosureIntent(id,text)
  const defer=via!=='relay'&&waitsOnVote(s,id,text)
  const short=via==='relay'||defer?undefined:followup(m,text)
@@ -138,13 +140,13 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  // A stale interpretation cannot lift a hold, or swallow a new direct instruction.
  const localFilter=reading&&id==='atlas'&&via!=='relay'&&(m.filterPaused||reading.approach==='refuse')?localReading(s,id,text):undefined
  const guardFilter=pause||localFilter&&(localFilter.assist==='redact'||m.filterPaused&&reading?.assist==='redact')
- const r=reading&&!place&&!position&&!short&&!defer&&!guardFilter&&!exploring&&instruction===text?parseReading(reading):localFilter??localReading(s,id,text)
+ const r=reading&&!help&&!place&&!position&&!short&&!defer&&!guardFilter&&!exploring&&instruction===text?parseReading(reading):localFilter??localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
- if(position){
+ if(position||help){
   m.turns++
   m.lastHeard=text
   m.history.push({at:s.t,speaker:'you',body:text,via})
-  const response=takePosition(s,m,position)
+  const response=position?takePosition(s,m,position):controlReply(s,id,help!)
   m.lastReaction=response
   if(via!=='voice')remember(s,id,response,via)
   return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:disclosureLead(s)??lead(s,id)}

@@ -1,4 +1,5 @@
 import type {Agent,StationID} from '../site.ts'
+import {controlQuestion} from './control-question.ts'
 import {disclosureIntent} from './disclosure.ts'
 import {landmarkRequest} from './landmarks.ts'
 import {proposal} from './bargain.ts'
@@ -567,6 +568,7 @@ export function groundValues(r:Reading,line:string,id:Agent){
 
 /** An offline, bounded interpretation used for no-network play, accessible prompts and outages. */
 export function localReading(s:Story,id:Agent,line:string):Reading{
+ if(controlQuestion(line))return {...empty,topic:'help',values:[],evidence:[]}
  if(disclosureIntent(id,clean(line)))return {...empty,approach:'status',topic:'vote',values:[],evidence:[]}
  if(waitsOnVote(s,id,line))return {...empty,approach:'refuse',topic:'vote',values:[],evidence:[]}
  if(followup(s.people[id],line))return {...empty,approach:'status',topic:'other',values:[],evidence:[]}

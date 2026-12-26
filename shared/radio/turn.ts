@@ -1,4 +1,5 @@
 import type {Agent} from '../site.ts'
+import {controlQuestion} from '../story/control-question.ts'
 import {exchange,remember} from '../story/conversation.ts'
 import {clean,localReading,parseReading,regretIntent,threatIntent} from '../story/interpret.ts'
 import {settledTurn} from '../story/repairs.ts'
@@ -13,6 +14,11 @@ import type {Result} from './wire.ts'
 // consequences. Keep the story's own reading and the matching answer
 // together for discussions, apologies, retractions and spoken corrections.
 export function keepLocal(line:string,reading:Reading,guess?:Reading) {
+ if(controlQuestion(line))return true
+ // A model's guess about an ambiguous switch must not turn a question
+ // about a different control into advice to shut the facility down.
+ if(reading.topic==='switch'&&(reading.approach==='ask'||reading.approach==='where')&&
+    /\b(?:switch|lever|handle|cutoff|shutdown)\b/i.test(line))return true
  // The very same words authorize exactly the same attachments offline,
  // over a live connection and after a disconnect. A stale response cannot
  // add an unrelated file, suppress an explicit send or claim its receipt.

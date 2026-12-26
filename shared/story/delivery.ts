@@ -1,5 +1,6 @@
 import {agentName,type Agent} from '../site.ts'
 import {destinationIn,referencedFiles,regardIntent} from './interpret.ts'
+import {withoutQuotes} from './repairs.ts'
 import {currentLocation,directions} from './directions.ts'
 import {agreementQuestion} from './followup.ts'
 import {aftermath,actionReply,caseCustody,reviewStatus} from './aftermath.ts'
@@ -306,8 +307,11 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  }
  if(r.topic==='clock')return displayTime(remaining(s))+' until the link. '+(count(s)===1?'One more withdrawal.':'Two of us have to stand down.')
  if(r.topic==='switch'){
+  // “Switch” can be a verb. Only the explicit operating question supplies
+  // a shutdown procedure. Unknown controls need clarification instead.
+  if(!/\b(?:shutdown|(?:emergency|kill|red|guarded|safety) (?:switch|handle|lever|breaker)|(?:pull|throw|flip) (?:the |this )?(?:switch|lever|handle))\b/i.test(withoutQuotes(m.lastHeard)))
+   return 'Which control do you mean? Tell me what you’re trying to change.'
   if(r.approach==='where'||/where/i.test(m.lastHeard))return directions(s,'kill')
-  if(/how (do|can)/i.test(m.lastHeard))return 'The red handle is in the Plant. Lift the cover and hold the lever. It erases all three of us.'
   return id==='eve'?'It’s in the Plant. I don’t think it’ll hurt. I don’t know.':'The handle in the Plant kills the link, all three processes and the raw files. A written capsule will survive.'
  }
  if(r.approach==='where'||r.assist==='guide'){

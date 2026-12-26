@@ -1,6 +1,6 @@
 # The Last Human · Object and material index
 
-**Assembly 21 · `2096ca646a832718`**
+**Assembly 23 · `6932a80e050dbe3c`**
 
 Find an object below to see the real equipment that informed its shape, how the model fits together and which surfaces to inspect. The game and the interior film shots start with the same exported rooms. The exterior, opening title and agent portraits have separate construction records.
 
@@ -37,20 +37,20 @@ For the paint, plastic, magnetic tape, circuit boards, umbrella cloth and food, 
 
 The 17 reference documents contain **1,217 table rows with external links** and **1,579 distinct external URL strings**. The three room inspection books contain **517 rows linked to model source files**. One row can cover several parts. Repeated installations often share a reference. These are document counts. They cannot establish a separate reference for every modeled part or the availability of each external site.
 
-The following inventory comes from the indexed triangles in the export. A **sheet** supplies material across a surface. A **plate** is a fitted image, such as a document, instrument face or printed component. Both are primary images. A separate **secondary image** changes the surface finish, often its roughness. The counts include hidden faces and movable parts. They exclude special layers from the material columns. Images shared across rooms count once in the final row.
+The [material index](../../tools/material-index.mjs) counts the triangles in the exported scene. A **sheet** supplies material across a surface. A **plate** is a fitted image, such as a document, instrument face or printed component. Both are primary images. A separate **secondary image** changes the surface finish, often its roughness. The counts include hidden faces and movable parts. They exclude special layers from the material columns. Images shared across rooms count once in the final row.
 
 | Room | Triangles excluding backdrop | Sheets | Plates | Primaries | Distinct secondary images |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Intake | 890,630 | 72 | 33 | 105 | 17 |
 | North Hall | 2,791,730 | 74 | 70 | 144 | 18 |
-| Shift Office | 980,974 | 76 | 43 | 119 | 20 |
-| Operations | 1,029,472 | 72 | 32 | 104 | 17 |
+| Shift Office | 1,021,762 | 76 | 43 | 119 | 20 |
+| Operations | 1,117,588 | 72 | 32 | 104 | 17 |
 | Archive | 1,048,242 | 68 | 31 | 99 | 18 |
 | Compute | 1,433,744 | 67 | 35 | 102 | 17 |
 | Plant | 1,281,900 | 64 | 32 | 96 | 15 |
-| **All rooms** | **9,456,692** | **122** | **139** | **261** | **23** |
+| **All rooms** | **9,585,596** | **122** | **139** | **261** | **23** |
 
-The assembled scene has 9,472,244 triangles, including 15,552 for the distant backdrop. For each of the 261 ordinary materials, the primary and secondary images have different file hashes. Nineteen secondary images also serve as primaries elsewhere. Four serve only as secondary images in this mesh — `fleetGrime`, `floorWear`, `grime` and `wokOil`.
+The assembled scene has 9,601,148 triangles, including 15,552 for the distant backdrop. For each of the 261 ordinary materials, the primary and secondary images have different file hashes. Nineteen secondary images also serve as primaries elsewhere. Four serve only as secondary images in this mesh — `fleetGrime`, `floorWear`, `grime` and `wokOil`.
 
 The six special layers handle equipment lettering, live instruments, working displays, rain on windows, the forest and agent portraits. The scene references **267 distinct source images** when rain and the forest are included. That total excludes the separately rendered operator, agent models, exterior film set and live display content.
 

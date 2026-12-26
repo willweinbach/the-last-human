@@ -106,7 +106,8 @@ export function operations(b:Model){
    files(b,[-1.233,0,.09],[3,4,5,0,1,6,7,2],733+s)
    stack(b,[-.448,0,.102],-.14,2,.051)
    stack(b,[-.192,0,.074],.061,s>0?3:0,.018)
-   lamp(b,[.911,0,-.031],-1.106,blue,2.38)
+   // The .902 m layout datum sits 0.5 mm above the .9015 m worktop.
+   lamp(b,[.911,0,-.031],-1.106,blue,2.38,false,.0005)
    flask(b,[.122,0,.047],M.patina)
   })
  })

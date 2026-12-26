@@ -450,27 +450,24 @@ export function display(b:Model,p:Vec,yaw:number,w:number,id:Feed,tilt=-.093,emi
 }
 
 /** Laminated spring arm, hinged shade and a routed braided flex. Origin is
- * the back of the task area. Light falls 27 cm in front of the clamp. */
-export function lamp(b:Model,p:Vec,yaw:number,finish=M.ochre,power=5.25,detail=false){
+ * the back of the task area. The rubber sole can take up a difference
+ * between the worktop datum and its actual finish without moving the arm. */
+export function lamp(b:Model,p:Vec,yaw:number,finish=M.ochre,power=5.25,detail=false,soleDrop=0){
  const shell=M.surface('#fff3dc',.419,.051,'pearlCeramic')
  finish=M.surface(finish.color,.337,.168,'powder',7.14)
  b.at(p,yaw,()=>{
-  b.cylinder([0,0,0],[0,.007,0],.095,M.rubber,detail?64:24)
-  if(detail){
-   b.lathe([0,.007,0],[0,.035,0],[[0,.0962],[.053,.0969],[.139,.097],[.244,.0961],
-    [.368,.093],[.593,.081],[.788,.067],[.929,.053],[1,.042]],finish,64)
-   b.lathe([0,.034,0],[0,.046,0],[[0,.0208],[.161,.022],[.842,.022],[.964,.02154],[1,.0206]],M.ferrule,36)
-  }else{
-   b.lathe([0,.007,0],[0,.035,0],[[0,.097],[.3,.096],[.78,.069],[1,.042]],finish,28)
-   b.cylinder([0,.034,0],[0,.046,0],.022,M.ferrule,14)
-  }
-  b.cylinder([0,.034,0],[0,.101,0],.017,gunmetal,detail?32:14)
+  // Roll the enamel over the iron weight and turn the collar on every base.
+  // The rebate leaves the rubber foot 2 mm inside the widest rim.
+  b.cylinder([0,-soleDrop,0],[0,.007,0],.095,M.rubber,96)
+  b.lathe([0,.007,0],[0,.035,0],[[0,.0962],[.053,.0969],[.139,.097],[.244,.0961],
+   [.368,.093],[.593,.081],[.788,.067],[.929,.053],[1,.042]],finish,96)
+  b.lathe([0,.034,0],[0,.046,0],[[0,.0208],[.161,.022],[.842,.022],[.964,.02154],[1,.0206]],M.ferrule,40)
+  b.cylinder([0,.034,0],[0,.101,0],.017,gunmetal,36)
   const joints:Vec[]=[[0,.092,0],[0,.438,-.104],[0,.622,.231]]
   for(const [j,[,y,z]] of joints.entries()){
-   if(detail)b.lathe([-.023,y,z],[.023,y,z],[[0,.0203],[.01,.02148],[.034,.022],[.966,.022],[.99,.02148],[1,.0203]],finish,36)
-   else b.cylinder([-.023,y,z],[.023,y,z],.022,finish,16)
+   b.lathe([-.023,y,z],[.023,y,z],[[0,.0203],[.01,.02148],[.034,.022],[.966,.022],[.99,.02148],[1,.0203]],finish,36)
    for(const side of [-1,1]){
-    b.cylinder([side*.021,y,z],[side*.026,y,z],.015,M.ferrule,detail?32:12)
+    b.cylinder([side*.021,y,z],[side*.026,y,z],.015,M.ferrule,32)
     b.lathe([side*.025,y,z],[side*.03,y,z],[[0,.009],[.788,.009],[1,.00798]],M.darkSteel,6)
     if(j===0)continue
     const [,a,c]=joints[j-1]
@@ -496,10 +493,17 @@ export function lamp(b:Model,p:Vec,yaw:number,finish=M.ochre,power=5.25,detail=f
   }
   b.cable([[0,.02,-.038],[0,.091,-.038],[0,.409,-.139],[0,.473,-.124],[0,.641,.185],[0,.642,.24],[0,.606,.247]],.0048,M.loomTape,7,.027)
   b.at(joints[2],0,()=>{
-   b.cylinder([0,0,0],[0,-.067,0],.027,M.lacquer,16)
-   b.cylinder([0,-.019,0],[0,-.054,0],.036,finish,20)
-   const sides=detail?52:28
-   b.lathe([0,-.176,0],[0,-.048,0],[[0,.105],[.11,.104],[.59,.078],[.845,.055],[1,.033]],finish,sides,false)
+   b.cylinder([0,0,0],[0,-.067,0],.027,M.lacquer,40)
+   b.cylinder([0,-.019,0],[0,-.054,0],.036,finish,48)
+   // A spun bell. Tangent rolls between the three tapers soften the
+   // shoulder by less than 0.8 mm. The opening, depth and neck stay fixed.
+   // Match the reflector and folded edge to the same angular stations.
+   const sides=96
+   b.lathe([0,-.176,0],[0,-.048,0],[
+    [0,.105],[.056,.104491],[.083,.104093],[.11,.103391],[.137,.102385],[.164,.101075],
+    [.506,.08255],[.548,.080086],[.59,.077243],[.632,.074023],[.674,.070424],
+    [.787,.060231],[.816,.057428],[.845,.05425],[.874,.050696],[.903,.046768],[1,.033]
+   ],finish,sides,false)
    const lining=[[0,.032],[.31,.061],[.85,.098],[1,.102]]
    fabric(b,sides,3,(u,v)=>{
     const [t,r]=lining[Math.round(v*3)]
@@ -509,8 +513,8 @@ export function lamp(b:Model,p:Vec,yaw:number,finish=M.ochre,power=5.25,detail=f
     const [r,y]=[[.102,-.176],[.10565,-.176],[.106,-.1754],[.10448,-.1714]][Math.round(v*3)]
     return [r*Math.cos(TAU*u),y,-r*Math.sin(TAU*u)]
    },finish,true)
-   b.cylinder([0,-.053,0],[0,-.075,0],.02,M.brass,18)
-   b.sphere([0,-.117,0],[.044,.056,.044],M.bright('#ffd599',8.8,'work'),22,10)
+   b.cylinder([0,-.053,0],[0,-.075,0],.02,M.brass,36)
+   b.sphere([0,-.117,0],[.044,.056,.044],M.bright('#ffd599',8.8,'work'),80,40)
    if(power)b.light([0,-.191,0],nY,'#ffbd7b',power,[.134,.134],1.89,'work',X)
   },-.362)
   if(detail){

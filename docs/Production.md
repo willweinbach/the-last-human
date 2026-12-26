@@ -14,7 +14,7 @@ All dates are UTC. The name, premise and ten-minute constraint came from the pla
 
 The browser and the film use the same interior mesh, scale, surface coordinates and actuator pivots. The [object index](../design/references/README.md) traces physical construction and image assignments by room. The revised set has no wayfinding signs. Readouts, printed evidence and markings on controls belong to the incident.
 
-At assembly `2096ca646a832718`, the mesh contains 9,456,692 physical triangles and 15,552 backdrop triangles. The set has 117 moving parts, 422 collision volumes, seven connected rooms and 13 places to investigate. The navigation rehearsal covered 1,352 walks and 1,352 runs against the exported geometry. Its 864 door scenarios and randomized movement stress case left no unresolved collisions at the playable eye height. C changes the player's pace while keeping the same eye height.
+In assembly `6932a80e050dbe3c`, the mesh contains 9,585,596 physical triangles and 15,552 backdrop triangles. The set has 117 moving parts, 422 collision volumes, seven connected rooms and 13 places to investigate. The lamp revision changes the two office meshes and leaves collision and actuator data unchanged. The navigation rehearsal covered 1,352 walks and 1,352 runs against the exported geometry. Its 864 door scenarios and randomized movement stress case left no unresolved collisions at the playable eye height. C changes the player's pace while keeping the same eye height.
 
 ### Image provenance
 

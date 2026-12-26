@@ -53,7 +53,13 @@ def animate(shot,obs,s):
     dy=-.22*ease((i-at)/10)
    elif kind=='camera':az=sin(age*.3+j*.784)*.51
    elif kind=='fan':
-    angle=age*sp['rate']
+    # On the memory pod the nine-blade rotors coast in opposite directions.
+    # At full speed they advance almost exactly half a blade between exposures,
+    # making the silhouette alternate at 12 Hz. Keep each vane sharply resolved.
+    rate=sp['rate']
+    if name in ('echo','copy') and id.startswith('eve-turbine-'):
+     rate=3.2 if rate>0 else -3.2
+    angle=age*rate
     if sp['axis']=='x':ax=angle
     elif sp['axis']=='z':ay=-angle
     else:az=angle

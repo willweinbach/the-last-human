@@ -1,4 +1,4 @@
-import {path,protocol,maxMessage,type ClientMessage,type ServerMessage} from '../../shared/radio/wire.ts'
+import {path,protocol,maxMessage,maxPcmBytes,type ClientMessage,type ServerMessage} from '../../shared/radio/wire.ts'
 
 async function capability(connect:boolean,signal?:AbortSignal) {
  const headers:Record<string,string>={'X-Kestrel-Radio':protocol}
@@ -50,7 +50,7 @@ export class Link {
    if(this.closed)return
    try {
     if(event.data instanceof ArrayBuffer){
-     if(!event.data.byteLength||event.data.byteLength%2||event.data.byteLength>96000)throw new Error('PCM')
+     if(!event.data.byteLength||event.data.byteLength%2||event.data.byteLength>maxPcmBytes)throw new Error('PCM')
      this.sink(event.data)
     } else {
      if(typeof event.data!=='string'||event.data.length>maxMessage)throw new Error('Frame')

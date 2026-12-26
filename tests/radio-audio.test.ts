@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {Take,trimLead,settled,SpeechStart,type LiveHooks} from '../server/live.ts'
-import {hz} from '../shared/radio/wire.ts'
+import {hz,maxPcmBytes} from '../shared/radio/wire.ts'
 import {Headset,level} from '../src/radio/audio.ts'
 import {diction,speechKey} from '../server/diction.ts'
 import {displayTime} from '../shared/story/core.ts'
@@ -190,6 +190,30 @@ test('a corrected split contraction releases its original pause once, after the 
  take.transcript(' go.')
  take.audio(voice)
  assert.deepEqual(heard,[voice,Buffer.concat([pause,voice]),voice])
+})
+
+test('late approval preserves every sample within the browser PCM limit',()=>{
+ for(const midLine of [false,true]){
+  const frames:Buffer[]=[]
+  const ignore=()=>{}
+  const take=new Take('We both will not go.',{
+   input:ignore,final:ignore,output:ignore,audio:buf=>frames.push(buf),
+   fail:()=>assert.fail('unexpected interruption'),end:ignore
+  })
+  if(midLine){
+   take.transcript('We both')
+   take.audio(Buffer.alloc(4800,3))
+   assert.equal(frames.length,1)
+   frames.length=0
+   take.transcript(' won')
+  }
+  const pending=Array.from({length:24},(_,n)=>Buffer.alloc(4800,n+1))
+  for(const packet of pending)take.audio(packet)
+  assert.equal(frames.length,0)
+  take.transcript(midLine?'’t go.':'We both will not go.')
+  assert(frames.every(b=>b.length<=maxPcmBytes&&b.length%2===0))
+  assert.deepEqual(Buffer.concat(frames),Buffer.concat(pending))
+ }
 })
 
 test('a silent or stalled voice cannot keep the radio busy indefinitely',()=>{

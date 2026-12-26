@@ -5,6 +5,7 @@ import type {Scene} from './scene.ts'
 export const path = '/api/radio'
 export const protocol = 'kestrel.radio.1'
 export const hz = 24000
+export const maxPcmBytes = 2 * hz * 2 // Two seconds of mono PCM16 per message.
 export const holdSeconds = 24
 export const maxLine = 500
 export const maxMessage = 48 * 1024

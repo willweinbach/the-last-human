@@ -1,7 +1,7 @@
 import WebSocket from 'ws'
 import {people} from '../shared/site.ts'
 import {clean} from '../shared/story/interpret.ts'
-import {hz,maxLine,type Fault} from '../shared/radio/wire.ts'
+import {hz,maxLine,maxPcmBytes,type Fault} from '../shared/radio/wire.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {actor,direction} from './cast.ts'
 import {diction,speechKey} from './diction.ts'
@@ -142,7 +142,9 @@ export class Take {
   this.playing=true
   this.preRoll=[]
   this.pending=0
-  this.hooks.audio(part)
+  // A late transcript can release up to 2.4 s at once. Preserve every
+  // approved sample without exceeding the browser's per-message limit.
+  for(let i=0;i<part.length;i+=maxPcmBytes)this.hooks.audio(part.subarray(i,i+maxPcmBytes))
   return true
  }
  audio(buf:Buffer) {

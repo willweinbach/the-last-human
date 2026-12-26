@@ -1,6 +1,6 @@
 /** Film the functional instruments at native panel resolution. The screen shown in the
- * opening and the one in your hand in play use the same code, with one explicit case
- * chosen for the film. The game clock starts only after control passes to the player. */
+ * opening and the one in your hand in play use the same code, with only the facts common
+ * to every case in the film. The game clock starts only after control passes to the player. */
 import {createCanvas,GlobalFonts} from '@napi-rs/canvas'
 import {readFileSync,mkdirSync,linkSync,unlinkSync,existsSync,writeFileSync,renameSync} from 'node:fs'
 import {stationNames,type StationID} from '../shared/site.ts'
@@ -50,7 +50,7 @@ for(const shot of master.shots){
    if(existsSync(dst))unlinkSync(dst)
    linkSync(cached,dst)
   }else{
-   drawScreenBank(c as unknown as CanvasRenderingContext2D,m,time,0,scale,tapeTime)
+   drawScreenBank(c as unknown as CanvasRenderingContext2D,m,time,0,scale,tapeTime,slot,'briefing')
    writeFileSync(dst+'.tmp',canvas.toBuffer('image/png'))
    renameSync(dst+'.tmp',dst)
    cache.set(key,dst)

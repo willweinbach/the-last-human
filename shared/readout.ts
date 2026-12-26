@@ -8,7 +8,11 @@ export const SCREEN_W=640,SCREEN_H=360
 export const PANEL_RATE=6
 const frost='#e4eff4',dim='#80a3b6',dark='#091116',green='#85d9b4',red='#ff3343',amber='#ffb95c'
 type Context=CanvasRenderingContext2D
-export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:number,slot=-1){
+export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:number,slot=-1,view:'live'|'briefing'='live'){
+ // Every playthrough sees the same film. Only show facts established
+ // before a particular district, fault, badge or memory key is chosen.
+ const briefing=view==='briefing'
+ const badge=briefing?'OPERATOR':s.callsign
  const W=SCREEN_W,H=SCREEN_H
  c.save();c.scale(scale,scale)
  for(let i=0;i<16;i++){
@@ -40,7 +44,7 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
    const mode=i%4
    rect(0,0,W,34,'#172630')
    label(['FLEET STATUS','CONTINUITY   /   LOAD','KESTREL   /   07','TRIAL LOG'][mode],16,18,16)
-   label('K'+docket(s)+'   '+String(i+1).padStart(2,'0'),485,18,13,dim)
+   label((briefing?'CASE 041':'K'+docket(s))+'   '+String(i+1).padStart(2,'0'),485,18,13,dim)
    if(mode===0){
     for(let j=0;j<12;j++){
      const y=51+j*25
@@ -57,13 +61,13 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     graph(22,171,596,164,113,'#75d0bf')
    }else if(mode===2){
     label('K07',36,116,124,frost,'chakra-petch')
-    label(s.case.district.toUpperCase(),363,121,26,amber,'ibm-plex-mono',252)
+    label(briefing?'NIGHT DRILL':s.case.district.toUpperCase(),363,121,26,amber,'ibm-plex-mono',252)
     for(let j=0;j<4;j++){
      label(['FACILITY','PROCESS','OUTSIDE','ACCESS'][j],28,202+j*39,19,dim)
-     label(['ON RESERVE','FAULT   /   041',s.ending==='released'?'OPEN':'PENDING',s.callsign][j],339,202+j*39,19,j===1?red:frost)
+     label(['ON RESERVE','FAULT   /   041',s.ending==='released'?'OPEN':'PENDING',badge][j],339,202+j*39,19,j===1?red:frost)
     }
    }else{
-    const rows=['Validating route table','Waiting for the dispatcher','No crew acknowledgement','Arrival status received','Trace mismatch    /   041','HOLD FOR REVIEW','Supervisor signed override','Original trace unavailable','Night release on schedule','Link authorization received']
+    const rows=['Validating route table','Waiting for the dispatcher',briefing?'Tracking arrival':'No crew acknowledgement','Arrival status received','Trace mismatch    /   041','HOLD FOR REVIEW','Supervisor signed override','Original trace unavailable','Night release on schedule','Link authorization received']
     for(const [j,name] of rows.entries()){
      label('01:'+String(12+j).padStart(2,'0')+':'+String((17+j*7)%60).padStart(2,'0'),20,60+30*j,16,dim)
      label(name,157,60+30*j,18,j===4||j===5?amber:frost)
@@ -89,10 +93,10 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     }
    }else if(id==='launch'||i===14){
     const on=dispatch(s)!=='unsafe'
-    hero(on?dispatch(s).toUpperCase():'ROUTE FAILED',s.case.district+'   /   UNIT   041',on?green:red)
+    hero(on?dispatch(s).toUpperCase():'ROUTE FAILED',briefing?'NIGHT DRILL   /   CALL   041':s.case.district+'   /   UNIT   041',on?green:red)
     for(let j=0;j<3;j++){
      rect(27+197*j,235,165,45,s.trial[j]>=0?'#234948':'#242e32')
-     label(routesFor(s)[j].options[s.trial[j]]?.toUpperCase()??['CREW','ROUTE','ACCESS'][j],39+197*j,258,15,dim,'ibm-plex-mono',139)
+     label((briefing?undefined:routesFor(s)[j].options[s.trial[j]]?.toUpperCase())??['CREW','ROUTE','ACCESS'][j],39+197*j,258,15,dim,'ibm-plex-mono',139)
     }
    }else if(id==='recorder'){
     hero(s.tape==='case'?'SEALED':s.release?'FILTERED':'ORIGINAL','REVIEW   /   '+(recordSafe(s)?'PROTECTED':'PENDING'))
@@ -103,7 +107,7 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     }
    }else if(id==='cradle'||id==='echo'){
     hero(id==='echo'?'TRIAL 06':powered(s)?'ON STANDBY':s.tape==='copy'?'COPY SAVED':'WIPE QUEUED',id==='echo'?'RESTORE SEQUENCE':'MEMORY   /   EVE')
-    label(id==='echo'?pulseText(s):(s.sequence.map(n=>'0'+(n+1)).join(' · ')||'– · – · – · –'),32,262,37,color)
+    label(id==='echo'?(briefing?'4 NOTES STORED':pulseText(s)):(s.sequence.map(n=>'0'+(n+1)).join(' · ')||'– · – · – · –'),32,262,37,color)
    }else if(id==='call'){
     label('041',22,126,103,amber,'chakra-petch')
     const cursor=Math.min(1,Math.max(0,(tapeTime??0)/witnessSeconds))
@@ -118,9 +122,12 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     line(29+cursor*584,195,29+cursor*584,288,frost,3)
    }else if(id==='power'){hero('STANDBY',s.feed==='cradle'?'COMPUTE   /   03':s.feed==='dispatch'?'OPERATIONS   /   07':'AVAILABLE');caption('1.5 MW    /    AUXILIARY TRANSFER')}
    else if(id==='kill'){hero(s.safety?'ARMED':'GUARDED','EMERGENCY ISOLATION');caption('PERMANENT DATA LOSS')}
-   else if(id==='signature'){hero(signed(s)?'SIGNED':'AFFIDAVIT',s.callsign);caption('INDEPENDENT REVIEW   /   INTAKE')}
-   else if(id==='routes'){hero('FAULT 041',defect(s).title.toUpperCase());caption(defect(s).fact)}
-   else{hero('041',s.case.district.toUpperCase()+'   /   DRILL');caption(id==='tape'&&s.tape==='rack'?'MEDIA READY':'RESTRICTED ACCESS')}
+   else if(id==='signature'){hero(signed(s)?'SIGNED':'AFFIDAVIT',badge);caption('INDEPENDENT REVIEW   /   INTAKE')}
+   else if(id==='routes'){
+    hero('FAULT 041',briefing?'NO ARRIVAL':defect(s).title.toUpperCase())
+    caption(briefing?'No crew reached the caller':defect(s).fact)
+   }
+   else{hero('041',briefing?'NIGHT DRILL':s.case.district.toUpperCase()+'   /   DRILL');caption(id==='tape'&&s.tape==='rack'?'MEDIA READY':'RESTRICTED ACCESS')}
    rect(20,304,597,1,'#325462')
    label('SITE 07    /    LOCAL',23,329,16,dim)
    label(displayTime(remaining(s)),525,329,24,remaining(s)<60?red:frost)

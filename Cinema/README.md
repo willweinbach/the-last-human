@@ -32,10 +32,10 @@ node src/conform.mjs rush unanswered
 
 A shot starts at local frame 1 unless the edit specifies another in point. The edit itself counts from zero and its end points are exclusive. Each negative is a native 16-bit PNG. The portrait and operator shots keep transparency so the subject can pass in front of the title. [Print layers](src/printing.mjs) and [the print program](src/post/build.sh) are prerequisites for assembling a fresh cut.
 
-The camera queue reads a particular frozen copy of the set. For this edit it is `../.local/reels/assembly21`. The ledger in `work/slate` records the camera, settings, source hashes and set identifier. Before resuming a shot, match its own ledger including tile size. Changing the camera, material or renderer during a shot requires keeping the previous take separate. A full-width tile changes the partition of the render, with the output dimensions unchanged.
+The camera queue reads a frozen copy of the set for each shot. This production uses `../.local/reels/assembly21` and `../.local/reels/assembly23`. The latter includes the revised desk lamps. The screen and lettering images are identical in both copies. Use the matching copy for the shot. The ledger in `work/slate` records the camera, settings, source hashes and set identifier. Before resuming a shot, match its own ledger including tile size. Changing the camera, material or renderer during a shot requires keeping the previous take separate. A full-width tile changes the partition of the render, with the output dimensions unchanged.
 
 ```sh
-SITE=../.local/reels/assembly21 ROOM_TILE=4096 python -B src/roll.py take rewind --plan
+SITE=../.local/reels/assembly23 ROOM_TILE=4096 python -B src/roll.py take june --plan
 ```
 
 The plan only lists missing frames. Removing `--plan` uses the camera. Each frame lands by atomic rename. The queue checks for a matching ledger before writing. To pause between complete shots, create `work/hold-roll`. For a pause after the current frame, use `work/hold-unit` for an interior, `work/hold-human` for the title or `work/pause-approach` for the exterior. Remove the hold before resuming. Each completed shot can be reviewed with its own audio. Adjacent shots can be reviewed together.

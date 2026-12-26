@@ -102,7 +102,7 @@ def package_name(src):
     fr=src.relative_to(P)
     if fr.parent==Path('output/imagegen') and src.suffix=='.png':
         return MEDIA/'Surfaces'/src.name
-    if (fr.parent==Path('.local/reels/assembly21') and src.name in
+    if (fr.parent in (Path('.local/reels/assembly21'),Path('.local/reels/assembly23')) and src.name in
             ('type.png','displays-0.png','displays-1.png')) or fr==Path('public/instruments/studio.webp'):
         return MEDIA/'Displays'/src.name
     if (len(fr.parts)==5 and fr.parts[:2]==('Cinema','work') and
@@ -291,7 +291,11 @@ def collect(dest,shots=None):
     def include(path,rel):
         ensure(path.is_file() and not path.is_symlink(),'Missing '+path.name)
         if rel in sources:
-            ensure(sources[rel]==path,'Path collision '+path.name)
+            # Two cuts may use independently frozen copies of the same
+            # lettering or display plate. Only identical media can share.
+            if sources[rel]!=path:
+                ensure(sources[rel].stat().st_size==path.stat().st_size and
+                       digest(sources[rel])==digest(path),'Path collision '+path.name)
             return
         sources[rel]=path
         if dest:

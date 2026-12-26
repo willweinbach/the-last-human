@@ -75,6 +75,12 @@ def options(s):
         settings.update(DEPTH='8', TRANSMISSION='8')
     for key in settings:
         settings[key]=os.getenv(s['name'].upper()+'_'+key,os.getenv(k.upper()+'_'+key,settings[key]))
+    if k in ('room','exterior'):
+        tile=os.getenv(s['name'].upper()+'_TILE',os.getenv(k.upper()+'_TILE','2048'))
+        if tile not in ('2048','4096'):
+            raise ValueError('Expected 2048 or 4096 Cycles tile')
+        if tile=='4096':
+            settings['TILE']=tile
     if not 512<=int(settings['SPP'])<=2048 or not 0<float(settings['NOISE'])<.25:
         raise ValueError('Expected production sample ranges')
     return settings
@@ -87,6 +93,8 @@ def digest(s, settings, site):
     else:
         folder={'title':'titlebody','exterior':'outside'}[kind(s)]
         files+=sorted(str(f.relative_to('src')) for f in (Path('src')/folder).rglob('*.py'))
+    if 'TILE' in settings:
+        files.append('tile_gate.py')
     contents={f:hashlib.sha256((Path('src')/f).read_bytes()).hexdigest() for f in files}
     doc={'edit':s,'settings':settings,'sources':contents}
     if kind(s)=='room':
@@ -123,6 +131,8 @@ def record(s, mode, site, plan):
         env.pop(key,None)
     env.update(settings, SITE=str(site), SAVE='1', PYTHONUNBUFFERED='1')
     command=[sys.executable,'src/'+SCRIPT[k]+'.py']+([name] if k=='room' else [])+[str(i) for i in todo]
+    if 'TILE' in settings:
+        command=[sys.executable,'src/tile_gate.py',k,*command[2:]]
     t=monotonic()
     with (P/(name+'.log')).open('ab',buffering=0) as log:
         log.write(('\n'+json.dumps({'time':int(time()),'mode':mode,'settings':settings,'frames':todo})+'\n').encode())

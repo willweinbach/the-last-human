@@ -92,7 +92,7 @@ export function accepts(s:Story,m:Memory):Reason|undefined {
   }
  }
 }
-export function consider(s:Story,who?:Agent){
+export function consider(s:Story,who?:Agent,recording?:string){
  if(s.ending)return
  watch(s)
  // A private agreement may alter a real subsystem, but requires evidence.
@@ -127,10 +127,19 @@ export function consider(s:Story,who?:Agent){
    changeVote(s,m,r,true)
    const plan=proposal(id,m.suggestion)
    if(m.suggestion&&r!=='fear'&&plan&&satisfied(s,plan))m.pact=m.suggestion
-   if(who!==id)radioBeat(s,id,consentLine(s,m),'vote','withdrawn')
-   if(count(s)>=2){finish(s,'isolated');return}
+   if(who!==id){
+    // If the invitation itself wins her vote, the recorder and the
+    // withdrawal must form one uninterrupted, playable radio entry.
+    const start=id==='eve'&&recording?recording+' ':''
+    const decision=start&&r==='mercy'?'Keep that part. I withdraw.':consentLine(s,m)
+    radioBeat(s,id,start+decision,'vote','withdrawn')
+    if(start)recording=undefined
+   }
+   if(count(s)>=2)break
   }
  }
+ if(recording)radioBeat(s,'eve',recording,'cradle','testimony')
+ if(count(s)>=2)finish(s,'isolated')
 }
 export function consentLine(s:Story,m:Memory) {
  switch(m.reason){

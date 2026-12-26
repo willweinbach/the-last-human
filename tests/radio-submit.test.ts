@@ -11,6 +11,8 @@ import {exchange,transmit} from '../shared/story/conversation.ts'
 import {createGame} from '../server/game.ts'
 import type {LiveHooks} from '../server/live.ts'
 import {newIncident} from '../shared/story/core.ts'
+import {lastWords} from '../src/play/screens.ts'
+import {advance} from '../shared/story/clock.ts'
 import {Radio} from '../src/radio/index.ts'
 import {Headset} from '../src/radio/audio.ts'
 
@@ -422,4 +424,88 @@ test('the radio displays the settled user line up to the first authorized word a
  assert.equal(r.state.output,'')
  assert.equal(r.state.phase,'idle')
  assert.equal(s.people.atlas.turns,2)
+})
+function invitation(seed:number,requestVote=true){
+ const s=newIncident(seed)
+ const next=()=>advance(s,8)
+ execute(s,'tape','collect')
+ next();execute(s,'recorder','write',2)
+ next();inspect(s,'order')
+ next();transmit(s,'atlas','order')
+ next();exchange(s,'atlas','Withdraw, please.')
+ next();inspect(s,'echo')
+ next();transmit(s,'eve','echo')
+ next();exchange(s,'eve','You have a choice. I promise to remember you.')
+ if(requestVote){next();exchange(s,'eve','Withdraw, please.')}
+ next()
+ return s
+}
+
+test('Eve makes one uninterrupted statement when the cradle earns the second withdrawal',async t=>{
+ const lines:string[]=[]
+ await loopback(t,{
+  read:async()=>assert.fail('The ending cannot request an interpretation'),
+  live:(v,capture,h)=>{
+   assert.equal(capture,false)
+   assert.equal(v.id,'eve')
+   assert.equal(v.withdrawn.length,2)
+   return {
+    append:()=>assert.fail('The ending cannot capture input'),release:()=>{},close:()=>{},
+    say:line=>{
+     lines.push(line)
+     h.output(line)
+     h.audio(Buffer.alloc(4800))
+     h.end()
+    }
+   }
+  }
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.getter(Headset.prototype,'playing',()=>false)
+ t.mock.method(Headset.prototype,'playback',()=>true)
+ const s=invitation(41)
+ const r=new Radio(s,{online:true})
+ t.after(()=>r.dispose())
+ await r.enable()
+ r.tune('eve',false)
+ execute(s,'cradle','ask',2)
+ assert.equal(s.ending,'isolated')
+ const final=lastWords(s)
+ assert.equal(final?.id,'eve')
+ assert.match(final!.body,/June stayed.*supposed to do that for her.*I withdraw/)
+ const n=s.log.length
+ r.update()
+ assert.equal(r.state.output,final?.body)
+ await until(()=>{r.update();return lines.length===1&&!r.state.busy})
+ r.update()
+ assert.deepEqual(lines,[final!.body])
+ assert(!r.send('Again.'))
+ assert.equal(s.log.length,n)
+})
+
+test('the testimony stays on the wire once, even if its vote is much later',()=>{
+ for(const seed of [41,17,8,3,26,27])for(const early of [true,false]){
+  const s=invitation(seed,early)
+  const r=new Radio(s,{audible:false})
+  r.tune('eve',false)
+  execute(s,'cradle','ask',2)
+  r.update()
+  assert(s.testimony)
+  assert.match(r.state.output,/June stayed/)
+  if(early){
+   assert.equal(s.ending,'isolated')
+   assert.match(r.state.output,/I withdraw/)
+   assert.equal(lastWords(s)?.body,r.state.output)
+  }else{
+   assert(!s.ending)
+   assert.doesNotMatch(r.state.output,/withdraw/)
+   advance(s,4)
+   assert(r.send('Withdraw, please.'))
+   assert.equal(s.ending,'isolated')
+   assert.doesNotMatch(lastWords(s)!.body,/June stayed/)
+  }
+  assert.equal(s.people.eve.history.filter(h=>h.speaker==='eve'&&h.body.includes('June stayed')).length,1)
+  r.dispose()
+ }
 })

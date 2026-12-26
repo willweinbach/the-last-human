@@ -162,7 +162,11 @@ export function execute(s:Story,id:StationID,action:string,heldFor=0):Act{
  }
  if(action.startsWith('send-'))return no('Select a channel to transmit.')
  const result=apply(s,id,action)
- if(!s.ending&&result.changed)consider(s)
+ if(!s.ending&&result.changed){
+  const recording=id==='cradle'&&action==='ask'&&result.success?
+   'Record this. June stayed on the line so I wouldn’t be alone. I was supposed to do that for her.':undefined
+  consider(s,undefined,recording)
+ }
  return result
 }
 function apply(s:Story,id:StationID,action:string):Act{
@@ -246,7 +250,6 @@ function apply(s:Story,id:StationID,action:string):Act{
      return no('Eve hasn’t agreed. Talk with her about what she wants.')
     }
     s.testimony=true
-    radioBeat(s,'eve','Record this. June stayed on the line so I wouldn’t be alone. I was supposed to do that for her.',id,'testimony')
     const protect=s.tape==='copy'?'Atlas can save it with an independent filing.':'Seal the case or have Atlas file the trace independently.'
     return note(statementSafety(s)+(independentRecord(s)?' It survives shutdown.':' '+protect),'record')
    }

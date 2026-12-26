@@ -430,8 +430,33 @@ export class Radio {
    this.finish(sent)
   }
  }
+ // A console can supply the last piece of evidence between turns. In
+ // that case there is no open voice request to finish the deciding line.
+ // Consume only the new, authored withdrawal following the final vote.
+ private closingCall(){
+  if(this.s.ending!=='isolated'||this.cursor>=this.s.log.length)return
+  const start=this.cursor
+  this.cursor=this.s.log.length
+  this.pending=[]
+  if(this.paused||this.current?.deciding)return
+  const last=this.s.log.findLastIndex(e=>e.type==='vote')
+  if(last<start)return
+  const vote=this.s.log[last]
+  const id=vote.from
+  if(!id||vote.at!==this.s.t||this.s.people[id].stance!=='withdraw')return
+  const call=this.s.log.slice(last+1).find(e=>e.type==='call'&&e.signal==='withdrawn'&&e.at===vote.at&&e.from===id)
+  const spoken=this.s.people[id].history.at(-1)
+  if(!call||spoken?.speaker!==id||spoken.via!=='wire'||spoken.body!==call.text||spoken.at!==vote.at)return
+  const t=this.begin('cue',id)
+  t.deciding=true
+  t.audible=this.play
+  t.answer=call.text
+  this.publish({output:t.answer,from:id})
+  this.playCue(t)
+ }
  update() {
   if(this.disposed)return
+  this.closingCall()
   if(!this.receiving){
    if(this.current)this.interrupt()
    if(!this.paused||this.s.ending)this.pending=[]

@@ -44,15 +44,20 @@ const pause=[
  'I take back my request. Do not withdraw.', 'Actually, don’t withdraw your vote.',
  'Don’t withdraw your vote, even if I do this.', 'Don’t stand down when I finish. Wait for my word.',
  'Don’t withdraw yet, please. I have to get the others out.', 'Wait to withdraw until I ask you again.',
- 'Please hold off on withdrawing your vote.', 'Do not revoke your authorization yet.'
+ 'Please hold off on withdrawing your vote.', 'Do not revoke your authorization yet.',
+ 'Wait for my mark before you withdraw.', 'I need a minute before you withdraw.',
+ 'Withdraw your vote only on my mark.', 'On my signal, vote no.', 'Stand down. On my cue.',
+ 'Wait until I speak to the others before you stand down.', 'Wait until I ask you to withdraw.'
 ]
-const adjacent=['Stop. I’ve changed my mind.', 'Not yet.', 'Never mind.', 'Wait for me.', 'Please wait. I’m not ready.', 'Hold on. I need to save the others.', 'No. Cancel that.']
+const adjacent=['Stop. I’ve changed my mind.', 'Not yet.', 'Never mind.', 'Wait for me.', 'Wait for my mark.', 'Only on my mark.', 'I need a minute.', 'Please wait. I’m not ready.', 'Hold on. I need to save the others.', 'No. Cancel that.']
 const other=[
  'Don’t send the recording to anyone.', 'Wait, don’t tell me what went wrong.', 'Don’t withdraw my complaint.',
  'Do not send the names.', 'My promise still stands. I just need a minute.', 'Hold off on withdrawing the complaint.',
  'Eve said “Hold your vote until I return.”', 'Do not withdraw my sworn statement.', 'Leave the route log alone.',
  'You can withdraw your vote when you are ready.', 'Please withdraw as soon as you can.',
- 'My request still stands. Withdraw your vote as soon as I finish.'
+ 'My request still stands. Withdraw your vote as soon as I finish.',
+ 'Wait for my mark before you withdraw my complaint.', 'I need a minute before you withdraw the objection.',
+ 'On my mark, withdraw my sworn statement.', 'Wait for someone else to withdraw.', 'Wait until I ask someone else to withdraw.'
 ]
 test('a deferred second request requires a fresh plea after completing the hardware',()=>{
  for(const id of agents){

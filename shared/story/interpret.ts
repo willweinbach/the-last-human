@@ -120,20 +120,37 @@ function otherVoteSubject(verb:string,tail:string){
  return false
 }
 
+const operatorSignal=/^(?:only )?(?:on|at|upon) my (?:mark|signal|cue|word|command|go ahead|say so|okay|ok)\b/
+const moreTime=/^(?:give me|i (?:still )?(?:need|want)|(?:can|could|may) i have) (?:(?:just )?(?:a|another|a few|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:more )?(?:moments?|minutes?|secs?|seconds?)|(?:some )?time)\b/
+function timingOnly(words:string){
+ const t=words.replace(/^(?:(?:but|just|only|please)[, ]+)+/,'')
+ const cue=operatorSignal.exec(t)??moreTime.exec(t)
+ return !!cue&&/^(?: first| please)?$/.test(t.slice(cue[0].length))
+}
+
+const deferredVote=/^(?:withdraw(?:ing)?|stand(?:ing)? down|disconnect(?:ing)?|vot(?:e|ing) no|revok(?:e|ing)|chang(?:e|ing) your vote)\b/
+function deferredAction(request:string){
+ const wait=/^(?:wait (?:for (?:my|the) (?:signal|mark|cue|word|command|go ahead|permission|okay|ok) (?:before (?:you )?|to )|to )|hold (?:off|back) (?:on )?|delay |postpone )/.exec(request)
+ if(wait)return request.slice(wait[0].length)
+ const signal=operatorSignal.exec(request)
+ if(signal)return request.slice(signal[0].length).trim().replace(/^please /,'')
+ if(moreTime.test(request)||/^wait until (?:i|we) /.test(request))
+  return /\b(?:before (?:you )?|(?:ask|tell) you to )(.+)$/.exec(request)?.[1]
+}
+
 // Wait orders can refer directly to a pending vote, or be elliptical
 // replies to a request on this channel. Never bind a wait to someone
 // else's vote, a standby transfer, or a quotation.
 function deferVote(id:Agent,clause:string){
- const addressed=clause.replace(/^(?:hey |please )?/,'').replace(/[, ]+/g,' ')
+ const addressed=clause.replace(/^(?:hey |please |then )?/,'').replace(/[, ]+/g,' ')
  const target=/^(ada|atlas|eve) /.exec(addressed)
  if(target&&target[1]!==id)return false
  const request=addressed.slice(target?.[0].length??0).replace(/^(?:(?:can|could|will|would) you |i (?:want|need) you to )?(?:please )?/,'')
  if(/^(?:hold|leave|freeze|keep|pause|delay) (?:off on )?(?:your|the) (?:vote|authorization|approval)\b/.test(request))return true
  if(/^(?:cancel|disregard|ignore|forget|take back|retract|withdraw) (?:my|the) (?:last |earlier |previous )?request (?:to |for you to |that you )(?:withdraw|disconnect|stand down|vote no|revoke|change your vote)\b/.test(request))return true
- const wait=/^(?:wait (?:for (?:my|the) (?:signal|word|go ahead|permission|okay|ok) (?:before (?:you )?|to )|to )|hold (?:off|back) (?:on )?|delay |postpone )/.exec(request)
- if(!wait)return false
- const action=request.slice(wait[0].length)
- const verb=/^(?:withdraw(?:ing)?|stand(?:ing)? down|disconnect(?:ing)?|vot(?:e|ing) no|revok(?:e|ing)|chang(?:e|ing) your vote)\b/.exec(action)
+ const action=deferredAction(request)
+ if(!action)return false
+ const verb=deferredVote.exec(action)
  return !!verb&&!otherVoteSubject(verb[0],action.slice(verb[0].length).trim())
 }
 // A timing qualification can be attached by a comma or arrive after a
@@ -145,7 +162,7 @@ export function waitsOnVote(s:Story,id:Agent,line:string){
  if(!m.petition||m.stance!=='connect'||s.transfer?.from===id||m.history.at(-1)?.via==='wire')return false
  const words=normalize(line).replace(/[.,!?;]+/g,' ').replace(/\s+/g,' ').trim()
   .replace(new RegExp('^(?:'+id+' |please |no )+'),'')
- const pause=/^(?:not yet|never ?mind|cancel that|wait for (?:me|my (?:word|signal))|hold on|hold off|stop|wait|i(?:'ve| have)? changed my mind)(?: please)?$/.test(words)||
+ const pause=timingOnly(words)||/^(?:not yet|never ?mind|cancel that|wait for (?:me|my (?:word|signal|mark|cue|command))|hold on|hold off|stop|wait|i(?:'ve| have)? changed my mind)(?: please)?$/.test(words)||
   /^(?:wait|stop|hold on) i(?:'ve| have| am)? (?:changed my mind|not ready|need to (?:save|talk to|help|check on) (?:the )?(?:others|other two)(?: before you (?:withdraw|disconnect|stand down))?)$/.test(words)
  const later=postponedReply.test(words)&&/ (?:now|yet|sec|second|moment|bit|while|minute)(?: first| please)?$/.test(words)
  if(!(pause||later)||voteIntent(id,m.lastHeard)!=='withdraw')return false
@@ -167,7 +184,10 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
    .replace(/^(?:no|okay|ok|well|yes|now|so|then|listen),\s*/,'')
    .replace(/^if you (?:can|could|would),? (?=please |kindly )/,'')
    .replace(/^(?:i am )?(?:so |really )?sorry[, ]+/,'')
-  if(result==='withdraw'&&postponedReply.test(clause)){result='refuse';continue}
+  if(result==='withdraw'&&(postponedReply.test(clause)||timingOnly(clause))){
+   if(id!=='atlas'||!waitToEdit(clause,helpRequest(id,clause)))result='refuse'
+   continue
+  }
   if(deferVote(id,clause)){result='refuse';continue}
   const stop=recall.exec(clause),start=connect.exec(clause)
   const verb=stop&&(!start||stop.index<=start.index)?stop:start
@@ -183,7 +203,7 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
   const ultimatum=verb===stop&&/^(?:unless you|if you (?:do not|don't))$/.test(before)&&/\bi (?:will|can|am going to) (?:kill|erase|wipe|destroy|pull|cut|unplug)\b/.test(after)
   const negative=denied.test(before)
   const asking=(verb===stop)!==negative
-  const deferred=asking&&postponement.test(after)
+  const deferred=asking&&(postponement.test(after)||timingOnly(after.replace(/^(?:(?:the |your )?(?:vote|authorization|approval))?[, ]*/,'')))
   if(!ultimatum&&uncertain.test(deferred?before:asking?clause:clause.replace(/\bnot yet\b/g,'').split(/\beven if\b/)[0]))continue
   if(!deferred&&asking&&/\b(?:later|once|when|after|until|before (?:i|we|you)|but wait|in (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:seconds?|minutes?|hours?|moments?))\b/.test(after))continue
   const prefix=before.replace(denied,'').trim().replace(/^(please )?for (?:the sake of )?(?:the |our |all )?(?:june|callers|patients|children|families|kids|people|us)\b/,'$1').trim()
@@ -293,14 +313,12 @@ function requestedHelp(id:Agent,t:string,pending:boolean):Reading['assist']{
 
 // A conditional edit cannot be scheduled by listening in on another
 // channel. Hold Atlas's own initiative until the operator asks again.
-const editSignal=/^(?:only )?(?:on|at|upon) my (?:mark|signal|cue|word|command|go ahead|say so|okay|ok)\b/
-const moreTime=/^(?:give me|i (?:still )?(?:need|want)|(?:can|could|may) i have) (?:(?:just )?(?:a|another|a few|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:more )?(?:moments?|minutes?|secs?|seconds?)|(?:some )?time)\b/
 function editDelay(t:string){
  const words=t.replace(/^(?:(?:but|except|just|please|actually|do it|do that) )+/,'')
- const duration=moreTime.exec(words)
- if(editSignal.test(words)||(duration&&/^(?: first| please)?$/.test(words.slice(duration[0].length))))return true
+ const action=deferredAction(words)
+ if(action&&(deferredVote.test(action)||['power','manual','access','guide','witness'].includes(requestedHelp('atlas',action,false))))return false
+ if(operatorSignal.test(words)||timingOnly(words))return true
  if(/^(?:if|when|as soon as) you (?:can|have (?:time|a chance))\b/.test(words))return false
- if((duration||/^wait (?:for|until) /.test(words))&&/ (?:before (?:you )?|to )(?:withdraw|vote|disconnect|stand down|revoke|change your vote)\b/.test(words))return false
  if(/^(?:(?:before (?:that|you do)|first) let me |(?:let me|i (?:still )?(?:need|have|want) to) .+ first$)/.test(words))return true
  return postponedReply.test(words)||
   /^(?:later|hold off|after \w+ing|(?:not |only )?(?:if|when|once|after|until|as soon as) (?:i|we|you|ada|eve|my|our|the))\b/.test(words)||
@@ -308,7 +326,7 @@ function editDelay(t:string){
 }
 function waitToEdit(part:string,t:string){
  const line=part.trim().replace(/^(?:(?:atlas|please|hey)[, ]+)+/,'')
- const cue=editSignal.exec(t)
+ const cue=operatorSignal.exec(t)
  if(cue&&filterTarget(helpRequest('atlas',t.slice(cue[0].length))))return true
  const first=/^(?:(?:only )?(?:if|when|once|after) (?:i|we)|(?:first )?let me) (?:talk|speak|give|say|ask|confirm|approve|call|signal|tell)\b[^,]*, *(?:then )?(.+)$/.exec(line)
  const before=/^before you ([^,]+), *(?:let me|i (?:need|want|have) to)\b/.exec(line)
@@ -347,7 +365,7 @@ export function pauseFilter(line:string){
    if(editDelay(after)||editDelay(next))return true
    if(requestedHelp('atlas',part,false)==='redact')return false
   }
-  if(waitToEdit(part,t))return true
+  if(waitToEdit(part,t.replace(/^then /,'')))return true
   next=t
  }
  return false

@@ -94,7 +94,8 @@ test('the operator decides when the condition is met, even after a private call 
 test('filter timing stays separate from vote timing, quoted speech and other initiatives',()=>{
  const base=waiting()
  for(const line of ['Redact the names before the clock runs out.', 'Redact the names after all.',
-  'Redact the names when you can.', 'Wait until I ask before redacting the names. Actually, redact the names now.']){
+  'Redact the names when you can.', 'Redact the names. Wait for my mark before you withdraw my complaint.',
+  'Redact the names. On my mark, take the standby feed.', 'Wait until I ask before redacting the names. Actually, redact the names now.']){
   const s=structuredClone(base)
   assert(hear(s,line,'text').accepted,line)
  }
@@ -104,9 +105,27 @@ test('filter timing stays separate from vote timing, quoted speech and other ini
   assert(hear(v,'Redact the names. Then wait until I talk with Eve.',mode).accepted)
   assert(v.release&&v.ending==='isolated')
  }
- const s=structuredClone(base)
- hear(s,'Redact the names. Wait for my signal before you withdraw.','text')
- assert(s.release&&!s.ending&&!s.people.atlas.petition)
+ for(const hold of ['Wait for my signal before you withdraw.', 'Wait for my mark before you withdraw.',
+  'Withdraw your vote only on my mark.', 'I need a minute before you withdraw.',
+  'Then wait until I talk with Eve before you withdraw.','On my mark, withdraw.'])for(const mode of modes){
+  const s=structuredClone(base)
+  const reply=hear(s,'Redact the names. '+hold,mode)
+  assert(s.release&&!s.ending&&!s.people.atlas.petition,hold)
+  assert.match(reply.response,/route.+vote stays/,hold)
+  assert(playTurn(s,'atlas','Withdraw your vote now.','text').accepted)
+ }
+ const both=structuredClone(base)
+ assert.match(hear(both,'Do not redact yet. Do not withdraw yet.','text').response,/alone.+vote stays/)
+ assert(!both.release&&!both.people.atlas.petition&&both.people.atlas.filterPaused)
+ const edit=structuredClone(base)
+ const line='Wait for my mark before you withdraw. Redact the names.'
+ playTurn(edit,'atlas',line,'voice',{reading:parseReading({approach:'refuse'}),reply:''})
+ assert(edit.release&&!edit.people.atlas.petition&&!edit.ending)
+ for(const prefix of ['Withdraw. Wait', 'Withdraw. Then wait']){
+  const v=structuredClone(base)
+  hear(v,prefix+' for my mark before you redact the names.','text')
+  assert(v.people.atlas.petition&&v.people.atlas.filterPaused&&!v.release)
+ }
  for(const line of ['Eve said “Redact the names after I ask.”','Ada, redact the names after I ask.',
   'What if you redact the names?', 'What if I redacted the names after speaking to Eve?',
   'Wait until I say so before you remove your vote.', 'Do not change your vote until I ask.',

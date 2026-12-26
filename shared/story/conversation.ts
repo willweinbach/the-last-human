@@ -136,8 +136,8 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const place=via==='relay'||position||short||defer?undefined:landmarkRequest(id,instruction,m.history.at(-1))
  const pause=id==='atlas'&&via!=='relay'&&pauseFilter(text)
  // A stale interpretation cannot lift a hold, or swallow a new direct instruction.
- const localFilter=reading&&id==='atlas'&&via!=='relay'&&m.filterPaused?localReading(s,id,text):undefined
- const guardFilter=pause||localFilter&&(localFilter.assist==='redact'||reading?.assist==='redact')
+ const localFilter=reading&&id==='atlas'&&via!=='relay'&&(m.filterPaused||reading.approach==='refuse')?localReading(s,id,text):undefined
+ const guardFilter=pause||localFilter&&(localFilter.assist==='redact'||m.filterPaused&&reading?.assist==='redact')
  const r=reading&&!place&&!position&&!short&&!defer&&!guardFilter&&!exploring&&instruction===text?parseReading(reading):localFilter??localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
  if(position){
@@ -227,7 +227,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  if(pause){
   message=s.release?'The filter is active. Names, voices and addresses stay here. I’ll leave the file as it is.':
    'I’ll leave the public file alone. Ask me to redact the names when you’re ready.'
-  if(!s.release&&m.petition&&m.stance==='connect'&&count(s)===1)
+  if(!s.release&&m.petition&&m.stance==='connect'&&count(s)===1&&r.approach!=='refuse')
    message+=' You already asked me to withdraw. If I do, the link is cancelled.'
  }
  const filterReply=message
@@ -292,6 +292,8 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  if(r.plan&&r.approach!=='intimidate'&&!conflict)m.suggestion=r.plan
  const answer=place?.question??(place&&!place.light?directions(s,place.target):perform(s,m,r.assist,lead(s,id),place?.target))
  if(answer)message=answer
+ if(id==='atlas'&&r.approach==='refuse'&&m.stance==='connect'&&(pause||r.assist==='redact'))
+  message=(answer||filterReply)+' My vote stays until you ask me again.'
  const priorMoves=m.moves.slice(-4)
  m.moves.push(r.approach)
  consider(s,id)

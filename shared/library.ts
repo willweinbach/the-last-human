@@ -30,7 +30,18 @@ export const scans={
  coffee:[.09,.081,.21,false],mug:[.14,.15,.118,false],mechanic:[.26,.47,.135,true],
  repairCloth:[.16,.88,.109,false],sticking:[.08,.37,.113,false],keycap:[.03,.12,.19,true],
  jacket:[.21,.65,.152,true],foam:[.03,.88,.128,true],carry:[.019,.63,.122,true],
- foil:[.32,.594,.163,false],floorWear:[1.4,.11,.22,true],matting:[.47,.77,.15,false]
+ foil:[.32,.594,.163,false],floorWear:[1.4,.11,.22,true],matting:[.47,.77,.15,false],
+ tripPatina:[.24,.245,.14,false],intakeStone:[.65,.119,.118,false],
+ brassPull:[.15,.182,.156,false],textileSeat:[.16,.834,.132,false],
+ groundSlate:[2.2,.155,.15,false],
+ dustJacket:[.18,.57,.156,false],annealed:[.12,.22,.15,false],wristStrap:[.04,.59,.14,false],
+ deskWear:[1.15,.127,.183,true],cubicleWeave:[.25,.715,.17,false],beechDesk:[1.36,.18,.123,false],
+ radioFoam:[.03,.88,.156,true],archiveBox:[.24,.339,.147,false],bagFilm:[.16,.225,.17,false],
+ trayPolish:[.35,.148,.171,false],pushBoot:[.09,.57,.143,true],printerResin:[.51,.198,.146,false],
+ fieldPlate:[.24,.073,.099,true],cordFilm:[.022,.122,.076,true],tapePile:[.038,.52,.144,true],
+ consoleCream:[.37,.055,.073,false],
+ latchBakelite:[.088,.18,.149,false],relayPBT:[.07,.187,.128,false],hubGold:[.14,.172,.107,false],
+ hubSeal:[.06,.313,.135,false],hubCoil:[.031,.71,.108,false],brushFilament:[.045,.58,.19,true]
 } as const
 export type Sheet=keyof typeof scans
 export const sheets=Object.keys(scans) as Sheet[]

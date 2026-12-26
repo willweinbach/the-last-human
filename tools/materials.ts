@@ -5,6 +5,7 @@
 import {readFileSync,writeFileSync,existsSync,mkdirSync,statSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import sharp from 'sharp'
+import {sourceReference} from './source-registry.ts'
 import {scans, sheets,type Sheet} from '../shared/library.ts'
 const folder='public/materials',original='output/imagegen'
 mkdirSync(folder,{recursive:true})
@@ -46,6 +47,7 @@ function stats(arr:Float32Array){
 async function bake(id:Sheet,n=1024) {
  const [size,slope,variation,neutral]=scans[id]
  const src=source(id)
+ if(id==='groundSlate')await sharp(src).removeAlpha().webp({quality:96,effort:5,smartSubsample:true}).toFile(file(id,'master'))
  const rgb=await sharp(src).removeAlpha().resize(n,n,{fit:'fill',kernel:sharp.kernel.lanczos3}).toColourspace('srgb').raw().toBuffer()
  if(!panels.includes(id)&&id!=='rain')matchEdges(rgb,n)
  const luma=gray(rgb,n)
@@ -75,7 +77,8 @@ async function bake(id:Sheet,n=1024) {
   sharp(rgb,props).webp({quality:panels.includes(id)?95:92,effort:5,smartSubsample:true}).toFile(file(id,'color')),
   sharp(bytes,props).resize(512,512).webp({quality:94,effort:5,smartSubsample:true}).toFile(file(id,'detail'))
  ])
- const row={id,metres:size,sourceDigest:hash(src),colorBytes:a.size,detailBytes:detail.size,neutral,meanLuma:+mean.toFixed(4),lumaSD:+std.toFixed(4)}
+ const {width,height}=await sharp(src).metadata()
+ const row={id,metres:size,...sourceReference(id,hash(src),width,height),colorBytes:a.size,detailBytes:detail.size,neutral,meanLuma:+mean.toFixed(4),lumaSD:+std.toFixed(4)}
  console.log(id,(a.size+detail.size)/1e3,'kB')
  return row
 }
@@ -91,7 +94,7 @@ if(!piece.length){
   for(let row of readFileSync('design/'+file,'utf-8').trim().split('\n'))src.set(JSON.parse(row).out,file)
  }
  for(let name of allFiles)if(!src.has(name))throw Error('Missing prompt: '+name)
- const manifest=results.map(row=>({...row,promptFile:src.get(row.id+'.png')}))
+ const manifest=results
  writeFileSync('design/materials.json',JSON.stringify({model:'gpt-image-2.6-sunburst',surfaces:manifest,sky:['forest','horizon','clouds']},null,2))
  console.log('verified',manifest.length,'material pairs.',results.reduce((s,r)=>s+r.colorBytes+r.detailBytes,0)/1e6,'MB')
 }

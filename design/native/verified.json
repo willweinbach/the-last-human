@@ -1,0 +1,2292 @@
+{
+  "model": "gpt-image-2.6-sunburst",
+  "quality": "high",
+  "ingest": "unaltered PNG",
+  "certified": [
+    {
+      "id": "abs",
+      "sourceDigest": "00644c8c4d53507e9757312b439593cdeed7f844a9465e9f2e54bb7f46a2822b",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "accelerators",
+      "sourceDigest": "ee71c8bc5994164b2d848178d16a3a27794440b832a6aff2b2cd128a9bd80ae5",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "cba6384bb11a80329701323a5c3aa83ce1b8132fe5062c215042466a20611d98"
+    },
+    {
+      "id": "agedGalv",
+      "sourceDigest": "cdf7c9afe43350f60a9efb6a149ec3da116c9c5a948b62319ae22dd72c89da84",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "airBank",
+      "sourceDigest": "03e32b5d635c363c3c51b8cc39f6d1802f24cd3c5acc4a2b36fbf76f372ffaba",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "ddb9dec3c5f36c25b005f291337c40296799e3b85368a5b625a34b38e3c1d7a9"
+    },
+    {
+      "id": "aluminum",
+      "sourceDigest": "f18723dfb460cd52c93b8c5181b72240cba5f3463bf63e903cf0ea81931ed1a1",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "annealed",
+      "sourceDigest": "9069f8cde29143089710bdcbcaae590edef2e80fd5c8af4224f4ef99fa40aa79",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "archiveBox",
+      "sourceDigest": "828818533b5661341873eff51d483eb598107c451a1097dc8fba5fed9007d4e4",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "archiveIron",
+      "sourceDigest": "18439298c644ae7ab51a18dba731f7fc800ce3c8d6564a352d89f750631a180c",
+      "promptFile": "macro-photography.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "asphalt",
+      "sourceDigest": "dbc0f83b0ae1564b19b1a1c8bc1199cfff2144d17023912c1834a1753fbf91fb",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "auricle",
+      "sourceDigest": "f7014d0ca2c03ea72ac9fbecc33f1cdf72a56a350902da93d46dd7e4bf0e6b94",
+      "promptFile": "titlebody.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "bagFilm",
+      "sourceDigest": "8f81d1831c9bd2bb11c45409e513759df57155e23b7e9783437a4b37aa3a6ea1",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "baggageSlip",
+      "sourceDigest": "4479a845433f71d8d798528ad7c59f83a441cdf05041126a68b49415008910ed",
+      "promptFile": "occupied.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "bagShell",
+      "sourceDigest": "43a6cf8dde365497139544c0bede7108d9340d23115b29493e6ecca21dd6981e",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "batt",
+      "sourceDigest": "1174399d34855c5b6d0f940cd71020e891dd97114851109fb86e0156ec449e4b",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "bayLoops",
+      "sourceDigest": "63de7de18bbbb7312011103e06a4629fd68d64b03d8ec14b298bde796d148ac6",
+      "promptFile": "equipment-skins.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "bayPerforated",
+      "sourceDigest": "6732c75717b8b0a0d06bb732a37e1fb086ce824a509494290378b7b6ca01d19f",
+      "promptFile": "equipment-skins.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "baySkin",
+      "sourceDigest": "af142ceb5bd0159b099020cc155052245911a7c7bcb99251315d0c66ba0f16dd",
+      "promptFile": "equipment-skins.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "beadedWater",
+      "sourceDigest": "7a7c8d9f685a44b2d120060a513d914bf1e9a458ffca45c28a1bd36ecce3155b",
+      "promptFile": "titlebody.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "beechDesk",
+      "sourceDigest": "40314ae9a57f3704e57d47b06ba7c247c56d4bd304bf10beaca9bee919899c00",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "beveragePanel",
+      "sourceDigest": "a8cf6cd6ff016fb018f5355f0accaf97e93cca04a204f6b500c299a091a81255",
+      "promptFile": "occupation.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "blackCeramic",
+      "sourceDigest": "c25aa405b5b6c7c07b200d6215e9d0a0debc49b832c674a9c88cde0bd8780c31",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "bladeMesh",
+      "sourceDigest": "e9b0dce9ba812165d1eb07d0ca88e286e9e0a5ee977687a09f2c28a17f995d01",
+      "promptFile": "chassis.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "brassPull",
+      "sourceDigest": "790ed3f02a115bcd9c06e00badebaf743acd60314cd6e864bca3eb8f4318e9a1",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "breakerDoor",
+      "sourceDigest": "c10fe316d7369e0eb2afe20ff62fae54692dce4f13ff4366f134c3ec4ad79da4",
+      "promptFile": "institution.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "breakerDuct",
+      "sourceDigest": "9cf0a9695809caf2435d11f434f7d39a50c8a61e43f9bbbaad9249be96a2e555",
+      "promptFile": "institution.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "brownPlait",
+      "sourceDigest": "58c13fda6657adf441ffe1dac28dbef1793c32df05982e66f41b40f69ccc1775",
+      "promptFile": "titlebody.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "brushFilament",
+      "sourceDigest": "c4f7cc7bc5c4b71ae1671756a190d6da825dbae7d64be21803be749edcd0ae44",
+      "promptFile": "residue-hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "busbar",
+      "sourceDigest": "5664f050f14ad7363edbc5b3e427dce10b866134ff9e843b4a3147dd1eb10c5a",
+      "promptFile": "native/hardware.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "c4b8fde47228594fa0e3d7aa3247b38456d83439ef5f4669590c901a54a31efc"
+    },
+    {
+      "id": "cameraPlate",
+      "sourceDigest": "c6a1ac08c0cdb92b06e5ff8cdd6eb48da821719985ee690f050e40de8031301a",
+      "promptFile": "institution.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "capsuleLabel",
+      "sourceDigest": "aafb70b31b19db08c839b38cfc7c0aab8f57b5e37ef5c2e6add537ff83605fd3",
+      "promptFile": "native/instruments.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "3056073c7089c693e548ec5ed8116719ad2a45e2e3f885bab0df273a0754636a"
+    },
+    {
+      "id": "carry",
+      "sourceDigest": "b8b294d124c9738bc9c0989fc505133b6dc328b0cdd1b8b39510b156ab4ee34b",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "cartonKraft",
+      "sourceDigest": "80072f8796adbb1d9edcd0d9c2c92592ce802e7f8fc84827915849b1cc07dcad",
+      "promptFile": "occupied.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "caseScratch",
+      "sourceDigest": "a0d9ff59a4d00084034a67774ea70260426846aff2d736d81552f86fa5061ba1",
+      "promptFile": "handled.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "caseWeave",
+      "sourceDigest": "a4ab53464b5daf4cd2c946ec7e270b70b45453b17fc746cb9159c8d778b12851",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "91ffa6147517a39869c2bcadd7affd01519adab1bd3d303752bf5c94bf02eb1c"
+    },
+    {
+      "id": "casting",
+      "sourceDigest": "18c214393f2413d3d704de06f13410c411127560fe2d25aac015018cff31ea1c",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "cduBacking",
+      "sourceDigest": "49bbf333a24b482e3352d35f8f590c75552341b68e2e49e5c5558b6b6109642f",
+      "promptFile": "chassis.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "ceiling",
+      "sourceDigest": "193d04518f23a8ac3f6cdd2fc97030c008e25f57ebcba07023b530265d427c99",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "chair",
+      "sourceDigest": "7617707f0b165113c16fc57115bdff1ab510807533b2e32cedf5316cd924375d",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "chairWear",
+      "sourceDigest": "dd3dbe1d13e90a79e596e366b1c098cb6e01b3bda7a0d7016cb6c895a358ffbd",
+      "promptFile": "handled.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "charcoal",
+      "sourceDigest": "e1912855fc1160f5faa62511a1eb9a7141a387fb7da370ce44a9e2fad2a22af6",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "chrome",
+      "sourceDigest": "078eee9373cb48c44ee615d80912fa7c0a966db8512ca42c834ef6f498585997",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "circuitBoard",
+      "sourceDigest": "774d14b7f7260c345ed568dc1207de8816ed77dfcb8660d8cb5695420b73a27e",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "c6e511aeb458abf7241709eeab831de1f81008d624a6e0cc061d814a84b1ed33"
+    },
+    {
+      "id": "cleanPad",
+      "sourceDigest": "8f2fa1648e9adefdb1836ab29049012b619ddd1d6ab6df68b1fa13b2bcbaf457",
+      "promptFile": "occupied.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "clothSpines",
+      "sourceDigest": "09a2e680765556a7ee46750b92b94c5b0d826121a1630d799421dc0a4b948e9c",
+      "promptFile": "particulars.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "clothTape",
+      "sourceDigest": "e3eeda72288369a4cbcc2e87257a00ed262c2860a6a3cfc33eadf791dfe56f5d",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "clouds",
+      "sourceDigest": "2c1e6f468832e8d766a04e390c1e59dd4ac32e04ec414bb4674172fc67bef313",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "coffee",
+      "sourceDigest": "ab62dc09b4775465d9c29948df3c9130508ef4a9fab35a0b94afa5bcb2a1b6ba",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "coffeeRings",
+      "sourceDigest": "26c2494c7e620f7fdc5bcb56b238068f723de5d550233e8c5b0079eb713fb25c",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "6b019a2e2a27ad838d472fadc23ccc532ee2d102ac643c2ab943c617c57064eb"
+    },
+    {
+      "id": "concrete",
+      "sourceDigest": "df90c21723d2f19a403c1797e36f2b797923ab4ff9c0d4680243f92fa8871206",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "conduit",
+      "sourceDigest": "67b9c2c148ee5bfc92c2aaa51b705eb54596849df03b4b8587c4099e067d93ec",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "consentForm",
+      "sourceDigest": "057939a4b2bc1f2b44911898686c8ed55d255154d5029841b0eba610b1fbd6d7",
+      "promptFile": "practical.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "consoleCream",
+      "sourceDigest": "4dc1eb19c4d1f01fdc0970020da1ae0871fd92cbd1d9c32e51c072354c2fac18",
+      "promptFile": "occupied.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "controlFacet",
+      "sourceDigest": "b1b73b52b7285db897e7daeb13c7d4f2658cd26cdfde22d1f94e70ca6eb9ec1d",
+      "promptFile": "fitted.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "cooling",
+      "sourceDigest": "8972fde42a1b0c396cdd49671ee139fe48d004ba3a2a23c8adea00aa10d1e8cb",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "39cb9b9de3ade030397d51d2793d4c0129281c1e3b44e12ad0f3ccc375a849ec"
+    },
+    {
+      "id": "copperBraid",
+      "sourceDigest": "09e6b08708fe12dcd4ca170295e7aff7215381ce37c8f47a60238cdbe63b568d",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "copperBrick",
+      "sourceDigest": "d6c8c2b1d7511f8902dddd0075b16689d16bce40fd00d609e829f8abd95bfa4d",
+      "promptFile": "wiring.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "copperLug",
+      "sourceDigest": "450ef6deb25f9c8c0be1b819531b3794a00045533ff3729203d2d27efad72f86",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "copperPipe",
+      "sourceDigest": "9a35d0cf4b383f62cbdedb69cae8be8e97a0be2694364b519aa7b14b3ef9d6ec",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "cordFilm",
+      "sourceDigest": "fd9de31948b2861021b6dd19fb40a72b56f3c9c23f96fd1603b618cecc6d6342",
+      "promptFile": "wiring.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "counterForms",
+      "sourceDigest": "c78f8170d308a356e387de2ce1f35c22e33d53144f907b85e485c6e2811becef",
+      "promptFile": "occupation.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "counterTop",
+      "sourceDigest": "750a8d2371fbb5e3a1819b9d95eb38badd76ec8f9ebba9ec6abbb941caef1e99",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "f38b76433818bb3045a7a464735e47c5c814d78fda5e72e28b7402c8d9fae9bc"
+    },
+    {
+      "id": "crewWall",
+      "sourceDigest": "603d5afb91070176a3691cf824150e3a4ca21b6b3be9456bce2be22bf84921bf",
+      "promptFile": "practical.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "cubicleWeave",
+      "sourceDigest": "179e68e2fdc30d5713ba3d48323894e6a829237a1e9485ca1f3ac059dc2d66c1",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "derwent",
+      "sourceDigest": "f6ebc110e9896a816e131272afcbb145b396ebbafcb3d6935ffe0e98336384fa",
+      "promptFile": "particulars.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "deskForms",
+      "sourceDigest": "621aa7f2886fbcd8b54ced8e2bc126d5d5f7105dea9922523efbe8e36892bc73",
+      "promptFile": "native/instruments.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "e1814f455df62e7d0af273db9b5793c7c491551ed338d9cd4709abdfa4cfaab1"
+    },
+    {
+      "id": "deskPhoto",
+      "sourceDigest": "3174a7053dc544f82961f8917efc0b6fbb01b9ff19d06a4ee9486b082a95d227",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "f6b26a44f7b9a2aec5cd21a93fbc5d57e4f9bd2363b6b30173d4508b8d847f00"
+    },
+    {
+      "id": "deskRear",
+      "sourceDigest": "5b0f5fda8b353ab47e124c31fa46f51c7515e5a89837353263023b9d005833e0",
+      "promptFile": "native/instruments.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "2d571112378e73c02eb1a7734834e8a31af8f59f49c9751dea5fdefb40b9fbc0"
+    },
+    {
+      "id": "deskWear",
+      "sourceDigest": "d6558af97d1e97c87fa853a772442f1f443df6879de7785cb01cbc5ad495c2e6",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "diamond",
+      "sourceDigest": "451592f5952570cb9f3fe182231e4fcf8465a6209b2388056a02b721103b33ee",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "digitizer",
+      "sourceDigest": "b50b0ec513e61f4a7ee8bcc96947f9cea6586ff8a973686e73cc2bf53d2d1537",
+      "promptFile": "occupied.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "distribution",
+      "sourceDigest": "f460733e1df36a34fb6305849ad34f3db1f78faa90af000c4404bfc70561af26",
+      "promptFile": "native/hardware.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "f727ea798d977f093187985632d47ba9f45542a879bc2113db32322c78d165e4"
+    },
+    {
+      "id": "doorPorcelain",
+      "sourceDigest": "3ddd176c67e0a66094cee1078dd022113229f38d4558da15586d8d03c44e9dde",
+      "promptFile": "fitted.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "downwash",
+      "sourceDigest": "790b30aa1f048ec63b1115cd5d385e5d099f306cabac4dae9734c4ab7fa11c9b",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "drawnCopper",
+      "sourceDigest": "265e38727f8fdd22fe1902bb7be27e256e2ff5cdefb10be60acf8dea9ca28e32",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "drives",
+      "sourceDigest": "2cbd757a439b9fe39529da647b4f290b94701d92d595f130edbcba35425954d8",
+      "promptFile": "native/hardware.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "6b3067cfe3455170a1adaf650e641bd0290ee7ee31bf0c0c9982c4ac42c65710"
+    },
+    {
+      "id": "ductFold",
+      "sourceDigest": "f8db88f9891ea005993afb265d67fc45b9914729e50232fd69983f89b3899020",
+      "promptFile": "institution.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "dustJacket",
+      "sourceDigest": "b0bcb51b654f05690ef77712695e37f24402de2c6bcfd8d5f0e00f1438cf57ae",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "dutyCard",
+      "sourceDigest": "7178edde188fb2cb51d03f7217b9b796fc54cf48939c211c25a8d71fb72c3af1",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "3553f60ade38577d96129ebc97194d5fbf1b230596e0bb0b6be7b624e299cd5d"
+    },
+    {
+      "id": "dutySlip",
+      "sourceDigest": "1eecf58f7109fa5b817942c274dcc730594b702d5a5161cdcb1de248d292f0de",
+      "promptFile": "handled.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "enamel",
+      "sourceDigest": "a9480246397896b6d8bf74a1f598eac2f501f1f50398dd811af958d9d38d8d9e",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "epoxy",
+      "sourceDigest": "ab5c5367d49c5d06f64fd4ce5681a3490b579d58f60c90100351a90a5e001866",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "fabric",
+      "sourceDigest": "4504943641af4611c12bfc134cc1ccb4dbc7cf8bc7316bc6da83de689191d0f6",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "fanRotor",
+      "sourceDigest": "1211f9c5a05918e4afbaec16655790ca69c0d31572efa673202c5b14ec81199f",
+      "promptFile": "chassis.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "feedMeter",
+      "sourceDigest": "f2d1a0442a9cd02d42502a716407be1f5dd5b26c8dfbb66f9b4a33b57634b07b",
+      "promptFile": "native/instruments.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "4deb9f1afad74f944de03987d6342a0166d61e1c4759121b8aa5f908fe9fd4dd"
+    },
+    {
+      "id": "fieldPlate",
+      "sourceDigest": "6e0aba75bd6834fbc46347a390c9bef67c36424edebe334e38f1831123c4b05b",
+      "promptFile": "wiring.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "filter",
+      "sourceDigest": "c9159764dbd7edb1ca592cc606b52c8a43ef04e83a0897f324540ebd67d96700",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "fingerCap",
+      "sourceDigest": "8ac0f9769a9a9517e43fa2c2e8b5f865171414265d5e9675f6b15d5eb0b717b3",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "4bf40a36fc3a72ae25111a7341782dd57b0967e7ac27a920841dd7443acc4f40"
+    },
+    {
+      "id": "fingerprint",
+      "sourceDigest": "404b5a8d0f98160fd8a27d7d652c82d78b8d13fa93be49fdfedd87e8e8b0e681",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "firNeedles",
+      "sourceDigest": "a5eaad9d412e27c211643e84a234d2a19b3f4ce1499f6ce500136b38182af0c6",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "fixNote",
+      "sourceDigest": "08449e5f0be9b195f8f28216dd8396b30404fd82c2d2f3ebbf6e852a90472e7a",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "af45e70a4ed8307b470a1c1c914c6080c3430e470d2aedd587eb1dca662cb3ab"
+    },
+    {
+      "id": "fleetGrime",
+      "sourceDigest": "c2f02e9cb65baa60e202c9afdea2f1d61f58a9f89cfed838ee1e01a09b3d7c19",
+      "promptFile": "equipment-study.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "floorWear",
+      "sourceDigest": "c95d215c0003476f9176d79b01242e03aae29499b5a7449f6129b48a6663d8bb",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "foam",
+      "sourceDigest": "50fcc24da17439b8064ecfe3ee56f4b27923fa3d57c858d8f2958dacda2fb7e2",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "foil",
+      "sourceDigest": "f11a3487ecb6dc81c4f16de8fc6c9a5a9dfd71f1b41867f0d6e7e29d3b7943b0",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "foldEdges",
+      "sourceDigest": "7cd023234a2f153b7dc08daeb294a8e4b123f73dabc378976874ea8b3df26db3",
+      "promptFile": "particulars.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "forest",
+      "sourceDigest": "3a5d2b89ce3796044d14bdec68fe1f82b39388f4f403f9792cd8c62fe1e317ce",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "frost",
+      "sourceDigest": "aad0b335aed6855f947584221d0e6a0c40aa922cfecb16bad7daf1ee6ef91f7e",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "gaugeFace",
+      "sourceDigest": "a274c26d24e67f8d2159fe2201709b264a3c6933b9f83e544345300742d7a79d",
+      "promptFile": "native/instruments.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "c1e46ffcd342242026d457e18c9a8b077d61e447adf3ffa9d618edd7e7a7482b"
+    },
+    {
+      "id": "gearDoor",
+      "sourceDigest": "526edf2f6abef96489f7daea5a01641b624c61f8daf841b7365fd884ffd822b0",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "f565c7955ea88bc0739528531c439a15af0d4418d4e95f4797e8865c194c9b53"
+    },
+    {
+      "id": "glass",
+      "sourceDigest": "289dcb4a1abb35e3f6c6eb9f790102dd17fa5ca083333bc01d103c90f0f82e48",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "grille",
+      "sourceDigest": "727d17577b507c86f82f04865406a74cd77419ba3a72808a9b07b711c7fe1705",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "grime",
+      "sourceDigest": "2473ebe4bc3df1aa349bbc9f9554f5dda6f9766039444acef878b7c1a01c4520",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "grip",
+      "sourceDigest": "f6dadf30d536e7db71033b50b5728d44578d40a0149ebfbc1af2d58e035105b7",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "groundSlate",
+      "sourceDigest": "82a28ce68b2f00b8df1fa08eac8b64ed07449d56c7f1796c1e4921bb796bcedd",
+      "promptFile": "macro-photography.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "handlingMarks",
+      "sourceDigest": "375eb2c76ea8795c38f6ac8ccc59cf51c58223357960f31a5d677e3295939f71",
+      "promptFile": "handled.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "hearingStub",
+      "sourceDigest": "cec93381175ca5a2648e51e48120f6c47a6325dc95638dde64321bd6c76f835a",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "52c192af3828648de076709f4e9e01dd28401ab50db2952b264a0e4ccf627ea5"
+    },
+    {
+      "id": "heatexchanger",
+      "sourceDigest": "81fa738192648977c0ec9b1e430b73a7ef7feba00ccc5af1e241f80be1466199",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "c081170a4c3b32bda716e15b892c017f1728e12bbc89142a36978212680089e3"
+    },
+    {
+      "id": "heldNote",
+      "sourceDigest": "c6a958eeae7609325beab3dc916d70d792725774ffcbb4cd32823989984713dc",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "739917974a8429d0b5db3ddd914645bdb05c1d8ae81f3deaa88a427ef532712d"
+    },
+    {
+      "id": "hide",
+      "sourceDigest": "7ae1fc9612e827f9b95310d75112cdbe8c3ced09466403dd54887fc28e185562",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "highwayPaint",
+      "sourceDigest": "5307330f5004797a1091978001628bd84de8c0d0bca80b9c5a25daca506cc8d4",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "horizon",
+      "sourceDigest": "8f333d42ccd794a62b97f0a6b3ca910e30e4e71c669ba2df97cb259b5174f678",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "hubCoil",
+      "sourceDigest": "3ea8f5d858d204c79147a4e3a283a987212186642ff3e0aad8f9ea1d4bd47d5e",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "hubCuTrace",
+      "sourceDigest": "8db51f5e9ef744db7d37764790ea6c9087b61a7f89f49bd7d1b4a361a91eec66",
+      "promptFile": "uplink.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "hubEnamel",
+      "sourceDigest": "6e9415655d4d9cef956cb4e353c70a1a08fb6fb4dbaa62c574b9132d1a39f5d4",
+      "promptFile": "uplink.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "hubFoot",
+      "sourceDigest": "0941d8e8d6eacc78e57651363c24f2dc9c1586913fea7a8ace1b0e26515df4b9",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "hubGold",
+      "sourceDigest": "bfb60d8e36d69accf681d7e99db03498d86cb372d3f5f6debbe93e51d7ceb85e",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "hubLaminate",
+      "sourceDigest": "44f23e90ffbcf61946aabdf1cad139324c9d32d98996d8c931893e163640cbf4",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "hubPlate",
+      "sourceDigest": "3575e200116829f02493cb5f913cff59af9b6cce1db7f68533e19e5ec7adfdc6",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "hubRails",
+      "sourceDigest": "4ec30738e1ad11ba0705571bee6d64f998f05737a304af53d2a2b04c78c7798d",
+      "promptFile": "uplink.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "hubSeal",
+      "sourceDigest": "53d14d6e7db05111ec84b668185f538bedf52c42b83264cf36e7948db0c992ea",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "induction",
+      "sourceDigest": "9ad89deeac5445155dd1641aa2bff6e0ff947a30b65af133457a4d72b7a2682f",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "inletBank",
+      "sourceDigest": "44176c0053409e0986789496a640b2684c1462bf73e695436ef05c9848b2ee05",
+      "promptFile": "wiring.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "intakeStone",
+      "sourceDigest": "de269798a2dde508babef750109bd4cdd7fa920f60961d16b8191da55d398885",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "irisGlass",
+      "sourceDigest": "2769584c38247dd1b7c01f9ec8a945d90e85a53903818b5a049720e427481ed5",
+      "promptFile": "institution.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "iron",
+      "sourceDigest": "2a2e21950697d106c2e951bf098e29c308d7777337a1f2898e4242a498e0a355",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "jacket",
+      "sourceDigest": "e871806515d0845b4d52db4b4398c005c8a7dfeb865c83c6339cb14fc649a2b1",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "joist",
+      "sourceDigest": "b742d76bd9de7b88997da72c8ee24f242d7d36859e21a5b1953cebbb0e454631",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "juneArt",
+      "sourceDigest": "f5f5a5085f23c55727a0771210433e20a610fc2863bdb778e9db9ffb8f511546",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "0ab4761a72393f7f4646bed7f9eda869da13a2b870fc2468bd23f29e64ba134b"
+    },
+    {
+      "id": "keycap",
+      "sourceDigest": "74e45d9f9683b8ee43931c921198257f53828367a1ccaf11b77e018cb2869d49",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "kickWear",
+      "sourceDigest": "383bf0f58f420fbef3b6978ae9c69dc00602943b7acd023e4c090ba5e7e82eb7",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "lampPrism",
+      "sourceDigest": "d65e755df6bfc66a4a16ebf415ddee2e2629cf96207b06bdbb8eb871f66b60d7",
+      "promptFile": "native/instruments.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "dd04aff5168fd65f318e5459c759b8b52c2014a9abdd8a7bd3fac0897dfe6ef5"
+    },
+    {
+      "id": "laptopLid",
+      "sourceDigest": "cd2c784b7674c8dcd99b939232bf5d92086b4de840467691ae1fc4a2b192f0b8",
+      "promptFile": "occupied.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "latchBakelite",
+      "sourceDigest": "a0489cf4539df515ddd55a965fa0429f26207d95d2544c98fa0fd5c7c8cb28a6",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "lead",
+      "sourceDigest": "78eaeea55fb8f05187d1d4cb6087dd8c208d61bba3cde6c44084c88111b36846",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "libraryDeck",
+      "sourceDigest": "c19bf55a8b62cdcbefa0baee86a83c600083367f5876dc2dfe7765be7e064182",
+      "promptFile": "magazine.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "lightCell",
+      "sourceDigest": "8237b9ae311ebaeceafd4421c58a54388e4b5dcf608f1731e55ce5e9a3dac58a",
+      "promptFile": "fitted.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "lockerSkin",
+      "sourceDigest": "a8bfaa72c443be3fd62b148e02e34864d7db11e9222c92aeee44451c21d48619",
+      "promptFile": "occupation.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "longNote",
+      "sourceDigest": "e4421b5082a984a5884aed5df67ae03585b4d7e0103552388a848e3d34c91c9c",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "24cba2d149ea491a07901d9da7dc3cda3de8af7136db4c0ea11e9ec88f4b0ee7"
+    },
+    {
+      "id": "loomStand",
+      "sourceDigest": "775d6b8489dbd1f87400128d95e8d53f11984af743300cdd0c643a38d88dd316",
+      "promptFile": "switch-panels.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "louverReturn",
+      "sourceDigest": "1fedf58d2163af29e1dc18da9780eb348a623ec611df2a1d90bb6894e3fdf57b",
+      "promptFile": "stiles.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "matting",
+      "sourceDigest": "cad969cab126865ddc257dc0aea744c55e1c2dca4ecae1761e3cd15b8fd58d14",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "meal",
+      "sourceDigest": "d4df6355b3596611e0c3cc852af7ab3a540a9a8f04eecde42524dcc9f79b026c",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "9b1226e354faa40ef421266bc06e7e1c65be0ae35b459176141780a0249fb49a"
+    },
+    {
+      "id": "mechanic",
+      "sourceDigest": "d37f5d23bb37359424f582693e1bee8bf4d95466d66dc195a3b62bba70568ee0",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "mesh",
+      "sourceDigest": "e29443a7d56ce861cd9f386f315fde0dcf411b71a49cd439340750b23cd1e1bc",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "mouse",
+      "sourceDigest": "41b41c53b78c5829a6aa26771e061ad3a5fe24cd27e23d76402e380ba133c8a8",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "mug",
+      "sourceDigest": "3c1e01f95edcc6fd49f90509e2027c914a5c3d2a1bb8d567b06bd2e93adf0ea0",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "multiFace",
+      "sourceDigest": "28ce8728bfe1bc01bd1454a2f50c99c957a93f6fda1e65fff431b54742258bff",
+      "promptFile": "occupation.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "nylon",
+      "sourceDigest": "d2042bb31c848bc3fc110ce9105740f736109956a71048b8cf9004564ebab00d",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "obsidianPorcelain",
+      "sourceDigest": "0f9e05bb7a165ba71547de7e17038be8c010a17a36c4916515def12ac5af4dbc",
+      "promptFile": "macro-photography.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "oilScuff",
+      "sourceDigest": "99eb514c967e3af9b0b7f31520acfa00a82ea4e35f32f9e76288192b323bdf07",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "26749e37e0b380fcd89526d01e4f0ffdd748a00b6e9a0a49c6363188064c343a"
+    },
+    {
+      "id": "optical",
+      "sourceDigest": "994ca1699d318307a6e468446d9a0203a15435bc9bda51e89decfffffce416dc",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "order041",
+      "sourceDigest": "3f818d3301a2a1ba6f421eff3b5ba29a7b7b14c74ae7c7036d4f1562a5d2035d",
+      "promptFile": "practical.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "outletFace",
+      "sourceDigest": "9a1572caa515e30f51b8a5a010d750fd41aae19af9336051e5b14c95c84dcf9a",
+      "promptFile": "power-outlet.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "outletMould",
+      "sourceDigest": "bed4d11b63d22d376cac018ca61c7a9d6b1ef9361d5d21f4bc1010a7e15fd201",
+      "promptFile": "power-outlet.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "packing",
+      "sourceDigest": "4b99942821d834bcd459461e1e3cfe124cb6b7171e2e29dffc02b41156576817",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "paint",
+      "sourceDigest": "b5f7b3bfa9f132435ef52f2afb3887bb35d872e3f719761cc087ef1383b137fa",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "paper",
+      "sourceDigest": "35425c4cc6f73c8f27326d1ebc65b7cbd0c32316245ba1e61a6e4117062a97d6",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "paperFeed",
+      "sourceDigest": "ca64eaf8466e8e4bc1a55e743d20d374d719faa3648f83be6d31eb4ca1e93547",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "parianCeramic",
+      "sourceDigest": "d3a8cf95123307482bb7df153773b395cf2e16947c1e916732f744e2e8acde48",
+      "promptFile": "macro-photography.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "patchframe",
+      "sourceDigest": "b7f31beb2013bee15f10a6b05b1099fbeb553274b7be5ea6033b6eeba8af0e0c",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "f739731f44dc2e5b0165341384f028eeed1d9db32db8cc8cd4556dc10d324dab"
+    },
+    {
+      "id": "patchRear",
+      "sourceDigest": "b21b30a163a15ec3fcaf11eb1f3bf46192dd39aba02bb1463089e03d345fce76",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "cca329677a78d66f5c352c29f09bffcb417fc803453425c819e053400bbcc254"
+    },
+    {
+      "id": "pearlCeramic",
+      "sourceDigest": "884b9d5516360ff905987caa7a9a2830b62de7efec9107010299c085cb76122b",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "pebble",
+      "sourceDigest": "2433c2496ab004eacbf369bd6dca724f7773267fd337e1f8a25ad60095c69f0b",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "perfoZinc",
+      "sourceDigest": "6916455df876b8228469947b87902aef0e24ed1704bdd0e41ee75765580bc5c1",
+      "promptFile": "switch-panels.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "phoneGrip",
+      "sourceDigest": "62fb9d58fea7db9f75c3ec2e727998ce29e8840eebb6cd1c26605c80658c959e",
+      "promptFile": "manufacturing.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "phoneShell",
+      "sourceDigest": "f52d58c232c12814f0d4d14f2c335826df916ec615b59699c86076ba4e6b09a9",
+      "promptFile": "native/instruments.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "aee02cece5dc0955c9f31bc2143ea56563b8fe51c0aff9c35e886031f1f7629f"
+    },
+    {
+      "id": "pigment",
+      "sourceDigest": "1244e37a88fb3e64de6aadd2c4e2fd62a24c13c70a9ccb44023457a4a2572d45",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "plexi",
+      "sourceDigest": "5b26982389a82f12185af0a775b240a254f925e334c703ec50b99be82cfa0242",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "plinthRub",
+      "sourceDigest": "c707d9df5fbf78e138817e7d1f75f42e5b5b7cd36a12bc715323fbc0b74b1488",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "a3dd03e8ff1ebb7647fa3291614076d93c4a56c4e3df6bbfaccc8cd12f0f41fa"
+    },
+    {
+      "id": "pocketDetail",
+      "sourceDigest": "f463c37d9f8a9f2589f6c99819f127951e69528b8a33f0fec7a1243ad9b00de1",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "5f617e125083e44cd970b903cffc56d7b4bd995ecae0a07afaa3a7708e0d7978"
+    },
+    {
+      "id": "pocketWear",
+      "sourceDigest": "8e05e02b6a8958763be3d48cea51c42f835fcab76958300e9207e77a1ac49225",
+      "promptFile": "fitted.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "porcelain",
+      "sourceDigest": "d6cf9b5e63c46056599d77db8be1ba721d29eff75104c962cc73447377d31309",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "portBank",
+      "sourceDigest": "7833f7b90c219e00e80fde0a9e8cc2bc957004d891b09120a0e255a32c4cd6c4",
+      "promptFile": "stiles.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "powder",
+      "sourceDigest": "f17905457b52b8f080f903d4e1ea9c34944ce29a0b00058e027da75032443260",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "powerModule",
+      "sourceDigest": "beaf441f7bd3e679ed7ca316d4c3178de104179b76f250e91ba1c94e396389ae",
+      "promptFile": "chassis.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "powerShelf",
+      "sourceDigest": "c18263c642dca164363a4134c0638782e4924a4b0b6b34d031bf29f539bea20d",
+      "promptFile": "native/instruments.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "4430c5132f57c90e39f01bfd52b6aed5b47fe84a1e6a2e0ffd481e7587552842"
+    },
+    {
+      "id": "printerResin",
+      "sourceDigest": "1c75ead956c46af9a0823a6559ec1dfc20575f5e46e1e6623644c94287071cd1",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "printerShell",
+      "sourceDigest": "9f14e879d2d8cf8a8feb6137ef722b9ac2440a408af9be250d885fa3afd3ce16",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "pushBoot",
+      "sourceDigest": "ed48aba49344f29f49ab6d862ed8d7c13d0da3ca59336b439d507579a92f10f5",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rackback",
+      "sourceDigest": "674732634223d551c6ccddfc65f1381d9258d96eeda440e628036b31732b162f",
+      "promptFile": "native/hardware.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "618f394588adc8bfefa004f3742de41a4afada68562adb92bcec7721cf3fd87c"
+    },
+    {
+      "id": "rackBezel",
+      "sourceDigest": "9a5ccc6f3418ad5043added12628badd22ea66f26324039001a9363f553ce306",
+      "promptFile": "stiles.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rackLibrary",
+      "sourceDigest": "afc9af77d822b9dd6ae384f4bdab73d62dad5f54b8957ebbf85396b160a71ebe",
+      "promptFile": "magazine.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rackScrews",
+      "sourceDigest": "bcd63d7b08ed32cdfe2b29188c05c834a3b505c761a2ee4fc266e68228d36452",
+      "promptFile": "magazine.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rackStile",
+      "sourceDigest": "d147c96b1aa174e2c3b34feb890ef2033fa7ca3952d92866e1f822a091da3a43",
+      "promptFile": "stiles.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "radioFoam",
+      "sourceDigest": "a30f843d9afccb740e7a98692e3b9586d2c94cf1550b59f2e20fa74ae4542c93",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rain",
+      "sourceDigest": "b9ff82338b54b783aaebe1bf634b3948ca0792da456661341eb705a720e0487c",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rainCrete",
+      "sourceDigest": "69b61fa81d86ae60fc142b0f4fe0dc501220160219a870a456e5cf194149062f",
+      "promptFile": "practical.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rainImpact",
+      "sourceDigest": "78218485f929f238122a4b2079c64732e0e6114a295719ef8efd9a5260ef7698",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "readerPad",
+      "sourceDigest": "3a2e1ed75afa3bd29fc87137c44c195b8c26a710faea3ff014161902277b7817",
+      "promptFile": "native/instruments.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "af57b8499ebe6c5cd0559f9cc8418b8f1ca48764ef20b94f63b7a5f53a25546d"
+    },
+    {
+      "id": "rectifierSlim",
+      "sourceDigest": "5eec43f747e5ca66f75bc87e724fe01bb3dd74d115b6ff72e1b238da056491ad",
+      "promptFile": "magazine.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "reelCan",
+      "sourceDigest": "60a5735df1f3e005823f2bb2c8a9abd89192a158d789a309e58d5b2d237464e1",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "relayPBT",
+      "sourceDigest": "e65e13704b5a7271cfd65e15d8e5aaceb6b112fc819780bc1a6429cf7a63044b",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairBillet",
+      "sourceDigest": "22c9533ff61c775f37bdb61426c9eb339d6db82660a352af31d59fac2fc7fb96",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairBlue",
+      "sourceDigest": "3158d4bb154d4a59b997bd9b62b8b32226bdb1f684e7a60757564eaa25222c8d",
+      "promptFile": "repair.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairCase",
+      "sourceDigest": "6342f6247a06c8dffbaee0b17a4f2f7388c91b8bfd3bec3687d46a91d07a4e36",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairCloth",
+      "sourceDigest": "3be63936b82d7c736400f5f09ab3ed4399a386263dda3b4a181ae650c0643c82",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairCover",
+      "sourceDigest": "28e8a38838613d6a0d18bac0cb166155558fea35ca75e540736caaefa52c718b",
+      "promptFile": "residue-hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairCups",
+      "sourceDigest": "63e678f3a5e8baa58b3e0f8f1092b6cb49e72bfed278f3380c99c961e85749c5",
+      "promptFile": "residue-hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairDrive",
+      "sourceDigest": "2cddb0460a09dbd8d835aebf51f1d8c05e9854933a60ce58a1b1732e92c5e60a",
+      "promptFile": "repair.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairDust",
+      "sourceDigest": "285771f6a98584fcc1a11d82a8c11f1082032779831ae9d0862b3ad1e8c9cf96",
+      "promptFile": "residue-hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairFloor",
+      "sourceDigest": "45de035e106abcba9339cb54a3392caf1e55d7f293a8f05c7145d1a7204e32cd",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairGrip",
+      "sourceDigest": "562d0d42d21c8e0b9de968cfdf9ad91ac8f614efb8b94e2d5a7a723d613fd768",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairMask",
+      "sourceDigest": "177286c3bb743496944e5aab6dfaa57c7ade170809d90da64ce86099314435e8",
+      "promptFile": "repair.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairMould",
+      "sourceDigest": "39d12bf10c32f20c7185a829a1ccd5860f1d436501acb27f4e6c612164aa76be",
+      "promptFile": "residue-hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairPsu",
+      "sourceDigest": "68a9960f195b52baa1690f4941c08fb44e95282b112c5348644de96b5175c600",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairShield",
+      "sourceDigest": "8c514e72595b442bafd144c7da502f700e666b2ede15017228d39f59bfcab83c",
+      "promptFile": "repair.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairSide",
+      "sourceDigest": "b79f917dc3e642ebcc90ac315fb27c0076e4c4a3d9d6803ec78fb192b66bd83b",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "repairSkin",
+      "sourceDigest": "fc50e99bd880be73e5636ea3b483709d0620536a4af6c8b93b57946d25bafaa9",
+      "promptFile": "manufacturing.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "residue",
+      "sourceDigest": "534637020b3536d871f9065482458e5a145ddb7b7df767c85dd9eed66093ed8d",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "returnBand",
+      "sourceDigest": "e62260b346a459126e6893f07483454f42bd9d59b934ef32d756b8eacf23f98b",
+      "promptFile": "titlebody.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "returnPerforation",
+      "sourceDigest": "725f2ad56204cb6aee3db504c05abe0c76110fc90a7d47838645a5f61da045de",
+      "promptFile": "residue-hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "ribbon",
+      "sourceDigest": "7f019bbe24b706c99402c2767924a183fcd94dec927751a29c0bdbc3f06a8957",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "riserBack",
+      "sourceDigest": "88d4ca4ef144f2dfdd55454d8e8a049ae5902bbb5d925792b5e148ed06af3128",
+      "promptFile": "institution.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "roadPools",
+      "sourceDigest": "d507ecd4f5321acc7fd0024b5e7558f91e5c86488cf86581c45c5c27ee106162",
+      "promptFile": "practical.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rubber",
+      "sourceDigest": "6cfc6d5caf28c3c4971bf6d601ddd5ffcd68ef926eedb5553a5cbf03f0dae6b0",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rubberBoot",
+      "sourceDigest": "6155f6997cd397a9d1de453d438d6ffa02bfef73a7786e432c05e8e62b7d9d7a",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "rubberWear",
+      "sourceDigest": "16aad4176427ba06275af492f7c586fd298521e0a4e3fd55c7b08cd7891882c7",
+      "promptFile": "handled.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "saltRice",
+      "sourceDigest": "e22f0e2a9d102fd8f14da455d7a618e42f8b063fe9a6e092b0d35700de2eff12",
+      "promptFile": "occupied.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "satchelLeather",
+      "sourceDigest": "acabbf3564e4d6ad24c518ec11842c461e6298d34a76dd109b718cac09fe6444",
+      "promptFile": "occupied.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "screen",
+      "sourceDigest": "944ea29f24db058b3d27b67b19572edc96a830957546b69493c30ecf45cb4849",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "scuff",
+      "sourceDigest": "1cf69ca1480e22ef8c84585eec6da9c6195323e1d38adc2eb794f869f7950f85",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "servers",
+      "sourceDigest": "91ba9202c6ce6626c2378c4359de92a76d486efe401f4e1d68fa7e9046719b3b",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "fa1315b1d413b482a78f629d6be81a102d646141b52020cd3340cbea032c8f91"
+    },
+    {
+      "id": "serviceDocket",
+      "sourceDigest": "fb7b638471dac051c824ab0df9c80bcb4a981b92ccd55343751fd3484eeaa5fd",
+      "promptFile": "native/instruments.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "f28d6994778d5436c2a9ffae00059935298a903a3bc0b2ee42fa37570bc00eaf"
+    },
+    {
+      "id": "serviceKeycaps",
+      "sourceDigest": "c344e0d64e1d5b95cf4d91bbc2929b83e9f400919adfbb54a9ebea7ad518c4fa",
+      "promptFile": "native/instruments.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "8db5b66e84ed12d789028729daae8c86891867d3471781ce80210720c7da37e5"
+    },
+    {
+      "id": "serviceKick",
+      "sourceDigest": "04bb033de5b1cc2e8b5a32c1b864dc215d7f66b24b240f3655bfbe072d436a5d",
+      "promptFile": "institution.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "servicemetal",
+      "sourceDigest": "4883e516916b343aa18f292bab5ab856d11d602d295bae9dfea725c424bbd2e1",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "servicePass",
+      "sourceDigest": "88a12bb109080f1801c815bc8a42bc312952d5f4c778c413c395365e22d7cbdd",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "41109a1f6ac178b1e2c50cbe90e9f748260d0d47c0e1394aec5a404fafe760b8"
+    },
+    {
+      "id": "serviceWing",
+      "sourceDigest": "c8b3c535a1f58aa22a06275ac8f01b62b321436cea03f78021bd9a108391d772",
+      "promptFile": "institution.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "shelfFiles",
+      "sourceDigest": "b164bc5aec7ba0d6713ea4b60a73bd574a3ae22f8b62bd5d8200fcdfd2ec7724",
+      "promptFile": "practical.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "shiftLog",
+      "sourceDigest": "a7780bfcc891e1a47f920e93188ae96c25c6c8781cee3822997670f88e43782e",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "04f3188f1d83b411b0240218d54c84400e0a58792eb605db6d8f541661b13b7c"
+    },
+    {
+      "id": "shiftSlip",
+      "sourceDigest": "a39eea53aec71bac7b538bf499117c6e760b6da39d64c64bd6f7667650d9b9d3",
+      "promptFile": "occupation.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "siltMat",
+      "sourceDigest": "62d02116949c2bc9c12c5770c093e2cbef832f686964d57f6d2ed59919644c33",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "3fd38a5916ed9bcce9381e5871d49169c5710ee1ada12c6152513bdbbfd6fe3a"
+    },
+    {
+      "id": "sledFront",
+      "sourceDigest": "ccbe0e77ec21c595a0b696c3fddf45ec52477c222d3df2030e8f351f15820507",
+      "promptFile": "chassis.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "socketAqua",
+      "sourceDigest": "347d851a2cd36b443a61ffc9f56c86af6b6b23b66901c3e4009f98172bacad05",
+      "promptFile": "duplex-variation.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "f6eae64dec2b2af1078e74361105ac1eb1457cf16fd2bfb0c5be0325a4586894",
+      "referenceName": "socketDetail.png"
+    },
+    {
+      "id": "socketDetail",
+      "sourceDigest": "f6eae64dec2b2af1078e74361105ac1eb1457cf16fd2bfb0c5be0325a4586894",
+      "promptFile": "wiring.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "steel",
+      "sourceDigest": "64fa253f17b5cce9b1449d466b87326e7aa06990158f931cd085d92a3092b2f9",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "steelDoor",
+      "sourceDigest": "5644e807dbb841d4788d07a9c4238e413789d4aa9807c2f5bb7fe8769e4bb581",
+      "promptFile": "equipment-skins.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "sticking",
+      "sourceDigest": "a9d0097a08e8d41cda116124415f5ba6e2db4212abdefe1ca5a9c00920bf0e7f",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "stormShell",
+      "sourceDigest": "e0cbf1ccef045dd713db7696c1f167762fd283604123f2db667ef2d586eeaba2",
+      "promptFile": "titlebody.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "stormWood",
+      "sourceDigest": "6029220e29b114214e4a0c48b18f892217308ceb7a90a3c95f0f373bd6a17774",
+      "promptFile": "practical.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "streetGrid",
+      "sourceDigest": "4046b0022cdaee088877ef2bfeb555563e7f05818d3cd55a43be8263f2346855",
+      "promptFile": "practical.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "swirls",
+      "sourceDigest": "d7d41c027422400f88393f3dcb1606fa47b46595ae50b3363dc050474d3be7cb",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "switches",
+      "sourceDigest": "b32b1fe2f55e96dfff1dfee54f9de7c8fb91df800e4bce9005bc23f58f4d3129",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "0e32650764212fff89b13d4f5a9b60b14c7665d3fbdae418a2ed4b51b789a523"
+    },
+    {
+      "id": "talkPanel",
+      "sourceDigest": "798cd0266f24314fb7906f482632c5f5e5511ee208a86dd68eec03d4ffaf9319",
+      "promptFile": "native/instruments.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "f9449ae7c708a4c2bc72d19033e7725449aa8ce64eaa4125e7dd73c260100fd4"
+    },
+    {
+      "id": "tapePile",
+      "sourceDigest": "226fc70a176853903c09ac6a39a2764eab7bd284a92588996a994400d6815a9f",
+      "promptFile": "wiring.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "tapeSpines",
+      "sourceDigest": "7ce88e8b067e0ad896ef3f91b306d3b77aa5d6f5f1e0a955bcf0369444553824",
+      "promptFile": "practical.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "testNote",
+      "sourceDigest": "c9159b63fe98beea75c0f2b585b0d496ef2e5eeb03285edf710b31d46ca2e59a",
+      "promptFile": "native/proof.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "c9b1e2c4d40f2807e660e791263ee5a0b57c59dfa258c1024ddfcdf349f5e165"
+    },
+    {
+      "id": "textileSeat",
+      "sourceDigest": "904301446731b5c775769c35fe1e103a640f358f9bab127707e68b93974ccb59",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "thermalVest",
+      "sourceDigest": "4dd05717eba4bfee274dc5560f8eea2ded3293ad0b9de5f43150cd53d6a74f51",
+      "promptFile": "occupation.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "titan",
+      "sourceDigest": "ef355664783961fc41640bbafefafb06e2b5e5b31dead047fb05f248eb450dd6",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "transformer",
+      "sourceDigest": "0dd08515fe53b001c7d64b0efc0d82792fd82dba3cd81fcde0323a4bfe43a00f",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "b6d30da274f498a77b4dcb17e2feedb9471922311d2561fce806825f357dbb46"
+    },
+    {
+      "id": "trayPolish",
+      "sourceDigest": "9aef46f73200a84e639e84fb5c5ec4ce1ca4e8316ef76f5279b9f450b75ce540",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "tripPatina",
+      "sourceDigest": "bee12feacfc56f0c7b0076f42fece8144e34cbae94e5703e878daa6610b29318",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "turningLens",
+      "sourceDigest": "a818ea50b51ef632369044bf730652ce6c88bd8556d68508f51c5f925d8829e4",
+      "promptFile": "fitted.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "varnish",
+      "sourceDigest": "a9572052e7309bc9d9e04c80c0cf39ab4a30676c2e9f32ce77120072bfd3760e",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vaultBack",
+      "sourceDigest": "cf301e584e8b08383a787b372b185abc5b264f9afa5b61cc25a73f1004b61caa",
+      "promptFile": "handled.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "vaultBumper",
+      "sourceDigest": "1d4da162beedc9b261cc9e3417ac8ff432f69bbe8abade5e3dfb065852e8aa90",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vaultCache",
+      "sourceDigest": "ec26f199367cd75f3367c6d566f6cd56ab12069ddad7b176e588d109aea4b49d",
+      "promptFile": "vault-machine.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vaultDrives",
+      "sourceDigest": "224e8563d663af9e092a94502899ab7f9bb79e26a1082d42a86930d0b0dd3618",
+      "promptFile": "native/hardware.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": true,
+      "referenceDigest": "65a1b64cbdec1999fd6e5438729fe388d4f774e3a9966de141bd3ddd3407b89b"
+    },
+    {
+      "id": "vaultFace",
+      "sourceDigest": "e110d0a9caf68748a241936ee75538c442540000fc341f58c8bc6e284c9e19f8",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vaultFeed",
+      "sourceDigest": "ecd1e08e34d1fabf7241ed9b62d294968b2150e8146659c2d73be27934c20444",
+      "promptFile": "handled.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vaultGpuA",
+      "sourceDigest": "41a1924c2aa3adc4b51f1280ea37bd1b31d58295ee2c24110e12980be3e26b9d",
+      "promptFile": "vault-machine.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vaultGpuB",
+      "sourceDigest": "81f9c5a7fe701c562d69184efc242dbea4f921c397b6a82190ba5831f099e86e",
+      "promptFile": "vault-machine.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vaultLedger",
+      "sourceDigest": "b80f8433281f97d31599b594a130ee3a9b2e7c690431fba84a587ad6e71b785d",
+      "promptFile": "vault-machine.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "vaultPad",
+      "sourceDigest": "afee211b6d907742446c9ceb8b0e0189fa746bd3dab3b834651135f79b7af4a0",
+      "promptFile": "uplink.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vaultPowerDoor",
+      "sourceDigest": "a97e3debb15fb9a70e4bbc3ae3b718eb1bdd40cee1d3bffabce56ffbdd6db203",
+      "promptFile": "vault-machine.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "ventDust",
+      "sourceDigest": "8657e9870e78a5872e25255012b016f261e858bc3f1b61eeb533ace2755a8457",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "vinyl",
+      "sourceDigest": "09a7c9572c31b5b11a17efab430448aaf428f87a0f325edd3eeb89771dd2aa54",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "walkPlate",
+      "sourceDigest": "e9aa1d16772796dc34979f43e42422fe4e11ebdd3eee62d9786c962183ba8eb4",
+      "promptFile": "fitted.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "wallBreaker",
+      "sourceDigest": "a18b9d9d3c8ec7e3b86c56e03c961d7e571164c54c5d967b0043429e53e44606",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "2c70dc817397655067fe605ec8713b2d04149a08e251a7841353e3dcc6b5cc6f"
+    },
+    {
+      "id": "wallGuard",
+      "sourceDigest": "e7e08ccb8d64a6e77084376518ab5c3a8c1f41fc206b9a6a956f88081539a662",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "2473687f7adcad775b4c2cc39117486d8c037db43090aa55b0a926c312e48db7"
+    },
+    {
+      "id": "wallRiser",
+      "sourceDigest": "1018c38c5f1a8b9d3af83240a661272cf6f85424de1883bc04d9829d33b0ff06",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "ba6862de3559d8ae341d12c38dff816acc13abee4917c2fc0a3a395440dc0675"
+    },
+    {
+      "id": "wallService",
+      "sourceDigest": "d32c148d6c3b741cb713a589ef7b843857fb4e4b0bf0e4b23de0de31525397d2",
+      "promptFile": "native/proof.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": true,
+      "referenceDigest": "d34faee7821f09a3b1c953847f0d5ba0197def9e051a8f2ce38b25005ab4c176"
+    },
+    {
+      "id": "wetTracks",
+      "sourceDigest": "7919a7dd5c081e0e7e02f30c5a10938492eba873e42d21527665a5581a72cfe7",
+      "promptFile": "particulars.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "wiringBay",
+      "sourceDigest": "f48d5acb94eac369461f002b42f859f6edf104171d01f9631c9ffb301b23197d",
+      "promptFile": "equipment-skins.jsonl",
+      "width": 2160,
+      "height": 3840,
+      "reference": false
+    },
+    {
+      "id": "wood",
+      "sourceDigest": "b745bf5da5bcd8d46f13a9ddc8900eb56978a4b9b5637ca5fb593b5f72e887d5",
+      "promptFile": "native/architecture.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "workPad",
+      "sourceDigest": "30157a003163b6228c686f8077c2788c55b5d025a5887cc856e8ff605725193a",
+      "promptFile": "occupation.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "wristStrap",
+      "sourceDigest": "78c0a35a429d73754013021eef7923ecd2fe7ef21bdd1efe2f48399c5367c2ae",
+      "promptFile": "native/house.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    },
+    {
+      "id": "zinc",
+      "sourceDigest": "897794a273c1c480fff016e4d93a85b82b37b587ed5a5ba8546a6d677a0061f3",
+      "promptFile": "native/stage.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "reference": false
+    }
+  ]
+}

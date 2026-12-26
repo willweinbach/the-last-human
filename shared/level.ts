@@ -7,10 +7,13 @@ export type Circuit='always'|'house'|'hazard'|'server'|'blink'|'chase'|'standby'
 export const circuits:Circuit[]=['always','house','hazard','server','blink','chase','standby','rada','ratlas','reve','read','alert','pilot','work','switch','blade','outcome','idle']
 export type Component=
  | {type:'gate'; id:GateID; side:-1|1}
+ | {type:'reader';id:GateID}
  | {type:'beacon'; id:string; rate:number}
  | {type:'fan'; id:string; rate:number; axis:'x'|'y'|'z'}
  | {type:'camera'; id:string; baseAngle:number}
- | {type:'station'; id:StationID; part:'lever'|'cover'|'cassette'|'lamp'|'button'|'door'|'toggle'|'paper'|'spool'|'sensor'|'seal'|'needle'}
+ | {type:'station'; id:StationID; packRadius?:number; part:'lever'|'cover'|'cassette'|'lamp'|'button'|'door'|'toggle'|'paper'|'spool'|'sensor'|'seal'|'needle'}
+ | {type:'chair';id:string;angle:number}
+ | {type:'key';id:'recorder'|'cradle';index:number}
  | {type:'droid'; id:string; part:'chassis'|'mast'|'light'}
  | {type:'uplink';id:Agent}
  | {type:'rain';id:string}

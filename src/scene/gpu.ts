@@ -1,3 +1,4 @@
+import type {Pages} from './index-runs.ts'
 import {packets} from './lamp-packets.ts'
 import {Matrix4,Vector3,Frustum,Plane,Box3} from 'three'
 import {circuits,type LevelIndex,STRIDE} from '../../shared/level.ts'
@@ -148,24 +149,35 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram) {
  gl.texParameteri(t,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(t,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  return {groups,buffers}
 }
-export function geometry(gl:GL,b:Bundle){
+export function geometry(gl:GL,b:Bundle,pages?:Pages){
  const mesh=required(gl.createVertexArray(),'mesh')
  const buffers:WebGLBuffer[]=[]
  gl.bindVertexArray(mesh)
- function data(array:Uint32Array|Uint8Array,t:number){
+ function data(array:Uint32Array|Uint8Array|Uint16Array,t:number){
   const h=required(gl.createBuffer(),'mesh buffer')
   gl.bindBuffer(t,h);gl.bufferData(t,array,gl.STATIC_DRAW);buffers.push(h)
+  return h
  }
- data(b.vertices,gl.ARRAY_BUFFER)
+ const vertices=data(b.vertices,gl.ARRAY_BUFFER),corners=data(b.corners,gl.ARRAY_BUFFER)
+ const index=data(pages?.indices??b.indices,gl.ELEMENT_ARRAY_BUFFER)
  const attr=(i:number,n:number,type:number,normalized:boolean,offset:number,stride=STRIDE)=>{
   gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type,normalized,stride,offset)
  }
- attr(0,3,gl.FLOAT,false,0);attr(1,3,gl.BYTE,true,12);attr(2,1,gl.UNSIGNED_BYTE,false,15)
- gl.enableVertexAttribArray(3);gl.vertexAttribIPointer(3,2,gl.UNSIGNED_SHORT,STRIDE,16)
- attr(4,2,gl.UNSIGNED_SHORT,true,20)
- attr(5,4,gl.UNSIGNED_BYTE,true,24);attr(6,4,gl.UNSIGNED_BYTE,true,28)
- data(b.corners,gl.ARRAY_BUFFER);attr(7,4,gl.UNSIGNED_BYTE,true,0,4)
- data(b.indices,gl.ELEMENT_ARRAY_BUFFER)
+ // Rebase both vertex streams by the identical number of vertices.
+ // All views use one copy of the original attributes, corners and EBO.
+ const views=(pages?.bases??[0]).map((base,i)=>{
+  const vao=i?required(gl.createVertexArray(),'mesh page'):mesh
+  gl.bindVertexArray(vao)
+  gl.bindBuffer(gl.ARRAY_BUFFER,vertices)
+  const o=base*STRIDE
+  attr(0,3,gl.FLOAT,false,o);attr(1,3,gl.BYTE,true,o+12);attr(2,1,gl.UNSIGNED_BYTE,false,o+15)
+  gl.enableVertexAttribArray(3);gl.vertexAttribIPointer(3,2,gl.UNSIGNED_SHORT,STRIDE,o+16)
+  attr(4,2,gl.UNSIGNED_SHORT,true,o+20)
+  attr(5,4,gl.UNSIGNED_BYTE,true,o+24);attr(6,4,gl.UNSIGNED_BYTE,true,o+28)
+  gl.bindBuffer(gl.ARRAY_BUFFER,corners);attr(7,4,gl.UNSIGNED_BYTE,true,base*4,4)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index)
+  return vao
+ })
  gl.bindVertexArray(null)
- return {mesh,buffers}
+ return {mesh,buffers,views}
 }

@@ -185,6 +185,53 @@ void closeView(vec2 coordinates,bool panel,inout vec3 pigment,inout vec3 relief)
  pigment=mix(pigment,color,m);
  relief=mix(relief,detail,m);
 }
+// A sliding drop gathers water along a narrow path and leaves small
+// beads. Integrate its profile over the pixel as the camera pulls away.
+vec3 bead(vec2 offset,vec2 radius,vec2 pixel){
+ vec2 width=sqrt(radius*radius+pixel*pixel*.108);
+ vec2 p=offset/min(width,vec2(radius.x<.001?.0034:.006));
+ float a=(1.-smoothstep(.13,1.18,dot(p,p)))*radius.x*radius.y/(width.x*width.y);
+ return vec3(p*a,a);
+}
+vec4 runoff(vec2 pixel,float exposure){
+ // Each column starts and ends inside the glazing stops. The top
+ // transom, sheltered leaves and reduced-motion mode retain the scan.
+ bool side=abs(wp.x)>21.;
+ float split=side?(wp.x<0.?2.42:3.84):(wp.z<0.?3.14:3.23);
+ if(wp.y>=split||exposure<=.31||uCastFrame.w<.5)return vec4(0.);
+ float pitch=side?13.2/42.:1.9/6.;
+ vec2 lane=vec2((side?wp.z:wp.x+11.4)/pitch,(split-wp.y)/.70);
+ vec2 id=floor(lane);
+ float face=side?(wp.x<0.?1.:2.):(wp.z<0.?3.:4.);
+ float seed=hash(vec3(id,face));
+ float period=18.+seed*18.;
+ float cycle=uTime/period+seed*29.;
+ float age=fract(cycle)*period;
+ if(age>=7.42)return vec4(0.);
+ float turn=hash(vec3(id+seed,floor(cycle)));
+ vec2 path=fract(lane)*vec2(pitch,.70);
+ float x=path.x-mix(.052,pitch-.052,turn);
+ if(abs(x)>.015)return vec4(0.);
+ float size=fract(turn*17.47);
+ float span=2.23+2.14*fract(turn*81.33);
+ float start=.063+.191*fract(turn*42.13);
+ float t=sat(age/span);
+ float front=start+(.158+.208*fract(turn*7.84))*mix(t,smoothstep(0.,1.,t),.64);
+ float y=path.y-start;
+ x-=.00039*sin(65.*y+6.*seed)+(side?-.0008:.0026)*y;
+ float r=.00205+.00045*size;
+ vec3 head=bead(vec2(x,path.y-front),vec2(r,r*(1.+.64*t*(1.-t)*4.)),pixel);
+ head*=1.-smoothstep(span,span+1.14,age);
+ float behind=smoothstep(0.,.005,y)*(1.-smoothstep(front-.005,front,path.y));
+ float spacing=.008+.002*fract(turn*91.);
+ float trace=(fract(y/spacing+.061*sin(78.*y)+.5)-.5)*spacing;
+ vec3 residual=bead(vec2(x,trace),vec2(.00051),pixel);
+ float width=max(.0027,.62*pixel.x);
+ float wash=(1.-smoothstep(.0006,min(.009,width),abs(x)))*(.0027/width);
+ vec3 water=head+residual*(behind*.53*(1.-head.z));
+ float weight=smoothstep(.31,.94,exposure)*smoothstep(0.,.14,age)*(1.-smoothstep(4.58,7.42,age));
+ return weight*vec4(water.xy*vec2(.84,.47),water.z,behind*wash);
+}
 void main(){
  const int LETTERS=112;
  const int DISPLAY=113;
@@ -279,13 +326,26 @@ void main(){
   // A sheltered vertical pane. Long water trails only reach the open
   // parts between mullions. Keep the texture's true horizontal scale.
   vec2 q=vec2(wp.x+wp.z,-wp.y);
-  vec2 p=tex;
+  // Exact metric cuts shared by the film, feedback and native samples.
   float cover=texture(uBase,vec3(q*.285,uWear.w)).r;
-  float v=texture(uBase,vec3(p,uWear.z)).r;
-  vec3 slope=texture(uDetail,vec3(p,uWear.z)).rgb;
-  float drop=smoothstep(.08,.54,v)*smoothstep(.47,.92,cover);
-  n=surfaceNormal((slope.rg*2.-1.)*(.062+.51*drop),n0,p);
-  rough=.107+.091*drop;
+  vec3 film=texture(uBase,vec3(tex,uWear.z)).rgb;
+  vec3 slope=texture(uDetail,vec3(tex,uWear.z)).rgb;
+  closeView(tex,false,film,slope);
+  // The 3.8 m Intake portico spans x = 1 +/- 6.98 m. Back-project
+  // the exterior rain vector to its soffit, allowing spray at the edges.
+  float exposure=1.;
+  if(wp.z>22.){
+   float fall=max(0.,3.858-wp.y);
+   float edge=abs(wp.x-1.-.258*fall)-6.98;
+   float soft=.108+.128*fall;
+   float spray=.037+.081*smoothstep(.42,3.45,fall)+.12*(1.-smoothstep(.19,.45,wp.y));
+   exposure=mix(spray,1.,smoothstep(-soft,soft,edge));
+  }
+  vec4 flow=runoff(fwidth(q),exposure);
+  float rest=exposure*smoothstep(.08,.54,film.r)*smoothstep(.47,.92,cover)*(1.-.72*flow.w);
+  float drop=max(rest,flow.z*(.73+.14*film.r));
+  n=surfaceNormal((slope.rg*2.-1.)*(.062*exposure+.51*rest)+flow.xy,n0,tex);
+  rough=mix(.107+.091*drop,.061,flow.z);
   base=vec3(.41,.5,.595)+drop*.16;
   alpha=.083+.295*drop;
  }else if(layer==117){

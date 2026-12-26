@@ -1,6 +1,8 @@
+import {startupImage} from '../../shared/startup-image.ts'
+import type {VisibilityPlan} from './visibility.ts'
 import {isPrint,sheetID,surfaceID,encodedBus,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import {nearestInstrument,type Viewpoint} from './focus.ts'
-import {registry,type Catalog} from './paging.ts'
+import {registry,type Catalog,type DecodeGate} from './paging.ts'
 import {finishIndex} from '../../shared/finish.ts'
 import {unpackCorners} from '../../shared/corner-light.ts'
 import {readScene,unpackBody} from './stream.ts'
@@ -12,7 +14,7 @@ import {type Story} from '../../shared/story/protocol.ts'
 export type GL=WebGL2RenderingContext
 export type Quality='compact'|'standard'|'high'
 export type Progress=(n:number,stage:string)=>void
-export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;used:Set<number>;inventory?:unknown}
+export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;used:Set<number>;inventory?:unknown;visibilityPlan?:VisibilityPlan}
 export async function fetchLocal(path:string,signal?:AbortSignal){
  const r=await fetch(path,{signal})
  if(!r.ok)throw Error('Asset unavailable  '+path+' ('+r.status+')')
@@ -98,33 +100,41 @@ export async function bitmap(path:string,size?:number){
 // compressed Blobs wait for a slot. Keep the limit shared by the large
 // lightmaps, the material arrays, and any proxy fallback.
 class PictureQueue{
+ images?:Record<string,string>
  controller=new AbortController()
  free=6
  waiting:Array<()=>void>=[]
+ async admit<T>(job:()=>Promise<T>){
+  if(this.free)this.free--
+  else await new Promise<void>(ready=>this.waiting.push(ready))
+  try{
+   if(this.controller.signal.aborted)throw this.controller.signal.reason
+   return await job()
+  }finally{
+   const next=this.waiting.shift()
+   if(next)next()
+   else this.free++
+  }
+ }
  async use<T>(path:string,size:number|undefined,upload:(img:ImageBitmap)=>T,fallback?:string):Promise<T>{
   const {signal}=this.controller
-  let held=false,img:ImageBitmap|undefined
+  let img:ImageBitmap|undefined
   try{
-   const file=await (await fetchLocal(path,signal)).blob()
-   if(this.free)this.free--
-   else await new Promise<void>(ready=>this.waiting.push(ready))
-   held=true
-   if(signal.aborted)throw signal.reason
-   // Preserve the ink colour in lower mip levels. The shader recovers
-   // straight colour from coverage only after the footprint is filtered.
-   img=await decode(file,size,path==='/site/lettering.webp')
-   if(signal.aborted)throw signal.reason
-   return upload(img)
+   const tag=this.images?.[path]
+   const url=typeof tag==='string'&&/^[a-f0-9]{15}$/.test(tag)&&startupImage(path)?path+'?v='+tag:path
+   const file=await (await fetchLocal(url,signal)).blob()
+   return await this.admit(async()=>{
+    // Preserve the ink colour in lower mip levels. The shader recovers
+    // straight colour from coverage only after the footprint is filtered.
+    img=await decode(file,size,path==='/site/lettering.webp')
+    try{
+     if(signal.aborted)throw signal.reason
+     return upload(img)
+    }finally{img.close()}
+   })
   }catch(error){
    if(!img&&fallback&&!signal.aborted)return this.use(fallback,size,upload)
    throw error
-  }finally{
-   img?.close()
-   if(held){
-    const next=this.waiting.shift()
-    if(next)next()
-    else this.free++
-   }
   }
  }
 }
@@ -245,13 +255,14 @@ class MonitorPair{
   }
  }
 }
-export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false):Promise<Textures>{
+export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false,prime?:(catalog:Catalog,admit:DecodeGate)=>void):Promise<Textures>{
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
  const index=b.inventory===undefined?await inventory():b.inventory
  let catalog:Catalog=[]
  if(index)try{catalog=registry(index,b.used)}catch{ /* No usable page catalog. */ }
  const queue=new PictureQueue()
+ if(catalog.length)queue.images=index?.images
  const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used,catalog,queue)
  const extra:WebGLTexture[]=[]
  const supplementary=[
@@ -273,6 +284,7 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false)
  }
  const work=Array.from({length:12},run)
  try{
+  prime?.(catalog,job=>queue.admit(job))
   await Promise.all(work)
  }catch(error){
   // A failed load must not keep decoding or uploading into a retry.

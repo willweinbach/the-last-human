@@ -25,7 +25,7 @@ import {
   transferClock,
   type RadioTab
 } from './screens.ts'
-import {inReach, pick, ray} from './aim.ts'
+import {pick, ray} from './aim.ts'
 import {Input, focusFirst} from './input.ts'
 import {Instruments, phase, channelCue} from './hud.ts'
 
@@ -291,7 +291,9 @@ export class Client {
         this.camera = undefined
       }
       if (!this.camera) {
-        const camera = await Camera.ready(this.canvas, this.pref.quality, progress, {fourK})
+        const camera = await Camera.ready(this.canvas, this.pref.quality, progress, {
+          fourK, direct: this.status === 'wait' && !this.recovering
+        })
         if (generation !== this.generation) {
           camera.dispose()
           return
@@ -706,7 +708,7 @@ export class Client {
   }
   use(quiet = false, hit?: StationID) {
     if (!this.free) return
-    const id = hit ?? inReach(this.s, this.w, this.pref.touch)
+    const id = hit ?? this.hud.reachable(this.s, this.w, this.pref.touch)
     if (!id) {
       if (!quiet) this.hud.toast(this.s, 'Move closer and face a station. Open the floor plan to find one.')
       return

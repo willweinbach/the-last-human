@@ -1,4 +1,5 @@
 import {building} from './assets.ts'
+import {planVisibility,visibilityTransfers} from './visibility.ts'
 import type {SceneMessage} from './open-scene.ts'
 
 const port=globalThis as unknown as {postMessage:(value:SceneMessage,transfer?:Transferable[])=>void}
@@ -13,7 +14,9 @@ async function read(){
   previous=tick
   port.postMessage({fraction})
  })
+ const plan=planVisibility(bundle)
+ bundle.visibilityPlan=plan
  const {vertices,indices,corners}=bundle
- port.postMessage({bundle},[vertices.buffer,indices.buffer,corners.buffer])
+ port.postMessage({bundle},[vertices.buffer,indices.buffer,corners.buffer,...visibilityTransfers(plan)])
 }
 void read().catch(error=>port.postMessage({error:error instanceof Error?error.message:'Unable to load the facility.'}))

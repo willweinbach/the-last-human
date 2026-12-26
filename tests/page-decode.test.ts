@@ -35,6 +35,17 @@ test('native color and detail begin together and keep their order when relief fi
   assert.deepEqual(closed,[52,72])
  })
 })
+test('canceling one queued plane closes its decoded sibling',async()=>{
+ const closed:number[]=[]
+ let permits=0
+ await withBitmaps(async b=>bitmap(b.size,closed),async data=>{
+  await assert.rejects(decodePage(data,async run=>{
+   if(++permits===2)throw Error('Canceled')
+   return run()
+  }),/Canceled/)
+ })
+ assert.deepEqual(closed,[52])
+})
 test('a failed or incorrectly sized native plane releases every decoded bitmap',async()=>{
  for(const bad of [52,72]){
   const closed:number[]=[]

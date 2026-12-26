@@ -7,8 +7,9 @@ import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
 import {filtering,handle,required,type Quality,type GL} from './assets.ts'
-import {PagePlan,area,pageW,pageH,entryPages,decodePage,urlFor,type Catalog} from './paging.ts'
+import {PagePlan,area,pageW,pageH,entryPages,decodePage,urlFor,type Catalog,type DecodeGate} from './paging.ts'
 import {SURFACE_CAPACITY} from '../../shared/surface-id.ts'
+import {WINDOW} from '../../shared/level.ts'
 import stage from './site.vert?raw'
 import request from './request.frag?raw'
 
@@ -24,6 +25,7 @@ export class PagePool{
  pending=new Set<number>();ready:Load[]=[]
  fault=new Set<number>()
  private ahead:number[]=[]
+ private admit?:DecodeGate
  private nextWarm=0
  private opening=false
  private filling=new Set<number>()
@@ -93,7 +95,16 @@ export class PagePool{
   p.xy('uScale',demand.w/w,demand.h/h)
   p.f('uSize',this.size)
   const old=visibility.triangles
+  p.i('uWet',0)
   visibility.draw(0,(_,pose)=>p.matrix('uWorld',pose))
+  if(this.plan.catalog[WINDOW]){
+   // Keep full RGB feedback from equipment seen through glass. Test
+   // against those depths but include the reverse of the weather face.
+   p.i('uWet',1)
+   gl.colorMask(false,false,false,true);gl.depthMask(false);gl.disable(gl.CULL_FACE)
+   visibility.draw(1,(_,pose)=>p.matrix('uWorld',pose))
+   gl.colorMask(true,true,true,true);gl.depthMask(true);gl.enable(gl.CULL_FACE)
+  }
   this.rendered+=visibility.triangles-old
   // Read only after a fence has signalled on a subsequent animation frame.
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
@@ -132,7 +143,7 @@ export class PagePool{
  private release(id:number){this.pending.delete(id);this.filling.delete(id)}
  private request(){
   if(this.stream.signal.aborted)return
-  const cap=this.opening?2:this.size>=768?6:3
+  const cap=this.opening?(this.admit?1:2):this.size>=768?6:3
   for(const key of this.plan.order){
    if(this.pending.size>=cap)break
    if(this.plan.current.has(key)||this.pending.has(key)||this.fault.has(key))continue
@@ -156,7 +167,7 @@ export class PagePool{
    const raw=await r.arrayBuffer()
    this.pulls++;this.transferred+=raw.byteLength
    if(!this.accepts(id)||signal.aborted)return
-   const page={id,...await decodePage(raw)}
+   const page={id,...await decodePage(raw,this.admit)}
    if(!this.accepts(id)||signal.aborted){close(page);return}
    this.ready.push(page)
   }catch{
@@ -191,17 +202,28 @@ export class PagePool{
   const link=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection
   return !link?.saveData&&!['slow-2g','2g','3g'].includes(link?.effectiveType??'')
  }
+ // A direct UHD entry can use spare setup time for the central door
+ // cells. The base image queue still owns all six decoder slots.
+ prime(admit:DecodeGate){
+  if(this.size!==1024||this.plan.probing||!this.canPrefetch())return
+  this.admit=admit
+  this.ahead=entryPages(this.plan.catalog,false).slice(0,8)
+  this.opening=true
+  this.request()
+ }
  // Consume the first, already issued visibility fence while the movie
  // plays. Never draw an additional frame or advance the game clock.
  warm(now:number){
   if(this.size!==1024||this.plan.probing>1||now<this.nextWarm||!this.busy||!this.canPrefetch())return
-  this.nextWarm=now+125
+  if(this.admit&&!this.ready.length)return
+  this.nextWarm=now+(this.admit?90:125)
   this.frame(1,true)
  }
  frame(max=2,opening=false){
   if(this.stream.signal.aborted)return
   const enter=this.opening&&!opening
   this.opening=opening
+  if(enter&&this.admit){this.admit=undefined;this.ahead.length=0}
   this.collect()
   if(enter)this.request()
   const now=performance.now()

@@ -8,15 +8,16 @@ import {LETTERS,type Batch} from '../../shared/level.ts'
 import {surfaceID} from '../../shared/surface-id.ts'
 import type {Room} from '../../shared/site.ts'
 import type {Bundle,GL} from './assets.ts'
-import {identity,type Rig} from './set.ts'
+import type {Rig} from './set.ts'
+import {packRuns,runStride,sector,type Packed,type Pages} from './index-runs.ts'
 
-type Mesh=Pick<Bundle,'level'|'vertices'|'indices'>
+type Mesh=Pick<Bundle,'level'|'vertices'|'indices'|'visibilityPlan'>
 type Bind=(room:Room,pose:Matrix4)=>void
 type Panel={
  axis:number; normal:number; plane:number
  left:number;right:number;bottom:number;top:number
 }
-type Group={data:Batch;box:Box3;parts:Float64Array;panels:Panel[];pose:Matrix4;visible:boolean}
+type Group={data:Batch;box:Box3;parts:Float64Array;panels:Panel[];pose:Matrix4;visible:boolean;packed?:Packed}
 const kinds={surface:0,glass:1,decal:2,void:3}
 const splitAt=704*3 // keep smaller batches whole
 const pieceStride=8 // padded min XYZ, max XYZ, first index, index count
@@ -191,7 +192,40 @@ class Blockers {
  }
 }
 
+type Partition={data:Batch;parts:Float64Array;panels:Panel[];packed?:Packed}
+export type VisibilityPlan={batches:Partition[];pages?:Pages}
+
+// Only numeric data crosses the worker boundary. The matrix, live bounds,
+// visibility state and WebGL objects stay with the camera.
+function partition(b:Mesh):Partition[]{
+ const p=new Float32Array(b.vertices.buffer,b.vertices.byteOffset,b.vertices.byteLength>>2)
+ return b.level.batches.map(data=>{
+  const opaque=data.mode==='surface'&&data.actor===undefined
+  const parts=opaque&&data.count>splitAt?split(b,p,data):whole
+  const panels=opaque?scanPanels(b,p,data):[]
+  return {data,parts,panels}
+ })
+}
+
+export function planVisibility(b:Mesh):VisibilityPlan{
+ const batches=partition(b)
+ // packRuns sorts by the original index offset before choosing each base.
+ return {batches,pages:packRuns(b,[batches])}
+}
+
+export function visibilityTransfers(plan:VisibilityPlan){
+ const arrays:Transferable[]=[]
+ if(plan.pages)arrays.push(plan.pages.indices.buffer)
+ for(const {parts,packed} of plan.batches){
+  // Unsplit batches all reference the same empty array. Never transfer it.
+  if(parts.length)arrays.push(parts.buffer)
+  if(packed)arrays.push(packed.layout.buffer)
+ }
+ return arrays
+}
+
 export class Visibility {
+ private readonly identity=new Matrix4()
  private gl:GL
  private multi:WEBGL_multi_draw|null
  private groups:Group[][]=[[],[],[],[]]
@@ -201,6 +235,11 @@ export class Visibility {
  private frustum!:Frustum
  private mirror=false
  private scratch=new Box3()
+ private page=0
+ private channel=0
+ private eye=new Vector3()
+ views?:WebGLVertexArrayObject[]
+ pack(b:Mesh){return b.visibilityPlan?b.visibilityPlan.pages:packRuns(b,this.groups)}
  private ranges=0
  private end=0
  draws=0
@@ -210,13 +249,10 @@ export class Visibility {
   this.gl=gl
   this.multi=gl.getExtension('WEBGL_multi_draw')
   let total=0
-  const p=new Float32Array(b.vertices.buffer,b.vertices.byteOffset,b.vertices.byteLength>>2)
-  for(const data of b.level.batches){
-   const kind=kinds[data.mode],opaque=kind===0&&data.actor===undefined
-   const parts=opaque&&data.count>splitAt?split(b,p,data):whole
-   const panels=opaque?scanPanels(b,p,data):[]
+  for(const {data,parts,panels,packed} of b.visibilityPlan?.batches??partition(b)){
+   const kind=kinds[data.mode]
    const box=new Box3(new Vector3(...data.bounds[0]),new Vector3(...data.bounds[1])).expandByScalar(pad)
-   this.groups[kind].push({data,box,panels,parts,pose:identity,visible:false})
+   this.groups[kind].push({data,box,panels,parts,packed,pose:this.identity,visible:false})
    total+=parts.length/pieceStride||1
   }
   this.offsets=new Int32Array(total)
@@ -225,6 +261,7 @@ export class Visibility {
  begin(rig:Rig,frustum:Frustum,clip:Matrix4,eye:Vector3,mirror:boolean){
   this.draws=this.triangles=this.submissions=0
   this.frustum=frustum;this.mirror=mirror
+  this.eye.copy(eye)
   this.blockers.begin(clip,eye,mirror,frustum)
   for(const groups of this.groups)for(const g of groups){
    g.visible=false
@@ -234,37 +271,43 @@ export class Visibility {
     if(!rig.bridge.has(actor.spec.id))continue
    }else if(!rig.rooms.has(b.room))continue
    if(i!==undefined&&rig.hidden[i])continue
-   g.pose=i===undefined?identity:rig.transforms[i]
+   g.pose=i===undefined?this.identity:rig.transforms[i]
    const box=i===undefined?g.box:this.scratch.copy(g.box).applyMatrix4(g.pose)
    if((mirror&&box.max.y<mirrorCut)||!frustum.intersectsBox(box))continue
    if(g.panels.length)this.blockers.add(g.panels)
    g.visible=true
   }
  }
- private queue(first:number,count:number,batchStart=Infinity){
+ private queue(g:Group,bind:Bind,first:number,count:number,page=0,channel=0,batchStart=Infinity){
+  if(!count)return
+  if(this.ranges&&page!==this.page)this.flush(g,bind)
+  this.page=page
   // Small hidden gaps within one static batch can cost more as separate
   // commands. Restore only original triangles, in order, never across a
   // batch boundary. Single draws favour longer runs than multi-draw.
   const gap=first-this.end
-  if(this.ranges&&(gap===0||(this.end>=batchStart&&gap>0&&gap<=(this.multi?480:960)*3))){
+  if(this.ranges&&this.channel===channel&&(gap===0||(this.end>=batchStart&&gap>0&&gap<=(this.multi?480:960)*3))){
    this.counts[this.ranges-1]+=gap+count
    this.triangles+=gap/3
   }else{
-   this.offsets[this.ranges]=first*4
+   this.offsets[this.ranges]=first*(this.views?2:4)
    this.counts[this.ranges++]=count
   }
+  this.channel=channel
   this.end=first+count
   this.triangles+=count/3
  }
  private flush(group:Group,bind:Bind){
   const {gl,multi,counts,offsets,ranges}=this
   if(!ranges)return
+  const type=this.views?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT
+  if(this.views)gl.bindVertexArray(this.views[this.page])
   bind(group.data.room,group.pose)
   if(ranges>1&&multi){
-   multi.multiDrawElementsWEBGL(gl.TRIANGLES,counts,0,gl.UNSIGNED_INT,offsets,0,ranges)
+   multi.multiDrawElementsWEBGL(gl.TRIANGLES,counts,0,type,offsets,0,ranges)
    this.draws++
   }else{
-   for(let j=0;j<ranges;j++)gl.drawElements(gl.TRIANGLES,counts[j],gl.UNSIGNED_INT,offsets[j])
+   for(let j=0;j<ranges;j++)gl.drawElements(gl.TRIANGLES,counts[j],type,offsets[j])
    this.draws+=ranges
   }
   this.submissions+=ranges
@@ -277,15 +320,20 @@ export class Visibility {
    const b=g.data
    if(previous&&(previous.pose!==g.pose||previous.data.room!==b.room))this.flush(previous,bind)
    previous=g
+   const packed=this.views?g.packed:undefined,layout=packed?.layout
    if(g.parts.length){
-    const p=g.parts,box=this.scratch
+    const p=g.parts,box=this.scratch,l=packed?.lane
+    const k=l?sector(l,this.eye.x,this.eye.y,this.eye.z,this.mirror):0
     for(let j=0;j<p.length;j+=pieceStride){
      if(this.mirror&&p[j+4]<mirrorCut)continue
      box.min.fromArray(p,j);box.max.fromArray(p,j+3)
      if(!this.frustum.intersectsBox(box)||this.blockers.hidden(box))continue
-     this.queue(p[j+6],p[j+7],b.first)
+     const o=j/pieceStride*runStride
+     if(layout&&k&&layout[k]){
+      this.queue(g,bind,layout[o+k],layout[o+k+1],layout[o],k,layout[k])
+     }else this.queue(g,bind,p[j+6],p[j+7],layout?.[o],0,b.first)
     }
-   }else if(kind||b.actor!==undefined||!this.blockers.hidden(g.box))this.queue(b.first,b.count)
+   }else if(kind||b.actor!==undefined||!this.blockers.hidden(g.box))this.queue(g,bind,b.first,b.count,layout?.[0])
   }
   if(previous)this.flush(previous,bind)
  }

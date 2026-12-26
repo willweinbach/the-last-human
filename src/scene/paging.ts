@@ -3,6 +3,7 @@
  * enough to see. Neither its size nor its availability changes the mesh. */
 import {sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import {sheets} from '../../shared/library.ts'
+import {WINDOW} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
 
 export const across=6,down=4,area=across*down
@@ -23,6 +24,9 @@ export function registry(data:any,used:Set<number>):Catalog{
  }
  sheets.forEach((name,k)=>register(name,sheetID(k)))
  plates.forEach((name,k)=>register(name,k+PRINT))
+ // The same scan supplies the wet face in its dedicated glass pass.
+ // That layer uses the glazing UVs and must keep the dry pane independent.
+ if(data.entries.rain?.portrait===false)register('rain',WINDOW)
  return table
 }
 export function splitPage(buffer:ArrayBuffer):[Blob,Blob]{
@@ -36,8 +40,12 @@ const media:ImageBitmapOptions={premultiplyAlpha:'none',imageOrientation:'none',
 // Color and relief have no decode dependency. Begin both in this turn so
 // a fast-moving view doesn't wait for a second image dispatch. A single
 // failed plane must still release its sibling before the request retires.
-export async function decodePage(buffer:ArrayBuffer){
- const [a,b]=await Promise.allSettled(splitPage(buffer).map(async data=>createImageBitmap(data,media)))
+export type DecodeGate=(job:()=>Promise<ImageBitmap>)=>Promise<ImageBitmap>
+export async function decodePage(buffer:ArrayBuffer,admit?:DecodeGate){
+ const [a,b]=await Promise.allSettled(splitPage(buffer).map(async data=>{
+  const run=()=>createImageBitmap(data,media)
+  return admit?admit(run):run()
+ }))
  const color=a.status==='fulfilled'?a.value:undefined
  const finish=b.status==='fulfilled'?b.value:undefined
  if(color&&finish&&color.width===pageW&&color.height===pageH&&finish.width===pageW&&finish.height===pageH)
@@ -106,10 +114,19 @@ export class PagePlan{
  /** RG stores the key plus one. B weights texel magnification. One
   * observation per covered pixel means grazing slivers have little sway. */
  observe(pixels:Uint8Array){
-  const keys:number[]=[]
+  const keys:number[]=[],rain:number[]=[]
+  const wet=this.catalog[WINDOW]?.name==='rain'
   this.probing++
   this.score.fill(0)
   for(let p=0;p<pixels.length;p+=4){
+   // The transparent layer owns only A. Codes 1..240 contain one of 24
+   // cells at ten magnifications. 0 (clear) and 255 (opaque) carry none.
+   const code=pixels[p+3]-1
+   if(wet&&code>=0&&code<10*area){
+    const id=WINDOW*area+code%area
+    if(!this.score[id])rain.push(id)
+    this.score[id]+=(1+Math.floor(code/area))*.012
+   }
    const key=(pixels[p]|pixels[p+1]<<8)-1
    if(key<0||!pixels[p+2])continue
    if(!this.score[key]){
@@ -122,6 +139,16 @@ export class PagePlan{
   keys.sort((a,b)=>this.score[b]-this.score[a]||a-b)
   // Avoid bandwidth churn on subpixel bits of wiring between two frames.
   this.order=keys.filter(key=>this.score[key]>1.6).slice(0,this.capacity)
+  // Preserve the full underlying opaque working set, including what is
+  // visible through the pane. Rain can only use the remaining capacity.
+  if(rain.length&&this.order.length<this.capacity){
+   for(const key of rain)if(this.current.has(key))this.score[key]*=1.18
+   rain.sort((a,b)=>this.score[b]-this.score[a]||a-b)
+   for(const key of rain){
+    if(this.order.length===this.capacity||this.score[key]<=1.6)break
+    this.order.push(key)
+   }
+  }
   this.wanted=new Set(this.order)
   for(const s of this.slots)if(this.wanted.has(s.id))s.seen=this.stamp(s.id)
  }

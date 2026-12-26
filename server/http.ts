@@ -1,3 +1,4 @@
+import {startupImage} from '../shared/startup-image.ts'
 import {open,realpath,type FileHandle} from 'node:fs/promises'
 import {extname,resolve,sep} from 'node:path'
 import type {IncomingMessage,ServerResponse} from 'node:http'
@@ -63,10 +64,10 @@ export const devAllowed=(p:string)=>
 export function assetCache(target:string,fresh:boolean) {
  if(fresh)return 'no-store'
  if(target.startsWith('/assets/'))return 'private, max-age=31536000, immutable'
- // A moving camera repeatedly evicts and revisits native pages. The
- // renderer puts the source + recipe revision on each tile and proxy URL.
- // Leave the catalog and all unversioned art eligible for revalidation.
- if(/^\/surfaces\/[\w-]+\/(?:\d+\.bin|base\.webp)\?v=[a-f0-9]{15}$/.test(target))
+ // The catalog remains current. Only stamped image and page URLs can
+ // bypass revalidation when a player returns to the same installation.
+ const match=/^(.+)\?v=[a-f0-9]{15}$/.exec(target)
+ if(match&&(startupImage(match[1])||/^\/surfaces\/[\w-]+\/(?:\d+\.bin|base\.webp)$/.test(match[1])))
   return 'private, max-age=3600, immutable'
  return 'private, no-cache'
 }

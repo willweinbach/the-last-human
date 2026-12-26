@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node server/start.ts --dev",
     "start": "node server/start.ts",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/stamp-images.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=3 tests/*.test.ts tests/*.test.mjs tools/level/visibility/*.test.ts",
     "check": "npm test && npm run build",

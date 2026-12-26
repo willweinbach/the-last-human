@@ -7,7 +7,7 @@ import {sheetID} from '../shared/surface-id.ts'
 import {sheets} from '../shared/library.ts'
 
 type RecordTexture={url?:string;layers:string[];deleted?:boolean}
-async function fixture(run:(gl:GL,source:Bundle,state:ReturnType<typeof status>)=>Promise<void>,fail=false){
+async function fixture(run:(gl:GL,source:Bundle,state:ReturnType<typeof status>)=>Promise<void>,fail=false,images?:Record<string,string>){
  const state=status()
  const originals=new Map<string,PropertyDescriptor|undefined>()
  function mock(name:string,value:unknown){
@@ -34,7 +34,7 @@ async function fixture(run:(gl:GL,source:Bundle,state:ReturnType<typeof status>)
   state.paths.push(url)
   if(opts?.signal)state.signal=opts.signal
   const ok=!url.includes('/'+plates[1]+'/base.webp')
-  return {ok,status:ok?200:404,blob:async()=>({url}),json:async()=>({version:1,columns:6,rows:4,width:640,height:540,gutter:16,entries})}
+  return {ok,status:ok?200:404,blob:async()=>({url}),json:async()=>({version:1,columns:6,rows:4,width:640,height:540,gutter:16,entries,images})}
  })
  mock('createImageBitmap',async({url}:{url:string},opt:ImageBitmapOptions)=>{
   state.live++
@@ -72,6 +72,23 @@ test('prefetch keeps six decodes, all texture slots and fallback paths intact',a
   assert.equal(s.paths.filter(v=>v.startsWith('/plates/')).length,1)
  })
 })
+test('optional native planes share the six decoder slots and the same catalog',()=>fixture(async(gl,source,s)=>{
+ const images:Promise<ImageBitmap>[]=[]
+ const p=await prepare(gl,'high',source,()=>{},true,(catalog,admit)=>{
+  assert.equal(catalog[PRINT]?.name,plates[0])
+  for(let i=0;i<2;i++)images.push(admit(async()=>{
+   s.peak=Math.max(s.peak,++s.live)
+   await tick()
+   s.live--
+   return {} as ImageBitmap
+  }))
+ })
+ await Promise.all(images)
+ assert.equal(images.length,2)
+ assert.equal(s.peak,6)
+ assert.equal(s.live,0)
+ assert.equal(p.catalog[PRINT]?.name,plates[0])
+}))
 test('a failed decode drains outstanding transfers and frees texture storage before retry',()=>fixture(async(gl,source,s)=>{
  await assert.rejects(prepare(gl,'high',source,()=>{}),/Incomplete image/)
  assert(s.signal?.aborted)
@@ -86,3 +103,18 @@ test('a known missing inventory does not cost an extra request',()=>fixture(asyn
  assert(s.paths.includes('/plates/'+plates[1]+'.webp'))
  assert.equal(s.live,0)
 }))
+
+test('only valid image revisions affect the request, without touching proxy fallback or raw lighting',async()=>{
+ const color='/materials/'+sheets[0]+'.color.webp'
+ const detail='/materials/'+sheets[0]+'.detail.webp'
+ const ink='/site/lettering.webp',tag='123456789abcdef'
+ const table={[color]:tag,[detail]:'bad',[ink]:tag,['/plates/'+plates[1]+'.webp']:tag}
+ await fixture(async(gl,source,state)=>{
+  await prepare(gl,'high',source,()=>{})
+  assert(state.paths.includes(color+'?v='+tag))
+  assert(state.paths.includes(ink+'?v='+tag))
+  assert(state.paths.includes(detail))
+  assert(state.paths.includes('/site/irradiance.webp'))
+  assert(state.paths.includes('/plates/'+plates[1]+'.webp'))
+ },false,table)
+})

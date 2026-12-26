@@ -35,20 +35,22 @@ export class Camera {
  targets:Target[]=[]
  physical=0;drawCalls=0;w=0;h=0
  options:Required<Options>
- constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options){
+ constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options,pages?:PagePool){
   this.canvas=canvas;this.gl=gl;this.q=q
   this.hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
   this.options={fourK:false,scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,pages:true,...options}
   this.fields=probes(b.level.solids).grids
   this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
   this.visibility=new Visibility(gl,b)
-  this.geo=geometry(gl,b)
+  const runs=this.visibility.pack(b)
+  this.geo=geometry(gl,b,runs)
+  if(runs)this.visibility.views=this.geo.views
   this.set=new Program(gl,siteVS,siteFS)
   const lamps=cluster(gl,b.level,this.set.id)
   this.groups=lamps.groups;this.geo.buffers.push(...lamps.buffers)
   this.glow=new Program(gl,fullVS,shineFS)
   this.grade=new Program(gl,fullVS,finishFS)
-  this.pages=new PagePool(gl,q,textures.catalog)
+  this.pages=pages??new PagePool(gl,q,textures.catalog)
   this.portraits=new Portraits(gl,q!=='compact'&&b.used.has(117))
   const program=this.set.bind()
   // One lookup per vertex, independent of the browser's uniform vector
@@ -78,19 +80,33 @@ export class Camera {
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   this.resize()
  }
- static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,opts:Options={},cached?:Bundle){
+ static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,{direct=false,...opts}:Options&{direct?:boolean}={},cached?:Bundle){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'})
   if(!gl)throw Error('Enable WebGL 2 to enter the facility.')
   on(.04,'Opening Kestrel')
   const b=cached??await openScene(on)
   on(.15,'Reading the floor plan')
-  const tex=await prepare(gl,q,b,on,opts.fourK)
-  on(.93,'Focusing the camera')
-  const c=new Camera(canvas,gl,q,b,tex,opts)
-  const error=gl.getError()
-  if(error!==gl.NO_ERROR)throw Error('Graphics initialization failed ('+error+').')
-  on(1,'Ready for entry')
-  return c
+  let pages:PagePool|undefined
+  const pulse:Progress=(v,m)=>{
+   on(v,m)
+   if(pages&&!document.hidden)pages.warm(performance.now())
+  }
+  try{
+   const lead=direct&&q==='high'&&opts.fourK&&opts.pages!==false&&!document.hidden
+   const tex=await prepare(gl,q,b,pulse,opts.fourK,lead?(catalog,admit)=>{
+    pages=new PagePool(gl,q,catalog)
+    pages.prime(admit)
+   }:undefined)
+   on(.93,'Focusing the camera')
+   const c=new Camera(canvas,gl,q,b,tex,opts,pages)
+   const error=gl.getError()
+   if(error!==gl.NO_ERROR)throw Error('Graphics initialization failed ('+error+').')
+   on(1,'Ready for entry')
+   return c
+  }catch(error){
+   pages?.dispose()
+   throw error
+  }
  }
  resize(width?:number,height?:number){
   const q=this.q
@@ -246,7 +262,7 @@ export class Camera {
   this.portraits.dispose()
   this.pages.dispose()
   this.set.dispose();this.glow.dispose();this.grade.dispose()
-  gl.deleteVertexArray(this.geo.mesh)
+  for(const view of this.geo.views)gl.deleteVertexArray(view)
   for(const b of this.geo.buffers)gl.deleteBuffer(b)
  }
 }

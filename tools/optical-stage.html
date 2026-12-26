@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Last Human | Camera comparison</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--line:#2e3237;--muted:#afb6be;--accent:#ff7469;--split:50%;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;background:#0c0e11;color:#f2f1ee}
+*{box-sizing:border-box}
+body{margin:0;padding:0 clamp(13px,3.4vw,66px) 24px;max-width:2560px;margin-inline:auto}
+header,nav,footer,.control,.sources{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid var(--line);padding:20px 0 17px}
+strong{font-size:14px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+strong i{color:var(--accent);font-style:normal;font-weight:900;letter-spacing:1px;margin-right:12px}
+small,output,.sources a{font:500 12px/1.4 ui-monospace,monospace;color:var(--muted)}
+button,select,a{color:inherit}
+button,select{font:500 14px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif;background:#171a20;border:1px solid #363940;border-radius:5px;min-height:36px;padding:6px 12px}
+button,select,a{cursor:pointer}
+button:hover,button[aria-pressed=true],select:hover{background:#2b3139}
+button:disabled{opacity:.42;cursor:default}
+nav{padding:18px 0 13px}
+.control{justify-content:flex-start;gap:6px}
+select{min-width:min(270px,65vw)}
+#title{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+h1{font-size:clamp(19px,2.1vw,32px);font-weight:540;letter-spacing:-.03em;margin:0}
+.sources{padding:0 0 8px}
+a{text-decoration:none;border-bottom:1px solid transparent}
+a:hover{border-color:currentColor;color:#fff}
+#view{border:1px solid var(--line);background:#111419;overflow:auto;overscroll-behavior:contain;position:relative}
+#frame{position:relative;aspect-ratio:4096/1844;width:100%;overflow:hidden;user-select:none}
+#view.full{height:min(72vh,1846px)}
+#view.full #frame{width:4096px}
+#frame img{position:absolute;inset:50% 0 auto;width:100%;transform:translateY(-50%);height:auto;display:block;pointer-events:none}
+#film{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#frame::after{content:'';position:absolute;inset:0 auto 0 var(--split);width:1px;box-shadow:0 0 3px #0009;background:#fff}
+#frame.only::after{display:none}
+#frame:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+#frame{cursor:ew-resize;touch-action:pan-y}
+footer{padding:12px 0}
+footer label{display:flex;align-items:center;gap:10px;color:#dadcdf;font-size:14px}
+input{width:clamp(96px,19vw,272px);accent-color:var(--accent)}
+p{margin:5px 0;max-width:84ch;color:var(--muted);font-size:14px;line-height:1.6}
+#state{color:var(--accent)}
+@media(max-width:740px){header{gap:5px}nav{padding-top:12px}.sources a{font-size:11px}p{font-size:13px}small,output{font-size:11px}#title{gap:8px}footer{row-gap:15px}}
+</style>
+</head>
+<body>
+<header><strong><i>///</i>The Last Human</strong><small>Camera comparison &nbsp; / &nbsp; 4096 × 2160</small></header>
+<nav aria-label="Shot selection">
+ <div id="title"><h1 id="room">Preparing images</h1><output id="camera"></output></div>
+ <div class="control"><button id="prev" aria-label="Previous shot">←</button><select aria-label="Choose a shot" id="shots"></select><button id="next" aria-label="Next shot">→</button></div>
+</nav>
+<div class="sources"><a id="neg" target="_blank" rel="noopener">Blender Cycles ↗</a><small id="state" role="status"></small><a id="gpu" target="_blank" rel="noopener">WebGL 2 ↗</a></div>
+<div id="view"><div id="frame"><img id="game" alt="Interactive scene"><img id="film" alt="Rendered film negative"></div></div>
+<footer>
+ <div class="control"><button id="left">Film</button><button id="middle">Split</button><button id="right">Game</button></div>
+ <label>Divider <input id="slide" type="range" min="0" max="1000" value="500"></label>
+ <button id="scale" aria-pressed="false">Full size</button>
+</footer>
+<p>Drag across the picture to compare the same lens and position. The film is on the left. The game is on the right. Use J and K to move between shots. Open either image above to inspect the full frame.</p>
+<p>The active picture is 4096 × 1844. Both images show their own lighting. The film follows a scripted incident, while the browser shows the controls at the start of a shift. Moving parts and screen content can differ.</p>
+<script>
+const slate=/* SLATE */[],get=id=>document.getElementById(id)
+const view=get('view'),frame=get('frame'),slide=get('slide'),menu=get('shots'),scale=get('scale')
+let index=0,serial=0
+for(const [i,entry] of slate.entries())menu.add(new Option(String(i+1).padStart(2,'0')+'   '+entry.cut+'   ·   '+entry.time,i))
+function split(v){
+ slide.value=Math.min(1000,Math.max(0,Math.round(v)))
+ const p=Number(slide.value)
+ frame.style.setProperty('--split',p/10+'%')
+ frame.classList.toggle('only',p===0||p===1000)
+ slide.setAttribute('aria-valuetext',p/10+'% film')
+}
+async function openShot(i){
+ const s=slate[i]
+ if(!s)return
+ const ticket=++serial
+ index=i;menu.value=i
+ get('prev').disabled=!i;get('next').disabled=i===slate.length-1
+ get('room').textContent=s.room
+ get('camera').textContent=s.lens+' mm   /   Frame '+s.frame
+ get('neg').href=s.film;get('gpu').href=s.game
+ get('state').textContent='Loading both frames…'
+ frame.style.visibility='hidden'
+ if(location.hash.slice(1)!==s.id)history.replaceState(null,'','#'+s.id)
+ try{
+  await Promise.all(['film','game'].map(id=>{get(id).src=s[id];return get(id).decode()}))
+  if(serial!==ticket)return
+  get('state').textContent=''
+  frame.style.visibility='visible'
+ }catch(e){if(serial===ticket)get('state').textContent='Cannot open the local source images.'}
+}
+function track(e){
+ const b=frame.getBoundingClientRect()
+ split(1000*(e.clientX-b.left)/b.width)
+}
+frame.onpointerdown=e=>{if(e.button===0){frame.setPointerCapture(e.pointerId);track(e)}}
+frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))track(e)}
+slide.oninput=()=>split(slide.value)
+get('left').onclick=()=>split(1000)
+get('right').onclick=()=>split(0)
+get('middle').onclick=()=>split(500)
+scale.onclick=()=>{
+ const full=view.classList.toggle('full')
+ scale.setAttribute('aria-pressed',String(full))
+ scale.textContent=full?'Fit to window':'Full size'
+ view.scrollTo((frame.clientWidth-view.clientWidth)/2,(frame.clientHeight-view.clientHeight)/2)
+}
+menu.onchange=()=>openShot(+menu.value)
+get('next').onclick=()=>openShot(index+1)
+get('prev').onclick=()=>openShot(index-1)
+addEventListener('hashchange',()=>{const i=slate.findIndex(f=>f.id===location.hash.slice(1));if(i>=0&&i!==index)openShot(i)})
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target===menu)return
+ if(e.key==='j')openShot(index-1)
+ if(e.key==='k')openShot(index+1)
+})
+split(500)
+openShot(Math.max(0,slate.findIndex(f=>f.id===location.hash.slice(1))))
+</script>
+</body>
+</html>

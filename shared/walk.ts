@@ -172,18 +172,22 @@ export class Walking {
   }
   return p
  }
- step(dt:number,move:Movement,locks:Story['gates']){
+ step(dt:number,move:Movement,locks:Story['gates'],startYaw=this.yaw){
   if(dt<=0||!Number.isFinite(dt))return
   const n=Math.ceil(Math.min(dt,.15)*95)
   const k=Math.min(dt,.15)/n
-  for(let j=0;j<n;j++)this.substep(k,move,locks)
+  // Stick and key turns span a frame. Sample the heading in the middle
+  // of each collision step so a missed refresh cannot steer the entire
+  // interval at its final angle. Pointer deltas already precede startYaw.
+  const turn=startYaw===this.yaw?0:angle(this.yaw-startYaw)
+  for(let j=0;j<n;j++)this.substep(k,move,locks,startYaw+turn*(j+.5)/n)
  }
- substep(dt:number,move:Movement,locks:Story['gates']){
+ substep(dt:number,move:Movement,locks:Story['gates'],yaw=this.yaw){
   this.time+=dt
   this.motor(dt,locks)
   const x=move.right,z=move.forward,mag=Math.hypot(x,z),moving=mag>.01
   const speed=(move.quiet?1.25:move.run?4.65:2.62)/Math.max(1,mag)
-  const f=Math.sin(this.yaw),c=Math.cos(this.yaw)
+  const f=Math.sin(yaw),c=Math.cos(yaw)
   const tx=(x*c+z*f)*speed,tz=(x*f-z*c)*speed
   const k=1-Math.exp(-(moving?14.2:20.5)*dt)
   this.vx+=k*(tx-this.vx);this.vz+=k*(tz-this.vz)

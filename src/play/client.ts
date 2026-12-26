@@ -1046,6 +1046,7 @@ export class Client {
     this.previous = now
     const dt = Math.min(0.15, delta)
     const active = !this.menu && this.status === 'play'
+    const startYaw = this.w?.yaw
     this.controls.poll(dt)
     if (this.menu || !this.camera || !this.radio || !this.sound || (!active && this.status === 'play')) return
     if (this.status === 'opening') {
@@ -1057,7 +1058,7 @@ export class Client {
     if (this.status === 'play') {
       this.radio.advanceClock(delta)
       const move = this.controls.step(dt)
-      this.w.step(dt, move, this.s.gates)
+      this.w.step(dt, move, this.s.gates, startYaw)
       moveRoom(this.s, this.w.room)
       this.radio.update()
       this.hud.events(this.s)

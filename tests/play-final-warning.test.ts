@@ -12,6 +12,10 @@ function setup(seed:number){
  execute(s,'tape','collect')
  inspect(s,'consent')
  transmit(s,'atlas','consent')
+ if(s.people.atlas.priority===2){
+  inspect(s,'order')
+  transmit(s,'atlas','order')
+ }
  execute(s,'recorder','write',2)
  assert(exchange(s,'atlas','Will you withdraw your vote?').accepted)
  execute(s,'power','cradle',1)

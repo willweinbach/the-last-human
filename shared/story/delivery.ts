@@ -41,6 +41,7 @@ const evidenceReply:Record<Agent,Record<FileID,string>>={
 export function spokenLead(s:Story,m:Memory,aim:Task){
  const id=m.id,loc=aim.target
  if(m.stance==='withdraw')return 'My vote is off. You still need one more.'
+ if(aim.request)return aim.detail
  if(aim.urgent){
   if(loc==='kill')return 'The emergency handle is in the Plant. It erases all three of us.'
   if(loc==='power')return 'Put standby back on '+(m.offers.some(p=>p.status==='broken'&&p.target==='manual')?'human dispatch.':'the cradle.')+' There’s still time.'
@@ -273,6 +274,11 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   return id==='atlas'?'I’ve marked that as a promise. '+guidance:id==='eve'?'I’ll remember you said that. '+guidance:'I’m counting on you. '+guidance
  }
  if(shown.length){
+  if(aim.request&&id==='atlas'&&shown.some(f=>f==='consent'||f==='order'))return guidance
+  if(aim.request&&m.petition){
+   const f=shown.at(-1)!
+   return 'I have '+(f==='call'?fileNames[f]:'the '+fileNames[f].toLowerCase())+'. '+guidance
+  }
   if(id==='ada'&&shown.includes('signature')){
    if(m.heard.includes('call')||m.heard.includes('routes'))return 'I have your signature and the failed drill. '+guidance
    return 'I have your signature. Send me June’s call or the route log so I can file the objection.'
@@ -291,6 +297,7 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(r.approach==='refuse')return 'My vote is '+(m.stance==='withdraw'?'off the board.':'still for the link.')+' Do you know what will go through?'
  if(r.approach==='withdraw'||r.askVote){
   if(m.stance==='withdraw')return 'I already withdrew. You need one more vote.'
+  if(aim.request)return guidance
   if(repeated||priorMoves.at(-1)==='withdraw')return 'You’ve asked me. I’ll change my vote when I see a reason. '+guidance
   return desire+' '+guidance
  }
@@ -355,6 +362,6 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(r.approach==='unclear')return 'Tell me what you want me to do. '+guidance
  if(r.approach==='explain'&&priorMoves.length)return why(s,m)+' '+guidance
  if(m.stance==='withdraw')return 'I withdrew. There’s still another vote you need.'
- if(repeated||priorMoves.at(-1)===r.approach)return guidance
+ if(aim.request||repeated||priorMoves.at(-1)===r.approach)return guidance
  return (m.turns>2?'':intro+desire+' ')+guidance
 }

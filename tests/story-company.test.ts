@@ -72,8 +72,8 @@ test('closing the switch cover cannot turn company into consent to Eve’s testi
   if(denied){
    assert(!playTurn(s,'eve','You have no choice.','text').accepted)
    tune(s,'atlas')
-   inspect(s,'order')
-   transmit(s,'atlas','order')
+   inspect(s,'consent')
+   transmit(s,'atlas','consent')
    assert(playTurn(s,'atlas',vote,'text').accepted)
    tune(s,'eve')
   }

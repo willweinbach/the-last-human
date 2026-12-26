@@ -137,7 +137,7 @@ export type Story={
  ending?:Outcome
  log:Beat[]
 }
-export type Task={target:StationID; label:string; detail:string;urgent?:boolean}
+export type Task={target:StationID; label:string; detail:string;urgent?:boolean;request?:true}
 export type Act={success:boolean; message:string; cue?:string;changed?:boolean; close?:boolean}
 export type Choice={id:string;title:string;explanation:string;hold?:number;danger?:boolean;disabled?:boolean;hot?:boolean;group?:string}
 export type Reaction={response:string;effects:Beat[];reading:Reading;accepted:boolean;lead:Task}

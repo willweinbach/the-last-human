@@ -37,7 +37,7 @@ function backup(s:Story){
 function ask(s:Story,id:Agent){return exchange(s,id,'Please withdraw your vote.')}
 function secure(s:Story,id:Agent){
  if(id==='ada'){patch(s);send(s,id,'routes')}
- if(id==='atlas'){protect(s);send(s,id,'order')}
+ if(id==='atlas'){protect(s);send(s,id,s.people.atlas.priority===1?'consent':'order')}
  if(id==='eve'){keep(s);send(s,id,'echo')}
  const v=ask(s,id);assert(v.accepted,[id,s.seed,JSON.stringify(s.people[id])].join(' '))
 }

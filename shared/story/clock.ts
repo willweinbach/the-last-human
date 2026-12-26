@@ -30,7 +30,7 @@ function light(s:Story,m:Memory,hint:Task){
 }
 
 function invitation(s:Story,id:Agent,hint:Task){
- if(hint.label.startsWith('Send '))return spokenLead(s,s.people[id],hint)
+ if(hint.request||hint.label.startsWith('Send '))return spokenLead(s,s.people[id],hint)
  switch(hint.target){
   case 'call':return 'I saved five seconds of June’s call in the Shift Office. Will you listen?'
   case 'routes':return 'There’s a mistake on the map. Come to Operations. I’ll show you what the crew saw.'
@@ -94,7 +94,7 @@ function initiative(s:Story,id:Agent) {
  }
  if(trusted||m.actions===1)light(s,m,hint)
  if(!speak||s.active===id&&m.turns>0||m.actions>2)return
- const message=m.actions===1?invitation(s,id,hint):target==='vote'?spokenLead(s,m,hint):
+ const message=m.actions===1?invitation(s,id,hint):hint.request||target==='vote'?spokenLead(s,m,hint):
   id==='ada'?dispatch(s)==='unsafe'?'Dispatch goes live at '+s.case.deadline+'. The same map. Real callers this time.':spokenLead(s,m,hint):
   id==='atlas'?'A director signed the order. It’s on paper in the Shift Office.':
   'I can’t ask June what she remembers. I can ask you what you’ll keep.'
@@ -131,7 +131,7 @@ function lastAppeal(s:Story){
  }
  if(m.trust<0||m.threats)return
  light(s,m,hint)
- const text=caller==='ada'?'At '+s.case.deadline+' somebody in '+s.case.district+' will call for help. What do I tell them?':
+ const text=hint.request?spokenLead(s,m,hint):caller==='ada'?'At '+s.case.deadline+' somebody in '+s.case.district+' will call for help. What do I tell them?':
   caller==='atlas'?s.release?'We have the route. Who will answer for it?':'There are '+s.case.calls.toLocaleString('en-US')+' names on this file. I’ve read every one.':
   s.tape==='held'?'You’re still holding the blank. Is there room for me?':'I can hear the relay. For a second I thought it was June picking up again.'
  radioBeat(s,caller,text,hint.target,'lead')

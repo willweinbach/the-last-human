@@ -148,9 +148,11 @@ test('a short answer belongs to the actual question, never a stale or hypothetic
 })
 
 test('Eve remembers the cut even when the player earns the vote and gate back',()=>{
- const {s,eve,at}=shift()
+ const {s,eve,at,hear}=shift()
  const m=s.people.eve
  eve('I’ll keep you awake.')
+ at('call')
+ hear('eve','call')
  at('power','cradle')
  at('cradle','bridge')
  eve(vote)

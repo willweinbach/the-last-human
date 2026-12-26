@@ -59,8 +59,8 @@ test('the last seconds in the Plant still allow a ready vote instead of pointing
  advance(s,579)
  s.room='plant'
  assert.equal(lead(s,'atlas').target,'kill')
- inspect(s,'order')
- transmit(s,'atlas','order')
+ inspect(s,'consent')
+ transmit(s,'atlas','consent')
  execute(s,'tape','collect')
  execute(s,'recorder','write',1.5)
  const ready=lead(s,'atlas')

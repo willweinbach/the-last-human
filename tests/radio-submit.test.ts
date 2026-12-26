@@ -430,9 +430,11 @@ function invitation(seed:number,requestVote=true){
  const next=()=>advance(s,8)
  execute(s,'tape','collect')
  next();execute(s,'recorder','write',2)
- next();inspect(s,'order')
- next();transmit(s,'atlas','order')
+ const file=s.people.atlas.priority===1?'consent':'order'
+ next();inspect(s,file)
+ next();transmit(s,'atlas',file)
  next();exchange(s,'atlas','Withdraw, please.')
+ assert.equal(s.people.atlas.stance,'withdraw','Atlas has the original and the requested evidence')
  next();inspect(s,'echo')
  next();transmit(s,'eve','echo')
  next();exchange(s,'eve','You have a choice. I promise to remember you.')

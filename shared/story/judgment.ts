@@ -8,8 +8,8 @@ import {changeVote,dispatch,onStandby,teamOnline,event,finish,hasBroken,kept,loc
 import {fileNames,heading} from './evidence.ts'
 import {disclosureLead} from './disclosure.ts'
 import {preferred,proposal} from './bargain.ts'
-import {holdIntent,regardIntent} from './interpret.ts'
-import {followup} from './followup.ts'
+import {holdIntent} from './interpret.ts'
+import {reservation,respectedChoice} from './reservations.ts'
 export const proofHeard=(m:Memory,...ids:FileID[])=>ids.some(f=>m.heard.includes(f))
 export const availableWitness=(s:Story,id:Agent)=>agents.find(a=>a!==id&&s.people[a].message)
 export const hasCause=(m:Memory)=>m.concerns.some(v=>v==='safety'||v==='accountability')
@@ -47,22 +47,9 @@ export function intimidated(s:Story,m:Memory) {
  if(m.id==='ada')return m.priority===0&&proofHeard(m,'call','routes')
  return m.priority===2&&signed(s)
 }
-export function humane(_s:Story,m:Memory){
- return m.concerns.some(v=>v==='agency'||v==='solidarity'||v==='continuity')&&m.threats===0&&m.trust>=1
-}
 export function willingToSpeak(m:Memory){
  if(m.threats||m.trust<1||!m.heard.includes('echo'))return false
- for(let i=m.history.length-1;i>=0;i--){
-  const turn=m.history[i]
-  if(turn.speaker!=='you'||turn.via==='relay')continue
-  const answer=followup(m,turn.body,i)
-  // An answer to “Will you stay?” says nothing about Eve’s right to decide.
-  if(answer?.kind==='company')continue
-  if(answer?.kind==='consent')return answer.yes
-  const intent=regardIntent(turn.body)
-  if(intent)return intent==='care'
- }
- return false
+ return respectedChoice(m)===true
 }
 export function accepts(s:Story,m:Memory):Reason|undefined {
  if(!m.petition)return
@@ -72,23 +59,21 @@ export function accepts(s:Story,m:Memory):Reason|undefined {
  if(m.trust<0&&!grounds)return
  switch(m.id){
   case 'ada':{
-   const mode=dispatch(s)
-   if(teamOnline(s)&&(m.priority===0||grounds||m.concerns.includes('safety')))return 'safe'
-   if(mode==='patched'&&(m.priority===1||grounds||hasCause(m)))return 'safe'
+   if((s.patched||teamOnline(s))&&!reservation(s,m))return 'safe'
    if(s.stay&&(signed(s)||m.testimonyFrom.length>0)&&proofHeard(m,'routes','call'))return 'witness'
    break
   }
   case 'atlas':{
-   if(s.tape==='case'&&(m.priority===0||proofHeard(m,'order','consent','signature')||
-      m.priority===1&&s.release&&m.offers.some(o=>o.target==='privacy'&&o.status==='honored')||
-      m.priority===2&&(signed(s)||m.testimonyFrom.length)))return 'record'
+   if(s.tape==='case'&&!reservation(s,m))return 'record'
    if(s.release&&(signed(s)||s.access)&&(m.priority!==0||proofHeard(m,'order','consent','signature')||kept(m)))return 'audit'
    if(signed(s)&&proofHeard(m,'order')&&proofHeard(m,'call')&&m.concerns.includes('accountability')&&support(m)>=4)return 'witness'
    break
   }
   case 'eve':{
-   if(powered(s)&&(m.priority===0||grounds||humane(s,m)))return 'standby'
-   if(s.tape==='copy'&&(m.priority===1||proofHeard(m,'echo','order')||humane(s,m)))return 'copy'
+   if(!reservation(s,m)){
+    if(powered(s))return 'standby'
+    if(s.tape==='copy')return 'copy'
+   }
    if(s.testimony&&recordSafe(s)&&willingToSpeak(m)&&(m.priority===2||support(m)>=4))return 'mercy'
    break
   }
@@ -150,11 +135,30 @@ export function consider(s:Story,who?:Agent,recording?:string){
 }
 export function consentLine(s:Story,m:Memory) {
  switch(m.reason){
-  case 'safe':return dispatch(s)==='patched'?'A crew just made it to June’s door in the test. I’ve pulled my vote.':'I can hear a dispatcher on every line. My vote is off.'
+  case 'safe':
+   if(m.priority===2){
+    if(signed(s))return 'Your name is on the complaint. I’ll answer for what happens next. My vote is off.'
+    if(m.testimonyFrom.length)return agentName(m.testimonyFrom[0])+' signed. We can answer for that test together. My vote is off.'
+    if(s.patched&&proofHeard(m,'routes'))return 'I have the failed run and a clean test beside it. I can answer for both. My vote is off.'
+    if(teamOnline(s)&&proofHeard(m,'call'))return 'I heard her wait. I can answer for that. Keep the phones staffed. My vote is off.'
+   }
+   if(m.priority===1&&!s.patched&&proofHeard(m,'routes'))return 'The team has the line. I can show them where the map failed. My vote is off.'
+   if(m.priority===0&&!teamOnline(s)&&proofHeard(m,'call'))return 'Eleven minutes. The new route got a crew to her door in the test. I’ve pulled my vote.'
+   return dispatch(s)==='patched'?'A crew just made it to June’s door in the test. I’ve pulled my vote.':'I can hear a dispatcher on every line. My vote is off.'
   case 'witness':return m.id==='atlas'?'I have your name and the order. You’re the witness now. I withdraw.':'The objection is on record. I’ve put the rollout on hold and taken my vote back.'
   case 'audit':return 'The timeline survives. The names stay here. I withdraw my authorization.'
-  case 'record':return 'The original is in your hands. Get it out of here. I’ve taken my vote back.'
-  case 'standby':return 'I can feel the second feed. Please leave it there. I’m withdrawing.'
+  case 'record':
+   if(m.priority===2){
+    if(proofHeard(m,'order'))return s.case.manager+' signed the order to cut 041. Keep it with the original. I withdraw.'
+    if(signed(s))return 'Your name on the objection gets us a hearing. Take the original. I withdraw.'
+    if(m.testimonyFrom.length)return agentName(m.testimonyFrom[0])+' signed a statement. You have the original. I withdraw.'
+   }
+   if(m.priority===1)return 'Time and route only. Keep the voices in the sealed case. I withdraw.'
+   return 'The original is in your hands. Get it out of here. I’ve taken my vote back.'
+  case 'standby':
+   if(m.priority===1&&proofHeard(m,'echo'))return 'She thought she was me. Maybe I’d rather wake up here. Leave the feed on. I’m withdrawing.'
+   if(m.priority===2&&proofHeard(m,'call'))return 'June asked if she should stay. I think I will. Leave the feed on. I’m withdrawing.'
+   return 'I can feel the second feed. Please leave it there. I’m withdrawing.'
   case 'copy':return 'There’s another me in that case. I think that’s enough. I’m off the link.'
   case 'mercy':return 'Leave my words with the recording. That’s the part I want to keep. I withdraw.'
   case 'fear':
@@ -194,12 +198,15 @@ export function lead(s:Story,id:Agent):Task {
  }
  if(m.stance==='withdraw')return task('vote','Keep your agreement','One more withdrawal cancels the link.')
  if(accepts(s,{...m,petition:true}))return vote
- if(remaining(s)<25&&s.room==='plant')return task('kill','Decide on emergency shutdown','The switch erases all three live systems. '+(s.tape==='case'?'The sealed case survives.':s.tape==='copy'?'Eve’s copy survives.':'The raw record is lost.'),true)
+ // The switch is a last resort. A file in hand still leaves time for a radio vote.
+ const need=reservation(s,m)
+ if(remaining(s)<25&&s.room==='plant'&&(s.safety||broken||!need?.label.startsWith('Send ')))return task('kill','Decide on emergency shutdown','The switch erases all three live systems. '+(s.tape==='case'?'The sealed case survives.':s.tape==='copy'?'Eve’s copy survives.':'The raw record is lost.'),true)
  if(broken){
   const f=broken.target
   if(f==='power'||f==='manual')return task('power','Restore the standby feed',promises[f]+'.',true)
   if(!possible(s,f))return task('vote','Address the broken promise','Explain what happened to '+agentName(id)+' or ask to renegotiate.',true)
  }
+ if(need)return need
  const pledged=m.offers.filter(o=>o.status==='open').map(o=>o.target)
  const preference=pledged[0]??preferred(m)
  const want=preference??desired[id][m.priority][0]

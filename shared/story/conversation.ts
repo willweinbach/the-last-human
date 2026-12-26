@@ -113,7 +113,10 @@ export function initialLine(s:Story,id:Agent){
  const m=s.people[id]
  if(m.stance==='withdraw')return id==='eve'?'I stayed. Did you?':'I’ve withdrawn. You need one more.'
  if(m.turns>0)return hasBroken(m)?'You came back. We still need to talk about that promise.':m.heard.length?'I still have the '+fileNames[m.heard.at(-1)!].toLowerCase()+'. What did you find?':'Still here. What changed?'
+ const aim=lead(s,id)
+ if(aim.request)return agentName(id)+'. '+aim.detail
  if(id==='ada'&&dispatch(s)!=='unsafe')return 'Ada here. I saw the change in Operations. Tell me what you want from me.'
+ if(id==='atlas'&&s.tape==='case')return 'Atlas. I see the original is sealed. Who will hear it?'
  if(id==='atlas'&&recordSafe(s))return 'Atlas. The case has a witness. Who gave you the order to come back?'
  if(id==='eve'&&powered(s))return 'I’m Eve. You gave me another morning before you even asked my name.'
  if(id==='eve'&&s.tape==='copy')return 'I’m Eve. There’s another me in that capsule. Can she hear us?'

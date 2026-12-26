@@ -180,6 +180,10 @@ test('saving Eve on standby preserves her life and the cost of breaking a differ
   if(mode==='released')exchange(s,'eve','Can we renegotiate our deal?')
   inspect(s,'consent')
   transmit(s,'atlas','consent')
+  if(s.people.atlas.priority===2){
+   inspect(s,'order')
+   transmit(s,'atlas','order')
+  }
   execute(s,'tape','collect')
   execute(s,'recorder','write',2)
   assert(exchange(s,'atlas','Will you withdraw your vote?').accepted)
@@ -222,6 +226,10 @@ test('an unfinished agreement costs trust at the second vote, even if a differen
   execute(s,'tape','collect')
   inspect(s,'consent')
   transmit(s,'atlas','consent')
+  if(s.people.atlas.priority===2){
+   inspect(s,'order')
+   transmit(s,'atlas','order')
+  }
   assert(execute(s,'recorder','write',2).success)
   assert(exchange(s,'atlas','Will you withdraw your vote?').accepted)
   inspect(s,'echo')
@@ -269,6 +277,10 @@ test('the last voice names the cost of stopping the link, even for votes on the 
    inspect(s,file)
    transmit(s,id,file)
   }
+  if(s.people.atlas.priority===2){
+   inspect(s,'order')
+   transmit(s,'atlas','order')
+  }
   execute(s,'tape','collect')
   const read=(first:Agent,last:Agent,route:'unsafe'|'manual'|'patched',record:'sealed'|'private'|'none',wake:boolean)=>{
    const run=structuredClone(s)
@@ -282,6 +294,7 @@ test('the last voice names the cost of stopping the link, even for votes on the 
     assert(execute(run,'launch','test').success)
    }
    if(route==='manual'){
+    if(run.people.ada.priority===2)assert(execute(run,'signature','sign',2).success)
     execute(run,'power','dispatch',2)
     assert(execute(run,'launch','operator').success)
    }

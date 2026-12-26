@@ -3,7 +3,7 @@ import {agentName,agents,isAgent,people,type Agent} from '../site.ts'
 import {proposal} from './bargain.ts'
 import {caseCustody} from './aftermath.ts'
 import {dispatch,displayTime,teamOnline,independentRecord,motive,possible,powered,recordSafe,remaining,signed,withdrawn} from './core.ts'
-import {asksHowLong} from './repairs.ts'
+import {asksHowLong,settledTurn,withoutQuotes} from './repairs.ts'
 import {anonymousMask} from './evidence.ts'
 import {companyQuestion,introduction,messages,promisedCompany} from './memory.ts'
 import type {Memory,Reading,Story} from './protocol.ts'
@@ -228,6 +228,48 @@ function otherChannel(q:string,id:Agent){
  return match?.[1]===id?undefined:match
 }
 
+// Two promises can break on the same switch. A confession about one
+// listener must never clear the complaint of the person on this line.
+function otherDebt(q:string,id:Agent){
+ const peer=/\b(?:ada|atlas|eve)\b/
+ const who=peer.exec(q)?.[0]
+ if(!isAgent(who)||who===id)return
+ const request=q.replace(peer,'@').replace(/^(?:(?:can|could|would|will) (?:you|we) )?(?:please )?/,'')
+ const words=request.replace(/^(?:i know |i admit |(?:i'm |i am )?(?:so |really |truly )?sorry (?:for |about |that )?|(?:forgive me|i apologi[sz]e) for )/,'')
+ if(matches(words,
+  /^(?:i (?:broke|cannot keep|couldn't keep|didn't keep|failed to keep)|i(?:'ve| have) broken|breaking|not keeping) (?:my|the) (?:promise|word|pledge) (?:i made |i gave )?to @(?: |$)/,
+  /^(?:i lied to|lying to|what i said to|i promised|i gave my word to) @(?: |$)/,
+  /^i (?:let @ down|broke (?:my|our|the) (?:deal|agreement) with @)$/,
+  /^(?:let me (?:out of|off)|release me from|free me from|renegotiate|change|withdraw|take back) (?:my|the|our|this|that) (?:promise|word|pledge|deal|agreement) (?:to|with) @$/,
+  /^@ (?:(?:i'm |i am )?(?:(?:so|really) )?sorry|forgive me|i apologize|i lied to you|i broke my (?:promise|word) to you)(?: |$)/))return who
+}
+
+export function reportedDebt(line:string,id:Agent){
+ if(!/\b(?:ada|atlas|eve)\b/i.test(line))return
+ const spoken=withoutQuotes(settledTurn(line))
+ if(!spoken)return
+ // Separate sentences can still give instructions. A comma or "and"
+ // can belong to a report, e.g. "I promised Ada I would wait and vote no."
+ const parts=spoken.split(/(?<=[.!?;])\s*/)
+ let from:Agent|undefined
+ const rest=parts.filter(part=>{
+  const who=otherDebt(question(part,id),id)
+  if(who)from=who
+  return !who
+ })
+ if(!from)return
+ const here=rest.filter(t=>!/^(?:i['’]m |i am )?(?:so |really |truly )?sorry[.! ]*$/i.test(t)).join(' ').trim()
+ return {from,here}
+}
+
+export function debtReply(m:Memory,from:Agent){
+ const talk='Talk to '+agentName(from)+' on channel '+people[from].channel+'. '
+ return talk+(m.offers.some(p=>p.status==='broken')?voice(m.id,
+  'You and I still have a promise to put right.',
+  'The promise you broke on this line still stands.',
+  'I’m still waiting to hear what happened to the promise you made me.'):'I can only answer for myself.')
+}
+
 // A question about somebody else's channel can also mention a promise
 // on this one. Resolve the speaker before recalling any of our own words.
 function peerQuestion(q:string,id:Agent){
@@ -277,7 +319,7 @@ export function peerReply(s:Story,m:Memory,line:string){
 
 export function asksAboutMemory(words:string,id:Agent){
  const q=question(words,id)
- return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)||!!peerQuestion(q,id)||id==='eve'&&companyQuestion(q)
+ return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)||!!peerQuestion(q,id)||!!reportedDebt(words,id)||id==='eve'&&companyQuestion(q)
 }
 
 // Ask the speaker to repeat their own last transmission, never the

@@ -1,7 +1,7 @@
 import {agents,agentName,clamp,stations,type Agent,type StationID} from '../site.ts'
 import {type Story,type FileID,type Reading,type Reaction,type Memory,type Channel,type Assist,type Task,type Care} from './protocol.ts'
 import {clarification} from './clarification.ts'
-import {peerReply,repeatReply} from './questions.ts'
+import {debtReply,peerReply,reportedDebt,repeatReply} from './questions.ts'
 import {controlQuestion, controlReply} from './control-question.ts'
 import {fileNames} from './evidence.ts'
 import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
@@ -134,7 +134,12 @@ function waitForVote(id:Agent){
 function changeTrust(m:Memory,n:number){m.trust=clamp(m.trust+n,-4,5)}
 /** One single entry point for the live transcript, typed text and assisted play. */
 export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading?:Reading,relay?:FileID|Agent,availableAtSend?:readonly FileID[]):Reaction{
- const text=clean(line)
+ // Keep the full transmission in history. Only the clauses addressed to
+ // this listener can settle a promise or give a new instruction.
+ const body=clean(line)
+ const debt=via==='relay'?undefined:reportedDebt(body,id)
+ const text=debt?.here||body
+ if(debt)reading=undefined
  const m=s.people[id],before=s.log.length
  const instruction=via==='relay'?text:settledTurn(text)
  const help=via==='relay'?undefined:controlQuestion(text)
@@ -155,12 +160,19 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const guardFilter=pause||localFilter&&(localFilter.assist==='redact'||m.filterPaused&&reading?.assist==='redact')
  const r=reading&&!help&&!place&&!position&&!short&&!defer&&!guardFilter&&!exploring&&instruction===text?parseReading(reading):localFilter??localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
- const detail=typeof clarificationTurn==='string'?clarificationTurn:via==='relay'?undefined:peerReply(s,m,text)??repeatReply(s,m,text)
+ const detail=debt&&!debt.here?debtReply(m,debt.from):
+  typeof clarificationTurn==='string'?clarificationTurn:
+  via==='relay'?undefined:peerReply(s,m,instruction)??repeatReply(s,m,text)
  if(position||help||detail){
   m.turns++
   m.lastHeard=text
-  m.history.push({at:s.t,speaker:'you',body:text,via})
-  const response=detail??(position?takePosition(s,m,position):controlReply(s,id,help!))
+  m.history.push({at:s.t,speaker:'you',body,via})
+  let response=detail??(position?takePosition(s,m,position):controlReply(s,id,help!))
+  // “I lied to Ada but don't withdraw” still cancels a standing request.
+  if(debt&&!debt.here&&m.petition&&m.stance==='connect'&&(defer||r.approach==='refuse')){
+   m.petition=false
+   response=waitForVote(id)
+  }
   m.lastReaction=response
   if(via!=='voice')remember(s,id,response,via)
   return {response,effects:s.log.slice(before),reading:detail?parseReading({approach:'status'}):r,accepted:m.stance==='withdraw',lead:disclosureLead(s)??lead(s,id)}
@@ -171,7 +183,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   if(short?.kind==='filter'&&(!short.yes||short.resume))m.filterPaused=!short.yes
   m.turns++
   m.lastHeard=text
-  m.history.push({at:s.t,speaker:'you',body:text,via})
+  m.history.push({at:s.t,speaker:'you',body,via})
   let response=short?answerFollowup(s,short):id==='ada'?'Holding. Tell me when you’re sure.':id==='atlas'?'All right. I won’t act on that.':'Okay. I’m still listening.'
   if(defer){
    m.petition=false
@@ -256,7 +268,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const newCare=r.values.filter(v=>valuesFor[id].includes(v)&&!m.concerns.includes(v))
  const host=r.tone==='hostile'||r.tone==='dismissive'
  m.lastHeard=instruction;m.turns++
- m.history.push({at:s.t,speaker:'you',body:text,via})
+ m.history.push({at:s.t,speaker:'you',body,via})
  let shown:FileID[]=[]
  let message='',repaired=false
  if(pause){

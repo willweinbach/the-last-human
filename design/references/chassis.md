@@ -98,12 +98,14 @@ The small 2U server groups have measured scan boundaries at rows 1, 154, 305, 44
 
 ## Material register
 
-The installed racks and their wiring use 71 primary fields and 13 secondary finishes. Some are used in both roles for different objects, giving 74 distinct original images across the installed equipment. The live display bank is separate. These pairs supply spatial variations in relief and roughness. Tint and metal content are set for each part.
+The installed racks and their wiring use 72 primary fields and 12 secondary finishes in assembly 21. Some are used in both roles for different objects, giving 75 distinct original images across the installed equipment. The live display bank is separate. These pairs supply spatial variations in relief and roughness. Tint and metal content are set for each part.
 
 | Fitting | Primary fields | Secondary fields in matching order |
 | --- | --- | --- |
 | Metal case, folded corners, side skin and exposed screw heads | `rackStile`, `baySkin`, `casting`, `rackScrews` | `swirls` |
-| Powder coat, handle inserts, door beads and rubber pads | `powder`, `enamel`, `varnish`, `rubberBoot` | `charcoal` |
+| Powder coat, enamel and rubber pads | `powder`, `enamel`, `rubberBoot` | `charcoal` |
+| Endcap backing, lamp supports and distribution shell | `machineSatin` | `ventDust` |
+| Cartridge hatch, ejector paddles and molded housings | `toughCase` | `fingerprint` |
 | Turned lock cylinders, polished trim and glazing | `swirls`, `glass`, `plexi` | `fingerprint` |
 | Moulded grips, actuator surfaces and polymer tongues | `grip`, `fingerprint`, `abs` | `rubberBoot` |
 | Inspection strip, supporting feet and galvanised hardware | `caseScratch`, `tripPatina`, `zinc` | `scuff` |

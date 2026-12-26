@@ -10,7 +10,7 @@ def shoot(brand,first=1,last=145,route='',width=2400,spp=32):
  s=stage.s=b.context.scene;stage.device()
  s.render.resolution_x=width;s.render.resolution_y=int(width*9/20)
  s.cycles.samples=spp;s.cycles.denoising_quality='HIGH'
- s.render.use_motion_blur=True;s.render.motion_blur_shutter=.33
+ s.render.use_motion_blur=False;s.camera.data.dof.use_dof=False
  s.render.use_persistent_data=True
  s.render.image_settings.color_mode='RGBA' if s.render.film_transparent else 'RGB'
  s.render.image_settings.file_format='PNG';s.render.image_settings.compression=16

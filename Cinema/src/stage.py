@@ -48,9 +48,7 @@ def key(o,attr,frame,v):
 def cam(p,t,lens,fstop=0,tilt=0,frame=1,focus=None):
  rot=((Vector(t)-Vector(p)).to_track_quat('-Z','Y')@Quaternion((0,0,1),tilt)).to_euler()
  key(view,'location',frame,p);key(view,'rotation_euler',frame,rot);key(view.data,'lens',frame,lens)
- if fstop:
-  dof=view.data.dof;dof.use_dof=True;dof.aperture_fstop=fstop;dof.aperture_blades=9;dof.aperture_ratio=1.45
-  key(dof,'focus_distance',frame,focus or (Vector(t)-Vector(p)).length)
+ view.data.dof.use_dof=False
 def lamp(name,loc,target,color,power,w=1,h=None,roll=0):
  d=b.data.lights.new(name,'AREA');d.color=color;d.energy=power;d.shape='RECTANGLE';d.size=w;d.size_y=h or w
  o=object3(name,d,loc);o.rotation_euler=((Vector(target)-Vector(loc)).to_track_quat('-Z','Y')@Quaternion((0,0,1),roll)).to_euler()

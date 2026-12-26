@@ -13,6 +13,7 @@ if __name__=='__main__':
  s=base()
  s.render.resolution_y=round(s.render.resolution_x*layout['H']/layout['W'])
  s.cycles.denoising_quality='HIGH';s.cycles.denoising_prefilter='ACCURATE'
+ s.cycles.denoising_use_gpu=False
  s.cycles.adaptive_threshold=float(os.getenv('NOISE','.021'))
  obs=build(os.getenv('ROOMS','spine').split(','))
  print('Imported',len(s.objects),'objects',flush=True)

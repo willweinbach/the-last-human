@@ -1,10 +1,18 @@
 import {createCanvas,GlobalFonts,loadImage,Path2D} from '@napi-rs/canvas'
+import {pathToFileURL} from 'node:url'
+import {resolve} from 'node:path'
 import {writeFileSync} from 'node:fs'
 import sharp from 'sharp'
 import {agentTitle} from './lines.mjs'
 for (const font of ['anton','ibm-plex-mono','chakra-petch','bebas-neue'])GlobalFonts.registerFromPath('work/'+font+'.ttf',font)
 const width=2400,height=1080;
-const canvas=()=>createCanvas(width,height), newLayer=()=>canvas().getContext('2d');
+let pixW=width,pixH=height
+function newLayer(){
+ const layer=createCanvas(pixW,pixH).getContext('2d')
+ layer.scale(pixW/width,pixH/height)
+ return layer
+}
+export function format(x,y){pixW=x;pixH=y;seed=4107}
 const ink='#07080f', red='#ff153b', paper='#f4f6fc', smoke='#acb2bf';
 const opt=process.argv[2]||'human'
 let seed=4107
@@ -51,7 +59,7 @@ function base(){
   const x=rand()<.5?rand()*460:width-rand()*460
   ctx.fillStyle='#070b1420';ctx.fillRect(x,0,rand()*72,1080)
  }
- const dust=ctx.getImageData(0,0,width,height);const a=dust.data;
+ const dust=ctx.getImageData(0,0,pixW,pixH);const a=dust.data;
  for(let i=0;i<a.length;i+=4){const n=(rand()+rand()+rand()-1.5)*5;
  a[i]+=n;a[i+1]+=n;a[i+2]+=n;}
  ctx.putImageData(dust,0,0);
@@ -126,4 +134,5 @@ async function out(options) {
  writeFileSync('looks/'+options+'.png',out)
  await sharp(out).resize(1360).jpeg({quality:95}).toFile('work/'+options+'-test.jpg')
 }
-await out(opt)
+export {base,slate,top,type,emblem,hair,plus,tint,red,paper,smoke,ink,newLayer}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)await out(opt)

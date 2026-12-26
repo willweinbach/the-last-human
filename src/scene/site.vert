@@ -48,6 +48,9 @@ void main(){
  // Stable metric coordinates independent of the primary UVs. Keep the
  // film on moving switches, pistons and doors through their whole stroke.
  deposit=vec2(position.x+.639*position.y,(position.z-.769*position.y)*1.7777778)*mat.w+vec2(.412,.17);
+ // The physical span has already been applied to deposit.
+ mat.w=fract(mat.x)*64.;
+ mat.x=floor(mat.x);
  irradianceCoord=lightUV;
  tint=albedo;
  info=surface;

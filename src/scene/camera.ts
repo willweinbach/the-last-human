@@ -3,6 +3,7 @@ import {sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import {Matrix4,PerspectiveCamera,Frustum,Vector3} from 'three'
 import {circuits,type LevelIndex} from '../../shared/level.ts'
 import {clamp,agentAt,agents,gateNames,gates,roomAt,locations,type Room,type Vec} from '../../shared/site.ts'
+import {finishSlot} from './finish-slot.ts'
 import {sheets,type Sheet} from '../../shared/library.ts'
 import {finish,finishIndex} from '../../shared/finish.ts'
 import {plates,PRINT} from '../../shared/plates.ts'
@@ -60,9 +61,9 @@ export class Camera {
   const coat=(id:number)=>[textures.ids[finishIndex(id)]+finish(id).strength,1/finish(id).span]
   for(let k=0;k<sheets.length;k++){
    const i=sheetID(k)
-   lookup.set([textures.ids[i],textures.layers[i],...coat(i)],4*i)
+   lookup.set([finishSlot(i,textures.ids[i]),textures.layers[i],...coat(i)],4*i)
   }
-  for(let i=0;i<plates.length;i++)lookup.set([textures.photoIDs[i],1,...coat(i+PRINT)],4*(i+PRINT))
+  for(let i=0;i<plates.length;i++)lookup.set([finishSlot(i+PRINT,textures.photoIDs[i]),1,...coat(i+PRINT)],4*(i+PRINT))
   // The sign of the normalization factor indicates native US/VS order.
   // It is constant across the face and costs no varying or sampler.
   for(const [id,master] of textures.catalog.entries())if(master?.portrait)lookup[id*4+1]*=-1

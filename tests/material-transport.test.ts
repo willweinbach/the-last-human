@@ -3,7 +3,8 @@ import {test} from 'node:test'
 import {isPrint,isSheet,encodedBus,sheetID,sheetIndex,surfaceID,SURFACE_CAPACITY} from '../shared/surface-id.ts'
 import {STRIDE, circuits} from '../shared/level.ts'
 import {finish} from '../shared/finish.ts'
-import {sheets} from '../shared/library.ts'
+import {sheets,scans} from '../shared/library.ts'
+import {finishSlot} from '../src/scene/finish-slot.ts'
 import {plates,PRINT} from '../shared/plates.ts'
 import {Model, type Segment} from '../tools/level/geometry.ts'
 import {O,len,cross,sub} from '../tools/level/frame.ts'
@@ -31,6 +32,19 @@ test('surface ids and electrical circuits are independent in the 32-byte mesh',(
   assert.equal(M.photograph(n).sheet,id)
   assert.ok(!isSheet(id)&&isPrint(id))
   assert.ok(finish(id).strength>0)
+ }
+})
+test('material addresses preserve the film roughness scale in float32',()=>{
+ const ids=[...sheets.map((_,i)=>sheetID(i)),...plates.map((_,i)=>PRINT+i)]
+ for(const id of ids){
+  const variation=scans[finish(id).image][2]
+  for(let slot=0;slot<256;slot++){
+   const packed=Math.fround(finishSlot(id,slot))
+   assert.equal(Math.floor(packed),slot)
+   const unpacked=(packed-slot)*64
+   const peak=(2.58*80*variation/255)*unpacked
+   assert.ok(Math.abs(peak-1)<.0003)
+  }
  }
 })
 test('mesh payload preserves old and extended ids on actual wired solids',()=>{

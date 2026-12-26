@@ -265,7 +265,7 @@ void main(){
   scan*=abs(mat.y);
   // The deposition image affects specular spread independently of relief.
   vec3 film=texture(uDetail,vec3(deposit,floor(mat.z))).rgb;
-  float wear=clamp((film.b-.502)*14.,-1.,1.)*fract(mat.z);
+  float wear=clamp((film.b-128./255.)*mat.w,-1.,1.)*fract(mat.z);
   rough=clamp(rough+(detail.z-.502)*.81+wear,.059,.975);
   vec2 slope=(detail.xy*2.-1.)*.67;
   n=surfaceNormal(slope,n0,tex);
@@ -307,8 +307,11 @@ void main(){
   closeView(tex,true,printColor,nativeRelief);
   vec3 surface=texture(uDetail,vec3(deposit,floor(mat.z))).rgb;
   base*=printColor;
-  float wear=clamp((surface.b-.502)*14.,-1.,1.)*fract(mat.z);
-  rough=clamp(rough+wear+(nativeRelief.b-.502)*.59+(dot(printColor,vec3(.299,.587,.114))-.55)*.043,.078,.978);
+  float wear=clamp((surface.b-128./255.)*mat.w,-1.,1.)*fract(mat.z);
+  // Match the film's linear-light finish on fitted photographs.
+  // Native relief still supplies the fine normal, independent of polish.
+  float reflectance=dot(linear(printColor),vec3(.2126,.7152,.0722));
+  rough=clamp(rough+wear+.072-.177*sat((reflectance-.04)/.56),.078,.978);
   n=surfaceNormal((surface.rg*2.-1.)*.169,n0,deposit);
   n=surfaceNormal((nativeRelief.rg-vec2(128./255.))*.73,n,tex);
  }else if(layer==LETTERS){
@@ -320,7 +323,9 @@ void main(){
   rough=.57;
  }else if(layer==SKY){
   vec3 air=texture(uSky,vec2(tex.x,clamp(tex.y,.012,.988))).rgb;
-  frag=vec4(linear(air)*vec3(.078,.18,.34)+vec3(.007,.018,.031),1.);
+  // The horizon has an authored tint and emission. Keep the night
+  // exposure in the photograph, including dark gaps between trees.
+  frag=vec4(linear(air)*linear(tint.rgb)*light*vec3(.13,.22,.41),1.);
   return;
  }else if(layer==WINDOW){
   // A sheltered vertical pane. Long water trails only reach the open
@@ -429,9 +434,13 @@ void main(){
    float seed=hash(floor(wp*18.91)+vec3(signal));
    modulate*=.1+.9*smoothstep(.265,.48,fract(seed*9.105+uTime*(1.4+seed*1.87)));
   }
-  // Calibrate the prism emission for the luminous aperture of the fixture.
-  float overhead=step(2.25,wp.y)*smoothstep(.16,.66,-n0.y)*smoothstep(1.7,3.8,light);
-  color+=dye*light*modulate*(1.+overhead*5.6);
+  // The primary camera sees the authored prism radiance. Compensate
+  // only the filtered fixture image in the half-resolution floor pass.
+  if(uPass==1){
+   float overhead=step(2.25,wp.y)*smoothstep(.16,.66,-n0.y)*smoothstep(1.7,3.8,light);
+   modulate*=1.+overhead*5.6;
+  }
+  color+=dye*light*modulate;
  }
  float apronContact=1.,apronSheen=1.;
  if(uPass==0&&wp.y<.022&&n0.y>.91){
@@ -507,7 +516,9 @@ void main(){
   vec3 d=uGuide.xyz-wp;float ls=dot(d,d);
   color+=uGuideColor*(diffuse+.085)*max(0.,dot(normalize(d),n))*.46/(.082+ls);
  }
- float haze=1.-exp(-dist*(.0024+max(0.,wp.y-2.1)*.0016));
+ // Keep the air clear in the sealed halls. A little scattered light
+ // remains high among the fixtures, out of the normal line of sight.
+ float haze=1.-exp(-dist*(.00042+max(0.,wp.y-2.1)*.00026));
  color=mix(color,vec3(.048,.063,.089)*uDim,haze);
  if(uKind==1)color+=vec3(.021,.037,.062)*(.4+.6*(1.-facing))*uDim;
  frag=vec4(max(vec3(.0),color*(1.-.74*trim)),alpha);

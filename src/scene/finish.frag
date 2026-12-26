@@ -30,7 +30,10 @@ vec3 film(vec3 c){
  x=clamp(x,0.,1.);
  x+=.49*x*(1.-x)*(x-.48)*smoothstep(.016,.26,x);
  float y=luma(x);
- return clamp(outMat*mix(vec3(y),x,1.095),0.,1.);
+ // Give low values the deeper toe of the film. This is a single
+ // luminance gain, leaving channel ratios and the black point intact.
+ float headroom=1.-y;
+ return clamp(outMat*mix(vec3(y),x,1.095)*(1.-.274*headroom*headroom),0.,1.);
 }
 // Reconstruct a metric, view-space neighbourhood. For webs, grilles and
 // the edge of the desk, estimate the tangent from the nearer depth match

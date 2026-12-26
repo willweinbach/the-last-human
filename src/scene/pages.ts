@@ -7,14 +7,13 @@ import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
 import {filtering,handle,required,type Quality,type GL} from './assets.ts'
-import {PagePlan,area,pageW,pageH,splitPage,urlFor,type Catalog} from './paging.ts'
+import {PagePlan,area,pageW,pageH,decodePage,urlFor,type Catalog} from './paging.ts'
 import {SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import stage from './site.vert?raw'
 import request from './request.frag?raw'
 
 type Load={id:number;color:ImageBitmap;finish:ImageBitmap}
 const nil=new Float32Array(4)
-const media:ImageBitmapOptions={premultiplyAlpha:'none',imageOrientation:'none',colorSpaceConversion:'none'}
 function close(p:Load){p.color.close();p.finish.close()}
 
 export class PagePool{
@@ -130,24 +129,18 @@ export class PagePool{
  }
  private async fetch(id:number){
   const {signal}=this.stream
-  let color:ImageBitmap|undefined,finish:ImageBitmap|undefined
   try{
    const r=await fetch(urlFor(this.plan.catalog,id),{signal})
    if(!r.ok)throw Error('Page '+id+' is unavailable')
    const raw=await r.arrayBuffer()
    this.pulls++;this.transferred+=raw.byteLength
    if(!this.plan.wanted.has(id)||signal.aborted)return
-   const [img,dye]=splitPage(raw)
-   color=await createImageBitmap(img,media)
-   finish=await createImageBitmap(dye,media)
-   if(!this.plan.wanted.has(id)||signal.aborted)return
-   if(color.width!==pageW||color.height!==pageH||finish.width!==pageW||finish.height!==pageH)throw Error('Wrong page size')
-   this.ready.push({id,color,finish})
-   color=finish=undefined
+   const page={id,...await decodePage(raw)}
+   if(!this.plan.wanted.has(id)||signal.aborted){close(page);return}
+   this.ready.push(page)
   }catch{
    if(!signal.aborted)this.fault.add(id)
   }finally{
-   color?.close();finish?.close()
    if(!this.ready.some(x=>x.id===id)){
     this.pending.delete(id)
     this.request()

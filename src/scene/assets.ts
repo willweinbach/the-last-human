@@ -68,8 +68,7 @@ export function filtering(gl:GL,t:number,mip:boolean,repeat=false,aniso=0){
   if(e)gl.texParameterf(t,e.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(aniso,gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
  }
 }
-export async function bitmap(path:string,size?:number){
- const file=await (await fetchLocal(path)).blob()
+async function decode(file:Blob,size?:number){
  const options:ImageBitmapOptions={premultiplyAlpha:'none',colorSpaceConversion:'none',imageOrientation:'none'}
  if(size)Object.assign(options,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'})
  const image=await createImageBitmap(file,options)
@@ -80,17 +79,57 @@ export async function bitmap(path:string,size?:number){
  }
  return image
 }
-async function flat(gl:GL,url:string,mips=true,repeat=false,aniso=0){
- const img=await bitmap(url)
- const tex=handle(gl)
- gl.bindTexture(gl.TEXTURE_2D,tex)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img)
- filtering(gl,gl.TEXTURE_2D,mips,repeat,aniso)
- if(mips)gl.generateMipmap(gl.TEXTURE_2D)
- img.close();return tex
+export async function bitmap(path:string,size?:number){
+ return decode(await (await fetchLocal(path)).blob(),size)
+}
+
+// Let the next transfers proceed while six images are decoding. Only
+// compressed Blobs wait for a slot. Keep the limit shared by the large
+// lightmaps, the material arrays, and any proxy fallback.
+class PictureQueue{
+ controller=new AbortController()
+ free=6
+ waiting:Array<()=>void>=[]
+ async use<T>(path:string,size:number|undefined,upload:(img:ImageBitmap)=>T,fallback?:string):Promise<T>{
+  const {signal}=this.controller
+  let held=false,img:ImageBitmap|undefined
+  try{
+   const file=await (await fetchLocal(path,signal)).blob()
+   if(this.free)this.free--
+   else await new Promise<void>(ready=>this.waiting.push(ready))
+   held=true
+   if(signal.aborted)throw signal.reason
+   img=await decode(file,size)
+   if(signal.aborted)throw signal.reason
+   return upload(img)
+  }catch(error){
+   if(!img&&fallback&&!signal.aborted)return this.use(fallback,size,upload)
+   throw error
+  }finally{
+   img?.close()
+   if(held){
+    const next=this.waiting.shift()
+    if(next)next()
+    else this.free++
+   }
+  }
+ }
+}
+
+function flat(gl:GL,queue:PictureQueue,url:string,mips=true,repeat=false,aniso=0){
+ return queue.use(url,undefined,img=>{
+  const tex=handle(gl)
+  try{
+   gl.bindTexture(gl.TEXTURE_2D,tex)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img)
+   filtering(gl,gl.TEXTURE_2D,mips,repeat,aniso)
+   if(mips)gl.generateMipmap(gl.TEXTURE_2D)
+   return tex
+  }catch(error){gl.deleteTexture(tex);throw error}
+ })
 }
 export type Textures={catalog:Catalog;stack:WebGLTexture[];layers:Float32Array;ids:Float32Array;displays:MonitorPair;photoIDs:Float32Array}
-function banks(gl:GL,q:Quality,used:Set<number>,catalog:Catalog){
+function banks(gl:GL,q:Quality,used:Set<number>,catalog:Catalog,queue:PictureQueue){
  const active=sheets.filter((n,i)=>used.has(sheetID(i)))
  const layers=new Float32Array(SURFACE_CAPACITY).fill(0),ids=new Float32Array(SURFACE_CAPACITY).fill(0)
  const plans=[q==='high'?1024:q==='standard'?768:512,q==='compact'?256:512]
@@ -107,12 +146,11 @@ function banks(gl:GL,q:Quality,used:Set<number>,catalog:Catalog){
   layers[sheet]=scans[name][3]?255/187:1
   ids[sheet]=j
   for(const [k,size] of plans.entries()){
-   items.push(async()=>{
-    const img=await bitmap('/materials/'+name+(k?'.detail':'.color')+'.webp',size)
+   const url='/materials/'+name+(k?'.detail':'.color')+'.webp'
+   items.push(()=>queue.use(url,size,img=>{
     gl.bindTexture(gl.TEXTURE_2D_ARRAY,textures[k])
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,j,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,img)
-    img.close()
-   })
+   }))
   }
  }
  // One mip chain per photograph avoids cross-bleed across separate pieces of equipment.
@@ -125,15 +163,13 @@ function banks(gl:GL,q:Quality,used:Set<number>,catalog:Catalog){
  filtering(gl,t,true,false,q==='high'?8:4)
  for(const [slot,name] of photos.entries()){
   photoIDs[plates.indexOf(name)]=slot
-  items.push(async()=>{
-   const entry=catalog[PRINT+plates.indexOf(name)]
-   const proxy=entry?'/surfaces/'+name+'/base.webp?v='+entry.revision:null
-   const fallback=()=>bitmap('/plates/'+name+'.webp',size)
-   const img=proxy?await bitmap(proxy,size).catch(fallback):await fallback()
+  const entry=catalog[PRINT+plates.indexOf(name)]
+  const proxy=entry?'/surfaces/'+name+'/base.webp?v='+entry.revision:null
+  const fallback='/plates/'+name+'.webp'
+  items.push(()=>queue.use(proxy??fallback,size,img=>{
    gl.bindTexture(t,page)
    gl.texSubImage3D(t,0,0,0,slot,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,img)
-   img.close()
-  })
+  },proxy?fallback:undefined))
  }
  return {items,textures,layers,ids,page,photoIDs}
 }
@@ -174,28 +210,40 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress):Promise<Text
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
  const catalog:Catalog=await fetch('/surfaces/manifest.json').then(r=>r.json()).then(data=>registry(data,b.used)).catch(()=>[])
- const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used,catalog)
+ const queue=new PictureQueue()
+ const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used,catalog,queue)
+ const extra:WebGLTexture[]=[]
  const supplementary=[
-  flat(gl,'/site/lettering.webp',true,false,4),
-  flat(gl,q==='compact'?'/site/irradiance-half.webp':'/site/irradiance.webp',false),
-  flat(gl,'/materials/forest.sky.webp',true,true)
+  ()=>flat(gl,queue,'/site/lettering.webp',true,false,4),
+  ()=>flat(gl,queue,q==='compact'?'/site/irradiance-half.webp':'/site/irradiance.webp',false),
+  ()=>flat(gl,queue,'/materials/forest.sky.webp',true,true),
+  ()=>flat(gl,queue,'/site/gloss.webp',true),
+  ()=>flat(gl,queue,b.used.has(117)&&q!=='compact'?'/instruments/relay.webp':'/instruments/studio.webp',true,false,3)
  ]
+ items.unshift(...supplementary.map((read,slot)=>async()=>{extra[slot]=await read()}))
  const n=items.length
  let done=0,idx=0
  async function run(){
-  while(idx<n){
+  while(idx<n&&!queue.controller.signal.aborted){
    const i=idx++
    await items[i]()
    done++;on(.16+.71*done/n,'Loading physical surfaces')
   }
  }
- await Promise.all(Array.from({length:6},run))
+ const work=Array.from({length:12},run)
+ try{
+  await Promise.all(work)
+ }catch(error){
+  // A failed load must not keep decoding or uploading into a retry.
+  queue.controller.abort()
+  await Promise.allSettled(work)
+  for(const t of [...textures,page,...extra])if(t)gl.deleteTexture(t)
+  throw error
+ }
  for(const texture of [...textures,page]){
   gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
  }
- const extras=await Promise.all(supplementary)
- const gloss=await flat(gl,'/site/gloss.webp',true)
- const cast=await flat(gl,b.used.has(117)&&q!=='compact'?'/instruments/relay.webp':'/instruments/studio.webp',true,false,3)
+ const [labels,light,sky,gloss,cast]=extra
  const displays=new MonitorPair(gl)
- return {catalog,stack:[...textures,...extras,...displays.textures,gloss,page,cast],layers,ids,displays,photoIDs}
+ return {catalog,stack:[...textures,labels,light,sky,...displays.textures,gloss,page,cast],layers,ids,displays,photoIDs}
 }

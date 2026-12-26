@@ -1,0 +1,80 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {setImmediate as tick} from 'node:timers/promises'
+import {prepare,type Bundle,type GL} from '../src/scene/assets.ts'
+import {plates,PRINT} from '../shared/plates.ts'
+import {sheetID} from '../shared/surface-id.ts'
+import {sheets} from '../shared/library.ts'
+
+type RecordTexture={url?:string;layers:string[];deleted?:boolean}
+async function fixture(run:(gl:GL,source:Bundle,state:ReturnType<typeof status>)=>Promise<void>,fail=false){
+ const state=status()
+ const originals=new Map<string,PropertyDescriptor|undefined>()
+ function mock(name:string,value:unknown){
+  originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name))
+  Object.defineProperty(globalThis,name,{configurable:true,value})
+ }
+ let bound:RecordTexture
+ const gl=new Proxy({
+  createTexture(){
+   const t={layers:[]}
+   state.textures.push(t)
+   return t
+  },
+  bindTexture(_:number,t:RecordTexture){bound=t},
+  deleteTexture(t:RecordTexture){t.deleted=true},
+  texImage2D(...args:any[]){bound.url=args.at(-1).url},
+  texSubImage3D(...args:any[]){bound.layers[args[4]]=args.at(-1).url},
+  getExtension(){return null}
+ },{get(target,key){return Reflect.get(target,key)??(()=>{})}}) as unknown as GL
+ const source={used:new Set([117,PRINT,PRINT+1,...sheets.slice(0,9).map((_,id)=>sheetID(id))])} as Bundle
+ const entries=Object.fromEntries(plates.slice(0,2).map(name=>[name,{portrait:false,hash:'a'.repeat(64)}]))
+ mock('document',{createElement:()=>({})})
+ mock('fetch',async(url:string,opts?:RequestInit)=>{
+  state.paths.push(url)
+  if(opts?.signal)state.signal=opts.signal
+  const ok=!url.includes('/'+plates[1]+'/base.webp')
+  return {ok,status:ok?200:404,blob:async()=>({url}),json:async()=>({version:1,columns:6,rows:4,width:640,height:540,gutter:16,entries})}
+ })
+ mock('createImageBitmap',async({url}:{url:string},opt:ImageBitmapOptions)=>{
+  state.live++
+  state.peak=Math.max(state.peak,state.live)
+  await tick()
+  if(fail&&url==='/site/irradiance.webp'){state.live--;throw Error('Incomplete image')}
+  return {url,width:opt.resizeWidth,height:opt.resizeHeight,close(){state.live--}}
+ })
+ try{await run(gl,source,state)}
+ finally{
+  for(const [key,original] of originals){
+   if(original)Object.defineProperty(globalThis,key,original)
+   else Reflect.deleteProperty(globalThis,key)
+  }
+ }
+}
+function status(){return {live:0,peak:0,textures:[] as RecordTexture[],paths:[] as string[],signal:null as AbortSignal|null}}
+
+test('prefetch keeps six decodes, all texture slots and fallback paths intact',async()=>{
+ for(const q of ['high','standard','compact'] as const)await fixture(async(gl,source,s)=>{
+  const progress:number[]=[]
+  const p=await prepare(gl,q,source,v=>progress.push(v))
+  const [color,detail,label,light,sky,,,gloss,photo,cast]=p.stack as RecordTexture[]
+  assert.equal(s.live,0);assert.equal(s.peak,6)
+  assert(progress.every((v,i)=>!i||v>progress[i-1]))
+  assert.equal(progress.length,25)
+  assert.deepEqual(color.layers,sheets.slice(0,9).map(name=>'/materials/'+name+'.color.webp'))
+  assert.deepEqual(detail.layers,sheets.slice(0,9).map(name=>'/materials/'+name+'.detail.webp'))
+  assert.equal(label.url,'/site/lettering.webp')
+  assert.equal(light.url,q==='compact'?'/site/irradiance-half.webp':'/site/irradiance.webp')
+  assert.equal(sky.url,'/materials/forest.sky.webp')
+  assert.equal(gloss.url,'/site/gloss.webp')
+  assert.equal(cast.url,q==='compact'?'/instruments/studio.webp':'/instruments/relay.webp')
+  assert.deepEqual(photo.layers,['/surfaces/'+plates[0]+'/base.webp?v='+'a'.repeat(15),'/plates/'+plates[1]+'.webp'])
+  assert.equal(s.paths.filter(v=>v.startsWith('/plates/')).length,1)
+ })
+})
+test('a failed decode drains outstanding transfers and frees texture storage before retry',()=>fixture(async(gl,source,s)=>{
+ await assert.rejects(prepare(gl,'high',source,()=>{}),/Incomplete image/)
+ assert(s.signal?.aborted)
+ assert.equal(s.live,0)
+ assert(s.textures.length>=3&&s.textures.every(t=>t.deleted))
+},true))

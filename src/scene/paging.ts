@@ -32,6 +32,21 @@ export function splitPage(buffer:ArrayBuffer):[Blob,Blob]{
  const body=new Blob([buffer])
  return [body.slice(4,n+4,'image/webp'),body.slice(n+4,buffer.byteLength,'image/webp')]
 }
+const media:ImageBitmapOptions={premultiplyAlpha:'none',imageOrientation:'none',colorSpaceConversion:'none'}
+// Color and relief have no decode dependency. Begin both in this turn so
+// a fast-moving view doesn't wait for a second image dispatch. A single
+// failed plane must still release its sibling before the request retires.
+export async function decodePage(buffer:ArrayBuffer){
+ const [a,b]=await Promise.allSettled(splitPage(buffer).map(async data=>createImageBitmap(data,media)))
+ const color=a.status==='fulfilled'?a.value:undefined
+ const finish=b.status==='fulfilled'?b.value:undefined
+ if(color&&finish&&color.width===pageW&&color.height===pageH&&finish.width===pageW&&finish.height===pageH)
+  return {color,finish}
+ color?.close();finish?.close()
+ if(a.status==='rejected')throw a.reason
+ if(b.status==='rejected')throw b.reason
+ throw Error('Wrong page size')
+}
 export function urlFor(catalog:Catalog,id:number){
  const entry=catalog[Math.floor(id/area)]
  if(!entry)throw Error('Unknown printed surface '+id)

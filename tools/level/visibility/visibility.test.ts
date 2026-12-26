@@ -149,3 +149,26 @@ test('parts of one long batch can be excluded without losing either end',()=>{
   assert.equal(f.v.draws,fallback?2:1)
  }
 })
+test('short hidden runs can be rejoined while a long tail stays excluded',()=>{
+ const off={...target,s:25}
+ const faces:Patch[]=[
+  ...Array(16).fill(target),...Array(112).fill(off),...Array(16).fill(target),...Array(600).fill(off)
+ ]
+ for(const fallback of [false,true]){
+  const f=make(faces,[],fallback,true)
+  assert.deepEqual(f.snapshot(),Array.from({length:288},(_,i)=>i))
+  assert.equal(f.v.submissions,1)
+ }
+})
+test('an incomplete final group preserves its last triangle in source order',()=>{
+ const off={...target,s:25}
+ const faces:Patch[]=[target,...Array(1023).fill(off),{...target,gap:'open'}]
+ for(const fallback of [false,true]){
+  const f=make(faces,[],fallback,true)
+  const seen=f.snapshot()
+  assert.deepEqual(seen.slice(0,2),[0,1])
+  assert.deepEqual(seen.slice(-1),[2048])
+  assert.ok(seen.every((v,i)=>!i||seen[i-1]<v))
+  assert.equal(f.v.submissions,2)
+ }
+})

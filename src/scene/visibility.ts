@@ -16,10 +16,11 @@ type Panel={
  axis:number; normal:number; plane:number
  left:number;right:number;bottom:number;top:number
 }
-type Piece={box:Box3;first:number;count:number}
-type Group={data:Batch;box:Box3;parts:Piece[];panels:Panel[];pose:Matrix4;visible:boolean}
+type Group={data:Batch;box:Box3;parts:Float64Array;panels:Panel[];pose:Matrix4;visible:boolean}
 const kinds={surface:0,glass:1,decal:2,void:3}
-const block=704*3 // index count, always a whole number of triangles
+const splitAt=704*3 // keep smaller batches whole
+const pieceStride=8 // padded min XYZ, max XYZ, first index, index count
+const whole=new Float64Array(0)
 const pad=.0025 // includes the 2 mm floor joint correction in site.vert
 const mirrorCut=.024 // matches site.frag
 
@@ -62,22 +63,53 @@ function scanPanels({indices:ix,vertices:u,level}:Mesh,p:Float32Array,b:Batch){
 // Retain original winding, ordering and material alignment. No second GPU
 // index buffer is needed and neighbouring visible pieces can be rejoined.
 function split({indices:ix,level}:Mesh,p:Float32Array,b:Batch){
- const parts:Piece[]=[]
+ // Find compact contiguous runs once at load. Fixed-size cuts often
+ // straddle a whole aisle when adjacent props are far apart. Score a
+ // run by its span and surface area times its index count, with a fixed
+ // cost to discourage many tiny runs. This score never rejects geometry.
+ const grain=32*3,maxRun=48,n=Math.ceil(b.count/grain)
  const stride=level.stride>>2,end=b.first+b.count
- for(let first=b.first;first<end;first+=block){
-  const next=Math.min(end,first+block)
+ const bounds=new Float64Array(n*6),best=new Float64Array(n+1),next=new Uint32Array(n)
+ for(let i=n-1;i>=0;i--){
   let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity
-  for(let j=first;j<next;j++){
-   const i=ix[j]*stride,a=p[i],c=p[i+1],d=p[i+2]
-   if(a<x)x=a
-   if(c<y)y=c
-   if(d<z)z=d
-   if(a>X)X=a
-   if(c>Y)Y=c
-   if(d>Z)Z=d
+  const first=b.first+i*grain,stop=Math.min(first+grain,end)
+  for(let j=first;j<stop;j++){
+   const a=ix[j]*stride
+   x=Math.min(x,p[a]);y=Math.min(y,p[a+1]);z=Math.min(z,p[a+2])
+   X=Math.max(X,p[a]);Y=Math.max(Y,p[a+1]);Z=Math.max(Z,p[a+2])
   }
-  const box=new Box3(new Vector3(x,y,z),new Vector3(X,Y,Z)).expandByScalar(pad)
-  parts.push({box,first,count:next-first})
+  const o=6*i
+  bounds[o]=x;bounds[o+1]=y;bounds[o+2]=z
+  bounds[o+3]=X;bounds[o+4]=Y;bounds[o+5]=Z
+  // best[i] includes the cheapest remaining suffix after this run.
+  let low=Infinity
+  const limit=Math.min(n,i+maxRun)
+  for(let j=i;j<limit;j++){
+   const k=6*j
+   x=Math.min(x,bounds[k]);y=Math.min(y,bounds[k+1]);z=Math.min(z,bounds[k+2])
+   X=Math.max(X,bounds[k+3]);Y=Math.max(Y,bounds[k+4]);Z=Math.max(Z,bounds[k+5])
+   const a=X-x,c=Y-y,d=Z-z,count=Math.min(end-first,(j+1-i)*grain)
+   const cost=800+best[j+1]+(a+c+d+.15*(a*c+a*d+c*d))*count
+   if(j===i||cost<low){low=cost;next[i]=j+1}
+  }
+  best[i]=low
+ }
+ // Store the chosen boxes densely. Double precision retains the original
+ // padding at every magnitude, including the floor joint correction.
+ let size=0
+ for(let i=0;i<n;i=next[i])size+=pieceStride
+ const parts=new Float64Array(size)
+ for(let i=0,o=0;i<n;i=next[i],o+=pieceStride){
+  let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity
+  for(let j=i;j<next[i];j++){
+   const k=6*j
+   x=Math.min(x,bounds[k]);y=Math.min(y,bounds[k+1]);z=Math.min(z,bounds[k+2])
+   X=Math.max(X,bounds[k+3]);Y=Math.max(Y,bounds[k+4]);Z=Math.max(Z,bounds[k+5])
+  }
+  const first=b.first+i*grain
+  parts[o]=x-pad;parts[o+1]=y-pad;parts[o+2]=z-pad
+  parts[o+3]=X+pad;parts[o+4]=Y+pad;parts[o+5]=Z+pad
+  parts[o+6]=first;parts[o+7]=Math.min(end-first,(next[i]-i)*grain)
  }
  return parts
 }
@@ -168,7 +200,7 @@ export class Visibility {
  private offsets:Int32Array
  private frustum!:Frustum
  private mirror=false
- private actorBox=new Box3()
+ private scratch=new Box3()
  private ranges=0
  private end=0
  draws=0
@@ -181,11 +213,11 @@ export class Visibility {
   const p=new Float32Array(b.vertices.buffer,b.vertices.byteOffset,b.vertices.byteLength>>2)
   for(const data of b.level.batches){
    const kind=kinds[data.mode],opaque=kind===0&&data.actor===undefined
-   const parts=opaque&&data.count>block?split(b,p,data):[]
+   const parts=opaque&&data.count>splitAt?split(b,p,data):whole
    const panels=opaque?scanPanels(b,p,data):[]
    const box=new Box3(new Vector3(...data.bounds[0]),new Vector3(...data.bounds[1])).expandByScalar(pad)
    this.groups[kind].push({data,box,panels,parts,pose:identity,visible:false})
-   total+=parts.length||1
+   total+=parts.length/pieceStride||1
   }
   this.offsets=new Int32Array(total)
   this.counts=new Int32Array(total)
@@ -203,15 +235,21 @@ export class Visibility {
    }else if(!rig.rooms.has(b.room))continue
    if(i!==undefined&&rig.hidden[i])continue
    g.pose=i===undefined?identity:rig.transforms[i]
-   const box=i===undefined?g.box:this.actorBox.copy(g.box).applyMatrix4(g.pose)
+   const box=i===undefined?g.box:this.scratch.copy(g.box).applyMatrix4(g.pose)
    if((mirror&&box.max.y<mirrorCut)||!frustum.intersectsBox(box))continue
    if(g.panels.length)this.blockers.add(g.panels)
    g.visible=true
   }
  }
- private queue({first,count}:Piece|Batch){
-  if(this.ranges&&first===this.end)this.counts[this.ranges-1]+=count
-  else{
+ private queue(first:number,count:number,batchStart=Infinity){
+  // Small hidden gaps within one static batch can cost more as separate
+  // commands. Restore only original triangles, in order, never across a
+  // batch boundary. Single draws favour longer runs than multi-draw.
+  const gap=first-this.end
+  if(this.ranges&&(gap===0||(this.end>=batchStart&&gap>0&&gap<=(this.multi?480:960)*3))){
+   this.counts[this.ranges-1]+=gap+count
+   this.triangles+=gap/3
+  }else{
    this.offsets[this.ranges]=first*4
    this.counts[this.ranges++]=count
   }
@@ -240,11 +278,14 @@ export class Visibility {
    if(previous&&(previous.pose!==g.pose||previous.data.room!==b.room))this.flush(previous,bind)
    previous=g
    if(g.parts.length){
-    for(const part of g.parts){
-     if((this.mirror&&part.box.max.y<mirrorCut)||!this.frustum.intersectsBox(part.box)||this.blockers.hidden(part.box))continue
-     this.queue(part)
+    const p=g.parts,box=this.scratch
+    for(let j=0;j<p.length;j+=pieceStride){
+     if(this.mirror&&p[j+4]<mirrorCut)continue
+     box.min.fromArray(p,j);box.max.fromArray(p,j+3)
+     if(!this.frustum.intersectsBox(box)||this.blockers.hidden(box))continue
+     this.queue(p[j+6],p[j+7],b.first)
     }
-   }else if(kind||b.actor!==undefined||!this.blockers.hidden(g.box))this.queue(b)
+   }else if(kind||b.actor!==undefined||!this.blockers.hidden(g.box))this.queue(b.first,b.count)
   }
   if(previous)this.flush(previous,bind)
  }

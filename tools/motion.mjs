@@ -52,6 +52,8 @@ try{
    const aa=c.options.aa
    Object.assign(c.options,settings,changes)
    if(aa!==c.options.aa){c.w=0;c.resize(width,height)}
+   const pageTrace=opts.pageTrace?{events:[],demand:0,resident:0,blended:0,complete:0,requested:0}:undefined
+   let lastProbe=-1
    const metrics=[],next=()=>new Promise(r=>requestAnimationFrame(r))
    const ext=shaderTimer&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
    const clock=[],time=[]
@@ -87,6 +89,28 @@ try{
      const {draws,tris,room,stream,gl:error}=l.data()
      if(error||!tris||gl.isContextLost())throw Error('GL failure '+k+' '+i+' '+error)
      if(stream.failed)throw Error('Native page failure '+k)
+     if(pageTrace){
+      // Priority-weighted native coverage on the active request list. It
+      // is not a fraction of screen pixels. Base mipmaps are always present.
+      const {plan,pending}=c.pages
+      if(lastProbe!==plan.probing){
+       lastProbe=plan.probing
+       pageTrace.events.push({frame:i,probe:lastProbe,order:plan.order.map(id=>[id,plan.score[id]]),
+        current:[...plan.current.keys()],pending:[...pending]})
+      }
+      if(stream.wanted){
+       pageTrace.requested++
+       if(stream.visible===stream.wanted)pageTrace.complete++
+      }
+      for(const id of plan.order){
+       const score=plan.score[id]
+       pageTrace.demand+=score
+       if(!plan.current.has(id))continue
+       pageTrace.resident+=score
+       const t=plan.table[2*id+1]/255
+       pageTrace.blended+=score*t*t*(3-2*t)
+      }
+     }
      if(!stress&&room!==k&&room!=='spine')held.push([i,room])
      metrics.push([now-last,cpu,tris,draws,stream.probes,stream.uploads,stream.bytes,stream.wanted,stream.visible])
     }
@@ -100,14 +124,16 @@ try{
      gl.deleteQuery(query)
     }
    }
-   return {samples:c.targets[0].samples,msaa:c.options.aa,dt,steps,total,end:[w.x,w.z],width:c.w,height:c.h,metrics,time}
-  },{frames,variant,stress,k,route:routes[k],settings:report.graphics.play,width:W,height:H,shaderTimer:!!env.TIME_GPU})
+   return {samples:c.targets[0].samples,msaa:c.options.aa,dt,steps,total,end:[w.x,w.z],width:c.w,height:c.h,metrics,time,pageTrace}
+  },{frames,variant,stress,k,route:routes[k],settings:report.graphics.play,pageTrace:env.PAGE_TRACE==='1',width:W,height:H,shaderTimer:!!env.TIME_GPU})
   const stats=x=>{const a=x.filter(x=>Number.isFinite(x)).sort((a,b)=>a-b);const p=q=>a[Math.floor(a.length*q)]
    return {mean:a.length?a.reduce((a,b)=>a+b,0)/a.length:0,p50:p(.5),p95:p(.95),p99:p(.99),peak:a.at(-1),n:a.length}}
   const col=n=>stats(results.metrics.map(row=>row[n]))
   const raf=col(0),submit=col(1),gpu=stats(results.time),triangles=col(2),fps=1000/raf.mean
   report.walks[label]={...results,raf,submit,gpu,triangles,fps}
   console.log(label,fps.toFixed(1)+' fps','p95',raf.p95.toFixed(1)+'ms','p99',raf.p99.toFixed(1),'GPU',gpu.n?gpu.mean.toFixed(2):'off','CPU',submit.mean.toFixed(2),'Mtris',(triangles.mean/1e6).toFixed(2),'MSAA',results.samples,'walk',results.total.toFixed(2)+'m')
+  const p=results.pageTrace
+  if(p?.demand)console.log('  native page priority', (100*p.resident/p.demand).toFixed(1)+'% loaded', (100*p.blended/p.demand).toFixed(1)+'% after blend',p.complete+'/'+p.requested,'demand frames complete')
   save()
  }
  if(report.error.length)throw Error(report.error[0])

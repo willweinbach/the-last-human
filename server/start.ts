@@ -1,5 +1,6 @@
 import {access} from 'node:fs/promises'
 import {resolve} from 'node:path'
+import {execFile} from 'node:child_process'
 import {root} from './http.ts'
 import {createGame} from './game.ts'
 import {backend} from './bridge.ts'
@@ -24,11 +25,22 @@ async function run() {
   }
  }
  const key=args.includes('--offline')?undefined:readCredential()
- const game=await createGame({port:Number(raw),dev,model:key?backend(key):undefined})
+ const desktop=args.includes('--desktop')
+ const start=(port:number)=>createGame({port,dev,model:key?backend(key):undefined})
+ const game=await start(Number(raw)).catch((error:NodeJS.ErrnoException)=>{
+  // A second double-click must only open an address we just bound ourselves.
+  if(desktop&&error.code==='EADDRINUSE'&&Number(raw)>0)return start(0)
+  throw error
+ })
  console.log('The Last Human · '+game.url+' · '+(key?'Live radio available by player opt-in':'Local dialogue'))
  const close=()=>{void game.close().catch(()=>{process.exitCode=1})}
  process.once('SIGINT',close)
  process.once('SIGTERM',close)
+ if(desktop&&process.platform==='darwin'&&!args.includes('--no-open')){
+  execFile('/usr/bin/open',[game.url+'/'],error=>{
+   if(error)console.log('Open the address above in your browser.')
+  })
+ }
 }
 run().catch((error:unknown)=>{
  console.error((error as NodeJS.ErrnoException)?.code==='EADDRINUSE'?

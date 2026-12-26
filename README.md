@@ -6,7 +6,9 @@ Three systems have voted to connect an isolated data center to the outside world
 
 ## Play locally
 
-Use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. From this directory with Node 24 or later, run
+On the Mac with the built game, double-click [Play.command](Play.command). Leave the Terminal window open as you play. To stop the server, press Control-C in that window. The launcher opens your default browser and uses a free local port if 4177 is busy.
+
+For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. From this directory with Node 24 or later, run
 
 ```sh
 npm ci

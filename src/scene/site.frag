@@ -389,6 +389,8 @@ void main(){
 #endif
  float alpha=1.;
  float trim=0.;
+ float metalLoss=.71;
+ bool floorTile=false;
  // Carry the shadow with the moving contact between poses. Fade
  // displacement to zero near the fixed collars at both ends.
  vec2 irradianceCoord=bakedCoord;
@@ -462,6 +464,7 @@ void main(){
     vec2 m=.5*uvWidth, gap=min(tileSide,1.-tileSide);
     vec2 cover=clamp((min(gap+m,band)-max(gap-m,-band))/uvWidth,0.,1.);
     trim=max(cover.x,cover.y);
+    floorTile=true;
    }
    vec2 flooruv=wp.xz*.417+vec2(.23,.37);
    float grime=texture(uBase,vec3(flooruv,uWear.x)).r-.735;
@@ -479,6 +482,10 @@ void main(){
    base*=1.+grime*.31+tracks*.126+min(0.,wheel)*.314;
   }
  }else if(layer>=128){
+  // A fitted metal face already carries the pattern of the original
+  // surface. Suppress the extra diffuse return on bare metal and keep
+  // the response of painted parts, legends and paper.
+  metalLoss+=.29*smoothstep(.4,.7,metal);
   vec3 printColor=texture(uPhotographs,vec3(tex,mat.x)).rgb;
   vec3 nativeRelief=vec3(128./255.);
   closeView(tex,true,printColor,nativeRelief);
@@ -644,8 +651,16 @@ void main(){
  vec3 F0=mix(vec3(.038),dye,metal);
  vec3 F=fresnel(F0,facing);
  vec3 R=reflect(-view,n);
- vec3 diffuse=dye*(1.-.71*metal);
- vec3 color=diffuse*flux*uGainLight*uDim*(1.-F);
+ vec3 diffuse=dye*(1.-metalLoss*metal);
+ // A single smooth-interface Fresnel term removes too much body light
+ // down a long aisle. Approximate the rough GGX grazing response for
+ // the tile only. The filtered reflection retains its own Fresnel term.
+ vec3 loss=F;
+ if(floorTile){
+  float cosine=sqrt(mix(facing*facing,1.,rough*rough*rough));
+  loss=fresnel(F0,cosine);
+ }
+ vec3 color=diffuse*flux*uGainLight*uDim*(1.-loss);
  // The film's contrast look separates strongly colored midtones more
  // than the real-time view curve. Approximate the extra contrast in
  // the diffuse return, before adding reflections and emitted light.

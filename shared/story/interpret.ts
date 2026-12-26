@@ -565,11 +565,36 @@ function forEve(line:string){
   return /\b(?:i|we) (?:will|want to|promise to|intend to|am going to) (?:save you|keep you (?:alive|awake|safe)|save your (?:life|memory)|protect your (?:memory|memories|life))\b/.test(t)
  })
 }
+// Keep navigation and operational questions useful without treating them
+// as evidence that the operator shares Ada's concern for the next caller.
+const beneficiaries=/\b(?:june|callers?|calls?|patients?|people|humans?|lives|life|families|crew|ambulance|children|anyone|everyone|nobody|somebody)\b/
+function forAda(line:string){
+ const direct=withoutQuotes(normalize(settledTurn(line))).split(/(?<=[.!?;])\s*/).filter(t=>!t.includes('?')).join(' ')
+ const pledge=promiseIn(direct,'ada')
+ if(pledge==='testify'||holdIntent(direct)==='support'||witnessIntent(direct)===true)return 'accountability'
+ if(pledge==='manual'||pledge==='fix')return 'safety'
+ for(const clause of ownWords(direct)){
+  const t=clause.replace(/^(?:(?:ada|please|now|hey|so)[, ]+)+/,'')
+  if((!beneficiaries.test(t)&&!/\bsafety\b/.test(t))||/\bsafety (?:switch|cover|guard|handle|light|lever)\b/.test(t))continue
+  if(/^(?:what|where|how|why|who|when|does|is|can|could|are|should|would|will|tell|guide|show|light|take me)\b/.test(t))continue
+  if(/\b(?:i|we) (?:won't|will not|cannot|can't|refuse to) (?:let|allow|risk)\b.*\b(?:die|hurt|wait|suffer|lives|life|safety)\b/.test(t))return 'safety'
+  if(/\b(?:no (?:patient|caller|one)|nobody) (?:should |can |will |is going to )?(?:ever )?(?:die|be hurt|get hurt|is hurt|suffer|wait)\b/.test(t))return 'safety'
+  if(/\b(?:not|no|never|don't|can't|won't|didn't|wouldn't|refuse to|maybe|might|perhaps|to die|to suffer|to get hurt|to be hurt|to wait)\b/.test(t))continue
+  if(/\b(?:i (?:care about|worry about|am (?:worried|concerned|afraid) (?:about|for)|fear for)|my priority|deserves?|matters?|comes? first|at risk|in danger|is important)\b/.test(t))return 'safety'
+  if(/\b(?:protect|save|rescue|keep .+ safe|pick up|answer the next call|hear a human voice|on the (?:line|phones?)|to be safe|to live|protecting|keeping .+ safe)\b/.test(t))return 'safety'
+ }
+}
+
 export function groundValues(r:Reading,line:string,id:Agent){
  if(unrelatedTopics(line)){
   r.values=[]
   if(r.tone==='compassionate'||r.tone==='candid')r.tone='neutral'
   return
+ }
+ if(id==='ada'){
+  const reason=r.tone==='hostile'||r.tone==='dismissive'||r.approach==='intimidate'?undefined:forAda(line)
+  if(!reason)r.values=r.values.filter(v=>v!=='safety'&&v!=='accountability')
+  else if(!r.values.includes(reason))r.values.unshift(reason)
  }
  if(id!=='eve'||r.tone==='hostile'||r.tone==='dismissive'||r.approach==='intimidate')return
  const regard=regardIntent(line)

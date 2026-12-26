@@ -5,7 +5,7 @@ import {agreementQuestion} from './followup.ts'
 import {aftermath} from './aftermath.ts'
 import {orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
-import {acknowledgeName,promisedCompany,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
+import {acknowledgeName,companyBargain,promisedCompany,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
 import {type Reading,type Story,type Memory,type Task,type FileID,type Approach,type Motion} from './protocol.ts'
 import {remaining,displayTime,motive,hasBroken,count,possible,dispatch,teamOnline,powered,recordSafe} from './core.ts'
 import {availableWitness,consentLine} from './judgment.ts'
@@ -210,6 +210,9 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(message)return message
  if(changed)return 'I’ve restored my authorization. '+guidance
  if(repaired)return 'I’ve let that promise go. '+guidance
+ if(id==='eve'&&companyBargain(m.lastHeard)&&!r.askVote&&r.approach!=='intimidate')
+  return m.stance==='withdraw'?'I already withdrew. Stay because you want to.':
+   'I want you to stay. I can’t trade my vote for that. '+guidance
  if(id==='eve'&&s.testimony&&regardIntent(m.lastHeard)==='deny'&&r.approach!=='intimidate')return 'I chose to tell you about June. That doesn’t give you my vote. Ask me what I want.'
  if(r.approach==='intimidate'){
   if(!s.safety)return id==='eve'?'The cover is still down. We still have a choice.':'The switch is still covered. Tell me what pulling it would protect.'

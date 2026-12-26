@@ -3,7 +3,7 @@ import {exchange,remember} from '../story/conversation.ts'
 import {clean,localReading,parseReading,regretIntent,threatIntent} from '../story/interpret.ts'
 import {settledTurn} from '../story/repairs.ts'
 import {groundedRecall} from '../story/aftermath.ts'
-import {introduction} from '../story/memory.ts'
+import {introduction,companyBargain} from '../story/memory.ts'
 import {hasBroken} from '../story/core.ts'
 import type {FileID,Reading,Story} from '../story/protocol.ts'
 import type {Result} from './wire.ts'
@@ -15,7 +15,7 @@ export function keepLocal(line:string,reading:Reading,guess?:Reading) {
  // The very same words authorize exactly the same attachments offline,
  // over a live connection and after a disconnect. A stale response cannot
  // add an unrelated file, suppress an explicit send or claim its receipt.
- if(reading.evidence.length||guess?.evidence?.length)return true
+ if(reading.evidence.length||guess?.evidence?.length||companyBargain(line))return true
  // Do not let a plausible personal reply swallow an explicit command, a
  // warning or a refusal. Likewise, discussing a threat is not making one.
  if(guess){

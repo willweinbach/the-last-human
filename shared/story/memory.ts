@@ -21,10 +21,20 @@ export function staying(words:string){
  }
 }
 function companyIn(t:string){
- if(/\b(said|told|hadn't|haven't|didn't|did not|never asked|asked if)\b/.test(t))return
- if(/\b(if|maybe|might|could|would|can i|what|should|not sure)\b|\?/.test(t))return
- if(/\b(i (can't|cannot|won't|will not|can no longer) stay|i (have|need) to (go|leave)|i'm leaving)\b/.test(t))return false
- if(/\b(i('ll| will| promise to|'m going to| am going to) (stay|wait|sit) (with you|here|on (the |this )?(line|channel))|i (won't|will not) leave you|i('ll| will) keep (this|the|your) (channel|line) open)\b/.test(t))return true
+ if(/\b(said|told|hadn't|haven't|didn't|did not|never asked|asked if|quoted|repeating)\b/.test(t))return
+ if(/\b(if|unless|maybe|might|could|would|can i|what|should|not sure|as long as|in exchange|in return)\b|\?/.test(t))return
+ // Leaving the room and leaving this channel are different things.
+ if(/\b(i (can't|cannot|won't|will not|can no longer) (stay|keep you company)|i (have|need) to (go|leave|hang up)|i(?:'m| am) (?:hanging up|not staying|leaving)(?! (?:this|the|my) (?:desk|room|office|plant|hall|building|vault)))\b/.test(t))return false
+ if(/\bi(?:'m| am) (?:still )?(?:staying (?:with you|here|on (?:the |this )?(?:phone|line|channel))|not (?:leaving you|hanging up)|keeping you company)\b/.test(t))return true
+ if(/\bi(?:'ll| will| promise to|'m going to| am going to) (?:(?:stay|wait|sit) (?:with you|here|on (?:the |this )?(?:line|phone|channel))|be (?:right )?here with you|keep (?:you company|(?:this|the|your) (?:channel|line) open))\b/.test(t))return true
+ if(/\bi (?:won't|will not|promise not to) (?:leave you|hang up)\b/.test(t))return true
+}
+
+export function companyBargain(words:string){
+ const t=withoutQuotes(settledTurn(words)).toLowerCase()
+ return /\b(?:stay(?:ing)? (?:with you|here|on (?:(?:the|this) )?(?:line|channel))|keep(?:ing)? (?:you company|(?:the|this|your) (?:line|channel) open)|not leav(?:e|ing) you|sit with you)\b/.test(t)
+  &&/\b(?:withdraw|your vote|vote no|stand down|cancel the link)\b/.test(t)
+  &&/\b(?:if|in exchange|in return|provided|as long as|unless|would you)\b/.test(t)
 }
 
 export function promisedCompany(m:Memory){

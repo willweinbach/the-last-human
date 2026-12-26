@@ -4,6 +4,8 @@ import {agents} from '../shared/site.ts'
 import {newIncident,tune} from '../shared/story/core.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {execute,inspect} from '../shared/story/consoles.ts'
+import {promisedCompany,staying} from '../shared/story/memory.ts'
+import {playTurn} from '../shared/radio/turn.ts'
 import {aftermath} from '../shared/story/after.ts'
 import {defect} from '../shared/story/evidence.ts'
 
@@ -99,4 +101,36 @@ test('witnessing a transfer changes a return greeting without sharing another ch
  assert.match(exchange(s,'atlas','What did Ada tell you?').response,/can’t|cannot|statement|hear/i)
  assert.deepEqual(s.people.atlas.testimonyFrom,[])
  assert.deepEqual(s.people.eve.heard,[])
+})
+test('Eve remembers an offer of company, including at shutdown, without inventing a rescue agreement',()=>{
+ for(const line of ['I’m staying with you.','I am not leaving you.','I’ll keep you company.','I won’t hang up.','I’ll be here with you.']){
+  const s=newIncident(41)
+  tune(s,'ada')
+  tune(s,'eve')
+  const r=playTurn(s,'eve',line,'voice')
+  const m=s.people.eve
+  assert.match(r.response,/line|here|company|June/i,line)
+  assert.equal(promisedCompany(m)?.body,line)
+  assert(!m.offers.length&&!m.petition&&!s.transfer)
+  const changed=structuredClone(s)
+  exchange(changed,'eve','I’m leaving the room.')
+  assert(promisedCompany(changed.people.eve))
+  exchange(changed,'eve','I’m not staying with you.')
+  assert(!promisedCompany(changed.people.eve))
+  assert(execute(s,'kill','lift',1).success)
+  assert(execute(s,'kill','pull',3).success)
+  assert.match(aftermath(s).line,/kept her channel open/)
+ }
+ for(const line of ['Will I stay with you?', 'She said I’m staying with you.', 'I’ll keep you company if you help me.', 'I’ll keep you company. No, wait.'])
+  assert.equal(staying(line),undefined,line)
+})
+test('asking to exchange company for a vote authorizes neither',()=>{
+ for(const line of ['If I stay with you, will you withdraw?', 'Would you withdraw if I keep you company?']){
+  const s=newIncident(41)
+  const r=playTurn(s,'eve',line,'voice')
+  assert.match(r.response,/can’t trade my vote/)
+  assert(!promisedCompany(s.people.eve))
+  assert(!s.people.eve.petition&&!s.people.eve.offers.length)
+  assert(!r.accepted)
+ }
 })

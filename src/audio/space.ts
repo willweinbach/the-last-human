@@ -84,4 +84,3 @@ export function arrival(pan:number) {
   const lateral=clamp(pan/.92,-1,1)
   return .086/343*(Math.asin(lateral)+lateral)
 }
-

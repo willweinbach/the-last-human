@@ -108,4 +108,3 @@ test('Deadline takes precedence over a pending transfer, and finish is idempoten
   assert.equal(plays.filter(c=>c.clip==='dog'||c.clip==='breaker').length,0)
   assert.equal(plays.filter(c=>c.clip==='gear').length,1)
 })
-

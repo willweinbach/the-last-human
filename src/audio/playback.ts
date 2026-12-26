@@ -112,4 +112,3 @@ export class Playback {
     this.caption=this.story.case.echo.slice(0,Math.max(0,count)).map(i=>pulseSymbols[i]).join(' · ')
   }
 }
-

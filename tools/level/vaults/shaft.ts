@@ -47,4 +47,3 @@ export function retainingCap(b:Model,p:Vec,r:number,m:M.Paint,n=36){
  }
  b.disc([x,y,z+h*.104],Z,.427*r,foot,6)
 }
-

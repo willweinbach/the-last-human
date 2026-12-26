@@ -172,4 +172,3 @@ export function looseScrew(b:Model,angle:number){
  // Index the socket tool independently on the four turned heads.
  b.at(O,0,()=>crown(b),0,Math.round(angle/step)*step)
 }
-

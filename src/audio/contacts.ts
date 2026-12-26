@@ -104,4 +104,3 @@ export class Hardware {
     return this.devices.get((panel?'panel/':'relay/')+id)??station(stationID)
   }
 }
-

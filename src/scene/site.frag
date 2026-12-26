@@ -293,6 +293,70 @@ vec4 runoff(vec2 pixel,float exposure){
  float weight=smoothstep(.31,.94,exposure)*smoothstep(0.,.14,age)*(1.-smoothstep(4.58,7.42,age));
  return weight*vec4(water.xy*vec2(.84,.47),water.z,behind*wash);
 }
+// The assembly's ceiling strips use the same lamp bank as direct lighting.
+// Each component names the first member of a validated rectangular array.
+// Negative IDs leave the ordinary cluster shader active.
+uniform vec4 uStripBanks;
+float angularStrip(float d,float w,float r){
+ vec2 q=d+vec2(w,-w);
+ vec2 c=q*inversesqrt(q*q+r*r);
+ return .5*(c.x-c.y);
+}
+vec3 reflectedStrips(int first,vec3 R,float rough,float dist,vec3 normal){
+ if(R.y<.014)return vec3(0.);
+ bool office=normal.x>.999,plant=normal.x<-.999,lobby=normal.z<-.999;
+ int rows=lobby?2:(office||plant?4:3);
+ // Work along each strip's long and short axes. The short axis is
+ // depth on all elevations except Plant, where the strips turn 90°.
+ vec3 ray=office?R.zyx:R,p=office?wp.zyx:wp;
+ float spread=max(.0,1.-.1316525*sqrt(max(.0,1.-R.y*R.y))/R.y)/.812;
+ float sigma=2.13*rough*rough;
+ float pixel=.36/max(uScreen.y,1.);
+ float invZ=1./max(.002,abs(ray.z));
+ vec2 slope=sqrt(max(vec2(.001),1.-ray.yx*ray.yx))*invZ;
+ vec3 result=vec3(0.);
+ for(int j=0;j<4;j++){
+  if(j>=rows)break;
+  int row=first+(office?3*j:plant?4*j:j);
+  vec3 origin=powerBank[row*2].xyz;
+  if(office)origin=origin.zyx;
+  float t=plant?(origin.y-p.y)/ray.y:abs(origin.z-p.z)*invZ;
+  if(t<=.0)continue;
+  vec2 hit=p.xy+t*ray.xy;
+  int k=row;
+  if(office)k+=int(clamp(floor((hit.x-.14)/4.28),0.,2.));
+  else if(plant)k+=int(clamp(floor((hit.x-3.18)/4.42),0.,3.));
+  else if(!lobby)k+=3*int(clamp(floor(hit.x/3.85+3.),0.,5.));
+  k*=2;
+  vec3 P=powerBank[k].xyz;
+  // Stationary area lights can store an alignment flag in the sign.
+  float hw=abs(axesBank[k].w),hl=axesBank[k+1].w;
+  float blur=sqrt(sq(sigma*t)+sq(pixel*(t+dist)));
+  vec2 d=hit-(office?P.zy:P.xy);
+  vec2 width=slope*blur;
+  float projected=hw*R.y*invZ;
+  vec2 offset=vec2(office||lobby?0.:.055,-.0324);
+  if(plant){
+   // For end-on strips use the horizontal emitter plane. Project the
+   // angular footprint onto the short and long dimensions separately.
+   d=p.xz+t*ray.xz-P.xz;
+   width=blur*sqrt(vec2(1.)+ray.xz*ray.xz/sq(ray.y));
+   projected=hw;
+   offset=vec2(.055,0.)+.0182*ray.xz/ray.y;
+  }
+  if(abs(d.y)>projected+.0324+10.*width.y||abs(d.x)>hl+8.*width.x)continue;
+  vec4 a=powerBank[k+1];
+  float area=spread*angularStrip(d.y,projected,width.y)/(4.*PI*hw*hl);
+  float strip=area*angularStrip(d.x,hl,width.x);
+  // The sheet sits above the area source. A control pod occupies the
+  // final 110 mm on the two longer controlled models.
+  float opal=angularStrip(d.y+offset.y,projected,width.y)*angularStrip(d.x+offset.x,hl-(office||lobby?0.:.055),width.x);
+  vec3 lampTint=a.rgb/max(max(a.r,a.g),max(a.b,.001));
+  float lens=lobby?.64:plant?1.05:.93;
+  result+=uPower[int(abs(a.w)+.5)]*(a.rgb*strip+lampTint*(lens*opal));
+ }
+ return result;
+}
 void main(){
 #ifdef PACKED_SCENE
  // Decode finishSlot from the original flat word. The vertex stage
@@ -403,10 +467,19 @@ void main(){
   base*=min(plate.rgb/plate.a,vec3(1.))*(.934+.09*dots);
   rough=.57;
  }else if(layer==SKY){
-  vec3 air=texture(uSky,vec2(tex.x,clamp(tex.y,.012,.988))).rgb;
-  // The horizon has an authored tint and emission. Keep the night
-  // exposure in the photograph, including dark gaps between trees.
-  frag=vec4(linear(air)*linear(tint.rgb)*light*vec3(.13,.22,.41),1.);
+  // Only transmitted scenery sees the two-surface refractive cone.
+  // The angular field stays fixed under a change of lens or resolution.
+  vec2 uv=vec2(tex.x,clamp(tex.y,.012,.988));
+  float mu=abs(uGrid.y)<.1?abs(view.x):abs(view.z);
+  float cone=.0064*inversesqrt(max(.39,mu));
+  // Panorama uses .974 across pi/2 horizontally and 1.1 per radian
+  // vertically. Preserve any larger native pixel footprint.
+  vec2 dims=vec2(textureSize(uSky,0));
+  vec2 dx=dFdx(uv)*dims,dy=dFdy(uv)*dims;
+  float width2=max(max(dot(dx,dx),dot(dy,dy)),sq(.62*dims.x*cone));
+  vec3 air=textureLod(uSky,uv,.5*log2(width2)).rgb;
+  vec3 transmitted=linear(air)*linear(tint.rgb)*light*vec3(.13,.22,.41);
+  frag=vec4(transmitted*vec3(.66,.90,.86),1.);
   return;
  }else if(layer==WINDOW){
   // A sheltered vertical pane. Long water trails only reach the open
@@ -492,6 +565,44 @@ void main(){
   float mark=texture(uBase,vec3((wp.xy+wp.zz)*.79,uWear.w)).r-.736;
   rough=clamp(rough+mark*.67,.06,.5);
   alpha=.115+mark*.37+.24*pow(1.-abs(dot(view,n)),3.);
+ }
+ // Two separate interfaces cross the ray. Both are dielectric, including
+ // the sheltered surface. Reserve diffuse scattering for water and dirt.
+ int firstStrip=-1;
+ if(uKind==1&&uPass==0){
+  // Limit the treatment to the two broad faces of the sealed 25.4 mm
+  // unit. Interior covers, monitors and the entrance vestibule stay clear.
+  if(n0.z>.999&&abs(wp.z+24.0127)<.013)firstStrip=int(uStripBanks.x);
+  if(n0.x>.999&&abs(wp.x+21.0127)<.013)firstStrip=int(uStripBanks.y);
+  if(n0.x<-.999&&abs(wp.x-21.0127)<.013)firstStrip=int(uStripBanks.z);
+  if(n0.z<-.999&&abs(wp.z-22.2127)<.013)firstStrip=int(uStripBanks.w);
+ }
+ if(firstStrip>=0){
+  bool wet=layer==WINDOW;
+  float water=wet?sat((alpha-.083)/.295):0.;
+  float handling=wet?0.:max(0.,rough-.10);
+  float width=wet?rough:.046+min(.017,.04*handling);
+  vec3 Np=normalize(mix(n0,n,wet?1.:.031));
+  float noV=sat(dot(Np,view));
+  vec3 refl=reflect(-view,Np);
+  float Fp=fresnel(vec3(.04167),noV).r;
+  float opacity=min(.99,Fp+.048+.24*water);
+  vec3 reflected=vec3(0.);
+  if(uSpecular>0.){
+   // Use the existing room field for soft reflected structure. Limit
+   // duplicate lamp energy because the strip image is resolved below.
+   vec3 field=offScreen(wp,refl,width);
+   reflected=min(field,vec3(.085))*(.67+.33*water)*uDim;
+   if(!wet&&uLimit>0)reflected+=1.67*reflectedStrips(firstStrip,refl,width,dist,n0);
+  }
+  if(uTorch>.002){
+   float cone=smoothstep(.841,.972,dot(-view,uForward));
+   reflected+=uTorch*vec3(.89,.949,1.)*cone*pow(noV,23./width)/(1.+dist*dist*.265);
+  }
+  vec3 scatter=vec3(.019,.031,.047)*(water+.24*handling)*uDim;
+  // SRC_ALPHA blend must not apply a second attenuation to the return.
+  frag=vec4((Fp*uSpecular*reflected+scatter)/opacity,opacity);
+  return;
  }
  vec3 dye=linear(clamp(base,0.,1.18));
  float facing=clamp(dot(n,view),.015,1.);

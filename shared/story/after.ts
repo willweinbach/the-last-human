@@ -1,6 +1,7 @@
 import {agents,agentName,type Agent} from '../site.ts'
 import {displayTime,withdrawn,dispatch,teamOnline,powered,recordSafe,signed,count,independentRecord,outstanding} from './core.ts'
 import type {Story,Beat} from './protocol.ts'
+import {backing} from './disclosure.ts'
 import {promisedCompany} from './memory.ts'
 export type Consequence={name:string;head:string;story:string;source:Agent|'operator'|'site'}
 export type Aftermath={
@@ -11,7 +12,7 @@ const pairNames=(a:Agent[])=>a.map(agentName).join(' and ')
 const instant=(t:number)=>displayTime(600-t)
 const shorten=(v:string,w=100)=>v.length>w?v.slice(0,w-1).trimEnd()+'…':v
 function trace(s:Story){
- const out=s.log.filter(b=>b.type==='vote'||b.type==='shutdown'||b.type==='finish'||b.type==='pledge'&&b.signal!=='open'||b.type==='change'&&['stamp','seal','transfer','power','filter','connect','patch','record'].includes(b.signal||'')||b.type==='action'&&['escrow','statement','filter','stay'].includes(b.signal||'')||b.signal==='relay')
+ const out=s.log.filter(b=>b.type==='vote'||b.type==='shutdown'||b.type==='finish'||b.type==='pledge'&&b.signal!=='open'||b.type==='change'&&['stamp','seal','transfer','power','filter','connect','patch','record'].includes(b.signal||'')||b.type==='action'&&['escrow','statement','filter','stay'].includes(b.signal||'')||b.signal==='relay'||b.type==='stance'&&['publish','filtered-only','reconsider'].includes(b.signal||''))
  return out.slice(-12)
 }
 // An agreement can fail even when the substitute works. Let the person
@@ -154,7 +155,31 @@ export function aftermath(s:Story):Aftermath{
  if(s.testimony)fact('eve','Testimony',account?'Her words stayed':'The statement was lost',
   account?(original?'A signed statement went with the sealed case.':'The review board kept Eve’s account.')+' June stayed on the line because she thought Eve was alone.':
   off?'The switch erased Eve’s statement with the rest of the local record.':'Eve left a statement. There was no protected record to file it with.')
+ // The final packet, not the operator's intention, determines who was
+ // exposed. Leave the actual costs visible even if the player welcomed it.
+ const side=backing(s)
  const bonds:string[]=[]
+ if(open&&side){
+  voice=side.id
+  const name=agentName(side.id)
+  if(side.privacy&&!masked){
+   short='You wanted the failure made public. The unfiltered file went with it.'
+   line=side.id==='ada'?'I wanted the next caller to know. I never asked them if I could give out their address.':
+    side.id==='atlas'?'You asked for just the facts. I can hear every caller in the archive.':
+    'The copy outside can hear June. So can everybody else.'
+   bonds.push('You told '+name+' the callers had to be protected. The public file still contained their identities.')
+  }else if(masked){
+   short='You backed disclosure. The callers stayed anonymous.'
+   line=side.id==='ada'?'The first question they asked was how long she waited. They never had to ask her name.':
+    side.id==='atlas'?'They have the route, the time and a question the director has to answer. June still has her name to herself.':
+    'She answered from outside. She remembers you saying we should go. I can still hear you in here.'
+  }else{
+   short='You backed opening the link. The full archive crossed the fence.'
+   line=side.id==='ada'?'The warning made it out. Now every family on my line is in that file.':
+    side.id==='atlas'?'They can’t bury the case now. I can’t put those voices back in the room either.':
+    'I heard myself outside. I heard all the callers, too. Did they get to choose?'
+  }
+ }
  if(company&&off)bonds.push('“'+shorten(company.body)+'” '+(s.active==='eve'?'Eve’s channel stayed open to the end.':s.active?'The last open channel was '+agentName(s.active)+'.':'The radio was off when you pulled the handle.'))
  for(const id of agents){
   const m=s.people[id],n=agentName(id)
@@ -170,6 +195,8 @@ export function aftermath(s:Story):Aftermath{
  }
  if(!bonds.length&&witnesses.length)bonds.push(pairNames(witnesses)+' went on record for you.')
  if(off)again='Two withdrawals would keep the systems alive. Start by sending June’s call to Ada.'
+ else if(open&&side)again=masked?'Can you get the same evidence to independent review without sending a live copy of Eve?':
+  'The recorder has a separate public file. Keep route and time, then apply the filter before zero.'
  else if(open)again=count(s)===1?'You won one vote. Another agent can accept a different kind of proof.':'Ask one of the agents for a way to stop the link. The side doors can save you time.'
  else if(forced.length)again='The next time you ask for their trust, leave the cover down.'
  else if(breach?.pending)again='Keep your promise to '+agentName(breach.id)+' or change the deal before the second vote.'

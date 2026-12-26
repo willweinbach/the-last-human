@@ -1,4 +1,5 @@
 import type {Agent,StationID} from '../site.ts'
+import {disclosureIntent} from './disclosure.ts'
 import {proposal} from './bargain.ts'
 import {followup} from './followup.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
@@ -444,6 +445,7 @@ export function groundValues(r:Reading,line:string){
 
 /** An offline, bounded interpretation used for no-network play, accessible prompts and outages. */
 export function localReading(s:Story,id:Agent,line:string):Reading{
+ if(disclosureIntent(id,clean(line)))return {...empty,approach:'status',topic:'vote',values:[],evidence:[]}
  if(waitsOnVote(s,id,line))return {...empty,approach:'refuse',topic:'vote',values:[],evidence:[]}
  if(followup(s.people[id],line))return {...empty,approach:'status',topic:'other',values:[],evidence:[]}
  const raw=settledTurn(clean(line))

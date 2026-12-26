@@ -3,6 +3,7 @@ import {LIMIT,isFile,type Story,type Memory,type Feed,type Task} from './protoco
 import {dispatch,event,finish,hasBroken,lock,radioBeat,remaining,routePower,signed} from './core.ts'
 import {lead,consider,accepts,hasStake} from './judgment.ts'
 import {perform} from './conversation.ts'
+import {applyPublicFilter,backing} from './disclosure.ts'
 import {spokenLead} from './delivery.ts'
 
 const warningTimes=[60,180,300,420,510,530,540,570,590,600]
@@ -84,7 +85,7 @@ function initiative(s:Story,id:Agent) {
   }
  }
  if(id==='atlas'&&!m.filterPaused&&m.heard.includes('consent')&&m.concerns.includes('privacy')&&!s.release&&m.actions>1){
-  s.audit=10;s.release=true
+  applyPublicFilter(s)
   if(speak)radioBeat(s,id,'I listened to the families. I’ve cut the names and the audio from the public copy.','recorder','filtered')
   event(s,'action','Removed personal fields from the transmission.',id,'recorder',{signal:'filter'})
   consider(s)
@@ -102,6 +103,14 @@ function initiative(s:Story,id:Agent) {
 function lastAppeal(s:Story){
  if(!airClear(s))return
  const still=agents.filter(id=>s.people[id].stance==='connect')
+ const side=backing(s)
+ if(side&&still.includes(side.id)&&!hasBroken(s.people[side.id])){
+  const text=s.release?'The names are safe. When the clock hits zero, the route and time go out with a live copy of '+(side.id==='eve'?'me.':'Eve.'):
+   side.privacy?'You wanted the callers protected. The public file still has their names. Apply the filter in the Archive.':
+    'There’s still time to change what we send. Every caller’s address is in the queue.'
+  radioBeat(s,side.id,text,s.release?'vote':'recorder','lead')
+  return
+ }
  const ready=still.find(id=>accepts(s,{...s.people[id],petition:true}))
  const broken=still.find(id=>hasBroken(s.people[id]))
  const caller=ready??broken??(s.safety&&still.includes('eve')?'eve':still.find(id=>s.people[id].petition)??still.find(id=>id===s.case.rival)??still[0])

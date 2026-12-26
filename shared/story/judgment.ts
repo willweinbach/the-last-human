@@ -6,6 +6,7 @@ import {agents,agentName,type Agent,type StationID} from '../site.ts'
 import {type Story,type FileID,type Memory,type Task,type Reason,promises} from './protocol.ts'
 import {changeVote,dispatch,teamOnline,event,finish,hasBroken,kept,lock,outstanding,powered,possible,radioBeat,recordSafe,signed,support,watch,withdrawn,desired,count,remaining,satisfied} from './core.ts'
 import {fileNames,heading} from './evidence.ts'
+import {disclosureLead} from './disclosure.ts'
 import {preferred,proposal} from './bargain.ts'
 import {holdIntent,regardIntent} from './interpret.ts'
 import {followup} from './followup.ts'
@@ -249,6 +250,8 @@ export function lead(s:Story,id:Agent):Task {
  return task('cradle','Connect Eve to standby','Bridge standby power at the continuity cradle in Compute Hall.')
 }
 export function nextTask(s:Story):Task {
+ const publication=disclosureLead(s)
+ if(publication)return publication
  if(s.active&&s.people[s.active].stance==='connect')return lead(s,s.active)
  const list=agents.filter(a=>s.people[a].stance==='connect')
  return lead(s,list.find(a=>s.people[a].petition)??list.find(a=>s.people[a].turns)??list[0]??'ada')

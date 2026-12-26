@@ -3,17 +3,20 @@ import {isFile,type Story,type Act,type Choice,type Feed} from './protocol.ts'
 import {event,ever,finish,signed,powered,independentRecord,pushOnce,routePower,tune,teamOnline,radioBeat,carried} from './core.ts'
 import {recordFields,routesFor,anonymousMask,privateMask,fileNames,documentFor,pulseSymbols,pulses} from './evidence.ts'
 import {consider,willingToSpeak} from './judgment.ts'
+import {lightDisclosure,applyPublicFilter} from './disclosure.ts'
 import {promisedCompany} from './memory.ts'
 const yes=(message:string,cue='ok',close=false):Act=>({message,success:true,cue,changed:true,close})
 const no=(message:string,cue='reject'):Act=>({message,success:false,cue})
 export function inspect(s:Story,id:StationID):Act{
  if(s.ending)return no('Incident closed.')
+ const guiding=id==='consent'&&s.active&&s.people[s.active].guide===id
  for(const a of agents)if(s.people[a].guide===id)s.people[a].guide=undefined
  const first=pushOnce(s.seen,id)
  if(isFile(id)&&id!=='signature'&&pushOnce(s.inventory,id)){
   const doc=documentFor(s,id)
   const item=id==='call'?'Call 041 excerpt':fileNames[id]
   event(s,'evidence',item+' added to your radio.',undefined,id,{signal:'picked',detail:doc.lead})
+  if(guiding)lightDisclosure(s)
   return yes(item+' saved. Choose who hears it.',id==='call'?'recorder':'pickup')
  }
  if(id==='vote')s.checked=true
@@ -225,7 +228,7 @@ function apply(s:Story,id:StationID,action:string):Act{
    if(action==='filter'){
     if(s.audit&privateMask)return no('Filter not applied. Private data remains. Check the consent register.')
     if(s.audit!==anonymousMask)return no('Filter not applied. A reviewer needs both route and time.')
-    s.release=true
+    applyPublicFilter(s)
     return note('Filter applied. Only route and time remain in the public file.'+(s.tape==='case'?' The sealed original stays with you.':''),'filter')
    }
    s.tape='case'

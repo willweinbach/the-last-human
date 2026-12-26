@@ -7,6 +7,7 @@ import {bring,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,ple
 import {speak,spokenLead} from './delivery.ts'
 import {directions} from './directions.ts'
 import {messages} from './memory.ts'
+import {applyPublicFilter, disclosureIntent, takePosition, reconsider, disclosureLead} from './disclosure.ts'
 import {settledTurn} from './repairs.ts'
 import {followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
 export {messages}
@@ -85,7 +86,7 @@ export function perform(s:Story,m:Memory,act:Assist,aim:Task){
   if(!m.heard.includes('consent'))return 'Show me what the families actually signed. The consent register is here in the vault.'
   if(!m.concerns.includes('privacy')&&m.trust<2)return 'Tell me how to protect their names without erasing the failure.'
   m.filterPaused=false
-  s.audit=10;s.release=true
+  applyPublicFilter(s)
   return announce('filter','Stripped private fields from the public file.','Only the route and time are queued. Names, voices and addresses stay here.','recorder')
  }
  if(act==='manual'||act==='power'){
@@ -119,6 +120,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const text=clean(line)
  const m=s.people[id],before=s.log.length
  const instruction=via==='relay'?text:settledTurn(text)
+ const position=via==='relay'?undefined:disclosureIntent(id,text)
  const defer=via!=='relay'&&waitsOnVote(s,id,text)
  const short=via==='relay'||defer?undefined:followup(m,text)
  // An external reading may still describe the abandoned first clause.
@@ -126,8 +128,17 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  // conversational reading without a requested action can stay intact.
  const exploring=reading&&via!=='relay'&&(reading.plan||reading.askVote||reading.assist!=='none'||reading.promise!=='none'||
   ['withdraw','refuse','offer','assist','retract','intimidate','propose'].includes(reading.approach))&&exploringOptions(text)
- const r=reading&&!short&&!defer&&!exploring&&instruction===text?parseReading(reading):localReading(s,id,text)
+ const r=reading&&!position&&!short&&!defer&&!exploring&&instruction===text?parseReading(reading):localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
+ if(position){
+  m.turns++
+  m.lastHeard=text
+  m.history.push({at:s.t,speaker:'you',body:text,via})
+  const response=takePosition(s,m,position)
+  m.lastReaction=response
+  if(via!=='voice')remember(s,id,response,via)
+  return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:disclosureLead(s)??lead(s,id)}
+ }
  if((!instruction&&!defer)||short){
   if(short?.kind==='filter')m.filterPaused=!short.yes
   m.turns++
@@ -230,6 +241,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
    'I’ll wait. Tell me again when you want me to withdraw.'
   m.petition=false
  }
+ if(r.askVote&&via!=='relay'&&voteIntent(id,instruction)==='withdraw')reconsider(s,id)
  if(r.approach==='intimidate'){
   m.threats++
   if(!repeated)changeTrust(m,-1)

@@ -11,6 +11,7 @@ import {
 import {carried, count, onPhones, signed, stanceName} from '../../shared/story/core.ts'
 import {buttons, description, powerName} from '../../shared/story/consoles.ts'
 import {safetyHoldReply} from '../../shared/story/judgment.ts'
+import {backing} from '../../shared/story/disclosure.ts'
 import {handoverQuestion} from '../../shared/story/followup.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
 import {documentFor, fileNames, pulseSymbols, anonymousMask, privateMask} from '../../shared/story/evidence.ts'
@@ -216,6 +217,9 @@ function replies(s: Story) {
     ],
     ['personal', 'What do you want for yourself?']
   ]
+  if (backing(s)?.id === id) list.push(['reconsider', 'I changed my mind about opening the link.'])
+  else if (id === 'atlas' && m.stance === 'connect' && m.heard.includes('consent'))
+    list.push(['publish-filtered', 'I support opening the link, but only with the callers protected.'])
   const hold = s.active === 'ada' && safetyHoldReply(s)
   if (hold) list.splice(2, 0, [signed(s) ? 'hold-signed' : 'hold-witness', hold])
   if (id === 'eve')

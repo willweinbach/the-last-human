@@ -4,6 +4,57 @@ import {newIncident} from '../shared/story/core.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {execute,inspect} from '../shared/story/consoles.ts'
 import {localReading,parseReading} from '../shared/story/interpret.ts'
+import {playTurn} from '../shared/radio/turn.ts'
+import {willingToSpeak} from '../shared/story/judgment.ts'
+
+test('a disagreement, diagnostic question or conditional offer cannot settle a pending vote',()=>{
+ const base=newIncident(41)
+ assert(execute(base,'power','cradle',1).success)
+ assert(execute(base,'cradle','bridge').success)
+ assert(!playTurn(base,'eve','Would you withdraw your vote?','text').accepted)
+ const optimistic={reading:parseReading({approach:'personal',tone:'compassionate',values:['solidarity','agency','continuity']}),reply:'I’m listening.'}
+ for(const line of [
+  'I disagree with you.', 'I don’t agree with you.', 'I’m done with you.', 'I regret talking with you.',
+  'I’m angry with you.', 'I don’t want to help you.', 'You contradicted yourself.', 'I can’t talk with you.',
+  'You never had a choice.', 'That’s not your choice.', 'I’m not on your side.', 'Why should I trust you?',
+  'Are you afraid?', 'What did you decide?', 'Do you have a memory?', 'Why do you care about June?',
+  'I don’t think you’re right.', 'Stay online.', 'I want you to stay offline.', 'You don’t need to stay local.',
+  'If you withdraw, I’ll listen.', 'I trust you if you withdraw.', 'If you withdraw, I promise to let you choose.',
+  'He said “You can choose.”', 'I didn’t say I trust you.', 'I don’t think your life matters.'
+ ])for(const result of [undefined,optimistic]){
+  const s=structuredClone(base),m=s.people.eve
+  const r=playTurn(s,'eve',line,result?'voice':'text',result)
+  assert(!r.accepted,line)
+  assert.equal(m.stance,'connect',line)
+  assert(m.trust<=base.people.eve.trust,line)
+  assert.equal(m.regrets,0,line)
+  assert(!m.concerns.some(v=>['solidarity','agency','continuity'].includes(v)),line)
+ }
+ for(const line of [
+  'I disagree with you, but it’s your choice.', 'I’m angry with you. I still want you to live. You matter.',
+  'I’m with you.', 'I’m on your side.', 'I’ve got your back.', 'I trust you.', 'Your memories matter.',
+  'What would you choose for yourself?', 'You can say no.', 'I disagree with you. I’ll help you.'
+ ])for(const result of [undefined,optimistic]){
+  const s=structuredClone(base)
+  assert(playTurn(s,'eve',line,result?'voice':'text',result).accepted,line)
+  assert.equal(s.people.eve.reason,'standby',line)
+ }
+})
+
+test('offering support need not give Eve a say in the record',()=>{
+ const base=newIncident(41)
+ inspect(base,'echo')
+ transmit(base,'eve','echo')
+ for(const line of ['I’m on your side.','If you withdraw, I’ll listen.','Why should I trust you?','I didn’t say I trust you.']){
+  const s=structuredClone(base)
+  exchange(s,'eve',line)
+  assert(!willingToSpeak(s.people.eve),line)
+  exchange(s,'eve','I disagree with you, but you can say no.')
+  assert(willingToSpeak(s.people.eve),line)
+  exchange(s,'eve','That isn’t your decision.')
+  assert(!willingToSpeak(s.people.eve),line)
+ }
+})
 
 function invitation(seed:number){
  const s=newIncident(seed)

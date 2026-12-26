@@ -184,7 +184,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
    r.values=local.values
    r.tone=local.tone
   }
-  groundValues(r,text)
+  groundValues(r,text,id)
   const intent=voteIntent(id,text)
   if(intent==='refuse'){
    r.askVote=false

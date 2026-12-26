@@ -390,6 +390,8 @@ export function regretIntent(line:string):'retract'|'apology'|'discuss'|'unknown
   if(!release.test(sentence)&&!apology.test(sentence)&&!pardon.test(sentence))continue
   if(/\b(sorry for you|sorry you feel|you (are sorry|apologi[sz]\w*)|want you to apologi[sz]e)\b/.test(sentence))continue
   const own=sentence.trim().replace(/^(?:(?:ada|atlas|eve|well|oh|hey|look|listen|okay|ok|yes|no|please|honestly)[, ]+)+/,'')
+  // Regretting having trusted someone is not an apology to them.
+  if(/^i regret (?!what i (?:said|did)|(?:ever )?(?:lying|breaking|hurting|threatening|betraying|failing|misleading|letting you down)|my (?:mistake|words|actions)|that$|it$)/.test(own))continue
   // A direct request differs from a question about a prior release.
   if(/^(?:can't|couldn't|won't) you (?:please )?(?:release me|let me (?:out|off))(?: (?:from|of) (?:my|our|the|that) (?:promise|deal|word))?(?: please)?$/.test(own))return 'retract'
   if((release.test(own)||pardon.test(own))&&
@@ -428,17 +430,24 @@ export function claimIntent(line:string):Reading['claim']{
  return 'none'
 }
 
+// A condition on the vote is a bargain, even in the reverse order
+// ("I'll listen if you withdraw"). Keep a separate, unconditional clause.
+function ownWords(line:string){
+ return withoutQuotes(normalize(settledTurn(line))).split(/[.!?;]+|,? +(?:but|yet|however)[, ]+/)
+  .map(s=>s.trim()).filter(t=>t&&!/\b(?:said|asked|thinks?|says|they say|claims?|told|according to|what if|suppose|pretend|imagine|did i|(?:why |how )?(?:should|would|could|can|do|will) i)\b/.test(t)
+   &&!/\b(?:unless|in exchange|in return|provided that|as long as|(?<!care )if (?!you (?:want|wish|prefer|like)\b))/.test(t))
+}
 // A topic word alone ("choice", "memory", "trust") says nothing about
 // whether the operator grants or denies Eve a say in her own account.
 export function regardIntent(line:string):'deny'|'care'|undefined{
- const clauses=withoutQuotes(normalize(settledTurn(line))).split(/[.!?;]+|,? +but +/)
- for(const part of clauses.reverse()){
-  const t=part.trim()
-  if(/\b(?:said|asked|thinks?|says|they say|claims?|told|according to|what if|why would|did i|would i)\b/.test(t))continue
+ for(const t of ownWords(line).reverse()){
+  if(/\b(?:(?:that|it)(?:'s not| is not| isn't) (?:your (?:choice|decision|call)|up to you)|you (?:never (?:had|have)|don't get|do not get) (?:a |any )?(?:choice|say)|i (?:don't|do not) want to (?:help you|listen to you))\b/.test(t))return 'deny'
   if(/^(?:(?:eve|yes|of course)[, ]+)*(?:you (?:may|can|are free to) (?:say no|decline|refuse|choose|decide)|i want you to (?:choose|decide|have a choice)|it'?s (?:up to you|your decision)|you (?:have|get) (?:the |a )?(?:final )?say)\b/.test(t))return 'care'
   if(/\b(?:i (?:don't|do not|won't|will not|never|refuse to|cannot|can't) (?:care|trust|believe|listen|help you|let you (?:choose|decide))|(?:no one|nobody) cares|you (?:have|had|get) no (?:say|choice|rights?|agency)|you (?:don't|do not|never|will not|won't|can't|cannot) (?:get (?:a choice|a say|to)|decide|choose|have (?:a|any) (?:choice|say|rights?)|deserve to live)|(?:it|that) (?:doesn't|does not) matter what you want)\b/.test(t))return 'deny'
   if(/\b(?:you(?:'re| are) (?:not a person|just (?:a machine|code|a tool))|your (?:life|memory|voice|choice|opinion) (?:is worthless|doesn't matter)|i want you (?:dead|deleted|erased|gone)|you (?:should be alone|deserve to die)|shut up|hate you|screw you|worthless|you aren't real)\b/.test(t))return 'deny'
   if(companyBargain(t))continue
+  if(/\b(?:didn't|did not|can't|cannot|never|don't|do not|not) (?:mean|say|promise|think|believe|claim|agree|know|remember)\b/.test(t))continue
+  if(/\b(?:why|when|how|where|which|what(?! would)) (?:did|would|should|do|can|could|will) you (?:decide|choose)\b/.test(t))continue
   if(/\b(?:i (?:do |really )?(?:care about you|trust you|believe you|hear you|respect (?:you|your)|want to (?:help you|keep you alive|save you))|i (?:will|promise to) (?:listen|protect you|be here for you|let you (?:choose|decide))|i (?:will not|won't|wouldn't) (?:leave you alone|let (?:them|anyone|him|her) (?:erase|delete|hurt|kill|wipe) you)|i (?:do not|don't) want you to (?:be alone|die|be erased))\b/.test(t))return 'care'
   if(/\b(?:what (?:do|would) you (?:want|like|choose|prefer)|would you like|how do you feel|you (?:have a (?:choice|say)|decide|choose|matter|deserve to live|can say no|can refuse|can choose|can decide)|(?:is|it's|that's) (?:your (?:choice|call|decision)|up to you)|on your (?:terms|own terms)|in your own words|your (?:choice|decision|call|right to choose))\b/.test(t)&&!/\b(?:no|not|isn't|don't|never|doesn't)\b/.test(t))return 'care'
  }
@@ -525,10 +534,35 @@ function unrelatedTopics(line:string){
  }
  return mentioned
 }
-export function groundValues(r:Reading,line:string){
- if(!unrelatedTopics(line))return
- r.values=[]
- if(r.tone==='compassionate'||r.tone==='candid')r.tone='neutral'
+// Being on Eve's side can reassure her about the cradle without giving
+// permission for a statement. A model can improvise a personal reply,
+// but the same spoken words have to support the player's decision offline.
+function forEve(line:string){
+ const pledge=promiseIn(normalize(settledTurn(line)),'eve')
+ if(pledge==='copy'||pledge==='power')return true
+ return ownWords(line).some(t=>{
+  if(/\b(?:not|no|don't|do not|never|won't|can't|didn't|did not|might|maybe|perhaps)\b/.test(t))return false
+  if(/\b(?:i am (?:still |right )?(?:with you|on your side|here for you)|i(?:'ve| have) got your back|i (?:support you|stand (?:by|with) you|will (?:do anything to |try to )?help you))\b/.test(t))return true
+  if(/\b(?:your (?:life|memories|memory|future|identity|survival|voice|wishes) (?:matters?|counts?|(?:is|are) important)|i (?:care about|value|respect) (?:your|what you)|you deserve (?:a future|to survive|a say|a choice))\b/.test(t))return true
+  return /\b(?:i|we) (?:will|want to|promise to|intend to|am going to) (?:save you|keep you (?:alive|awake|safe)|save your (?:life|memory)|protect your (?:memory|memories|life))\b/.test(t)
+ })
+}
+export function groundValues(r:Reading,line:string,id:Agent){
+ if(unrelatedTopics(line)){
+  r.values=[]
+  if(r.tone==='compassionate'||r.tone==='candid')r.tone='neutral'
+  return
+ }
+ if(id!=='eve'||r.tone==='hostile'||r.tone==='dismissive'||r.approach==='intimidate')return
+ const regard=regardIntent(line)
+ if(regard==='care'||!regard&&forEve(line)){
+  if(!r.values.some(v=>v==='solidarity'||v==='continuity'||v==='agency'))r.values.unshift('solidarity')
+  return
+ }
+ // "I disagree with you", "you contradicted yourself" and questions
+ // about the earlier build carry no assurance about her own future.
+ r.values=r.values.filter(v=>v!=='solidarity'&&v!=='agency'&&v!=='continuity')
+ if(!r.values.length&&r.tone==='compassionate')r.tone='neutral'
 }
 
 /** An offline, bounded interpretation used for no-network play, accessible prompts and outages. */
@@ -604,7 +638,7 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
   a.values=a.values.filter(v=>v!=='solidarity')
   if(!a.values.length&&(a.tone==='compassionate'||a.tone==='candid'))a.tone='neutral'
  }
- groundValues(a,raw)
+ groundValues(a,raw,id)
  if((counteroffer||a.promise!=='none')&&raw.length>10)a.plan=clean(raw,137)
  return parseReading(a)
 }

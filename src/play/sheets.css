@@ -133,6 +133,15 @@ q{overflow-wrap:anywhere}
 .facts h3{margin:0 0 .35rem}
 .facts article{border-top:1px solid var(--line);padding-top:1rem}
 .facts p+p{margin-top:.9rem}
+.shift-comparison{border-bottom:0;padding:.9rem 0 0}
+.shift-comparison table{width:100%;table-layout:fixed;text-align:left;border-collapse:collapse;margin-top:1.25rem}
+.shift-comparison :is(th,td){padding:.18rem 1rem .18rem 0;vertical-align:top}
+.shift-comparison th{font:500 .8rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.shift-comparison th span{white-space:nowrap}
+.shift-comparison tbody th{padding-top:.85rem}
+.shift-comparison td{font:500 1rem/1.35 var(--display);color:var(--paper)}
+.shift-comparison td:first-child{color:var(--muted)}
+.shift-comparison tbody:first-of-type td{font-size:1.1rem;font-weight:650}
 #ending footer{display:flex;gap:1rem;align-items:center;padding:1.2rem 7vw;background:#060912ba;border-top:1px solid var(--line)}
 #ending footer button:last-child{margin-left:auto}
 @media(max-width:950px){

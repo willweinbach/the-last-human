@@ -1,0 +1,62 @@
+import {agentName} from '../../shared/site.ts'
+import {withdrawn} from '../../shared/story/core.ts'
+import {aftermath, type Aftermath} from '../../shared/story/after.ts'
+import {promisedCompany} from '../../shared/story/memory.ts'
+import type {Story} from '../../shared/story/protocol.ts'
+import {esc} from './view.ts'
+
+// This is the whole record kept between consecutive runs. Retain no previous
+// incident, voice data, dialogue, log, quotes from promises or player input.
+export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
+  const stop = s.ending === 'shutdown'
+  const heading = (name: string) => result.facts.find(f => f.name === name)?.head
+  const agreed = withdrawn(s)
+  const words = heading('Testimony')
+  const record = heading('The record')
+  const company = stop && promisedCompany(s.people.eve)
+  return {
+    seed: s.seed,
+    title: result.title,
+    time: result.time,
+    events: {
+      Uplink: heading('Transmission') ?? result.label,
+      Dispatch: heading('First shift') ?? 'Deployment engine erased',
+      'Case 041': record ?? (s.release ? 'Route and time went public' : 'The raw file went public'),
+      'Eve at Kestrel': heading('Continuity') ?? 'Stopped at the switch',
+      'Eve’s statement': words ?? 'No statement taken',
+      'Last call': company ? (s.active === 'eve' ? 'You stayed with Eve' : 'Eve’s line went quiet') : '',
+      Withdrawals: agreed.map(agentName).join(' and ') || 'No one withdrew',
+      'Under pressure': agreed.filter(id => s.people[id].reason === 'fear').map(agentName).join(' and ') || ''
+    }
+  }
+}
+
+export type ShiftRecord = ReturnType<typeof shiftRecord>
+
+export function shiftResult(s: Story) {
+  const outcome = aftermath(s)
+  return {outcome, record: shiftRecord(s, outcome)}
+}
+
+export function comparison(previous: ShiftRecord | undefined, current: ShiftRecord) {
+  if (!previous || previous.seed !== current.seed) return ''
+  const fields = Object.keys(current.events) as (keyof ShiftRecord['events'])[]
+  const changes = fields.filter(k => current.events[k] !== previous.events[k])
+  if (previous.title === current.title && !changes.length) return ''
+  const show = (s: string) => s ? esc(s) : '—'
+  // A different promise can change the ending even when the same two
+  // people withdraw and nobody's physical circumstances have changed.
+  return `<details class="shift-comparison">
+    <summary>What changed this shift</summary>
+    <table><thead><tr>
+      <th scope="col">Last time <span>${esc(previous.time)}</span></th>
+      <th scope="col">This time <span>${esc(current.time)}</span></th>
+    </tr></thead>
+    <tbody><tr><td>${esc(previous.title)}</td><td>${esc(current.title)}</td></tr></tbody>
+    ${changes.map(k => `<tbody>
+      <tr><th scope="rowgroup" colspan="2">${esc(k)}</th></tr>
+      <tr><td>${show(previous.events[k])}</td><td>${show(current.events[k])}</td></tr>
+    </tbody>`).join('')}
+    </table>
+  </details>`
+}

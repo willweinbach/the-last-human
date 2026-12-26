@@ -6,6 +6,7 @@ import {Rig} from '../scene/set.ts'
 import {agents, agentName, people, isAgent, type Agent, type StationID} from '../../shared/site.ts'
 import {Walking} from '../../shared/walk.ts'
 import {newIncident, moveRoom, displayTime, remaining, stanceName} from '../../shared/story/core.ts'
+import {shiftResult, type ShiftRecord} from './comparison.ts'
 import {advance} from '../../shared/story/clock.ts'
 import {buttons, inspect, execute} from '../../shared/story/consoles.ts'
 import {isFile, type FileID, type Story, type Act} from '../../shared/story/protocol.ts'
@@ -58,6 +59,7 @@ export class Client {
   ending = $('#ending')
   camera?: Camera
   private incident?: Story
+  private previousShift?: ShiftRecord
   get s() {
     return this.incident!
   }
@@ -251,6 +253,7 @@ export class Client {
     this.dispose()
     this.ending.replaceChildren()
     this.epilogue = undefined
+    if (this.previousShift?.seed !== this.seed) this.previousShift = undefined
     this.incident = newIncident(this.seed)
     this.time = this.endTime = 0
     this.torch = false
@@ -1014,7 +1017,9 @@ export class Client {
     if (this.status !== 'outro') return
     this.radio?.interrupt()
     show($('#view-report'), false)
-    this.ending.innerHTML = report(this.s)
+    const current = shiftResult(this.s)
+    this.ending.innerHTML = report(this.s, this.previousShift, current)
+    this.previousShift = current.record
     this.enter('ending')
     this.ending.scrollTop = 0
     focusFirst(this.ending, 'button')

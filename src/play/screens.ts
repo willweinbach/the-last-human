@@ -12,9 +12,9 @@ import {carried, count, signed, stanceName} from '../../shared/story/core.ts'
 import {buttons, description, powerName} from '../../shared/story/consoles.ts'
 import {safetyHoldReply} from '../../shared/story/judgment.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
-import {aftermath} from '../../shared/story/after.ts'
 import {documentFor, fileNames, pulseSymbols, anonymousMask, privateMask} from '../../shared/story/evidence.ts'
 import {isFile, promises, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
+import {comparison, shiftResult, type ShiftRecord} from './comparison.ts'
 import {pendingVote, relayWarning, voteWarning} from './petition.ts'
 import {esc, key, tint, channel, clockAt, trail, shell} from './view.ts'
 
@@ -294,8 +294,8 @@ export function lastWords(s: Story) {
   if (line) return {id, body: line.body}
 }
 
-export function report(s: Story) {
-  const a = aftermath(s),
+export function report(s: Story, previous?: ShiftRecord, current = shiftResult(s)) {
+  const a = current.outcome,
     id = isAgent(a.voice) ? a.voice : undefined
   const final = lastWords(s)
   return `<div class="report-art ${id ?? 'human'}" aria-hidden="true"></div>
@@ -309,6 +309,7 @@ export function report(s: Story) {
     </div>
     <div class="facts">
       <h3>${esc(a.head)}</h3>
+      ${comparison(previous, current.record)}
       ${a.facts.map(f => `<article ${isAgent(f.source) ? tint(f.source) : ''}><small>${esc(f.name)}</small><h3>${esc(f.head)}</h3><p>${esc(f.story)}</p></article>`).join('')}
       ${a.bonds.length ? `<article><h3>Your word</h3>${a.bonds.map(v => `<p>${esc(v)}</p>`).join('')}</article>` : ''}
       <details><summary>How it happened</summary>

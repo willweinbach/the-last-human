@@ -39,6 +39,17 @@ export function ray(pose: Pose, fov: number, width: number, height: number, x: n
   return forward.map((v, i) => (v + px * right[i] + py * up[i]) / length) as Vec
 }
 
+/** Invert ray() for the installed control, independent of render resolution. */
+export function screenX(pose: Pose, fov: number, width: number, height: number, point: Vec) {
+  const delta: Vec = [point[0] - pose.x, point[1] - pose.y, point[2] - pose.z]
+  const depth = dot(delta, basis(pose.yaw, pose.pitch))
+  if (depth <= 0) return
+  const right = dot(delta, basis(pose.yaw + Math.PI / 2))
+  const up = dot(delta, basis(pose.yaw, pose.pitch + Math.PI / 2))
+  const focal = height / (2 * Math.tan(((fov + pose.rush * 3.9) * Math.PI) / 360))
+  return width / 2 + ((right * Math.cos(pose.roll) + up * Math.sin(pose.roll)) * focal) / depth
+}
+
 /** Only actual station faces in reach. No extra world labels or click-through
  * across closed door panels, even when a second instrument is nearby. */
 export function pick(w: Walking, s: Story, dir: Vec, touch: boolean, pose?: Pose) {

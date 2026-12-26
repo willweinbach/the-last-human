@@ -1,4 +1,15 @@
 #drawer,#modal{display:grid;justify-items:end;align-items:center;padding:clamp(8px,2vw,32px);pointer-events:none;background:linear-gradient(to left,#03071140,transparent 60%)}
+/* Keep physical controls visible when approached from one side. Narrow
+   screens keep their bottom sheet. The clock stays in its usual corner. */
+@media(min-width:681px) and (aspect-ratio > 4/5){
+  body[data-station-left] #drawer{
+    justify-items:start;grid-template-rows:minmax(0,1fr);
+    background:linear-gradient(to right,#03071140,transparent 60%);
+    padding-top:calc(max(env(safe-area-inset-top),clamp(12px,3dvh,44px)) + 3.65rem)
+  }
+  body[data-station-left] #drawer .terminal{max-height:100%}
+  body[data-station-left][data-panel="station"] :is(#speech,#notice){left:auto;right:var(--right)}
+}
 /* The drawer stays mounted when the controls inside it are rebuilt. */
 #drawer,#modal>.sheet{animation:reveal .18s ease}
 #modal{pointer-events:auto;background:#030610cc;justify-items:center;animation:reveal .22s ease}

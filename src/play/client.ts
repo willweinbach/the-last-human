@@ -3,7 +3,7 @@ import {Film} from './film.ts'
 import {Camera} from '../scene/camera.ts'
 import {firstFrame} from '../scene/first-frame.ts'
 import {Rig} from '../scene/set.ts'
-import {agents, agentName, people, isAgent, type Agent, type StationID} from '../../shared/site.ts'
+import {agents, agentName, people, isAgent, stations, type Agent, type StationID} from '../../shared/site.ts'
 import {Walking} from '../../shared/walk.ts'
 import {newIncident, moveRoom, displayTime, remaining, stanceName} from '../../shared/story/core.ts'
 import {shiftResult, type ShiftRecord} from './comparison.ts'
@@ -25,7 +25,7 @@ import {
   transferClock,
   type RadioTab
 } from './screens.ts'
-import {pick, ray} from './aim.ts'
+import {pick, ray, screenX} from './aim.ts'
 import {Input, focusFirst} from './input.ts'
 import {Instruments, phase, channelCue} from './hud.ts'
 
@@ -115,6 +115,7 @@ export class Client {
     window.addEventListener('resize', () => {
       if (this.camera && this.w && this.status === 'play') {
         this.camera.resize()
+        if (this.panel === 'station') this.dockStation()
         if (this.menu) this.draw(0)
       }
     })
@@ -533,6 +534,7 @@ export class Client {
     if (panel !== 'station') this.station = undefined
     this.hud.root.inert = !!panel || !!this.menu
     document.body.dataset.panel = panel ?? ''
+    if (panel !== 'station') document.body.removeAttribute('data-station-left')
     show(this.drawer, !!panel)
     if (!panel) {
       this.drawer.innerHTML = ''
@@ -542,12 +544,26 @@ export class Client {
     }
     this.nav.update(this.s, this.pref.autoRoute, true)
     this.drawer.innerHTML = this.markup = this.panelMarkup()
+    if (panel === 'station') this.dockStation()
     labels(this.drawer, this.pref.keys)
     this.lastChange = this.change()
     if (panel === 'station' || panel === 'map') this.sound?.ui('open')
     this.syncDraft()
     if (focus) focusFirst(this.drawer, 'input')
     else focusFirst(this.drawer)
+  }
+  // Only choose a side on approach or resize. A reply, a changed vote or
+  // breathing motion must never move the button under the player's hand.
+  dockStation() {
+    const sheet = this.drawer.querySelector<HTMLElement>('.terminal')
+    if (!sheet || !this.station) return
+    const {width, height} = this.canvas.getBoundingClientRect()
+    const pose = this.w.pose(this.pref.reduced ? 0 : 1)
+    const x = screenX(pose, this.lens, width, height, stations[this.station].p)
+    // Keep a margin around the control for its moving parts and lamps.
+    const rightEdge = width - sheet.offsetWidth - Math.min(32, width * 0.02)
+    const left = x !== undefined && x > Math.max(width * 0.52, rightEdge - width * 0.1)
+    document.body.toggleAttribute('data-station-left', left)
   }
   preview(id?: StationID) {
     if (this.panel !== 'map' || !this.nav) return

@@ -3,7 +3,23 @@ import {test} from 'node:test'
 import {stations, type Point, type StationID, type Vec} from '../shared/site.ts'
 import {newIncident} from '../shared/story/core.ts'
 import {HEIGHT, Walking, basis, heading} from '../shared/walk.ts'
-import {inReach, pick, ray} from '../src/play/aim.ts'
+import {inReach, pick, ray, screenX} from '../src/play/aim.ts'
+
+test('the station drawer locates a control under the same pixel as the interaction ray', () => {
+  for (const [width, height, fov] of [[390, 848, 82], [844, 390, 73], [1920, 1080, 58], [4096, 2160, 86]]) {
+    for (const [yaw, pitch, roll, rush] of [[0, 0, 0, 0], [3.9, -0.46, -0.017, 1], [-2.1, 0.27, 0.009, 0.3]]) {
+      const pose = {x: 7.2, y: HEIGHT, z: -3.9, yaw, pitch, roll, rush}
+      const origin = [pose.x, pose.y, pose.z]
+      for (const [u, v] of [[0.07, 0.8], [0.5, 0.5], [0.88, 0.25]]) {
+        const dir = ray(pose, fov, width, height, u * width, v * height)
+        const point = origin.map((n, i) => n + dir[i] * 1.7) as Vec
+        const projected = screenX(pose, fov, width, height, point)
+        assert.ok(projected !== undefined && Math.abs(projected - u * width) < 0.001)
+        assert.equal(screenX(pose, fov, width, height, origin.map((n, i) => n - dir[i]) as Vec), undefined)
+      }
+    }
+  }
+})
 
 // Measure from the station's front, in metres above the floor. Aim at the
 // installed objects independently of any interaction shapes.

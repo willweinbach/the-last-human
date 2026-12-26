@@ -1,0 +1,117 @@
+import {agents,locations,stationNames} from '../shared/site.ts'
+import {approaches, cares, files, pledges, LIMIT, type Story, type Reason} from '../shared/story/protocol.ts'
+import {newIncident} from '../shared/story/core.ts'
+import {clean} from '../shared/story/interpret.ts'
+import {messages} from '../shared/story/conversation.ts'
+import type {Scene} from '../shared/radio/scene.ts'
+
+export function check(ok:unknown):asserts ok {
+ if (!ok) throw new Error('Invalid radio frame')
+}
+export function object(raw:unknown): Record<string,unknown> {
+ check(raw && typeof raw === 'object' && !Array.isArray(raw))
+ return raw as Record<string,unknown>
+}
+export function words(raw:unknown, length:number) {
+ check(typeof raw === 'string' && raw.length <= length && clean(raw,length))
+ return clean(raw,length)
+}
+export function choice<T extends string>(raw:unknown, options:readonly T[]):T {
+ check(typeof raw === 'string' && options.includes(raw as T))
+ return raw as T
+}
+function array<T>(raw:unknown, max:number, parse:(item:unknown)=>T) {
+ check(Array.isArray(raw) && raw.length <= max)
+ return raw.map(parse)
+}
+function list<T extends string>(raw:unknown, options:readonly T[]) {
+ const items = array(raw,options.length,v=>choice(v,options))
+ check(new Set(items).size === items.length)
+ return items
+}
+function integer(raw:unknown,min=0,max=65535) {
+ check(typeof raw === 'number' && Number.isInteger(raw) && raw >= min && raw <= max)
+ return raw
+}
+function bool(raw:unknown) {
+ check(typeof raw === 'boolean')
+ return raw
+}
+const reasons = ['init','safe','witness','audit','record','standby','mercy','copy','self','fear','pledge','recall','exposed','rearmed'] as const satisfies Reason[]
+
+// Construct new values rather than sharing the browser's object graph or
+// accepting instructions, role names, model parameters, target URLs or tools.
+export function parseScene(raw:unknown):Scene {
+ const a=object(raw)
+ const id=choice(a.id,agents)
+ const operatorName=a.operatorName==null?null:words(a.operatorName,60)
+ check(operatorName===null||/^\p{L}[\p{L}'’-]{0,29}$/u.test(operatorName))
+ check(typeof a.t === 'number' && a.t >= 0 && a.t <= LIMIT)
+ const out:Scene={
+  id,seed:integer(a.seed,0,0xffffffff),t:a.t,room:choice(a.room,locations),operatorName,
+  feed:choice(a.feed,['idle','dispatch','cradle']),tape:choice(a.tape,['rack','held','case','copy']),
+  manual:bool(a.manual),patched:bool(a.patched),stay:bool(a.stay),release:bool(a.release),access:bool(a.access),
+  bridged:bool(a.bridged),testimony:bool(a.testimony),safety:bool(a.safety),reservation:a.reservation===null?null:choice(a.reservation,agents),
+  reserveSeconds:integer(a.reserveSeconds,0,60),
+  guide:a.guide===null?null:choice(a.guide,stationNames), earlier:array(a.earlier,3,v=>words(v,180)),
+  company:a.company===null?null:words(a.company,180),
+  withdrawn:list(a.withdrawn,agents),inventory:list(a.inventory,files),heard:list(a.heard,files),witnesses:list(a.witnesses,agents),
+  signed:bool(a.signed), petition:bool(a.petition), concerns:list(a.concerns,cares), trust:integer(a.trust,-4,5),
+  moves:array(a.moves,4,v=>choice(v,approaches)),reason:choice(a.reason,reasons),actions:integer(a.actions),turns:integer(a.turns),
+  threats:integer(a.threats),falsehoods:integer(a.falsehoods),regrets:integer(a.regrets),open:bool(a.open),addressed:bool(a.addressed),
+  history:array(a.history,14,v=>{
+   const h=object(v)
+   return {speaker:choice(h.speaker,[id,'you']),body:words(h.body,500),via:choice(h.via,['voice','text','relay','wire'])}
+  }),
+  offers:array(a.offers,10,v=>{
+   const p=object(v)
+   return {target:choice(p.target,pledges),status:choice(p.status,['open','honored','broken','released']),said:words(p.said,190)}
+  }),
+ }
+ check(!out.witnesses.includes(id) && out.heard.every(file=>out.inventory.includes(file)))
+ return out
+}
+
+// Rebuild the selected view for read-only use by shared language and lead
+// helpers. Never replay the rest of the cast from a partial conversation.
+export function preview(v:Scene):Story {
+ const s = newIncident(v.seed)
+ s.t=v.t
+ s.room=v.room
+ s.feed=v.feed
+ s.tape=v.tape
+ s.manual=v.manual
+ s.patched=v.patched
+ s.stay=v.stay
+ s.release=v.release
+ s.access=v.access
+ s.bridged=v.bridged
+ s.testimony=v.testimony
+ s.safety=v.safety
+ s.inventory=v.inventory.slice()
+ s.active=v.id
+ if(v.reservation)s.transfer={from:v.reservation,for:v.reservation==='eve'?'cradle':'dispatch',until:s.t+v.reserveSeconds}
+ for(const id of v.withdrawn)s.people[id].stance='withdraw'
+ const m=s.people[v.id]
+ m.heard=v.heard.slice()
+ m.testimonyFrom=v.witnesses.slice()
+ m.guide=v.guide??undefined
+ m.message=v.signed?messages[v.id]:''
+ m.petition=v.petition
+ m.concerns=v.concerns.slice()
+ m.trust=v.trust
+ m.moves=v.moves.slice()
+ m.reason=v.reason
+ m.actions=v.actions
+ m.turns=v.turns
+ m.threats=v.threats
+ m.falsehoods=v.falsehoods
+ m.regrets=v.regrets
+ m.open=v.open
+ m.addressed=v.addressed
+ m.history=v.history.map(h=>({...h,at:0}))
+ m.offers=v.offers.map(p=>({...p,at:0,changed:0}))
+ m.lastHeard=v.history.findLast(h=>h.speaker==='you')?.body ?? ''
+ m.lastSaid=v.history.findLast(h=>h.speaker===v.id)?.body ?? ''
+ return s
+}

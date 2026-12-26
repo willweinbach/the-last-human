@@ -1,0 +1,85 @@
+import {path,protocol,maxMessage,type ClientMessage,type ServerMessage} from '../../shared/radio/wire.ts'
+
+async function capability(connect:boolean,signal?:AbortSignal) {
+ const headers:Record<string,string>={'X-Kestrel-Radio':protocol}
+ if(connect)headers['X-Kestrel-Connect']='1'
+ const response=await fetch(path,{
+  method:'GET',mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store',headers,
+  signal:signal?AbortSignal.any([signal,AbortSignal.timeout(3200)]):AbortSignal.timeout(3200)
+ })
+ if(!response.ok||!response.headers.get('content-type')?.startsWith('application/json'))return
+ const data=await response.json()
+ if(data?.online===true)return data as {online:true;token?:string}
+}
+export async function available(signal?:AbortSignal) {
+ try{return typeof WebSocket==='function'&&Boolean(await capability(false,signal))}
+ catch{return false}
+}
+
+export class Link {
+ private socket?:WebSocket
+ private closed=false
+ private abort=new AbortController()
+ private pending:(ArrayBuffer|string)[]=[]
+ private sink:(event:ServerMessage|ArrayBuffer)=>void
+
+ constructor(onMessage:(event:ServerMessage|ArrayBuffer)=>void) {
+  this.sink=onMessage
+  void this.open().catch(()=>this.fail())
+ }
+ private fail() {
+  if(this.closed)return
+  this.close()
+  this.sink({type:'error',reason:'offline'})
+ }
+ private async open(){
+  const ticket=await capability(true,this.abort.signal)
+  if(this.closed)return
+  if(!ticket?.token){this.fail();return}
+  const url=new URL(path,location.href)
+  url.protocol=location.protocol==='https:'?'wss:':'ws:'
+  const ws=this.socket=new WebSocket(url,[protocol,ticket.token])
+  ws.binaryType='arraybuffer'
+  ws.onopen=()=>{
+   if(this.closed){ws.close();return}
+   if(ws.protocol!==protocol){this.fail();return}
+   for(const item of this.pending)ws.send(item)
+   this.pending=[]
+  }
+  ws.onmessage=event=>{
+   if(this.closed)return
+   try {
+    if(event.data instanceof ArrayBuffer){
+     if(!event.data.byteLength||event.data.byteLength%2||event.data.byteLength>96000)throw new Error('PCM')
+     this.sink(event.data)
+    } else {
+     if(typeof event.data!=='string'||event.data.length>maxMessage)throw new Error('Frame')
+     const msg:ServerMessage=JSON.parse(event.data)
+     if(!msg||typeof msg.type!=='string')throw new Error('Message')
+     if('words' in msg && (typeof msg.words!=='string'||msg.words.length>950))throw new Error('Text')
+     if(msg.type==='done'||msg.type==='error')this.close()
+     this.sink(msg)
+    }
+   } catch { this.fail() }
+  }
+  ws.onerror=ws.onclose=()=>this.fail()
+ }
+ send(data:ClientMessage|ArrayBuffer) {
+  if(this.closed)return
+  const packet=data instanceof ArrayBuffer?data:JSON.stringify(data)
+  if(this.socket?.readyState===WebSocket.OPEN){
+   if(this.socket.bufferedAmount>192000){this.fail();return}
+   this.socket.send(packet)
+  } else if(this.pending.length<72)this.pending.push(packet)
+  else this.fail()
+ }
+ close() {
+  if(this.closed)return
+  this.closed=true
+  this.pending=[]
+  this.abort.abort()
+  // A connecting socket has sent no words or audio. Close on open so WebKit
+  // does not turn a deliberate interruption into a failed handshake.
+  if(this.socket?.readyState===WebSocket.OPEN)this.socket.close()
+ }
+}

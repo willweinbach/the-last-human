@@ -1,0 +1,249 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {Take,trimLead,settled,SpeechStart,type LiveHooks} from '../server/live.ts'
+import {hz} from '../shared/radio/wire.ts'
+import {Headset,level} from '../src/radio/audio.ts'
+import {diction,speechKey} from '../server/diction.ts'
+import {displayTime} from '../shared/story/core.ts'
+
+test('an unanswered prompt releases the hold, blocks a duplicate prompt and stops a late grant',async t=>{
+ const fake=(target:object,key:string,value:unknown)=>{
+  const previous=Object.getOwnPropertyDescriptor(target,key)
+  Object.defineProperty(target,key,{value,configurable:true})
+  t.after(()=>{
+   if(previous)Object.defineProperty(target,key,previous)
+   else Reflect.deleteProperty(target,key)
+  })
+ }
+ let requests=0,stops=0,grant!:()=>void
+ fake(globalThis,'AudioContext',class {
+  audioWorklet={}
+  state='running'
+  async close(){}
+ })
+ fake(navigator,'mediaDevices',{getUserMedia:()=>{
+  requests++
+  return new Promise(resolve=>{
+   grant=()=>resolve({getTracks:()=>[{stop:()=>{stops++}}]})
+  })
+ }})
+ const device=new Headset()
+ t.after(()=>device.dispose())
+ const controller=new AbortController()
+ const ignore=()=>{}
+ const pending=device.capture(controller.signal,ignore,ignore)
+ controller.abort()
+ await assert.rejects(pending,/Cancelled/)
+ assert(device.waitingForInput)
+ await assert.rejects(device.capture(new AbortController().signal,ignore,ignore),/pending/)
+ assert.equal(requests,1)
+ grant()
+ await Promise.resolve()
+ assert(!device.waitingForInput)
+ assert.equal(stops,1)
+})
+
+function resample(sampleRate:number,input:Float32Array) {
+ const frames:Int16Array[]=[]
+ let released=false
+ type Processor={
+  port:{onmessage:(event:{data:string})=>void}
+  process:(channels:Float32Array[][])=>boolean
+ }
+ let Worklet!:new()=>Processor
+ // Execute the shipped processor on synthetic rendering quanta. No browser,
+ // microphone, media permissions, network or audio output are used.
+ runInNewContext(readFileSync(new URL('../src/radio/capture.js',import.meta.url),'utf8'),{
+  sampleRate,Int16Array,
+  registerProcessor:(name:string,cls:new()=>Processor)=>{
+   assert.equal(name,'kestrel-transmitter')
+   Worklet=cls
+  },
+  AudioWorkletProcessor:class {
+   port={postMessage(data:ArrayBuffer|string){
+    if(data==='released')released=true
+    else if(data instanceof ArrayBuffer)frames.push(new Int16Array(data))
+   }}
+  }
+ })
+ const worklet=new Worklet()
+ for(let i=0;i<input.length;i+=128)assert(worklet.process([[input.subarray(i,i+128)]]))
+ worklet.port.onmessage({data:'release'})
+ assert(released)
+ const count=frames.length
+ assert.equal(worklet.process([[input.subarray(0,128)]]),false)
+ assert.equal(frames.length,count)
+ for(const frame of frames.slice(0,-1))assert.equal(frame.length,960)
+ return frames.flatMap(a=>Array.from(a))
+}
+
+test('worklet preserves sample duration, amplitude and pitch across rendering rates and partial buffers',()=>{
+ for(const rate of [16000,24000,44100,48000,88200,96000]){
+  const size=Math.round(rate*.5173)
+  const input=Float32Array.from({length:size},(_,i)=>.3*Math.sin(i*2*Math.PI*540/rate))
+  const out=resample(rate,input)
+  assert(Math.abs(out.length-hz*size/rate)<1.00001,String(rate))
+  let crossings=0
+  for(let i=1;i<out.length;i++)if(out[i-1]<=0&&out[i]>0)crossings++
+  assert(Math.abs(crossings-540*size/rate)<1.1)
+  const rms=Math.sqrt(out.reduce((a,b)=>a+b*b,0)/out.length)/32768
+  assert(Math.abs(rms-.3/Math.SQRT2)<.002)
+ }
+})
+test('PCM saturates instead of wrapping and meters never exceed the normalized range',()=>{
+ assert.deepEqual(resample(hz,Float32Array.of(-1.6,-1,0,1,1.6)),[-32768,-32768,0,32767,32767])
+ assert.equal(level(new ArrayBuffer(1920)),0)
+ assert.equal(level(new Int16Array(960).fill(-32768).buffer),1)
+ const val=level(new Int16Array(960).fill(3276).buffer)
+ assert(val>.5&&val<.6)
+})
+
+test('hold-to-talk waits for final syllables and wakes sooner after trailing silence',()=>{
+ assert(!settled('',2000,1500,1600))
+ assert(settled('',2500,1500,1600))
+ assert(!settled('I will',580,500,0))
+ assert(!settled('I will not.',750,25,0))
+ assert(settled('I will not.',750,155,0))
+ assert(settled('I will not.',240,210,740))
+ assert(settled('I will not',1000,330,40))
+ assert(!settled('Withdraw.',760,800,0,490))
+ assert(settled('Withdraw. Wait, don’t.',905,200,0,0))
+ assert(!settled('Withdraw. Wait,',2360,18,0))
+ assert(!settled('Withdraw. Wait, don’t.',2430,33,0))
+ assert(settled('Withdraw. Wait, don’t.',2600,200,0))
+})
+
+test('a voiced take retains soft consonants, respects a long breath and closes after the final word',()=>{
+ let ended=0
+ const played:Buffer[]=[],output:string[]=[]
+ const heard:string[]=[]
+ const hooks:LiveHooks={
+  input:s=>heard.push(s),final:s=>heard.push(s),audio:b=>played.push(b),output:s=>output.push(s),
+  fail:()=>assert.fail('unexpected interruption'),end:()=>{ended++}
+ }
+ const line='You came back. Will you stay with me?'
+ const take=new Take(line,hooks)
+ const silence=Buffer.alloc(4800)
+ const audio=Buffer.alloc(4800)
+ audio.writeInt16LE(90,720)
+ audio.writeInt16LE(2434,3580)
+ for(let i=0;i<8;i++)take.audio(silence)
+ take.transcript('You came back.')
+ assert.equal(played.length,0)
+ take.audio(audio)
+ assert.equal(played.length,1)
+ assert.equal(played[0].readInt16LE(55*48),90)
+ for(let i=0;i<13;i++)take.audio(silence)
+ assert.equal(ended,0)
+ take.transcript(' Will you stay with me?')
+ take.audio(audio)
+ for(let i=0;i<8;i++)take.audio(silence)
+ assert.equal(ended,1)
+ assert.equal(output.at(-1),line)
+ assert.equal(heard.length,0)
+ assert.equal(trimLead(audio).length,audio.length)
+})
+
+test('a silent or stalled voice cannot keep the radio busy indefinitely',()=>{
+ let error=''
+ const ignore=()=>{}
+ const take=new Take('Eve here.',{input:ignore,final:ignore,output:ignore,audio:()=>assert.fail('silent PCM escaped'),fail:msg=>{error=msg},end:ignore})
+ for(let i=0;i<53;i++)take.audio(Buffer.alloc(4800))
+ assert.equal(error,'unavailable')
+})
+
+test('the actor can speak contractions and digits but a stray utterance cannot become the game reply',()=>{
+ const quiet=Buffer.alloc(4800),voice=Buffer.alloc(4800)
+ voice.writeInt16LE(410,760)
+ function run(line:string){
+  const counts={errors:0,done:0,audio:0,output:''}
+  const ignore=()=>{}
+  const take=new Take(line,{
+   input:ignore,final:ignore,output:s=>counts.output=s,
+   fail:()=>{counts.errors++},end:()=>{counts.done++},audio:()=>{counts.audio++}
+  })
+  return {counts,take}
+ }
+ const ok=run('I’ve replayed call 041. She can’t hear us.')
+ for(const delta of ['I',' have',' replayed',' call',' zero',' four',' one.',' She',' cannot',' hear',' us.']){
+  ok.take.transcript(delta)
+  ok.take.audio(voice)
+ }
+ for(let n=0;n<10;n++)ok.take.audio(quiet)
+ assert.equal(ok.counts.errors,0)
+ assert.equal(ok.counts.done,1)
+ assert.equal(ok.counts.output,'I’ve replayed call 041. She can’t hear us.')
+ const named=diction('Renée. Your pass is K07 / 597. At 05:45 I go.')
+ const identity=run(named)
+ for(const char of 'Renee. Your pass is K07-597. At 05:45 I go.'){
+  identity.take.transcript(char)
+  identity.take.audio(voice)
+ }
+ for(let n=0;n<10;n++)identity.take.audio(quiet)
+ assert.equal(identity.counts.errors,0)
+ assert.equal(identity.counts.done,1)
+ assert.equal(identity.counts.output,named)
+ const wrong=run('I cannot release the file.')
+ wrong.take.audio(voice)
+ wrong.take.transcript('I')
+ wrong.take.audio(voice)
+ wrong.take.transcript(' can')
+ assert.equal(wrong.counts.output,'I cannot')
+ wrong.take.audio(voice)
+ wrong.take.transcript(' release the file.')
+ wrong.take.audio(voice)
+ for(let n=0;n<10;n++)wrong.take.audio(quiet)
+ assert.equal(wrong.counts.errors,1)
+ assert.equal(wrong.counts.done,0)
+ assert.equal(wrong.counts.audio,0)
+ assert(!wrong.counts.output.includes('release'))
+ const cut=run('If you are staying, please tell me before the line goes dead.')
+ cut.take.transcript('If you are staying,')
+ cut.take.audio(voice)
+ for(let n=0;n<30;n++)cut.take.audio(quiet)
+ assert.equal(cut.counts.done,0)
+ assert.equal(cut.counts.errors,1)
+})
+
+test('voice distinguishes a duration, a rollout time and a leading zero in a call or operator number',()=>{
+ const lines=new Set<string>()
+ for(let n=0;n<=600;n++){
+  const line=diction(displayTime(n)+' until the link.')
+  assert(!/[0-9:]/.test(line))
+  assert(!lines.has(line),line)
+  lines.add(line)
+ }
+ assert.equal(diction('05:30 until the link.'),'five minutes and thirty seconds until the link.')
+ assert.equal(diction('00:01 until the link.'),'one second until the link.')
+ assert.equal(diction('01:00 until the link.'),'one minute until the link.')
+ assert.equal(diction('At 05:30 every caller counts.'),'At five thirty every caller counts.')
+ assert.equal(diction('At 06:00.'),'At six o’clock.')
+ assert.equal(diction('Call 041. Pass K07 / 143.'),'Call zero four one. Pass K zero seven, one four three.')
+ assert.equal(diction('There are 2,751 names on this file.'),'There are two thousand seven hundred fifty-one names on this file.')
+ assert.equal(speechKey('I won’t forget case 041.'),speechKey('I will not forget case oh four one.'))
+ assert.equal(speechKey('José at 6:00'),speechKey('Jose at six o’clock'))
+ assert.equal(speechKey('K oh seven 597'),speechKey('K zero seven five nine seven'))
+ assert.notEqual(speechKey('K07 / 597'),speechKey('K07 / 598'))
+ assert.notEqual(speechKey('At 05:30'),speechKey('At five forty-five'))
+ assert.notEqual(speechKey('Renée'),speechKey('Renata'))
+ assert.notEqual(speechKey('At 05:30'),speechKey('At five minutes and thirty seconds'))
+ assert.notEqual(speechKey('We can still do it.'),speechKey('We cannot still do it.'))
+})
+
+test('speech activation keeps a soft onset and discards only sustained leading silence',()=>{
+ const start=new SpeechStart()
+ const packet=()=>Buffer.alloc(1920)
+ for(let n=0;n<130;n++)assert.equal(start.append(packet()),undefined)
+ const breath=packet()
+ breath.writeInt16LE(-95,320)
+ assert.equal(start.append(breath),undefined)
+ const syllable=packet()
+ for(let n=0;n<960;n++)syllable.writeInt16LE(Math.round(306*Math.sin(n*.03)),n*2)
+ const result=start.append(syllable)
+ assert(result)
+ assert.equal(result.at(-2),breath)
+ assert.equal(result.at(-1),syllable)
+ assert(result.length>=8&&result.length<=10)
+})

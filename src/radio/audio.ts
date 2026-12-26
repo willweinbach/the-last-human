@@ -1,0 +1,214 @@
+import {clamp} from '../../shared/site.ts'
+import {hz} from '../../shared/radio/wire.ts'
+
+export interface Capture {
+ release:()=>Promise<void>
+ stop:()=>void
+}
+export function level(buf:ArrayBuffer) {
+ const data=new Int16Array(buf)
+ let sum=0
+ for(let i=0;i<data.length;i+=4)sum+=(data[i]/32768)**2
+ return clamp(Math.sqrt(sum*4/Math.max(1,data.length))*5.5)
+}
+
+export class Headset {
+ private context?:AudioContext
+ private worklet?:Promise<void>
+ private volume=1
+ private bus?:GainNode
+ private meter?:AnalyserNode
+ private samples=new Float32Array(1024)
+ private queue=new Set<AudioBufferSourceNode>()
+ private until=0
+ private disposed=false
+ private requesting=false
+
+ async enable() {
+  if(this.disposed)return false
+  try {
+   this.context??=new AudioContext({latencyHint:'interactive'})
+   if(this.context.state!=='running'){
+    // Some browsers leave resume pending when playback is not permitted.
+    // Keep typed dialogue and captions usable in that case.
+    let timer:ReturnType<typeof setTimeout>|undefined
+    try {
+     await Promise.race([this.context.resume(),new Promise<void>(r=>{timer=setTimeout(r,1400)})])
+    } finally {clearTimeout(timer)}
+   }
+   return this.ready
+  } catch {return false}
+ }
+ get ready(){return this.context?.state==='running'&&!this.disposed}
+ get waitingForInput(){return this.requesting}
+ get playing(){return this.queue.size>0&&this.ready}
+ // Measure the waveform actually reaching the player, independently of
+ // network packet timing. This drives the in-world speaker's light.
+ get signal() {
+  if(!this.meter||!this.playing)return 0
+  this.meter.getFloatTimeDomainData(this.samples)
+  let sum=0
+  for(let i=0;i<this.samples.length;i+=4)sum+=this.samples[i]**2
+  return clamp(Math.sqrt(sum*4/this.samples.length)*6)
+ }
+ setVolume(value:number) {
+  this.volume=Number.isFinite(value)?clamp(value):1
+  if(this.bus&&this.context)this.bus.gain.setTargetAtTime(this.volume,this.context.currentTime,.01)
+ }
+ playback(bytes:ArrayBuffer) {
+  const ctx=this.context
+  if(!ctx||!this.ready||!bytes.byteLength||bytes.byteLength%2)return false
+  const samples=new Int16Array(bytes)
+  const audio=ctx.createBuffer(1,samples.length,hz)
+  const channel=audio.getChannelData(0)
+  for(let i=0;i<samples.length;i++)channel[i]=samples[i]/32768
+  if(!this.bus) {
+   const high=ctx.createBiquadFilter()
+   high.type='highpass'
+   high.frequency.value=72
+   high.Q.value=.55
+   this.bus=ctx.createGain()
+   this.bus.gain.value=this.volume
+   this.meter=ctx.createAnalyser()
+   this.meter.fftSize=this.samples.length
+   this.bus.connect(high).connect(this.meter).connect(ctx.destination)
+  }
+  const source=ctx.createBufferSource()
+  source.buffer=audio
+  source.connect(this.bus)
+  this.queue.add(source)
+  source.onended=()=>{
+   this.queue.delete(source)
+   source.disconnect()
+  }
+  const start=this.until>ctx.currentTime?this.until:ctx.currentTime+.07
+  this.until=start+audio.duration
+  source.start(start)
+  return true
+ }
+ silence() {
+  const ctx=this.context, bus=this.bus, meter=this.meter
+  if(bus&&ctx) {
+   const at=ctx.currentTime
+   bus.gain.cancelScheduledValues(at)
+   bus.gain.setTargetAtTime(0,at,.003)
+   for(const src of this.queue)src.stop(at+.014)
+   setTimeout(()=>{bus.disconnect();meter?.disconnect()},35)
+  }
+  this.queue.clear()
+  this.bus=undefined
+  this.meter=undefined
+  this.until=0
+ }
+ // Browsers can leave permission pending indefinitely. Detach the canceled
+ // hold immediately, suppress duplicate prompts and close a late grant.
+ private requestInput(signal:AbortSignal) {
+  if(this.requesting)throw new Error('Permission pending')
+  const permission=navigator.mediaDevices.getUserMedia({
+   video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
+  })
+  this.requesting=true
+  return new Promise<MediaStream>((resolve,reject)=>{
+   const cancel=()=>reject(new Error('Cancelled'))
+   const finish=()=>{
+    this.requesting=false
+    signal.removeEventListener('abort',cancel)
+   }
+   signal.addEventListener('abort',cancel,{once:true})
+   permission.then(stream=>{
+    finish()
+    if(signal.aborted||this.disposed){
+     stream.getTracks().forEach(track=>track.stop())
+     cancel()
+    }else resolve(stream)
+   },()=>{finish();reject(new Error('Microphone unavailable'))})
+  })
+ }
+ async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void):Promise<Capture> {
+  if(this.disposed||signal.aborted||!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone unavailable')
+  const enabled=this.enable()
+  const ctx=this.context
+  if(!ctx?.audioWorklet)throw new Error('Microphone unavailable')
+  const stream=await this.requestInput(signal)
+  const tracks=stream.getTracks()
+  const releaseMic=()=>tracks.forEach(track=>track.stop())
+  if(signal.aborted||this.disposed){releaseMic();throw new Error('Cancelled')}
+  let active=true,stopped=false,flushed=false,finish:(()=>void)|undefined
+  let tap:AudioWorkletNode|undefined,source:MediaStreamAudioSourceNode|undefined
+  const lostInput=()=>{if(active)lost()}
+  const suspended=()=>{if(ctx.state!=='running')lostInput()}
+  function stop(){
+   if(stopped)return
+   stopped=true
+   active=false
+   for(const track of tracks){
+    track.removeEventListener('ended',lostInput)
+    track.removeEventListener('mute',lostInput)
+   }
+   ctx!.removeEventListener('statechange',suspended)
+   releaseMic()
+   source?.disconnect()
+   tap?.disconnect()
+   tap?.port.close()
+   finish?.()
+   signal.removeEventListener('abort',stop)
+  }
+  signal.addEventListener('abort',stop,{once:true})
+  try {
+   this.worklet??=ctx.audioWorklet.addModule(new URL('./capture.js?no-inline',import.meta.url)).catch(error=>{
+    this.worklet=undefined
+    throw error
+   })
+   await this.worklet
+   if(!await enabled||signal.aborted||this.disposed||!tracks.some(t=>t.readyState==='live'))throw new Error('Cancelled')
+   tap=new AudioWorkletNode(ctx,'kestrel-transmitter',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit'})
+   tap.onprocessorerror=lostInput
+   for(const track of tracks){
+    track.addEventListener('ended',lostInput)
+    track.addEventListener('mute',lostInput)
+   }
+   ctx.addEventListener('statechange',suspended)
+   tap.port.onmessage=e=>{
+    if(stopped)return
+    if(e.data==='released'){flushed=true;stop()}
+    else if(e.data instanceof ArrayBuffer && e.data.byteLength)packet(e.data)
+   }
+   source=ctx.createMediaStreamSource(stream)
+   const filter=ctx.createBiquadFilter()
+   filter.type='lowpass'
+   filter.frequency.value=10400
+   filter.Q.value=.65
+   const muted=ctx.createGain()
+   muted.gain.value=0
+   source.connect(filter).connect(tap).connect(muted).connect(ctx.destination)
+   return {
+    stop,
+    release:()=>{
+     if(stopped||ctx.state!=='running'||!tracks.some(t=>t.readyState==='live'&&!t.muted)){
+      stop()
+      return Promise.reject(new Error('Input interrupted'))
+     }
+     active=false
+     releaseMic()
+     source?.disconnect()
+     return new Promise<void>((resolve,reject)=>{
+      // The last packet can contain the word that reverses a decision.
+      // Await its explicit worklet acknowledgement before sending the line.
+      const timeout=setTimeout(stop,250)
+      finish=()=>{
+       clearTimeout(timeout)
+       if(flushed)resolve()
+       else reject(new Error('Incomplete capture'))
+      }
+      tap?.port.postMessage('release')
+     })
+    }
+   }
+  } catch(error){stop();throw error}
+ }
+ dispose() {
+  this.disposed=true
+  this.silence()
+  void this.context?.close().catch(()=>{})
+ }
+}

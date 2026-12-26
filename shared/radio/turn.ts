@@ -7,7 +7,7 @@ import {clean,localReading,parseReading,regretIntent,threatIntent,witnessIntent}
 import {drillWait,settledTurn} from '../story/repairs.ts'
 import {groundedRecall,actionReply} from '../story/aftermath.ts'
 import {introduction,companyBargain,staying} from '../story/memory.ts'
-import {asksAboutMemory,asksCallFact,asksForRepeat,asksTransferTiming} from '../story/questions.ts'
+import {asksAboutMemory,asksCallFact,asksRecordFact,asksForRepeat,asksTransferTiming} from '../story/questions.ts'
 import {hasBroken} from '../story/core.ts'
 import type {FileID,Reading,Story} from '../story/protocol.ts'
 import type {Result} from './wire.ts'
@@ -18,7 +18,7 @@ import type {Result} from './wire.ts'
 export function keepLocal(line:string,reading:Reading,guess?:Reading,id?:Agent) {
  if(controlQuestion(line)||asksForTerms(line,id)||drillWait(line)||id==='atlas'&&witnessIntent(line)!==undefined)return true
  if(id&&(asksForRepeat(line,id)||asksTransferTiming(line,id)))return true
- if(id&&reading.topic==='case'&&asksCallFact(line,id))return true
+ if(id&&(asksRecordFact(line,id)||reading.topic==='case'&&asksCallFact(line,id)))return true
  // A model's guess about an ambiguous switch must not turn a question
  // about a different control into advice to shut the facility down.
  if(reading.topic==='switch'&&(reading.approach==='ask'||reading.approach==='where')&&

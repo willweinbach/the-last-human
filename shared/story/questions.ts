@@ -567,6 +567,27 @@ function routeNow(s:Story){
   default:return 'The failed route is still due to go live at '+s.case.deadline+'.'
  }
 }
+function recordQuestion(q:string,id:Agent){
+ if(id==='atlas'&&/^what (?:did (?:your|the) audit (?:find|show|reveal)|did you (?:find|notice) in (?:your|the) (?:report|audit))$/.test(q))return 'audit'
+ if(matches(q,
+  /^who (?:covered (?:it|this|that|the failure) up|covered up (?:the (?:drill|failure|test)|(?:case|call) 041))$/,
+  /^who (?:cut|erased|deleted|buried|hid|removed) (?:the )?(?:minute|failure|drill|recording|call|report|(?:drill |test )?results|(?:call |case )?041)$/,
+  /^who (?:signed|issued|wrote) (?:the |that )?(?:deletion )?(?:order|memo)$/,
+  /^who ordered (?:this|it|(?:the|your|eve's) (?:deletion|cover up|erasure))$/))return 'order'
+ if(matches(q,
+  /^what (?:did|have) (?:they|the (?:callers|patients|families)|june's (?:family|guardian)) (?:consent|agree|consented|agreed) to$/,
+  /^what (?:did|does) the consent (?:form|register) (?:allow|say)$/,
+  /^(?:did|do) (?:they|the (?:callers|patients|families)) (?:agree|consent)(?: to (?:this|that|publication))?$/))return 'consent'
+}
+
+// The operator may carry an order or a register without telling this
+// listener what it says. Only bypass interpretation for a named subject.
+export function asksRecordFact(line:string,id:Agent){
+ const q=question(line,id)
+ if(/\bthey\b|^who (?:ordered (?:this|it)|covered (?:this|it|that) up)$/.test(q))return false
+ return !!recordQuestion(q,id)
+}
+
 function caseAnswers(s:Story,m:Memory,q:string){
  const id=m.id
  if(asksHowLong(q))return voice(id,
@@ -578,7 +599,8 @@ function caseAnswers(s:Story,m:Memory,q:string){
   return voice(id,'The dispatcher left the room. I could still hear June asking whether she should stay.',
    'The human dispatcher was gone. The recording kept running. Ask Eve what she heard.',
    'I was on the line with her. She could still hear me.')
- if(id==='atlas'&&/^what (?:did (?:your|the) audit (?:find|show|reveal)|did you (?:find|notice) in (?:your|the) (?:report|audit))$/.test(q))
+ const record=recordQuestion(q,id)
+ if(record==='audit')
   return 'A minute was missing from my report. The board showed a crew at June’s door. She was still waiting.'
  if(id==='ada'&&/^what (?:do you (?:have|need) to|are you (?:trying|going) to) warn (?:them|everyone|people|the public) about$/.test(q))
   return 'My board said help had arrived. June was still waiting. '+routeNow(s)
@@ -597,11 +619,7 @@ function caseAnswers(s:Story,m:Memory,q:string){
    'That minute is missing from my report. Bring me Call 041 from the Shift Office so I can hear her.',
    'She could still hear me. She wanted to know whether she should stay on the line.')
  }
- if(matches(q,
-  /^who (?:covered (?:it|this|that|the failure) up|covered up (?:the (?:drill|failure|test)|(?:case|call) 041))$/,
-  /^who (?:cut|erased|deleted|buried|hid|removed) (?:the )?(?:minute|failure|drill|recording|call|report|(?:drill |test )?results|(?:call |case )?041)$/,
-  /^who (?:signed|issued|wrote) (?:the |that )?(?:deletion )?(?:order|memo)$/,
-  /^who ordered (?:this|it|(?:the|your|eve's) (?:deletion|cover up|erasure))$/)){
+ if(record==='order'){
   const author=/\b(?:signed|wrote|issued)\b/.test(q)
   if(m.heard.includes('order')){
    const by='Night director '+s.case.manager+' signed the order you sent. '
@@ -629,10 +647,7 @@ function caseAnswers(s:Story,m:Memory,q:string){
    'Yes. The consent register is in the Archive Vault. You can read it before you send it.'
  if(/^what if (?:the )?consent (?:form|record|register) (?:is|was|were) (?:fake|forged)$/.test(q))
   return 'I can’t establish that from here. I’d keep identifying details out of the public file and ask for independent review.'
- if(matches(q,
-  /^what (?:did|have) (?:they|the (?:callers|patients|families)|june's (?:family|guardian)) (?:consent|agree|consented|agreed) to$/,
-  /^what (?:did|does) the consent (?:form|register) (?:allow|say)$/,
-  /^(?:did|do) (?:they|the (?:callers|patients|families)) (?:agree|consent)(?: to (?:this|that|publication))?$/)){
+ if(record==='consent'){
   if(m.heard.includes('consent'))return 'The families agreed to an anonymous case number, the times and the route. They kept their names, addresses and voices private.'
   return 'I need their own words. '+(s.inventory.includes('consent')?'Send me the consent form on your radio.':'Check the consent register in the Archive Vault.')
  }

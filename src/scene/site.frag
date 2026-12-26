@@ -279,7 +279,7 @@ void main(){
   // A sheltered vertical pane. Long water trails only reach the open
   // parts between mullions. Keep the texture's true horizontal scale.
   vec2 q=vec2(wp.x+wp.z,-wp.y);
-  vec2 p=q*vec2(.724,1.287)+vec2(.077,.691);
+  vec2 p=tex;
   float cover=texture(uBase,vec3(q*.285,uWear.w)).r;
   float v=texture(uBase,vec3(p,uWear.z)).r;
   vec3 slope=texture(uDetail,vec3(p,uWear.z)).rgb;

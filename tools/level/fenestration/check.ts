@@ -154,7 +154,7 @@ function weatherDirection(w:Wall){
    if(surfaceID(d.getUint8(j+15),d.getUint8(j+30))!==WINDOW)continue
    const u=d.getUint16(j+16,true)/65535,v=d.getUint16(j+18,true)/65535
    const x=d.getFloat32(j,true),y=d.getFloat32(j+4,true),z=d.getFloat32(j+8,true)
-   const dx=(x+z)/1.3812+.077-u,dy=-y/(1.3812*9/16)+.691-v
+   const dx=(x+z)/.55+.077-u,dy=-y/(.55*9/16)+.691-v
    assert.ok(Math.abs(dx-Math.round(dx))<.000012&&Math.abs(dy-Math.round(dy))<.000012,
     'Rain texture discontinuity on '+(w.low??w.high))
    samples++

@@ -210,4 +210,3 @@ export function bezel(b:Model,p:Vec,size:Vec,r:number,wall:number,sides=6){
   band(b,sides,rows,elastomer)
  })
 }
-

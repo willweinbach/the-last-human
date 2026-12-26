@@ -14,7 +14,8 @@ const captive=M.surface('#8e989b',.415,.677,'swirls',2.207)
 const spacer=M.surface('#989b95',.491,.425,'zinc')
 const throat=M.surface('#24272a',.715,.136,'lead')
 export const sight=.0635
-const width=1.3812,high=width*9/16
+// Match the calibrated field of the 3840 x 2160 rain plate in both renderers.
+const width=.55,high=width*9/16
 const front=.11265
 const slot=.0175
 

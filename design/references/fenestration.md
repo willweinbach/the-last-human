@@ -69,3 +69,9 @@ Run `node tools/level/fenestration/check.ts --deep` from the game root. The test
 The second part checks triangle winding, the rain normals, the depth of every wet face, the direction and scale of the rain texture on all four installed elevations and equal wet and dry glass area. Projecting the four elevations along five directions tests for gaps at 0.63 mm vertical spacing head-on and 2.61 mm obliquely. The tolerance is 0.008 mm. It excludes the outer wall junction and the edge of the incidence cone. This complements visual movement tests in the game. The entrance, weather screens, van and operator island beyond the glass have no interactive controls or collision bodies.
 
 The deep run also projects the vertices and centroids of 2,730 triangles on the cab glazing back to the nearest body panel. This checks for paint breaking through a window as the rake, curvature and shoulder change. The installed van measured a minimum sampled gap of 10.14 mm. The test is a geometric check, independent of lighting and texture resolution.
+
+### Rain scale
+
+The full 3,840 × 2,160 rain plate covers 550 × 309.375 mm of the exterior face. The perimeter cuts carry the same normalized coordinates into the live renderer and Cycles. This keeps droplet size fixed regardless of pane dimensions or lens. The image brief is preserved in [architecture.jsonl](../native/architecture.jsonl).
+
+The target is consistent with [Blocken and Carmeliet’s observations of droplets on vertical glass](https://pure.tue.nl/ws/files/3895762/24263346104153.pdf#page=5). The authors observed drops starting to run at roughly 4–5 mm on their sample and smaller beads of around 1 mm remaining in the trail. Those sizes are a visual scale reference, with local variation in exposure and wetting. The protected office divider remains dry.

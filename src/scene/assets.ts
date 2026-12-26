@@ -12,7 +12,7 @@ import {type Story} from '../../shared/story/protocol.ts'
 export type GL=WebGL2RenderingContext
 export type Quality='compact'|'standard'|'high'
 export type Progress=(n:number,stage:string)=>void
-export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;used:Set<number>}
+export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;used:Set<number>;inventory?:unknown}
 export async function fetchLocal(path:string,signal?:AbortSignal){
  const r=await fetch(path,{signal})
  if(!r.ok)throw Error('Asset unavailable  '+path+' ('+r.status+')')
@@ -21,12 +21,18 @@ export async function fetchLocal(path:string,signal?:AbortSignal){
 function schemaMatches(schema:string,all:readonly string[]){
  return typeof schema==='string'&&schema.length>0&&schema.split(',').every((item,n)=>item===all[n])
 }
+// The index is independent of both binary streams. An unavailable index
+// selects the same full-image fallback and should never trigger a retry.
+function inventory(signal?:AbortSignal){
+ return fetch('/surfaces/manifest.json',{signal}).then(r=>r.json()).catch(()=>null)
+}
 export async function building():Promise<Bundle>{
  const controller=new AbortController()
  const {signal}=controller
- const [{level,vertices,indices},extra]=await Promise.all([
+ const [{level,vertices,indices},extra,index]=await Promise.all([
   fetchLocal('/site/kestrel.lh',signal).then(readScene),
-  fetchLocal('/site/corners.lh',signal).then(unpackBody).then(body=>new Response(body).arrayBuffer())
+  fetchLocal('/site/corners.lh',signal).then(unpackBody).then(body=>new Response(body).arrayBuffer()),
+  inventory(signal)
  ]).catch(error=>{controller.abort();throw error})
  if(extra.byteLength<8)throw Error('Incomplete light package')
  const lightID=Array.from(new Uint8Array(extra,0,8),v=>v.toString(16).padStart(2,'0')).join('')
@@ -49,10 +55,14 @@ export async function building():Promise<Bundle>{
   }
   level.prints=plates.join(',')
  }
- for(let j=15;j<vertices.length;j+=STRIDE)used.add(surfaceID(vertices[j],vertices[j+15]))
+ const present=new Uint8Array(SURFACE_CAPACITY)
+ for(let j=15;j<vertices.length;j+=STRIDE){
+  const id=surfaceID(vertices[j],vertices[j+15])
+  if(!present[id]){present[id]=1;used.add(id)}
+ }
  for(const id of [...used])used.add(finishIndex(id))
  for(const name of ['vinyl','screen','glass','rain','grime','pigment','frost','optical','charcoal','swirls','fingerprint','scuff','ventDust','floorWear'] as Sheet[])used.add(sheetID(sheets.indexOf(name)))
- return {level,vertices,indices,corners,used}
+ return {level,vertices,indices,corners,inventory:index,used}
 }
 export function required<T>(o:T|null|undefined,what:string):T{
  if(o===null||o===undefined)throw Error('Allocation failed for '+what)
@@ -238,7 +248,9 @@ class MonitorPair{
 export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false):Promise<Textures>{
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
- const catalog:Catalog=await fetch('/surfaces/manifest.json').then(r=>r.json()).then(data=>registry(data,b.used)).catch(()=>[])
+ const index=b.inventory===undefined?await inventory():b.inventory
+ let catalog:Catalog=[]
+ if(index)try{catalog=registry(index,b.used)}catch{ /* No usable page catalog. */ }
  const queue=new PictureQueue()
  const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used,catalog,queue)
  const extra:WebGLTexture[]=[]

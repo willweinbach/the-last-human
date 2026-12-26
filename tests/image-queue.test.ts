@@ -78,3 +78,11 @@ test('a failed decode drains outstanding transfers and frees texture storage bef
  assert.equal(s.live,0)
  assert(s.textures.length>=3&&s.textures.every(t=>t.deleted))
 },true))
+test('a known missing inventory does not cost an extra request',()=>fixture(async(gl,source,s)=>{
+ source.inventory=null
+ await prepare(gl,'high',source,()=>{})
+ assert(!s.paths.includes('/surfaces/manifest.json'))
+ assert(s.paths.includes('/plates/'+plates[0]+'.webp'))
+ assert(s.paths.includes('/plates/'+plates[1]+'.webp'))
+ assert.equal(s.live,0)
+}))

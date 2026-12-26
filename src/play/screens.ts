@@ -64,7 +64,11 @@ export function feedPanel(s: Story) {
       request
         ? `<div class="feed-request"><span>${agentName(request.from)} requested ${request.for === 'cradle' ? 'the continuity cradle' : 'human dispatch'}.</span>
       <b>Transfer in <time>${transferClock(s)}</time></b></div>`
-        : '<p>Only one system can receive standby power.</p>'
+        : s.feed === 'dispatch' && !s.manual
+          ? '<p>Connect the team at Dispatch control in Operations.</p>'
+          : s.feed === 'cradle' && !s.bridged
+            ? '<p>Bridge standby at the continuity cradle in Compute Hall.</p>'
+            : '<p>Only one system can receive standby power.</p>'
     }
     </div>`
 }

@@ -267,5 +267,7 @@ export function nextTask(s:Story):Task {
  if(publication)return publication
  if(s.active&&s.people[s.active].stance==='connect')return lead(s,s.active)
  const list=agents.filter(a=>s.people[a].stance==='connect')
- return lead(s,list.find(a=>s.people[a].petition)??list.find(a=>s.people[a].turns)??list[0]??'ada')
+ const id=list.find(a=>s.people[a].petition)??list.find(a=>s.people[a].turns)??list[0]??'ada'
+ const next=lead(s,id)
+ return s.active&&s.active!==id?{...next,detail:'For '+agentName(id)+' · '+next.detail}:next
 }

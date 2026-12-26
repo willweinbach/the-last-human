@@ -25,7 +25,8 @@ function light(s:Story,m:Memory,hint:Task){
  const target=hint.target
  if(m.guide||target==='vote'||target==='kill'||isFile(target)&&s.inventory.includes(target))return
  m.guide=target
- event(s,'action','Lit a route to '+stations[target].label+'.',m.id,target,{signal:'guide',target})
+ const route='Route to '+stations[target].label+' on channel '+people[m.id].channel+'.'
+ event(s,'action',route,m.id,target,{signal:'guide',target})
 }
 
 function invitation(s:Story,id:Agent,hint:Task){

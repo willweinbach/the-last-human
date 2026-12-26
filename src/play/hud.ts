@@ -131,7 +131,16 @@ export class Instruments {
     }
   }
   events(s: Story) {
-    while (this.pointer < s.log.length) this.event(s, s.log[this.pointer++])
+    while (this.pointer < s.log.length) {
+      const b = s.log[this.pointer++]
+      const next = s.log[this.pointer]
+      // A withdrawal can unlock a shortcut in the same tick. The door
+      // would otherwise replace the vote before a single frame is drawn.
+      if (b.type === 'vote' && next?.type === 'door' && next.signal === 'open' && next.from === b.from && next.at === b.at) {
+        this.pointer++
+        this.event(s, {...b, text: b.text + ' ' + next.text})
+      } else this.event(s, b)
+    }
   }
   captions(s: Story, r: RadioState, sound: string, p: Preferences, inTalk: boolean, source?: string, position?: number) {
     if (r.notice && r.notice !== this.voiceNotice) this.toast(s, r.notice, 6)

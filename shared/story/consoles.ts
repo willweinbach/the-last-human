@@ -17,7 +17,7 @@ export function inspect(s:Story,id:StationID):Act{
   const item=id==='call'?'Call 041 excerpt':fileNames[id]
   event(s,'evidence',item+' added to your radio.',undefined,id,{signal:'picked',detail:doc.lead})
   if(guiding)lightDisclosure(s)
-  return yes(item+' saved. Choose who hears it.',id==='call'?'recorder':'pickup')
+  return yes(item+' saved in Radio › Files. Choose who hears it.',id==='call'?'recorder':'pickup')
  }
  if(id==='vote')s.checked=true
  if(id==='kill'&&first){

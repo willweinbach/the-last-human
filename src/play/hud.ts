@@ -105,6 +105,12 @@ export class Instruments {
     this.until = s.t + duration
     show(this.notice)
   }
+  dismiss(words?: string) {
+    if (!words || this.notice.textContent !== words) return
+    this.until = 0
+    show(this.notice, false)
+    text(this.notice, '')
+  }
   event(s: Story, b: Beat) {
     if (b.signal === 'danger' && s.safety) return
     const from = b.from ? agentName(b.from) + ' · ' : ''

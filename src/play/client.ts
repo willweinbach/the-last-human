@@ -33,6 +33,7 @@ type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'ending'
 type Menu = 'help' | 'pause' | 'settings' | 'quit' | 'live' | 'bindings'
 type Panel = 'station' | 'map' | 'radio' | 'quick'
 const query = new URLSearchParams(location.search)
+const talkHint = 'Hold Talk to speak. Release when you’re done.'
 
 export class Client {
   pref = preferences()
@@ -260,7 +261,9 @@ export class Client {
     this.radio = new Radio(this.s, {
       online: this.pref.online,
       audible: this.pref.audible,
-      onState: () => {},
+      onState: state => {
+        if (state.listening) this.hud.dismiss(talkHint)
+      },
       onChange: () => {
         this.lastChange = ''
       }
@@ -624,7 +627,7 @@ export class Client {
         String(this.s.inventory.length + agents.filter(id => this.s.people[id].message).length)
       )
       const call = $('[data-go="ptt"]', this.drawer)
-      if (call) text(call, state.listening ? 'Release to send' : 'Hold to talk')
+      if (call) text(call, state.listening ? 'Release to finish' : 'Hold to talk')
       const cue = $('.cue-notice', this.drawer)
       if (cue) {
         const words = channelCue(this.s, state)
@@ -714,7 +717,7 @@ export class Client {
       return
     }
     this.station = id
-    if (id === 'recorder' && this.hud.notice.textContent === pendingFilter(this.s)) this.hud.until = 0
+    if (id === 'recorder') this.hud.dismiss(pendingFilter(this.s))
     if (id === 'echo') this.radio?.interrupt()
     const response = inspect(this.s, id)
     this.sound?.action(id, response)
@@ -914,7 +917,7 @@ export class Client {
         if (this.status === 'home') break
         if (this.panel === 'radio') this.radioOpen(op === 'local')
         else if (op === 'local') this.radioOpen(true)
-        else this.hud.toast(this.s, 'Hold Talk to speak. Release to transmit.')
+        else this.hud.toast(this.s, talkHint)
         break
       case 'resume':
         this.overlay(undefined)

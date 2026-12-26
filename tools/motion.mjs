@@ -64,7 +64,7 @@ try{
    const dt=stress?1/60:s/frames
    for(const gate of Object.values(w.doors))gate.open=0
    let last=await next(),clockT=0,total=0,steps=0
-   const held=[]
+   const held=[],entry=l.data().stream
    for(let i=-34;i<frames;i++){
     const q=Math.max(0,i)/Math.max(frames-1,1),d=Math.min(1,q*1.5),angle=Math.sin(q*(k==='spine'?15:7))*(.27+.31*d)
     const before=w.distance
@@ -124,7 +124,7 @@ try{
      gl.deleteQuery(query)
     }
    }
-   return {samples:c.targets[0].samples,msaa:c.options.aa,dt,steps,total,end:[w.x,w.z],width:c.w,height:c.h,metrics,time,pageTrace}
+   return {entry,exit:l.data().stream,samples:c.targets[0].samples,msaa:c.options.aa,dt,steps,total,end:[w.x,w.z],width:c.w,height:c.h,metrics,time,pageTrace}
   },{frames,variant,stress,k,route:routes[k],settings:report.graphics.play,pageTrace:env.PAGE_TRACE==='1',width:W,height:H,shaderTimer:!!env.TIME_GPU})
   const stats=x=>{const a=x.filter(x=>Number.isFinite(x)).sort((a,b)=>a-b);const p=q=>a[Math.floor(a.length*q)]
    return {mean:a.length?a.reduce((a,b)=>a+b,0)/a.length:0,p50:p(.5),p95:p(.95),p99:p(.99),peak:a.at(-1),n:a.length}}

@@ -10,7 +10,7 @@ const root=new URL(env.ORIGIN||'http://127.0.0.1:4177')
 assert(['localhost','127.0.0.1','[::1]'].includes(root.hostname))
 assert(/^[a-z0-9_-]+$/i.test(tag))
 const width=Number(env.WIDTH||1440),height=Number(env.HEIGHT||810)
-root.searchParams.set('seed',env.SEED||'41')
+root.searchParams.set('seed',env.SEED||(mode==='duress'?'0':'41'))
 const folder='.local/shift/'+tag+'-'+engine
 mkdirSync(folder,{recursive:true})
 const release=await artSlot('operator-'+engine)
@@ -70,7 +70,7 @@ try{
   if(v){await page.keyboard.down(k);down.add(k)}
   else{await page.keyboard.up(k);down.delete(k)}
  }
- const stop=async()=>{for(const k of [...down])await key(k,false)}
+ const stop=async()=>{await Promise.all([...down].map(k=>key(k,false)))}
  const follow=async id=>{
   await close()
   await press('m')
@@ -95,7 +95,14 @@ try{
     latest=info
     const clock=Date.now()
     if(clock-last>275||info.prompt===id){walk.push({ms:clock-t0,...info});last=clock}
-    if(info.prompt===id){arrived=true;break}
+    if(info.prompt===id){
+     // Brake, let the camera settle and reacquire visually if the player
+     // coasted past the edge of the instrument's interaction cone.
+     await stop()
+     await ticks(2)
+     if(await element('#prompt[data-id="'+id+'"]').count()){arrived=true;break}
+     continue
+    }
     if(!info.guide||info.angle===null)throw Error('Lost the route to '+id)
     const a=info.angle,steer=Math.abs(a)>.108,walkForward=Math.abs(a)<.65
     await key('ArrowLeft',steer&&a<0)
@@ -105,47 +112,12 @@ try{
    }
   }finally{await stop()}
   if(!arrived)throw Error('Could not reach '+id+' using the route. '+JSON.stringify(latest))
-  await ticks(2)
   await press('e')
   await element('#drawer').waitFor()
   await ticks(4)
   await moment('at-'+id)
  }
- await page.goto(root.href)
- await go('settings')
- assert(!(await page.locator('input[name=online]').first().isChecked({timeout:10000})))
- await go('back')
- await go('skip-intro')
- await element('#hud').waitFor({timeout:85000})
- await ticks(6)
- await moment('begin')
- if(mode==='shutdown'){
-  await follow('kill')
-  await hold('lift')
-  await hold('pull',true)
-  assert(await element('[data-go="act/pull"]').count())
-  await moment('cancelled-pull')
-  await hold('pull')
- }else if(mode==='deadline'){
-  // A full wall-clock run catches stalled ticks, lost cues, browser
-  // throttling and accidental pauses that a simulated story cannot test.
-  const started=performance.now()
-  const remaining=()=>page.locator('.timer time').innerText({timeout:2500})
-  let seconds=600
-  for(const mark of [540,420,300,180,90,60,30,10,3]){
-   await page.waitForFunction(under=>{
-    const [m,s]=document.querySelector('.timer time').innerText.split(':').map(Number)
-    return 60*m+s<=under
-   },mark,{timeout:((seconds-mark)+25)*1000,polling:250})
-   const [m,s]=(await remaining()).split(':').map(Number)
-   seconds=m*60+s
-   assert(seconds<=mark)
-   await moment('count-'+mark,mark<=60||mark===300)
-  }
-  report.countdownMs=Math.round(performance.now()-started)
-  assert(report.countdownMs>=585000&&report.countdownMs<=630000,'The on-screen minutes drifted away from wall time')
- }else if(mode==='trust'){
-  const say=async(id,question)=>{
+ const say=async(id,question)=>{
    await close()
    await press('t')
    await element('#message input').waitFor()
@@ -155,14 +127,15 @@ try{
    await ticks(6)
    if(await element('#drawer').count())await moment('petition-'+id)
   }
-  await follow('signature')
-  await hold('sign')
-  await follow('call')
-  await hold('send-ada')
-  await follow('order')
-  await hold('send-atlas')
-  await follow('tape')
-  await hold('collect')
+ const shutdown=async()=>{
+  await follow('kill')
+  await hold('lift')
+  await hold('pull',true)
+  assert(await element('[data-go="act/pull"]').count())
+  await moment('cancelled-pull')
+  await hold('pull')
+ }
+ const checkDispatch=async()=>{
   await follow('routes')
   const evidence=await element('#drawer .file').innerText()
   const choices=[/([^\n]+) checked in with both medics/i,/([^\n]+) is the only open crossing/i,/takes ambulances at (.+) after midnight/i]
@@ -178,8 +151,10 @@ try{
   await hold('test')
   const corrected=await moment('verified-route')
   assert.match(corrected,/patch|patched|corrected|reached June|passed/i)
+ }
+ const protectFamilies=async()=>{
   await follow('consent')
-  await hold('send-atlas')
+  if(mode!=='open-line')await hold('send-atlas')
   await follow('recorder')
   for(const bit of [1,4,16]){
    const action='field-'+bit
@@ -191,10 +166,8 @@ try{
    assert.match(draft,/draft|on apply/i)
    await hold('filter')
   }
-  await hold('write')
-  const sealed=await moment('seal')
-  assert.match(sealed,/anonymous|anonymized/i)
-  await say('atlas','I signed the affidavit and protected the families. Will you withdraw your vote?')
+ }
+ const protectEve=async()=>{
   await follow('power')
   const target=element('[data-go="act/cradle"]')
   if(!await target.isDisabled())await hold('cradle')
@@ -204,14 +177,101 @@ try{
   await hold('bridge')
   await moment('standby')
   await say('eve','I want you to stay awake as yourself. Will you withdraw your vote?')
+ }
+ await page.goto(root.href)
+ await go('settings')
+ assert(!(await page.locator('input[name=online]').first().isChecked({timeout:10000})))
+ await go('back')
+ // Timestamp the visible stage changes in the page's monotonic clock.
+ // The video, download and startup gestures are outside the ten minutes.
+ await page.evaluate(()=>{
+  const stages=[]
+  const events=new MutationObserver(()=>{
+   stages.push({stage:document.body.dataset.stage,t:performance.now()})
+  })
+  events.observe(document.body,{attributes:true,attributeFilter:['data-stage']})
+  window.observedStages=stages
+ })
+ await go('skip-intro')
+ await element('#hud').waitFor({timeout:85000})
+ await ticks(6)
+ await moment('begin')
+ const waitForExpiry=async()=>{
+  // A full wall-clock run catches stalled ticks, lost cues, browser
+  // throttling and accidental pauses that a simulated story cannot test.
+  const remaining=()=>page.locator('.timer time').innerText({timeout:2500})
+  let seconds=600
+  for(const mark of [540,420,300,180,90,60,30,10,3]){
+   await page.waitForFunction(under=>{
+    const [m,s]=document.querySelector('.timer time').innerText.split(':').map(Number)
+    return 60*m+s<=under
+   },mark,{timeout:((seconds-mark)+25)*1000,polling:250})
+   const [m,s]=(await remaining()).split(':').map(Number)
+   seconds=m*60+s
+   assert(seconds<=mark)
+   await moment('count-'+mark,mark<=60||mark===300)
+  }
+  await page.waitForFunction(()=>document.body.dataset.stage==='outro'||document.body.dataset.stage==='ending',
+   undefined,{timeout:14000})
+  const stages=await page.evaluate(()=>window.observedStages)
+  const play=stages.find(x=>x.stage==='play'),out=stages.find(x=>x.stage==='outro')
+  assert(play&&out,'Missing transition between the playable floor and the closing scene')
+  report.countdownMs=Math.round(out.t-play.t)
+  assert(report.countdownMs>=599900&&report.countdownMs<=605000,'The on-screen minutes drifted away from wall time')
+ }
+ if(mode==='shutdown')await shutdown()
+ else if(mode==='deadline')await waitForExpiry()
+ else if(mode==='open-line'){
+  await protectFamilies()
+  await close()
+  await waitForExpiry()
+ }else if(mode==='one-remains'){
+  await follow('tape')
+  await hold('collect')
+  await follow('recorder')
+  await hold('write')
+  await moment('original-sealed')
+  await shutdown()
+ }else if(mode==='duress'){
+  await follow('tape')
+  await hold('collect')
+  await follow('consent')
+  await hold('send-atlas')
+  await follow('recorder')
+  await hold('write')
+  await say('atlas','Will you withdraw your vote?')
+  await follow('kill')
+  await hold('lift')
+  await say('eve','Withdraw your vote or I will pull the kill switch.')
+ }else if(mode==='trust'||mode==='offline'){
+  // Change one intervention and leave all the other decisions in place.
+  await follow('signature')
+  await hold('sign')
+  await follow('call')
+  await hold('send-ada')
+  await follow('order')
+  await hold('send-atlas')
+  await follow('tape')
+  await hold('collect')
+  if(mode==='trust')await checkDispatch()
+  await protectFamilies()
+  await hold('write')
+  const sealed=await moment('seal')
+  assert.match(sealed,/anonymous|anonymized/i)
+  await say('atlas','I signed the affidavit and protected the families. Will you withdraw your vote?')
+  await protectEve()
  }else throw Error('Unexpected route')
  await element('#ending').waitFor({timeout:28000})
  await ticks(3)
  await page.waitForTimeout(620)
  report.ending=await moment('result')
- if(mode==='shutdown')assert.match(report.ending,/silence/i)
- if(mode==='deadline')assert.match(report.ending,/broadcast/i)
- if(mode==='trust')assert.match(report.ending,/held in trust/i)
+ report.stages=await page.evaluate(()=>window.observedStages)
+ const titles={shutdown:'SILENCE',deadline:'BROADCAST',trust:'HELD IN TRUST',
+  'open-line':'OPEN LINE','one-remains':'ONE REMAINS',duress:'UNDER DURESS',offline:'OFFLINE'}
+ assert.equal(report.ending.split('\n')[1].trim().toUpperCase(),titles[mode])
+ if(mode==='open-line')assert.match(report.ending,/identities withheld/i)
+ if(mode==='one-remains')assert.match(report.ending,/original survived/i)
+ if(mode==='duress')assert.match(report.ending,/hand off the switch|is that consent/i)
  assert.deepEqual(report.errors,[])
 }catch(e){
  if(page&&!page.isClosed())await moment('stop').catch(()=>{})

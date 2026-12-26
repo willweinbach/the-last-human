@@ -5,6 +5,9 @@ mkdir -p .local/bin
 if [[ ! -x .local/bin/transport || tools/light/transport.swift -nt .local/bin/transport ]]; then
  swiftc -O tools/light/transport.swift -o .local/bin/transport
 fi
+if [[ ! -x .local/bin/receiver || tools/light/receiver.swift -nt .local/bin/receiver ]]; then
+ swiftc -O tools/light/receiver.swift -o .local/bin/receiver
+fi
 node tools/light/stage.ts
 node tools/light/probes.ts
 # Match the published indoor irradiance, floor contacts and reflection probes.

@@ -1,0 +1,22 @@
+/** The first real frame can still be compiling in the driver after draw()
+ * returns. Wait off the main thread's critical path before starting a shift.
+ * Avoid a blocking readback or gl.finish(), especially during film playback. */
+export async function firstFrame(
+ gl:WebGL2RenderingContext,
+ current:()=>boolean,
+ yieldToBrowser:()=>Promise<void>=()=>new Promise(resolve=>setTimeout(resolve,16))
+){
+ const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+ if(!fence)return
+ try{
+  gl.flush()
+  // Poll once per nominal refresh. A lost device has its own recovery
+  // screen. A superseded shift must never open the HUD for its replacement.
+  for(let i=0;i<300&&current()&&!gl.isContextLost();i++){
+   const status=gl.clientWaitSync(fence,0,0)
+   if(status===gl.ALREADY_SIGNALED||status===gl.CONDITION_SATISFIED)return
+   if(status===gl.WAIT_FAILED)return
+   await yieldToBrowser()
+  }
+ }finally{gl.deleteSync(fence)}
+}

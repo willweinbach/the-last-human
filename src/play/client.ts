@@ -1,6 +1,7 @@
 import {choices, commands, glyph, labels, rebind, standard, type Command} from './keyboard.ts'
 import {Film} from './film.ts'
 import {Camera} from '../scene/camera.ts'
+import {firstFrame} from '../scene/first-frame.ts'
 import {Rig} from '../scene/set.ts'
 import {agents, agentName, people, isAgent, type Agent, type StationID} from '../../shared/site.ts'
 import {Walking} from '../../shared/walk.ts'
@@ -313,6 +314,8 @@ export class Client {
       if (generation !== this.generation) return
       this.camera.resize()
       this.draw(0.016)
+      await firstFrame(this.camera.gl, () => generation === this.generation)
+      if (generation !== this.generation) return
       progress(1, 'Ready')
       this.loading = false
       if (this.recovering) {

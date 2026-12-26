@@ -29,7 +29,7 @@ type Decode=(out:Uint8Array,n:number,size:number,input:Uint8Array)=>void
 
 /** Stream into the final typed arrays. Neither a compressed archive nor
  * a second full uncompressed mesh needs to be kept around on the client. */
-export async function readScene(response:Response){
+export async function readScene(response:Response,report?:(fraction:number)=>void){
  const reader=(await unpackBody(response)).getReader()
  let held:Uint8Array=new Uint8Array(0)
  async function take(size:number){
@@ -64,6 +64,7 @@ export async function readScene(response:Response){
      nVerts<=0||nIndices<=0||nIndices%3||nVerts*STRIDE+nIndices*4>0x7fffffff||v===0||i===0)
    throw Error('Invalid building dimensions')
   await MeshoptDecoder.ready
+  let processed=0
   async function decode(target:Uint8Array,size:number,rows:number,budget:number,unpack:Decode){
    const step=legacy?target.length:rows*size
    for(let at=0;at<target.length;at+=step){
@@ -73,6 +74,8 @@ export async function readScene(response:Response){
     if(!bytes||bytes>output.length*2+1024||budget<0)throw Error('Invalid building block length')
     const input=await take(bytes)
     unpack(output,output.length/size,size,input)
+    processed+=bytes+(legacy?0:4)
+    report?.(processed/(v+i))
    }
    if(budget!==0)throw Error('Unexpected building block')
   }

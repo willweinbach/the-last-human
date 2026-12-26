@@ -8,7 +8,8 @@ import {plates,PRINT} from '../../shared/plates.ts'
 import {remaining} from '../../shared/story/core.ts'
 import {probes,type Grid} from '../../shared/probe.ts'
 import {basis} from '../../shared/walk.ts'
-import {building,prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
+import {openScene} from './open-scene.ts'
+import {prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
 import {Rig,type Shot} from './set.ts'
 import {Portraits} from './portraits.ts'
 import {PagePool} from './pages.ts'
@@ -81,7 +82,7 @@ export class Camera {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'})
   if(!gl)throw Error('Enable WebGL 2 to enter the facility.')
   on(.04,'Opening Kestrel')
-  const b=cached??await building()
+  const b=cached??await openScene(on)
   on(.15,'Reading the floor plan')
   const tex=await prepare(gl,q,b,on,opts.fourK)
   on(.93,'Focusing the camera')

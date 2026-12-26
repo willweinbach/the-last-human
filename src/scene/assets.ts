@@ -26,11 +26,11 @@ function schemaMatches(schema:string,all:readonly string[]){
 function inventory(signal?:AbortSignal){
  return fetch('/surfaces/manifest.json',{signal}).then(r=>r.json()).catch(()=>null)
 }
-export async function building():Promise<Bundle>{
+export async function building(report?:(fraction:number)=>void):Promise<Bundle>{
  const controller=new AbortController()
  const {signal}=controller
  const [{level,vertices,indices},extra,index]=await Promise.all([
-  fetchLocal('/site/kestrel.lh',signal).then(readScene),
+  fetchLocal('/site/kestrel.lh',signal).then(r=>readScene(r,report)),
   fetchLocal('/site/corners.lh',signal).then(unpackBody).then(body=>new Response(body).arrayBuffer()),
   inventory(signal)
  ]).catch(error=>{controller.abort();throw error})

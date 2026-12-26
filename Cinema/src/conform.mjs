@@ -47,7 +47,10 @@ const enc=web?[
  '-maxrate','36M','-bufsize','60M','-x264-params','open-gop=0:ref=3'
 ]:['-c:v','prores_ks','-profile:v','4','-pix_fmt','yuv444p10le','-vendor','apl0','-quant_mat','hq']
 const col=['-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv']
-const scale='scale=in_range=full:out_range=limited:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format='+(web?'yuv420p':'yuv444p10le')
+// Keep the RGB-to-YUV conversion unchanged. Tag its output explicitly.
+// FFmpeg 9 can ignore encoder-only primaries and transfer flags on raw RGB.
+const tags='setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709'
+const scale='scale=in_range=full:out_range=limited:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format='+(web?'yuv420p':'yuv444p10le')+','+tags
 function checkEdit(){
  assert.equal(width,4096);assert.equal(height,2160);assert.equal(rate,24)
  assert(['h264','prores'].includes(profile))
@@ -95,6 +98,7 @@ function checkFile(path,frames,sound=false){
  const v=streams.find(s=>s.codec_type==='video'),a=streams.find(s=>s.codec_type==='audio')
  assert.equal(v.width,width);assert.equal(v.height,height);assert.equal(v.codec_name,web?'h264':'prores')
  assert.equal(v.r_frame_rate,rate+'/1');assert.equal(v.color_space,'bt709')
+ assert.equal(v.color_primaries,'bt709');assert.equal(v.color_transfer,'bt709');assert.equal(v.color_range,'tv')
  assert.equal(v.time_base,'1/24000');assert.equal(+v.nb_frames,frames)
  assert.equal(+v.duration_ts,frames*1000)
  if(sound){
@@ -158,7 +162,7 @@ function leader(){
   if(made.has(n))copyFileSync(made.get(n),to)
   else{
    execFileSync('ffmpeg',[...log,'-f','lavfi','-i','color=gray:s='+width+'x'+height+':r='+rate,
-    '-frames:v',String(n),...col,...enc,'-threads',String(threads),'-video_track_timescale','24000','-movflags','+faststart',to])
+    '-frames:v',String(n),'-vf',tags,...col,...enc,'-threads',String(threads),'-video_track_timescale','24000','-movflags','+faststart',to])
    made.set(n,to)
   }
   checkFile(to,n)

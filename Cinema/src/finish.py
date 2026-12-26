@@ -21,6 +21,7 @@ def second(m,name,span=.25,strength=.063,projection='BOX',coord=None):
  if image is None:
   image=b.data.images.load(str(path.resolve()),check_existing=False)
   image.colorspace_settings.name='Non-Color'
+  image.alpha_mode='NONE'
  y=-1080-388*m['finish_layers'].count(',')
  if coord is None:coord=node('TexCoord',-1914,y,'Object space, bonded to the substrate').outputs['Object']
  mapping=node('VectorMath',-1700,y,'Finish dimensions in metres');mapping.operation='SCALE'

@@ -130,6 +130,14 @@ def expose(brand,start,end,folder):
  dest=Path('work')/folder/brand.lower()
  dest.mkdir(exist_ok=True,parents=True)
  s,lights=session(brand)
+ # Outside the subject on the title stage there is only transparent film,
+ # measured across all poses by frame-edge.py. Leave full resolution and all
+ # vertical overscan available to the compositor and in-world display.
+ if brand in ('Atlas','Eve') and end<160 and not os.getenv('FULL'):
+  s.render.use_border=True;s.render.use_crop_to_border=False
+  s.render.border_min_x=.50;s.render.border_max_x=1
+  s.render.border_min_y=0;s.render.border_max_y=1
+ if os.getenv('GPU_DENOISE'):s.cycles.denoising_use_gpu=True
  print('Starting',brand,s.render.resolution_x,s.render.resolution_y,s.cycles.samples,'adaptive',s.cycles.adaptive_threshold,flush=True)
  for i in range(start,end+1):
   if Path('work/hold').exists():

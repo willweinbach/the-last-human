@@ -18,7 +18,7 @@ def take(frames,folder):
  s.cycles.adaptive_min_samples=int(os.getenv('MIN_SPP','6'))
  s.cycles.adaptive_threshold=float(os.getenv('NOISE','.115'))
  s.cycles.denoising_prefilter=os.getenv('PREFILTER','FAST')
- s.cycles.denoising_quality='HIGH';s.cycles.denoising_use_gpu=False
+ s.cycles.denoising_quality='HIGH';s.cycles.denoising_use_gpu=os.getenv('GPU_DENOISE')=='1'
  s.cycles.max_bounces=int(os.getenv('DEPTH','6'))
  s.cycles.diffuse_bounces=int(os.getenv('DIFFUSE','2'))
  s.cycles.glossy_bounces=int(os.getenv('GLOSS','3'))
@@ -38,7 +38,7 @@ def take(frames,folder):
   s.frame_set(60)
   bpy.ops.wm.save_as_mainfile(filepath=str(Path('Kestrel Exterior.blend').resolve()),compress=True,relative_remap=True)
  for frame in frames:
-  if Path('work/pause-approach').exists():break
+  if Path('work/pause-approach').exists():sys.exit(23)
   dest=folder/f'{frame:04}.png'
   if dest.exists() and dest.stat().st_size>50000:continue
   temp=folder/f'work-{os.getpid()}.png'

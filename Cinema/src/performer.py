@@ -9,10 +9,11 @@ import titlebody,stage
 
 def shoot(frames):
  n=int(os.getenv('SPP','1024'))
+ if not 512<=n<=2048:raise ValueError('Use an adaptive limit from 512 to 2048')
  s=stage.s=titlebody.build(width=4096,samples=n,threshold=float(os.getenv('NOISE','.092')),threads=int(os.getenv('THREADS','6')))
  s.cycles.adaptive_min_samples=int(os.getenv('MIN_SPP','6'))
  s.cycles.denoising_prefilter=os.getenv('PREFILTER','FAST')
- s.cycles.denoising_quality='HIGH';s.cycles.denoising_use_gpu=False
+ s.cycles.denoising_quality='HIGH';s.cycles.denoising_use_gpu=os.getenv('GPU_DENOISE')=='1'
  s.cycles.use_animated_seed=False
  s.render.use_persistent_data=True
  s.render.image_settings.compression=13

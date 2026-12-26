@@ -23,6 +23,10 @@ def load_img(name,path,linear=False):
  if im is None:
   im=b.data.images.load(url,check_existing=False)
   im.colorspace_settings.name=space
+  if Path(path).parent.resolve()==library.resolve():
+   # Cabinet facings are registered RGB. A scanner alpha channel is not a
+   # second layer of optical density at the rim of a stamped panel.
+   im.alpha_mode='NONE'
  return im
 # A physical LCD is a separate render target in the film. Decode its tiny
 # bank UV using the centre of each triangle so that shared slot boundaries
@@ -255,6 +259,11 @@ def build(rooms=('spine',),lights=True,active=True):
    o.rotation_euler=Matrix((u,-v,-n)).transposed().to_euler()
    o.data.spread=radians(165)
    o.data.use_shadow=True
+   # These broad luminous cards outside the glass approximate the sky. They
+   # must never replace the night horizon in transmitted or reflected rays.
+   if L['circuit']=='always' and abs(L['color'][2]-.9239933)<.0002 and abs(L['color'][0]-.329729)<.0002:
+    o.visible_camera=False;o.visible_glossy=False;o.visible_transmission=False
+    o.data.energy*=float(os.getenv('SKY','0.54'))
  return obs
 def base():
  s=start('Kestrel   /   Unit B',int(os.getenv('W','1600')),int(os.getenv('SPP','16')),False)

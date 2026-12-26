@@ -2,9 +2,10 @@ import {agentName,type Agent} from '../site.ts'
 import {destinationIn,referencedFiles,regardIntent} from './interpret.ts'
 import {currentLocation,directions} from './directions.ts'
 import {agreementQuestion} from './followup.ts'
+import {aftermath} from './aftermath.ts'
 import {orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
-import {acknowledgeName,promisedCompany,recollection,shutdownPromise} from './memory.ts'
+import {acknowledgeName,promisedCompany,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
 import {type Reading,type Story,type Memory,type Task,type FileID,type Approach,type Motion} from './protocol.ts'
 import {remaining,displayTime,motive,hasBroken,count,possible,dispatch,powered,recordSafe} from './core.ts'
 import {availableWitness,consentLine} from './judgment.ts'
@@ -217,13 +218,17 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   const risk=shutdownPromise(s,m)
   if(risk)return risk
  }
+ if(hasBroken(m)&&shown.length)return 'I have '+shown.map(f=>f==='call'?fileNames[f]:'the '+fileNames[f].toLowerCase()).join(' and ')+'. '+guidance
+ const history=aftermath(s,m,r,d.last)
+ if(history)return history
  if(r.topic==='promise'&&r.promise==='none'&&r.approach!=='apology'&&r.approach!=='retract'&&!r.askVote){
-  const p=m.offers.findLast(o=>o.status==='broken')??m.offers.findLast(o=>o.status==='open')??m.offers.at(-1)
+  const p=rememberedPromise(m)
   if(p){
    const quote='You said “'+p.said.slice(0,90)+'” '
    if(p.status==='broken')return quote+'That’s the promise you broke. '+guidance
    if(p.status==='released')return quote+'I let you out of it.'
    if(/\b(break|broke|breaking|fail|can’t keep|can't keep)\b/i.test(m.lastHeard))return quote+'Break that and I can’t stand down. We can renegotiate first.'
+   if(p.status==='honored'&&hasBroken(m))return quote+'You kept that one. We still have a different promise to talk about.'
    return quote+(p.status==='honored'?'You kept your word.':guidance)
   }
   if(id==='eve'&&promisedCompany(m))return 'You said you’d stay on the line. That’s enough for now.'
@@ -231,6 +236,16 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  }
  if(hasBroken(m)){
   if(id==='eve'&&r.promise==='power'&&s.tape==='case')return 'You want to keep me here instead? Let’s talk about what you promised first.'
+  if(r.promise==='none'&&!r.askVote&&r.approach!=='withdraw'&&r.approach!=='refuse'&&!shown.length){
+   const name=acknowledgeName(m)
+   if(name)return name
+   if(/\b(?:my name|who am i|my (?:call ?sign|badge|pass number))\b/i.test(m.lastHeard)){
+    const recall=recollection(s,m,r,d.last)
+    if(recall)return recall
+   }
+   const info=orientation(s,m,r,guidance)
+   if(info)return info
+  }
   return guidance
  }
  if(r.promise!=='none'){

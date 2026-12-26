@@ -2,6 +2,7 @@ import type {Agent} from '../site.ts'
 import {exchange,remember} from '../story/conversation.ts'
 import {clean,localReading,parseReading,regretIntent,threatIntent} from '../story/interpret.ts'
 import {settledTurn} from '../story/repairs.ts'
+import {groundedRecall} from '../story/aftermath.ts'
 import {introduction} from '../story/memory.ts'
 import {hasBroken} from '../story/core.ts'
 import type {FileID,Reading,Story} from '../story/protocol.ts'
@@ -110,7 +111,7 @@ export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?
  // conversation can introduce a new name or leave only a pass number.
  const name=draft&&introduction(m)
  const identity=reaction.response.includes(s.callsign)||!!name&&reaction.response.startsWith(name+'. ')
- if (!identity && prev===m.stance && !reaction.effects.some(e=>e.from===id) &&
+ if (!identity && !groundedRecall(m,line,old) && prev===m.stance && !reaction.effects.some(e=>e.from===id) &&
   !s.ending && personal(s,id,reaction.reading,draft) && draft!==m.lastSaid &&
   (old.toLowerCase()!==line.toLowerCase() || !draft.includes(old))) {
   reaction.response=draft

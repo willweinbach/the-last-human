@@ -109,3 +109,99 @@ for(const [decision,lines] of Object.entries(decisions)){
   }
  })
 }
+function caseOverCopy(){
+ const shiftState=shift()
+ const {at,eve}=shiftState
+ eve('My name is Mara.')
+ eve('I’ll make you a copy.')
+ at('tape','collect')
+ at('recorder','write')
+ return shiftState
+}
+
+test('Eve hears an admission and a reason, without accepting them as a release',()=>{
+ const {s,eve}=caseOverCopy()
+ const m=s.people.eve
+ assert.match(m.lastSaid,/did you know/i)
+ assert.match(eve('Yes. I knew.'),/making plans/)
+ assert.match(eve('I thought June deserved a hearing.'),/June.*hearing/)
+ assert.match(eve('Do you remember my name?'),/^Mara\./)
+ assert.match(eve('Are you angry with me?'),/other me/)
+ assert.match(eve('How can I make it up to you?'),/let you out/)
+ assert.match(eve('What did I promise you?'),/make you a copy/)
+ assert.equal(m.offers[0].status,'broken')
+ assert(!m.open&&!m.petition)
+ assert.match(eve('I’m sorry.'),/let that promise go/)
+ assert.equal(m.offers[0].status,'released')
+ assert.match(eve('Do you remember my name?'),/^Mara\./)
+})
+
+test('a short answer belongs to the actual question, never a stale or hypothetical question',()=>{
+ for(const line of ['No.','I didn’t know.','I changed my mind.']){
+  const {eve}=caseOverCopy()
+  assert.match(eve(line),/change your mind/,line)
+ }
+ const {eve}=caseOverCopy()
+ assert.match(eve('Yes.'),/goodbye/)
+ assert.doesNotMatch(eve('Yes.'),/goodbye/)
+ assert.doesNotMatch(eve('What if I said “I knew”?'),/goodbye/)
+})
+
+test('Eve remembers the cut even when the player earns the vote and gate back',()=>{
+ const {s,eve,at}=shift()
+ const m=s.people.eve
+ eve('I’ll keep you awake.')
+ at('power','cradle')
+ at('cradle','bridge')
+ eve(vote)
+ assert(m.open&&m.stance==='withdraw')
+ at('power','dispatch')
+ assert(!m.open)
+ assert.equal(m.stance,'connect')
+ assert.match(eve('I chose the dispatchers because someone has to answer the phones.'),/phone/)
+ assert.match(eve('Did it hurt?'),/hum stop/)
+ assert.match(eve('Do you still trust me?'),/checking the feed/)
+ assert.match(eve('Why?'),/current dropped/)
+ assert.equal(m.offers[0].status,'broken')
+ at('power','cradle')
+ assert(m.open)
+ assert.equal(m.stance,'withdraw')
+ assert.equal(m.offers[0].status,'honored')
+ const reply=playTurn(s,'eve','Do you trust me?','voice',{
+  reading:parseReading({approach:'personal'}),reply:'There has never been any reason to doubt you.'
+ })
+ assert.match(reply.response,/put the power back/)
+ assert.match(eve('Why?'),/came back to the feed/)
+})
+
+test('a detail volunteered on one channel stays there across an equipment task and a proposed live answer',()=>{
+ const {s,say,at}=shift()
+ const memory='Do you remember what I told you about my daughter?'
+ assert.match(say('atlas','My daughter is nine too. I keep hearing her in that recording.'),/your daughter/)
+ at('recorder','field-1')
+ const reply=playTurn(s,'atlas',memory,'voice',{
+  reading:parseReading({approach:'history'}),reply:'Your daughter once worked here.'
+ })
+ assert.match(reply.response,/hearing that recording/)
+ assert.match(say('eve',memory),/haven’t heard/)
+ assert.match(say('eve',memory),/haven’t heard/)
+ say('ada','June said “My daughter is nine.”')
+ assert.match(say('ada',memory),/haven’t heard/)
+})
+
+test('the apology clears coercion without erasing a real threat or importing a quoted one',()=>{
+ const {s,at,eve,say}=shift()
+ at('kill','lift')
+ eve('I’ll pull the switch unless you withdraw your vote.')
+ eve('Sorry.')
+ assert(s.people.eve.threats)
+ at('kill','lower')
+ eve('Sorry.')
+ assert(!s.people.eve.threats)
+ const recall='Do you remember what I threatened to do?'
+ assert.match(eve(recall),/pull the switch.*apology/i)
+ assert.match(eve('Are you afraid of me?'),/little/)
+ assert(!s.safety&&!s.people.eve.threats)
+ say('atlas','A caller said “I’ll pull the switch unless you withdraw your vote.”')
+ assert.match(say('atlas',recall),/haven’t heard you threaten/)
+})

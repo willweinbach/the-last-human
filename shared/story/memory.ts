@@ -50,6 +50,16 @@ const subject:Record<Pledge,RegExp>={
  power:/\b(?:awake|alive|cradle|keep (?:you|eve|her) running)\b/,
  witness:/\b(?:statement|testimony|account|your words|your story|what you heard)\b/
 }
+// A kept commitment and a broken one can belong to the same listener.
+export function rememberedPromise(m:Memory){
+ const question=withoutQuotes(m.lastHeard).toLowerCase()
+ const named=m.offers.filter(p=>subject[p.target].test(question)||p.target==='power'&&/\b(?:power|standby)\b/.test(question))
+ const pool=named.length?named:m.offers
+ const kept=/\b(?:what|which) (?:promise|word|commitment)s? (?:did i keep|have i kept)\b/.test(question)
+ return (kept?pool.findLast(p=>p.status==='honored'):undefined)??pool.findLast(p=>p.status==='broken')??
+  pool.findLast(p=>p.status==='open')??pool.at(-1)
+}
+
 export function shutdownPromise(s:Story,m:Memory){
  const q=withoutQuotes(m.lastHeard).toLowerCase().replace(/[’‘]/g,"'")
  if(!/\b(?:promises?|promised|my word|commitments?|our (?:deal|agreement|bargain)|my end)\b/.test(q))return

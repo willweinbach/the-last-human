@@ -192,3 +192,12 @@ body[data-panel="map"] #notice{font-size:clamp(12px,2vw,.94rem)}
 @media(max-height:300px){
   #drawer .plan button:is(.close,.minor){height:32px;min-height:32px}
 }
+/* On laptop screens, trade the outer margins for room to read the plan.
+   Keep the full preview height so a longer route never moves a marker. */
+@media(min-width:681px) and (aspect-ratio > 4/5) and (655px < height <= 1080px){
+  body[data-panel="map"] #drawer{padding-bottom:max(.7rem,env(safe-area-inset-bottom))}
+  .plan>header{padding-block:.65rem}
+  .plan>.map-grid{padding-block:.5rem}
+  .plan .diagram{gap:.45rem}
+  .plan>footer{padding-block:.3rem}
+}

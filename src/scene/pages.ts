@@ -9,7 +9,7 @@ import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
 import {filtering,handle,required,type Quality,type GL} from './assets.ts'
-import {PagePlan,area,pageW,pageH,entryPages,decodePage,urlFor,type Catalog,type DecodeGate} from './paging.ts'
+import {PagePlan,area,pageW,pageH,entryPages,decodePage,urlFor,temporaryPageError,type Catalog,type DecodeGate} from './paging.ts'
 import {SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import {WINDOW} from '../../shared/level.ts'
 import stage from './site.vert?raw'
@@ -26,6 +26,7 @@ export class PagePool{
  demand:Target;read:WebGLBuffer;waiting:WebGLSync|null=null
  pending=new Set<number>();ready:Load[]=[]
  fault=new Set<number>()
+ private retryAt?:Map<number,number>
  private ahead:number[]=[]
  private admit?:DecodeGate
  private nextWarm=0
@@ -148,6 +149,11 @@ export class PagePool{
   return this.plan.wanted.has(id)||(this.filling.has(id)&&this.plan.slots.length<this.plan.capacity)
  }
  private release(id:number){this.pending.delete(id);this.filling.delete(id)}
+ private retryDue(now:number){
+  if(this.retryAt?.size)for(const [id,at] of this.retryAt)
+   if(now>=at&&this.plan.wanted.has(id)&&!this.pending.has(id))return true
+  return false
+ }
  private request(){
   if(this.stream.signal.aborted)return
   const cap=this.opening?(this.admit?1:2):this.size>=768?6:3
@@ -159,6 +165,8 @@ export class PagePool{
   for(const key of this.plan.order){
    if(this.pending.size>=cap)break
    if(this.plan.current.has(key)||this.pending.has(key)||this.fault.has(key))continue
+   const at=this.retryAt?.get(key)
+   if(at!==undefined&&at>performance.now())continue
    // 120 weighted samples cover about 0.3% of the 256 × 154 probe.
    if(moving&&this.pending.size&&this.plan.score[key]<120)break
    this.pending.add(key)
@@ -168,24 +176,30 @@ export class PagePool{
   if(!this.ahead.length||this.plan.order.some(id=>!this.plan.current.has(id))||!this.canPrefetch())return
   while(this.ahead.length&&this.pending.size<cap&&this.pending.size+this.plan.slots.length<this.plan.capacity){
    const id=this.ahead.shift()!
-   if(this.plan.current.has(id)||this.pending.has(id)||this.fault.has(id))continue
+   if(this.plan.current.has(id)||this.pending.has(id)||this.fault.has(id)||this.retryAt?.has(id))continue
    this.pending.add(id);this.filling.add(id)
    void this.fetch(id)
   }
  }
  private async fetch(id:number){
   const {signal}=this.stream
+  let temporary=false
   try{
    const url=urlFor(this.plan.catalog,id),low=this.opening||this.filling.has(id)
    const job=!low&&this.thread?.read(id,url)
    let reply=job?await job:undefined
    if(!reply){
-    if(signal.aborted)return
-    const r=await fetch(url,{signal,priority:low?'low':'auto'})
-    if(!r.ok)throw Error('Page '+id+' is unavailable')
+    if(signal.aborted||!this.accepts(id))return
+    const bounded=typeof AbortSignal.any==='function'&&typeof AbortSignal.timeout==='function'
+     ?AbortSignal.any([signal,AbortSignal.timeout(10_000)]):signal
+    temporary=true
+    const r=await fetch(url,{signal:bounded,priority:low?'low':'auto'})
+    if(!r.ok){temporary=temporaryPageError(r);throw Error('Page '+id+' is unavailable')}
     reply={id,raw:await r.arrayBuffer()}
+    temporary=false
    }
-   if('unavailable' in reply)throw Error('Page '+id+' is unavailable')
+   if('unavailable' in reply){temporary=!!reply.temporary;throw Error('Page '+id+' is unavailable')}
+   this.retryAt?.delete(id)
    this.pulls++
    let page:Load
    if('raw' in reply){
@@ -199,7 +213,12 @@ export class PagePool{
    if(!this.accepts(id)||signal.aborted){close(page);return}
    this.ready.push(page)
   }catch{
-   if(!signal.aborted&&this.plan.wanted.has(id))this.fault.add(id)
+   // One delayed retry only while wanted. Never reserve a slot for a
+   // cooldown, or retry speculative, corrupt or missing image data.
+   if(!signal.aborted&&this.plan.wanted.has(id)){
+    if(temporary&&!this.retryAt?.has(id))(this.retryAt??=new Map()).set(id,performance.now()+1200)
+    else {this.retryAt?.delete(id);this.fault.add(id)}
+   }
   }finally{
    if(!this.ready.some(x=>x.id===id)){
     this.release(id)
@@ -253,8 +272,8 @@ export class PagePool{
   this.opening=opening
   if(enter&&this.admit){this.admit=undefined;this.ahead.length=0}
   this.collect()
-  if(enter)this.request()
   const now=performance.now()
+  if(enter||this.retryAt?.size&&this.retryDue(now))this.request()
   if(this.ready.length>1){
    const priority=(p:Load)=>this.plan.wanted.has(p.id)?this.plan.score[p.id]:0
    this.ready.sort((a,b)=>priority(b)-priority(a))
@@ -274,7 +293,7 @@ export class PagePool{
    this.plan.modified=false
   }
  }
- get busy(){return this.aging||!!this.waiting||this.pending.size>0}
+ get busy(){return this.aging||!!this.waiting||this.pending.size>0||this.retryDue(Infinity)}
  stats(){
   const {plan}=this
   return {probes:plan.probing,pages:plan.slots.length,drawn:this.rendered,wanted:plan.order.length,
@@ -285,6 +304,7 @@ export class PagePool{
  dispose(){
   const {gl}=this
   this.stream.abort()
+  this.retryAt?.clear()
   this.thread?.dispose()
   for(const item of this.ready)close(item)
   this.ready.length=0

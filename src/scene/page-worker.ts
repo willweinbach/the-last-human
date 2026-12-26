@@ -1,4 +1,4 @@
-import {decodePage} from './paging.ts'
+import {decodePage,temporaryPageError} from './paging.ts'
 import type {PageJob,PageResult} from './page-thread.ts'
 
 type Send=(message:PageResult,transfer?:Transferable[])=>void
@@ -15,7 +15,7 @@ export function pageReader(send:Send){
   // case return all pending work to the main thread, once.
   const response=await fetch(url)
   if(!response.ok){
-   send({id,unavailable:true})
+   send(temporaryPageError(response)?{id,unavailable:true,temporary:true}:{id,unavailable:true})
    return
   }
   const raw=await response.arrayBuffer()

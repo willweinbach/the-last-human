@@ -120,3 +120,32 @@ test('a worker transport failure falls back instead of losing detail for the who
  const read=pageReader(()=>assert.fail('a transport failure is not a missing tile'))
  await assert.rejects(read({id:2,url:'/test'}),/Network error/)
 }))
+
+test('silent jobs release the queue and completed jobs leave no watchdog',t=>mock('Worker',Port,async()=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const worker=new PageThread(),p=Port.last,late=p.onmessage!
+ const first=worker.read(1,'/one')
+ t.mock.timers.tick(5000)
+ p.onmessage!({data:{id:1,raw:body()}})
+ assert(await first)
+ const jobs=[worker.read(2,'/two'),worker.read(3,'/three')]
+ t.mock.timers.tick(9999)
+ assert.equal(p.ended,0)
+ t.mock.timers.tick(1)
+ assert.deepEqual(await Promise.all(jobs),[undefined,undefined])
+ const closed:number[]=[]
+ late({data:{id:2,color:pic(closed,1),finish:pic(closed,2),bytes:128}})
+ assert.deepEqual(closed,[1,2])
+ assert.equal(p.ended,1)
+}))
+
+test('only transient HTTP failures without a server backoff qualify for recovery',async()=>{
+ for(const status of [404,408,429,500,502,503,504])for(const backoff of [false,true]){
+  const headers=backoff?{'Retry-After':'30'}:undefined
+  await mock('fetch',async()=>new Response(null,{status,headers}),async()=>{
+   const read=pageReader(value=>assert.deepEqual(value,
+    status!==404&&status!==429&&!backoff?{id:1,unavailable:true,temporary:true}:{id:1,unavailable:true}))
+   await read({id:1,url:'/test'})
+  })
+ }
+})

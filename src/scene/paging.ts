@@ -11,6 +11,10 @@ export const width=640,height=540,gutter=16
 export const pageW=width+gutter*2,pageH=height+gutter*2
 export type PageSource={name:string;portrait:boolean;revision:string}
 export type Catalog=(PageSource|undefined)[]
+/** Respect explicit server backoff and never re-request missing files. */
+export function temporaryPageError(r:Response){
+ return [408,500,502,503,504].includes(r.status)&&!r.headers?.has('Retry-After')
+}
 export function registry(data:any,used:Set<number>):Catalog{
  if(data?.version!==1||data?.columns!==across||data?.rows!==down||
     data.width!==width||data.height!==height||data.gutter!==gutter)throw Error('Incompatible master image index')

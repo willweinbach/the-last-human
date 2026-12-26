@@ -2,7 +2,7 @@ export type PageJob={id:number;url:string}
 export type PageResult=
  | {id:number;bytes:number;color:ImageBitmap;finish:ImageBitmap}
  | {id:number;raw:ArrayBuffer}
- | {id:number;unavailable:true}
+ | {id:number;unavailable:true;temporary?:true}
 type Complete=(reply:PageResult|undefined)=>void
 
 /** One dedicated page decoder. The owning pool enforces the request limit,
@@ -36,7 +36,10 @@ export class PageThread{
   const worker=this.worker
   if(!worker)return
   return new Promise<PageResult|undefined>(resolve=>{
-   this.jobs.set(id,resolve)
+   // A silent module, transfer or decoder can otherwise own the only
+   // small-page slot through every camera turn. Use the existing fallback.
+   const deadline=setTimeout(()=>this.dispose(),10_000)
+   this.jobs.set(id,answer=>{clearTimeout(deadline);resolve(answer)})
    try{worker.postMessage({id,url} satisfies PageJob)}
    catch{this.dispose()}
   })

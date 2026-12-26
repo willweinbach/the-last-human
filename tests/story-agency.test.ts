@@ -136,13 +136,13 @@ test('an order governing particular fields, another vote, or a future decision c
   'Vote no on the deletion order.', 'Can you cancel the launch of this map?', 'Please stop the release of the patient names.',
   'Don’t transmit the private fields.', 'Don’t upload your copy.', 'Do not send a request for standby power.',
   'Please stand down in five minutes.', 'Can you stand down in a minute?', 'Will you withdraw only after the test?',
-  'Withdraw when everything’s safe.', 'Please stop the upload of June’s recording.'
+  'Withdraw when everything’s safe.', 'Please stop the upload of June’s recording.', 'Can we stop this uplink?'
  ])for(const reading of [undefined,parseReading({approach:'withdraw',askVote:true})]){
   const s=structuredClone(base)
   const r=exchange(s,'ada',line,'text',reading)
   assert(!r.reading.askVote&&!s.people.ada.petition&&!s.ending,line)
  }
- for(const line of ['Please switch your vote to no.', 'Please take your vote off the board.', 'Can we stop this uplink?',
+ for(const line of ['Please switch your vote to no.', 'Please take your vote off the board.', 'Can you stop this uplink?',
   'Can you keep the link offline?', 'Do not switch on the uplink.', 'Please don’t open the link.', 'Stay off the network.']){
   const s=structuredClone(base)
   const r=exchange(s,'ada',line)
@@ -164,5 +164,37 @@ test('eligibility is bounded by what was in hand when the operator spoke, includ
   assert.deepEqual(s.people.atlas.heard,['routes'])
   transmit(s,'atlas','order')
   assert.deepEqual(s.people.atlas.heard,['routes','order'])
+ }
+})
+
+test('a collective question cannot cast or cancel a vote, including on a channel with an eligible voter',()=>{
+ const base=firstVote(41)
+ inspect(base,'routes')
+ transmit(base,'ada','routes')
+ for(const [i,n] of base.case.patch.entries())execute(base,'launch','path-'+i+'-'+n)
+ execute(base,'launch','test')
+ const pending=firstVote(41)
+ exchange(pending,'ada','Please withdraw.')
+ assert(pending.people.ada.petition&&!pending.ending)
+ const stale=parseReading({approach:'withdraw',askVote:true,assist:'manual',plan:'What if I fix the route?',promise:'fix'})
+ for(const line of ['Can we stop the upload?', 'Ada, can we stop this uplink?', 'Could we disconnect?',
+  'Can we vote no?', 'Can we keep the link offline?', 'Can we withdraw your vote?', 'Can we stop the launch?',
+  'Can we stay connected?', 'Can we open the link?', 'Can we please disconnect?', 'Can we transfer power?',
+  'Can we open the door?', 'What if I cut the power?', 'How do we stop the link?']){
+  for(const reading of [undefined,stale])for(const original of [base,pending]){
+   const s=structuredClone(original)
+   const {reading:r}=exchange(s,'ada',line,'text',reading)
+   assert.equal(s.people.ada.petition,original.people.ada.petition,line)
+   assert.equal(r.assist,'none',line)
+   assert.equal(r.plan,'',line)
+   assert.equal(r.promise,'none',line)
+   assert(!r.askVote&&!s.ending,line)
+  }
+ }
+ for(const line of ['Can you stop the upload?', 'Please stop the upload.', 'Can I ask you to withdraw?',
+  'Can we stop the upload? Please vote no.', 'Let’s stop the upload.', 'Ada, can you withdraw?']){
+  const s=structuredClone(base)
+  exchange(s,'ada',line)
+  assert.equal(s.ending,'isolated',line)
  }
 })

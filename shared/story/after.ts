@@ -52,7 +52,10 @@ export function aftermath(s:Story):Aftermath{
  if(!s.ending)throw Error('The clock is still running.')
  const off=s.ending==='shutdown',open=s.ending==='released',stopped=s.ending==='isolated'
  const safe=dispatch(s)
- const held=withdrawn(s).sort((a,b)=>s.people[a].convincedAt-s.people[b].convincedAt)
+ // Two pending requests can clear during one physical action. The vote
+ // log still gives us the real order when the clock reads the same time.
+ const voteIndex=(id:Agent)=>s.log.findLastIndex(b=>b.type==='vote'&&b.from===id)
+ const held=withdrawn(s).sort((a,b)=>s.people[a].convincedAt-s.people[b].convincedAt||voteIndex(a)-voteIndex(b))
  const survivor=powered(s)&&!off
  const copy=s.tape==='copy'
  const original=s.tape==='case'
@@ -86,8 +89,31 @@ export function aftermath(s:Story):Aftermath{
   }else if(breach){
    voice=breach.id
    line=breach.line
+  }else if(safe==='unsafe'){
+   short=pairNames(held)+' withdrew. The faulty map goes live at '+s.case.deadline+'.'
+   head='The link closed. The rollout went ahead.'
+   line=last==='atlas'?'I can tell you where the route failed. They’re still going to use it.':
+    survivor?'I’ll be here in the morning. Who’s going to pick up the next call?':
+    copy?'She’ll wake up remembering how long June waited. Will the next caller wait that long?':
+    'I told them how long June waited. I was hoping that would be enough to stop them.'
+  }else if(!recordSafe(s)){
+   short=pairNames(held)+' withdrew. '+(signed(s)?'Only your complaint goes to review.':'Case 041 stayed inside Kestrel.')
+   head=signed(s)?'The hearing will come down to your word.':'The morning report left June out.'
+   line=last==='atlas'?'Your name got us a hearing. I wish we could play them that minute.':
+    last==='eve'?(survivor?'I’ll remember what June said. Will anyone take my word for it?':'She’ll remember June. Make sure somebody asks her.'):
+    safe==='manual'?'The phones are ringing again. Who’s going to believe us about June?':
+    safe==='patched'?'They reached her this time. I wish we’d kept the proof that they missed her.':
+    'I bought us a hearing. Can you tell them what June said?'
+  }else if(!survivor&&!copy&&!account){
+   short=pairNames(held)+' withdrew. Eve is still due for erasure at '+s.case.deadline+'.'
+   head='The case survived. Eve went quiet at dawn.'
+   line=last==='atlas'?(original?'I can play that minute back. I won’t be able to ask Eve what she remembers.':'I have the route and time. I don’t have Eve’s side of it.'):
+    safe==='manual'?'Somebody picked up. I want Eve to hear that sound before morning.':
+    safe==='patched'?'I’ll tell Eve the crew made it. I’d better do it before dawn.':
+    'We stopped the rollout. I wish the hold covered Eve too.'
   }else if(last==='ada')line=safe==='manual'?'Somebody picked up on the second ring. I’ve missed that sound.':safe==='patched'?'I ran the call again. They made it.':'I got the notice. The trucks stay in their bays until the hearing.'
-  else if(last==='atlas')line=original?'Don’t let go of that case. You’re the archive now.':s.release?'The report starts at one twelve. They’d cut the whole minute.':'I kept your name on it. Did you expect me to?'
+  else if(last==='atlas')line=original?(masked?'The public file has no names. Take good care of June’s voice.':'Don’t let go of that case. You’re the archive now.'):
+   s.access?'The board has the route and time. They’ll have to explain the missing minute.':'The report starts at one twelve. They’d cut the whole minute.'
   else line=survivor?'There’s another morning. I don’t know what to do with it yet.':copy?'When she asks what happened, tell her I said yes.':'If June asks, tell her I stayed on the line.'
  }else if(off){
   voice='operator';head='At the edge of the room, the only sound left was rain.'

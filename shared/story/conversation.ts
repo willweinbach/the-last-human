@@ -1,7 +1,7 @@
 import {agents,agentName,clamp,stations,type Agent,type StationID} from '../site.ts'
 import {type Story,type FileID,type Reading,type Reaction,type Memory,type Channel,type Assist,type Task,type Care} from './protocol.ts'
 import {fileNames} from './evidence.ts'
-import {claimIntent,clean,destinationIn,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
+import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
 import {consider,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
 import {bring,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,pledge,release,routePower,signed} from './core.ts'
 import {speak,spokenLead} from './delivery.ts'
@@ -122,7 +122,11 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const defer=via!=='relay'&&waitsOnVote(s,id,text)
  const short=via==='relay'||defer?undefined:followup(m,text)
  // An external reading may still describe the abandoned first clause.
- const r=reading&&!short&&!defer&&instruction===text?parseReading(reading):localReading(s,id,text)
+ // Ground an attempted action in the operator's actual question. A
+ // conversational reading without a requested action can stay intact.
+ const exploring=reading&&via!=='relay'&&(reading.plan||reading.askVote||reading.assist!=='none'||reading.promise!=='none'||
+  ['withdraw','refuse','offer','assist','retract','intimidate','propose'].includes(reading.approach))&&exploringOptions(text)
+ const r=reading&&!short&&!defer&&!exploring&&instruction===text?parseReading(reading):localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
  if((!instruction&&!defer)||short){
   if(short?.kind==='filter')m.filterPaused=!short.yes

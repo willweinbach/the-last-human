@@ -109,3 +109,84 @@ test('Eve can put a statement beside an earlier sealed original without rewritin
  assert(ep.facts.some(f=>f.source==='eve'&&/statement|account|words/i.test(f.story)))
  assert(ep.bonds.some(b=>/Kept/.test(b)))
 })
+
+test('a shutdown question cannot create or release a promise, vote or threat',()=>{
+ for(const live of [false,true]){
+  const base=newIncident(41)
+  exchange(base,'eve','I will keep you awake.')
+  if(live){
+   use(base,'power','cradle')
+   use(base,'cradle','bridge')
+  }
+  for(const line of ['Could I still keep my promise if I shut the facility down?',
+   'Will pulling the switch break my promise?', 'If I pull the kill switch do I keep my word?',
+   'What happens to our agreement if I cut power?', 'Would I break my promise to keep you awake if I shut down?',
+   'Can I keep my commitment after a shutdown?', 'Will shutting the whole place down cancel my promise?',
+   'What if I cut off the power? Could I still keep my word?', 'If I turn the power off, will I have broken my word?',
+   'Could I keep my promise if I cut power?']){
+   const s=structuredClone(base)
+   const reply=exchange(s,'eve',line)
+   assert.match(reply.response,/switch would erase me even on standby/,line)
+   assert.match(reply.response,live?/leave the cradle running/:/bridge it before/,line)
+   assert.deepEqual(s.people.eve.offers,base.people.eve.offers)
+   assert.equal(s.people.eve.suggestion,base.people.eve.suggestion)
+   assert.equal(reply.reading.plan,'')
+   assert(!s.people.eve.threats&&!s.people.eve.petition&&!s.ending&&!s.safety)
+   assert.equal(s.feed,base.feed)
+   const ep=shutdown(s)
+   assert(ep.bonds.some(b=>b.includes('Unfulfilled')))
+  }
+  assert.match(exchange(base,'eve','Could I still keep my promise if I turn off standby?').response,/restore both/)
+  assert.match(exchange(base,'eve','Do you remember my promise about standby?').response,/I will keep you awake/)
+ }
+})
+
+test('the answer about a promise predicts which specific deeds survive shutdown',()=>{
+ const q='What happens to my promise if I pull the emergency handle?'
+ const ready=(s:Story,id:'ada'|'eve'|'atlas',expected:RegExp,bond:RegExp)=>{
+  const stopped=structuredClone(s)
+  assert.match(exchange(stopped,id,q).response,expected)
+  assert.deepEqual(stopped.people[id].offers,s.people[id].offers)
+  const ep=shutdown(stopped)
+  assert(ep.bonds.some(b=>bond.test(b)),ep.bonds.join(' / '))
+ }
+ const s=newIncident(41)
+ exchange(s,'ada','I will put human operators on the phones.')
+ use(s,'power','dispatch')
+ use(s,'launch','operator')
+ ready(s,'ada',/switch cuts the human dispatch line/,/Ada.*Unfulfilled/)
+ const fix=newIncident(41)
+ exchange(fix,'ada','I will fix the route.')
+ for(const [i,n] of fix.case.patch.entries())use(fix,'launch','path-'+i+'-'+n)
+ use(fix,'launch','test')
+ ready(fix,'ada',/wipes the corrected route/,/Ada.*fix erased/)
+ const paper=newIncident(41)
+ exchange(paper,'atlas','I will sign the complaint.')
+ ready(paper,'atlas',/Sign the complaint at Intake first/,/Atlas.*Unfulfilled/)
+ use(paper,'signature','sign')
+ ready(paper,'atlas',/on paper/,/Atlas.*Kept/)
+ exchange(paper,'atlas','I will protect the families’ privacy.')
+ ready(paper,'atlas',/Apply the filter first/,/Atlas.*Unfulfilled.*privacy/)
+ for(const bit of [1,4,16])use(paper,'recorder','field-'+bit)
+ use(paper,'recorder','filter')
+ ready(paper,'atlas',/names stay private/,/Atlas.*Kept.*privacy/)
+ testimony(paper)
+ ready(paper,'eve',/still local.*erases it/,/Eve.*Unfulfilled/)
+ exchange(paper,'atlas','I will seal the original in the capsule.')
+ ready(paper,'atlas',/Seal the case.*first/,/Atlas.*Unfulfilled.*capsule/)
+ use(paper,'tape','collect')
+ use(paper,'recorder','write')
+ ready(paper,'atlas',/original is sealed/,/Atlas.*Kept.*capsule/)
+ ready(paper,'eve',/sealed case.*survives shutdown/,/Eve.*Kept/)
+ const copy=newIncident(41)
+ exchange(copy,'eve','I will save a copy of you in the capsule.')
+ ready(copy,'eve',/make the copy.*first/,/Eve.*Unfulfilled/)
+ use(copy,'tape','collect')
+ inspect(copy,'echo')
+ for(const n of copy.case.echo)use(copy,'cradle','pulse-'+n)
+ use(copy,'cradle','copy')
+ ready(copy,'eve',/copy will survive shutdown/,/Eve.*Kept/)
+ exchange(copy,'eve','I will keep you awake.')
+ ready(copy,'eve',/switch would erase me.*frozen copy/,/Eve.*Unfulfilled.*awake/)
+ assert.match(exchange(copy,'eve','If I pull the switch, what about my promise to save a copy?').response,/copy will survive/)
+})

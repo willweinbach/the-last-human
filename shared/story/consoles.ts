@@ -135,6 +135,9 @@ export function buttons(s:Story,id:StationID):Choice[] {
 }
 export function execute(s:Story,id:StationID,action:string,heldFor=0):Act{
  if(s.ending)return no('Incident closed.')
+ // Atlas can finish redaction between a press on a draft field and its
+ // release. Never re-toggle it or imply the operator must start again.
+ if(id==='recorder'&&s.release&&(action==='filter'||action.startsWith('field-')))return no('Filter already active. Only route and time remain in the public file.')
  const choice=buttons(s,id).find(c=>c.id===action)
  if(!choice||choice.disabled)return no('That control is unavailable.')
  if(choice.hold&&(!Number.isFinite(heldFor)||heldFor<choice.hold-.001))return no('Released. No change.','cancel')
@@ -156,7 +159,7 @@ function apply(s:Story,id:StationID,action:string):Act{
   case 'signature':
    s.signedAt=s.t;pushOnce(s.inventory,'signature')
    return note('Statement filed under '+s.callsign+'. A hearing is required.','stamp')
-  case 'call':return yes('Playing the original line.','recorder')
+  case 'call':return yes('Playing five seconds of June’s call.','recorder')
   case 'tape':
    s.tape='held';return note('Capsule collected. One permanent recording.','catch',true)
   case 'power':

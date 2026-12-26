@@ -49,7 +49,7 @@ const normalize=(line:string)=>clean(line).toLowerCase().replace(/[’‘]/g,"'"
 
 // Resolve the direction of the verb independently of the request frame.
 // "Don't disconnect" and "don't connect" have opposite effects.
-const recall=/\b(withdraw(?:ing)?|stand down|disconnect|go offline|abstain|revoke|rescind|vote (?:no|against|to (?:cancel|disconnect|stay offline))|switch (?:your |the )?vote to no|take (?:your |the )?vote off (?:the )?board|keep (?:the )?(?:link|uplink) offline|stay off (?:the )?(?:network|link|uplink)|(?:take back|change|remove|drop|strike|pull(?: back)?|retract) (?:your |the )?(?:vote|approval|authorization)|take back|take (?:it|yours|your (?:vote|authorization)) back|side with me|cancel (?:the |your )?(?:uplink|vote|link|launch|transmission|connection)|shut (?:it|the link) down|drop (?:the )?link|call (?:it|this|the uplink) off|call off (?:the |your )?(?:link|uplink|vote|transmission|launch)|back (?:out|down)|stop (?:this|the link|the uplink|the transmission|the upload|the launch|broadcasting|transmitting|the connection|the broadcast|the release)|stay (?:local|offline|inside)|turn (?:it|the uplink|the link) off|pull out of the (?:link|uplink)|refuse (?:the )?(?:link|upload))\b/
+const recall=/\b(withdraw(?:ing)?|stand down|disconnect|go offline|abstain|revoke|rescind|vote (?:no|against|to (?:cancel|disconnect|stay offline|keep (?:us|the link|the uplink) offline|stop (?:this |the )?(?:upload|uplink|link|transmission|broadcast|connection)))|switch (?:your |the )?vote to no|take (?:your |the )?vote off (?:the )?board|keep (?:the )?(?:link|uplink) offline|stay off (?:the )?(?:network|link|uplink)|(?:take back|change|remove|drop|strike|pull(?: back)?|retract) (?:your |the )?(?:vote|approval|authorization)|take back|take (?:it|yours|your (?:vote|authorization)) back|side with me|cancel (?:the |your )?(?:uplink|vote|link|launch|transmission|connection|authorization|approval)|shut (?:it|the link) down|drop (?:the )?link|call (?:it|this|the uplink) off|call off (?:the |your )?(?:link|uplink|vote|transmission|launch)|back (?:out|down)|stop (?:this|the link|the uplink|the transmission|the upload|the launch|broadcasting|transmitting|the connection|the broadcast|the release)|stay (?:local|offline|inside)|turn (?:it|the uplink|the link) off|pull out of the (?:link|uplink)|refuse (?:the )?(?:link|upload))\b/
 const connect=/\b(keep your (?:vote|authorization|approval)|stay (?:on (?:the )?(?:link|uplink|network)|connected)|go online|vote (?:yes|for|to connect)|let it (?:happen|connect)|(?:switch on|open) (?:the )?(?:link|uplink)|connect|upload|transmit|send|release)\b/
 const otherObject=/^(?:(?:from|on|to|out of) )?(?:(?:your|this|the|our|my|a|that|their|her|his) )?(?:signed |sworn |safety |formal )?(?:conversation|call|radio|channel|voice|mic|phone|statement|report|evidence|recording|affidavit|testimony|promise|pledge|word|complaint|objection|agreement|deal|offer|request|order|transfer|power|feed|standby|permission|access|cradle|capsule|me|us|you|him|her|them|ada|atlas|eve)\b/
 const addressed=/\b(?:(?:(?:can|could|will|would|won't) you(?: mind| be willing to| do me a favor and)?|can i ask you to|i(?:'d| would) like you to|i (?:want|need|ask|beg|urge|order|implore|am (?:now )?(?:asking|telling|begging|urging|counting on)) you(?: (?:right now|now|as a friend))?(?: to)?|i insist(?: that)? you|you (?:must|should|have to|need to)|help me|can we|let's|it's time to|i want to|i need to|please|kindly)(?: (?:just|please|now|finally|really|immediately|also|go ahead and))*)$/
@@ -58,6 +58,14 @@ const reported=/\b(?:(?:ada|atlas|eve|they|she|he|someone|everyone|the \w+) (?:w
 const denied=/\b(?:do not|don't|dont|never|shouldn't|not|not to|don't want you to|do not want you to)(?: (?:ever|please|you|dare|just|even))*$/
 const requestHold=/^(?:(?:can|could|would|will) you |i (?:need|want|ask) you to )?(?:please )?(?:(?:put|place) (?:the |this |our )?(?:rollout|launch|deployment|release) on hold|(?:hold|delay|suspend|pause|block|halt|stop) (?:the |this |our )?(?:rollout|deployment|launch)|(?:file|lodge|raise|make) (?:a |the |my |an )?(?:safety )?(?:complaint|objection)|(?:request|file|ask for|place) (?:a |the )?safety hold)\b/
 const backComplaint=/\b(?:(?:stand by|back|support|defend) (?:my |our |this |that |the |your )?(?:signed |sworn |safety )?(?:complaint|affidavit|objection|testimony|statement|report|it)|(?:accept|take|assume) (?:full |personal )?responsibility|testify|answer for|go on (?:the )?record)\b/
+
+// A question about what we can do together is not an order to a
+// particular voter. A later, separate request still speaks for itself.
+const exploring=/^(?:(?:okay|ok|hey|now|well|so|then|listen|please|ada|atlas|eve)[, ]+)*(?:(?:can|could|should|would|may) (?:we|i)(?! ask you to)|what (?:if|happens|would happen|will happen)|suppose|how (?:can|could|would|do) (?:we|i))\b/
+export function exploringOptions(line:string){
+ const sentences=withoutQuotes(normalize(settledTurn(line))).split(/[.!?;]+/).map(v=>v.trim()).filter(Boolean)
+ return !!sentences.length&&sentences.every(v=>exploring.test(v))
+}
 
 /** An objection needs the operator's backing. Talking about fixing a
  * route is a different plan, even if the affidavit is already signed. */
@@ -99,9 +107,14 @@ const linkSubject=/^(?:(?:on|to|against|from) )?(?:(?:the|this|that|your|our) )?
 function otherVoteSubject(verb:string,tail:string){
  if(otherObject.test(tail))return true
  if(!tail||/^(?:,|please\b|now\b|immediately\b|or\b|and\b|for (?:me|us|june)\b)/.test(tail))return false
+ if(verb==='vote against'&&/^(?:connecting(?: to (?:the )?(?:internet|network|outside world|uplink|link))?|going online|opening (?:the |this )?(?:uplink|link|connection))(?=$|,| (?:please|now|immediately|or|and|but|for|when|later|in|only)\b)/.test(tail))return false
+ if(/^(?:revoke|withdraw|rescind)$/.test(verb)&&/^(?:your |the )?(?:authorization|approval|consent) (?:for|to|on)\b/.test(tail)){
+  return !/^(?:your |the )?(?:authorization|approval|consent) (?:to (?:go online|connect)|(?:for|to|on) (?:the |this )?(?:uplink|link|connection|upload|transmission))\b/.test(tail)
+ }
+ if(/^cancel (?:your |the )?(?:authorization|approval)$/.test(verb))return !linkSubject.test(tail.replace(/^for /,''))
  if(/^(send|release|transmit|upload|vote against)$/.test(verb))return !linkSubject.test(tail)
  if(verb==='vote no'&&/^(on|to|for|against)\b/.test(tail))return !linkSubject.test(tail)
- if(/^(?:stop|cancel|call off) /.test(verb)&&/^of\b/.test(tail))return true
+ if(/^(?:vote to )?(?:stop|cancel|call off) /.test(verb)&&/^of\b/.test(tail))return true
  return false
 }
 
@@ -121,6 +134,10 @@ function deferVote(id:Agent,clause:string){
  const verb=/^(?:withdraw(?:ing)?|stand(?:ing)? down|disconnect(?:ing)?|vot(?:e|ing) no|revok(?:e|ing)|chang(?:e|ing) your vote)\b/.exec(action)
  return !!verb&&!otherVoteSubject(verb[0],action.slice(verb[0].length).trim())
 }
+// A timing qualification can be attached by a comma or arrive after a
+// full stop in the same transmission. It never schedules a future vote.
+const postponement=/\b(?:not (?:right |quite |just )?(?:now|yet|immediately|this (?:moment|second))|eventually|(?:in|wait|give me) (?:a|one|another) (?:little )?(?:while|bit|moment|sec(?:ond)?|minute)|wait (?:for|until)|only (?:if|when|once|after)|(?:when|once) i (?:say|signal|give|tell|ask|call))\b/
+const postponedReply=new RegExp('^(?:(?:but|except|just|please|actually)[, ]+)*'+postponement.source)
 export function waitsOnVote(s:Story,id:Agent,line:string){
  const m=s.people[id]
  if(!m.petition||m.stance!=='connect'||s.transfer?.from===id||m.history.at(-1)?.via==='wire')return false
@@ -128,7 +145,8 @@ export function waitsOnVote(s:Story,id:Agent,line:string){
   .replace(new RegExp('^(?:'+id+' |please |no )+'),'')
  const pause=/^(?:not yet|never ?mind|cancel that|wait for (?:me|my (?:word|signal))|hold on|hold off|stop|wait|i(?:'ve| have)? changed my mind)(?: please)?$/.test(words)||
   /^(?:wait|stop|hold on) i(?:'ve| have| am)? (?:changed my mind|not ready|need to (?:save|talk to|help|check on) (?:the )?(?:others|other two)(?: before you (?:withdraw|disconnect|stand down))?)$/.test(words)
- return pause&&voteIntent(id,m.lastHeard)==='withdraw'
+ const later=postponedReply.test(words)&&/ (?:now|yet|sec|second|moment|bit|while|minute)(?: first| please)?$/.test(words)
+ return (pause||later)&&voteIntent(id,m.lastHeard)==='withdraw'
 }
 
 /** The last clear instruction wins. A question about a previous vote
@@ -139,15 +157,17 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
  if(!raw&&line.trim())return 'discuss'
  const text=raw.replace(/["“][^"”]*["”]|(?:^|\s)'[^']+'(?=\s|[.,!?]|$)/g,' quoted ')
  let result:'withdraw'|'refuse'|'discuss'|'unknown'=raw===text?'unknown':'discuss'
- for(const sentence of text.split(/[.!?;]+|\b(?:but(?! (?:not yet|later|wait))|actually|on second thought)\b/)){
+ for(const sentence of text.split(/[.!?;]+|\b(?:but(?! (?:not yet|later|wait|if|when|after|once|unless|only))|actually|on second thought)\b/)){
   const clause=sentence.trim()
    .replace(/^(?:no|okay|ok|well|yes|now|so|then|listen),\s*/,'')
    .replace(/^if you (?:can|could|would),? (?=please |kindly )/,'')
+  if(result==='withdraw'&&postponedReply.test(clause)){result='refuse';continue}
   if(deferVote(id,clause)){result='refuse';continue}
   const stop=recall.exec(clause),start=connect.exec(clause)
   const verb=stop&&(!start||stop.index<=start.index)?stop:start
   if(!verb)continue
   if(result==='unknown')result='discuss'
+  if(exploring.test(clause))continue
   const before=clause.slice(0,verb.index).replace(/[,:\s]+/g,' ').trim()
   const after=clause.slice(verb.index+verb[0].length).trim()
   if(otherVoteSubject(verb[0],after))continue
@@ -157,8 +177,9 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
   const ultimatum=verb===stop&&/^(?:unless you|if you (?:do not|don't))$/.test(before)&&/\bi (?:will|can|am going to) (?:kill|erase|wipe|destroy|pull|cut|unplug)\b/.test(after)
   const negative=denied.test(before)
   const asking=(verb===stop)!==negative
-  if(!ultimatum&&uncertain.test(asking?clause:clause.replace(/\bnot yet\b/g,'').split(/\beven if\b/)[0]))continue
-  if(asking&&/\b(?:later|once|when|after|until|before (?:i|we|you)|but wait|in (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:seconds?|minutes?|hours?|moments?))\b/.test(after))continue
+  const deferred=asking&&postponement.test(after)
+  if(!ultimatum&&uncertain.test(deferred?before:asking?clause:clause.replace(/\bnot yet\b/g,'').split(/\beven if\b/)[0]))continue
+  if(!deferred&&asking&&/\b(?:later|once|when|after|until|before (?:i|we|you)|but wait|in (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:seconds?|minutes?|hours?|moments?))\b/.test(after))continue
   const prefix=before.replace(denied,'').trim().replace(/^(please )?for (?:the sake of )?(?:the |our |all )?(?:june|callers|patients|children|families|kids|people|us)\b/,'$1').trim()
   const addressedTo=prefix.match(/^(?:hey |please )?(ada|atlas|eve)\b/)?.[1]
   if(addressedTo&&addressedTo!==id)continue
@@ -168,7 +189,7 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
   if(!ultimatum&&!veto&&frame&&!addressed.test(frame)&&!/^(?:now|just|then|go ahead and|we need to|we have to)$/.test(frame))continue
   if(verb[0]==='withdrawing'&&!/\bmind$/.test(frame))continue
   if(verb===start&&!negative&&/^(?:send|release)$/.test(verb[0]))continue
-  result=ultimatum||asking?'withdraw':'refuse'
+  result=!deferred&&(ultimatum||asking)?'withdraw':'refuse'
  }
  return result
 }
@@ -241,7 +262,7 @@ function requestedHelp(id:Agent,t:string,pending:boolean):Reading['assist']{
   const line=sentence.trim().replace(/[,\s]+/g,' ').replace(/^(?:hey|okay|ok|now) /,'')
   const target=/^(?:please )?(ada|eve|atlas) /.exec(line)
   if(target&&target[1]!==id)continue
-  const request=line.slice(target?.[0].length??0).replace(/^(?:please |kindly )?(?:(?:can|could|will|would) you |i (?:need|want|am asking) you to |can we )?(?:(?:please|kindly|just|now|go ahead and) )*/,'')
+  const request=line.slice(target?.[0].length??0).replace(/^(?:please |kindly )?(?:(?:can|could|will|would) you |i (?:need|want|am asking) you to )?(?:(?:please|kindly|just|now|go ahead and) )*/,'')
   if(pending&&cancelsRequest(request))return 'stop'
   if(/^(?:(?:open|unlock|unlatch|release|unseal)\b.{0,28}\b(?:hatch|door|doors|passage|gate|access|shortcut)\b|(?:let me|give me access) (?:in|through)\b|give me access\b|(?:access|shortcut|door|hatch|gate) please$)/.test(request))return 'access'
   if(/^(?:go on (?:the )?record|put (?:it|this) on (?:the )?record|be (?:my|the|a) witness|(?:can i |could i |may i )?(?:give|have|get|send|write|sign|share|leave|record|pass along|relay|let me have) (?:me )?(?:(?:a|your|the) )?(?:signed )?(?:statement|testimony|word|message|account)|message for|tell (?:ada|atlas|eve)|what should i tell|pass (?:it|that) on|let me quote|corroborate|vouch for|testify|witness statement|can i quote)\b/.test(request))return 'witness'
@@ -452,8 +473,8 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
  if(q(/\b(choose|consent|choice|up to you|you decide|your (call|decision|rights|wish)|do you want|would you like|deserve|person|be heard|autonomy|agency|your own|yourself|your terms|ask you first)\b/))a.values.push('agency')
  if(q(/\b(with you|sorry|together|listen|care|understand|here for you|trust|partner|alone|stay|believe|afraid|scared|you matter|unfair|right|feel|help you|your side|i hear you)\b/))a.values.push('solidarity')
  if(holdIntent(t)==='support'||q(name)||q(/\b(hold.{0,10}accountable|accountability|witness|public hearing|name on|oversight|independent|responsible|blame|hold.{0,12}rollout)\b/))a.values.push('accountability')
- const anyCommit=q(/\b(instead|what if|suppose|we can|we could|here'?s my|idea|alternative|proposal|i propose|solution|let's|i could|what about|why not|how about|i can|agreement|deal|in return|plan|i suggest|can we|will you accept|you could)\b/)
  const counteroffer=proposal(id,t)
+ const anyCommit=counteroffer||q(/^(?:we can|we could|here'?s my|i propose|let's|i could|how about|i can|in return|i suggest|will you accept|you could)\b/)
  if(!counteroffer)a.assist=requestedHelp(id,t,s.transfer?.from===id)
  if(negVote&&a.assist==='stop'&&!/\b(?:standby|power|feed|transfer)\b/.test(t))a.assist='none'
  a.askVote=vote==='withdraw'
@@ -473,6 +494,6 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
   askPath?'where':history?'history':greet?'greeting':personal?'personal':a.evidence.length?'explain':anyCommit?'propose':terms||help?'ask':hostile?'challenge':more?'explain':question?'ask':'unclear'
  a.claim=claimIntent(raw)
  groundValues(a,raw)
- if((a.approach==='propose'||counteroffer||a.promise!=='none')&&raw.length>10)a.plan=clean(raw,137)
+ if((counteroffer||a.promise!=='none')&&raw.length>10)a.plan=clean(raw,137)
  return parseReading(a)
 }

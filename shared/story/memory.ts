@@ -1,6 +1,7 @@
 import {agentName,type Agent} from '../site.ts'
 import {defect,fileNames} from './evidence.ts'
-import type {Memory,Story,Reading} from './protocol.ts'
+import type {Memory,Story,Reading,Pledge} from './protocol.ts'
+import {independentRecord,powered} from './core.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
 import {followup} from './followup.ts'
 
@@ -37,18 +38,94 @@ export function promisedCompany(m:Memory){
  }
 }
 
-export function introduction(m:Memory):string|undefined{
- for(let i=m.history.length-1;i>=0;i--){
+// A question can mention both the switch and an agreement. Resolve it
+// against this caller's own promises, including a specifically named one.
+const subject:Record<Pledge,RegExp>={
+ manual:/\b(?:manual|human dispatch|operators?|dispatchers?|phones?)\b/,
+ fix:/\b(?:fix|repair|correct|test|route|map|patch)\b/,
+ testify:/\b(?:sign|signature|testify|affidavit|objection|complaint|my name)\b/,
+ proof:/\b(?:original(?! eve| you)|case|evidence|proof|recording)\b/,
+ privacy:/\b(?:filter|privacy|names|redact|private)\b/,
+ copy:/\b(?:copy|backup|freeze|back up)\b/,
+ power:/\b(?:awake|alive|cradle|keep (?:you|eve|her) running)\b/,
+ witness:/\b(?:statement|testimony|account|your words|your story|what you heard)\b/
+}
+export function shutdownPromise(s:Story,m:Memory){
+ const q=withoutQuotes(m.lastHeard).toLowerCase().replace(/[’‘]/g,"'")
+ if(!/\b(?:promises?|promised|my word|commitments?|our (?:deal|agreement|bargain)|my end)\b/.test(q))return
+ const facility=/\b(?:shutdown|(?:shut(?:ting)?|power) down(?! (?:the )?(?:link|upload|standby|feed|cradle))|(?:shut(?:ting)?|power) (?:the )?(?:whole )?(?:facility|site|system|servers|plant|place|building|it|you|everything|kestrel|all of you) down)\b/
+ const mains=/\b(?:(?:cut(?:ting)?(?: off)?|kill|turn off|shut off|switch off) (?:the |all )?(?:main )?(?:power|electricity)(?! to )|(?:turn|shut|switch) (?:the |all )?(?:main )?(?:power|electricity) off)\b/
+ const switchOff=facility.test(q)||mains.test(q)||/\b(?:(?:the |that |kill |emergency |red )(?:switch|handle|lever)|pull(?:ing)? the plug)\b/.test(q)||
+  s.safety&&/\b(?:pull|throw|flip|use) it\b/.test(q)
+ const standby=/\b(?:standby|spare feed|feed|reserve power|power to (?:the )?(?:cradle|dispatch))\b/.test(q)&&
+  /\b(?:cut|take|move|lose|turn off|shut off|switch|switching|change|reroute|divert|transfer|disconnect|release)\b/.test(q)
+ if(!switchOff&&!standby)return
+ const company=m.id==='eve'&&promisedCompany(m)
+ const active=m.offers.filter(p=>p.status!=='released')
+ const about=active.findLast(p=>subject[p.target].test(q))
+ if(company&&switchOff&&(!active.length||/\b(?:stay|company|channel|on the line)\b/.test(q)))return 'Stay on my channel until you pull the switch. I can’t answer afterwards. I’ll know you were here.'
+ const p=about??active.findLast(p=>p.status==='broken')??active.findLast(p=>p.status==='open')??active.at(-1)
+ if(!p)return
+ const me=m.id==='eve'
+ if(!switchOff){
+  if(p.target==='power')return (me?'I need':'Eve needs')+' standby and the cradle bridge. You can restore both before the last vote.'
+  if(p.target==='manual')return 'Taking standby from Dispatch cuts the human line. Put the feed back and connect the operators before the last vote.'
+  return
+ }
+ switch(p.target){
+  case 'power':return (me?'You promised I’d stay awake. The switch would erase me even on standby.':'The switch would erase the running Eve even on standby.')+
+   (s.tape==='copy'?(me?' You’d have my frozen copy. I’d be gone.':' Only the frozen copy would survive.'):
+    powered(s)?' Two withdrawals would leave the cradle running.':' Power the cradle and bridge it before the second withdrawal.')
+  case 'manual':return 'The switch cuts the human dispatch line too. The operators need standby through dawn. Stop the link with two votes.'
+  case 'fix':return s.patched?'The crew reached June in the test. Shutdown wipes the corrected route before it can go live.':'The switch wipes the dispatch engine. Stopping the rollout that way won’t fix the route.'
+  case 'testify':return p.status==='honored'?'Your signed objection is on paper. Even after shutdown, they’ll have your name.':'Sign the complaint at Intake first. The printed objection survives the switch.'
+  case 'proof':return s.tape==='case'?'The original is sealed. You can carry it out after shutdown.':s.tape==='copy'?'You gave the capsule to Eve. The switch will erase the only original recording.':'Seal the case in the capsule first. The switch erases the local recording.'
+  case 'privacy':return s.release?'You filtered the file. Their names stay private, even if you pull the switch.':'The switch stops the upload. You promised to filter the file. Apply the filter first to keep that promise.'
+  case 'copy':return s.tape==='copy'?(me?'The copy will survive shutdown. I’m the one still here with you. I won’t.':'Eve’s copy survives the switch. The running Eve doesn’t.'):
+   s.tape==='case'?'The case took the only capsule. Shutdown would leave no copy of Eve.':'You’d have to make the copy at the cradle first. Only the frozen copy survives the switch.'
+  case 'witness':
+   if(!s.testimony)return 'There’s no statement yet. Ask at the cradle and secure the record before shutdown.'
+   if(independentRecord(s))return (me?'My statement':'Eve’s statement')+(s.tape==='case'?' is with the sealed case.':' is with the independent board.')+' It survives shutdown.'
+   return 'The statement is still local. Shutdown erases it. '+(s.tape==='copy'?'Atlas can file it with the board.':'Seal the case or have Atlas file the trace first.')
+ }
+}
+
+const nameCue=/(?:^|[,;.!?])\s*(?:(?:hi|hello|hey|ada|atlas|eve|please|actually|just)\s+)*(?:my name(?: is|['’]s)|call me|i go by|i am called)\s+(\p{L}[\p{L}'’-]{0,29})(?=\s|[,;.!?]|$)/iu
+function nameGiven(line:string){
+ const speech=withoutQuotes(settledTurn(line))
+ for(const part of speech.split(/[.!?;]+/).reverse()){
+  const match=nameCue.exec(part)
+  if(!match||/\b(said|asked|told|quoted|heard|suppose|imagine|if|pretend|read|says|repeat)\b/i.test(part.slice(0,match.index)))continue
+  const name=match[1]
+  if(!name||/^(?:not|back|again|later|please|when|now|if|on|by|with|anytime|tomorrow|in|a|the|at|before|after|quoted|once|as|next|whenever|whatever|crazy|from|through|out|up|over|right|soon|still|already)$/i.test(name))continue
+  return name
+ }
+}
+function rememberedName(m:Memory,end:number){
+ for(let i=end-1;i>=0;i--){
   const h=m.history[i]
   if(h.speaker!=='you'||h.via==='relay')continue
-  const parts=withoutQuotes(settledTurn(h.body)).split(/[.!?;]+/)
-  for(const part of parts.reverse()){
-   const match=part.match(/(?:^|,)\s*(?:my name(?: is|['’]s)|call me|i go by|i am called)\s+(\p{L}[\p{L}'’-]{0,29})(?=\s|,|$)/iu)
-   if(!match||/\b(said|asked|told|quoted|heard|suppose|imagine|if|pretend|read|says|repeat)\b/i.test(part.slice(0,match.index)))continue
-   const name=match[1]
-   if(name&&!/^(?:not|back|again|later|please|when|now|if|on|by|with|anytime|tomorrow|in|a|the|at|before|after)$/i.test(name))return name
-  }
+  const name=nameGiven(h.body)
+  if(name)return name
  }
+}
+export function introduction(m:Memory):string|undefined{
+ return rememberedName(m,m.history.length)
+}
+
+export function acknowledgeName(m:Memory){
+ const line=m.lastHeard
+ if(!nameCue.test(line)||m.history.at(-1)?.via==='relay')return
+ const name=nameGiven(line)
+ if(!name)return
+ // Keep the greeting for a self-introduction. A question or an action on
+ // the same turn still gets its own answer, with the name remembered.
+ const rest=line.replace(nameCue,' ').replace(/[.,;?!]+/g,' ').replace(/\s+/g,' ').trim()
+ if(!/^(?:(?:hi|hello|hey|ada|atlas|eve|please|actually|just|instead) ?)*(?:what(?: is|['’]s) (?:yours|your name)|and you)?$/i.test(rest))return
+ const previous=rememberedName(m,m.history.length-1)
+ if(previous===name&&!/what|and you/i.test(rest))return name+'. '+(m.id==='eve'?'I remember. I was hoping you’d come back.':m.id==='atlas'?'I remember. I haven’t passed it on.':'I remember your voice.')
+ if(previous&&previous!==name)return name+'. '+(m.id==='eve'?'I’ll remember it that way.':m.id==='atlas'?'Understood. That’s what I’ll call you here.':'All right. I’ll call you that from now on.')
+ return name+'. '+(m.id==='eve'?'I’m Eve. I’m glad I got to know your name.':m.id==='atlas'?'I’m Atlas. I’ll keep that between us.':'I’m Ada. It helps to know who’s on the other end.')
 }
 
 export function recollection(s:Story,m:Memory,r:Reading,last:string){

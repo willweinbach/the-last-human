@@ -122,3 +122,59 @@ test('time questions read the countdown at the instant of the turn',()=>{
   assert.notEqual(localReading(s,'ada','How much time did June spend waiting?').topic,'clock')
  }
 })
+
+test('a delay qualifies a request even across a full stop or spoken pause',()=>{
+ const hold=[
+  'Withdraw your vote, except not right now.', 'Please withdraw, but not right now.',
+  'Withdraw your vote. Not right now.', 'Please stop the link, just not quite yet.',
+  'Please withdraw your vote. Give me a minute first.', 'Please withdraw your vote once I say so.',
+  'I need you to withdraw, but wait until I call you back.', 'I need you to withdraw your vote. Wait a sec.',
+  'Vote no, but only if I say yes.', 'Please withdraw when I give the order.',
+  'Please vote no in a little while.', 'Please withdraw your vote, eventually.',
+  'Please vote against connecting in a little while.', 'Cancel your authorization for the link in a little while.'
+ ]
+ const ask=[
+  'Please vote against connecting.', 'Please vote against going online.', 'Please vote against opening the link.',
+  'Please vote to keep us offline.', 'Vote to stop this upload.', 'Cancel your authorization for the link.',
+  'Revoke your consent to go online.', 'Please vote against connecting to the outside world.',
+  'Withdraw your vote. Not right now. Actually, withdraw now.'
+ ]
+ const unrelated=[
+  'Please vote against connecting dispatch.', 'Vote against connecting Eve to the cradle.',
+  'Vote against connecting the phone.', 'Revoke your consent to send your statement.',
+  'Cancel your authorization for standby.', 'Vote against connecting to the cradle.',
+  'Can we vote against connecting?', 'Will you withdraw if I sign the complaint?',
+  'Vote to stop the upload of my statement.'
+ ]
+ for(const id of agents){
+  const base=pending(id)
+  for(const line of hold)for(const reading of [undefined,parseReading({askVote:true,approach:'withdraw'})]){
+   const s=structuredClone(base)
+   const r=exchange(s,id,line,'text',reading)
+   assert(!s.people[id].petition&&!r.reading.askVote,line)
+   assert.match(r.response,/again/,line)
+   finish(s,id)
+   assert(!s.ending,line)
+   assert(exchange(s,id,'Please vote against connecting.').accepted)
+  }
+  for(const line of ['Not right now.','Wait a sec.','Give me a minute first.']){
+   const s=structuredClone(base)
+   exchange(s,id,line)
+   assert(!s.people[id].petition,line)
+  }
+  const ready=structuredClone(base)
+  exchange(ready,id,'Wait.')
+  finish(ready,id)
+  assert(!ready.ending)
+  for(const line of [...unrelated,...hold]){
+   const s=structuredClone(ready)
+   exchange(s,id,line)
+   assert(!s.ending&&!s.people[id].petition,line)
+  }
+  for(const line of ask){
+   const s=structuredClone(ready)
+   assert(exchange(s,id,line).accepted,line)
+   assert.equal(s.ending,'isolated')
+  }
+ }
+})

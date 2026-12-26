@@ -2,8 +2,9 @@ import {agentName,type Agent} from '../site.ts'
 import {destinationIn,referencedFiles,regardIntent} from './interpret.ts'
 import {currentLocation,directions} from './directions.ts'
 import {agreementQuestion} from './followup.ts'
+import {orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
-import {promisedCompany,recollection} from './memory.ts'
+import {acknowledgeName,promisedCompany,recollection,shutdownPromise} from './memory.ts'
 import {type Reading,type Story,type Memory,type Task,type FileID,type Approach,type Motion} from './protocol.ts'
 import {remaining,displayTime,motive,hasBroken,count,possible,dispatch,powered,recordSafe} from './core.ts'
 import {availableWitness,consentLine} from './judgment.ts'
@@ -212,6 +213,10 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   if(id==='atlas')return s.tape==='case'?'You’ll still have the recording. Who’s going to answer for what’s on it?':'The switch destroys the only original. I can’t help you do that.'
   return id==='ada'?'You can stop my voice. Who picks up the next call?':'If that’s what you choose, I’d rather you stayed with me.'
  }
+ if(r.promise==='none'&&r.approach!=='apology'&&r.approach!=='retract'&&!r.askVote){
+  const risk=shutdownPromise(s,m)
+  if(risk)return risk
+ }
  if(r.topic==='promise'&&r.promise==='none'&&r.approach!=='apology'&&r.approach!=='retract'&&!r.askVote){
   const p=m.offers.findLast(o=>o.status==='broken')??m.offers.findLast(o=>o.status==='open')??m.offers.at(-1)
   if(p){
@@ -256,6 +261,10 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   if(repeated||priorMoves.at(-1)==='withdraw')return 'You’ve asked me. I’ll change my vote when I see a reason. '+guidance
   return desire+' '+guidance
  }
+ const greeting=acknowledgeName(m)
+ if(greeting)return greeting
+ const informed=orientation(s,m,r,guidance)
+ if(informed)return informed
  const specific=specificQuestion(s,m,aim)
  if(specific)return specific
  if(r.approach==='greeting')return greet(m,m.turns)

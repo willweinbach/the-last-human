@@ -156,3 +156,31 @@ test('a name in a quoted account never replaces an older personal introduction',
  exchange(s,'eve','Call me Zoë.')
  assert.equal(introduction(m),'Zoë')
 })
+
+test('each listener answers a self-introduction, remembers a correction and keeps the name private',()=>{
+ for(const id of agents)for(const [line,name] of [
+  ['Call me Riley.','Riley'], ['Please call me Zoë.','Zoë'], ['My name is Mei-Lin.','Mei-Lin'],
+  ['I go by River.','River'], ['Hello, my name’s Ren.','Ren'], ['My name is Sam. What is yours?','Sam'],
+  ['Hi '+agentName(id)+', call me Jo, please.','Jo'], ['My name is June.','June']
+ ]){
+  const s=newIncident(41)
+  const m=s.people[id]
+  const answer=exchange(s,id,line)
+  assert(answer.response.startsWith(name+'. '),line+' '+answer.response)
+  assert(answer.response.includes(agentName(id)))
+  assert.equal(introduction(m),name)
+  assert(!m.petition&&!m.offers.length&&!s.inventory.length)
+  for(const other of agents)if(other!==id)assert.equal(introduction(s.people[other]),undefined)
+  for(const negative of ['Call me back.', 'Call me when you’re ready.', 'He said, “Call me Ellis.”', 'Call me once you know.']){
+   const reply=exchange(s,id,negative)
+   assert(!reply.response.startsWith('Ellis. '))
+   assert.equal(introduction(m),name)
+  }
+  assert.match(exchange(s,id,'Call me Rowan instead.').response,/^Rowan\. /)
+  assert.match(exchange(s,id,'Do you remember my name?').response,/Rowan/)
+  const mixed=exchange(s,id,'My name is Ash. Will you withdraw your vote?')
+  assert.equal(introduction(m),'Ash')
+  assert(mixed.reading.askVote&&m.petition)
+  assert(!mixed.response.startsWith('Ash. '))
+ }
+})

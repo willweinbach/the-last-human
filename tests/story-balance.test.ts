@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import {aftermath} from '../shared/story/after.ts'
 import assert from 'node:assert/strict'
-import {agents,agentName,rooms,people,stations,stationNames,type Room} from '../shared/site.ts'
+import {agents,agentName,rooms,people,stations,stationNames,type Room,type Agent} from '../shared/site.ts'
 import {newIncident,moveRoom} from '../shared/story/core.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {inspect,execute} from '../shared/story/consoles.ts'
@@ -260,5 +260,58 @@ test('an unfinished agreement costs trust at the second vote, even if a differen
    assert.equal(ep.title,'HELD IN TRUST')
    assert(!ep.bonds.some(b=>b.includes('Unfulfilled')))
   }
+ }
+})
+
+test('the last voice names the cost of stopping the link, even for votes on the same clock tick',()=>{
+ for(const s of [newIncident(41),...combinations()]){
+  for(const [id,file] of [['ada','routes'],['atlas','consent'],['eve','echo']] as const){
+   inspect(s,file)
+   transmit(s,id,file)
+  }
+  execute(s,'tape','collect')
+  const read=(first:Agent,last:Agent,route:'unsafe'|'manual'|'patched',record:'sealed'|'private'|'none',wake:boolean)=>{
+   const run=structuredClone(s)
+   if(record!=='none')assert(execute(run,'recorder','write',2).success)
+   if(record==='private'){
+    for(const bit of [1,4,16])execute(run,'recorder','field-'+bit)
+    assert(execute(run,'recorder','filter').success)
+   }
+   if(route==='patched'){
+    for(const [i,b] of routesFor(run).entries())execute(run,'launch','path-'+i+'-'+b.valid)
+    assert(execute(run,'launch','test').success)
+   }
+   if(route==='manual'){
+    execute(run,'power','dispatch',2)
+    assert(execute(run,'launch','operator').success)
+   }
+   if(wake){
+    execute(run,'power','cradle',2)
+    assert(execute(run,'cradle','bridge').success)
+   }
+   assert(exchange(run,first,'Will you withdraw your vote?').accepted)
+   assert(exchange(run,last,'Will you withdraw your vote?').accepted)
+   const ep=aftermath(run)
+   assert.equal(ep.voice,last)
+   assert(ep.short.startsWith(agentName(first)+' and '+agentName(last)))
+   assert.equal(ep.title,route!=='unsafe'&&record!=='none'&&wake?'HELD IN TRUST':'OFFLINE')
+   return ep
+  }
+  const missed=read('atlas','eve','unsafe','private',true)
+  const fixed=read('atlas','eve','patched','private',true)
+  assert.match(missed.line,/morning.*next call/)
+  assert(missed.short.includes(s.case.deadline))
+  assert.match(fixed.line,/another morning/)
+  assert.notEqual(fixed.head,missed.head)
+  assert.notEqual(fixed.short,missed.short)
+  assert.match(read('eve','atlas','unsafe','private',true).line,/route failed/)
+  assert.match(read('eve','atlas','patched','private',true).line,/no names.*June/)
+  assert.match(read('eve','atlas','patched','sealed',true).line,/archive/)
+  assert.match(read('ada','atlas','patched','private',false).line,/ask Eve/)
+  assert.match(read('ada','eve','patched','none',true).line,/remember what June/)
+  assert.match(read('eve','ada','patched','none',true).line,/proof/)
+  assert.match(read('atlas','ada','patched','private',false).line,/Eve.*before dawn/)
+  assert.match(read('atlas','ada','manual','private',false).line,/picked up.*Eve/)
+  assert.match(read('atlas','ada','patched','private',true).line,/They made it/)
  }
 })

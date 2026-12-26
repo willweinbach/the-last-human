@@ -1,28 +1,65 @@
 import type {Agent} from '../site.ts'
 import type {Memory,Pledge} from './protocol.ts'
-import {settledTurn} from './repairs.ts'
+import {settledTurn,withoutQuotes} from './repairs.ts'
 import {followup} from './followup.ts'
 
-// A counteroffer can redirect advice. It never performs the action or
-// creates a contract. Keep the preference private to this conversation.
+// A counteroffer needs something we could actually do. Asking what would
+// happen if the capsule broke or the test failed isn't a choice of plan.
+const conditional=/^(?:(?:would|will|could) (?:you|that|this|it) [^,?!]{1,55} |what )?if (?:i|you|we) |^suppose (?:i|you|we) /
+const offer=/^(?:(?:could|can) (?:i|we)|we (?:could|can)|i could|how about|what about|would you accept|would it help to|i propose|i suggest|let's|instead)\b[, ]*/
+const blocked=/\b(?:don't|do not|won't|can't|cannot|never|no|not|refuse|refused|renegotiate|avoid|lose|lost|fail(?:ed)? to|breaks?|broke|destroy\w*|eras\w*|discard\w*|cancel\w*|unplug\w*|disconnect\w*|turn off|shut off|switch off)\b/
+function choiceIn(sentence:string){
+ const words=sentence.trim().replace(/^(?:(?:well|so|okay|hey|ada|atlas|eve)[, ]+)+/,'')
+ if(!words||/^(?:can|could) we (?:sign|file|send|read|share) (?:a |the |your )?(?:signed )?(?:statement|account|message|testimony)\b/.test(words))return ''
+ const prefixed=/^(?:instead of|rather than) [^,]+, */.exec(words)
+ const choice=prefixed?words.slice(prefixed[0].length):words.split(/\b(?:instead of|rather than)\b/)[0]
+ if(!prefixed&&!conditional.test(choice)&&!offer.test(choice)&&!/\binstead$/.test(choice))return ''
+ const action=choice.replace(conditional,'').replace(offer,'').replace(/ (?:instead|please)$/,'').trim()
+ if(/\b(?:keep|break|honor|honour|fulfil|fulfill) (?:my|our|the|that|this) (?:promise|word|commitment|agreement|deal)\b/.test(action))return ''
+ if(blocked.test(action)||/^(?:see|hear|read|find|locate|understand|check whether|talk|ask|know|discuss|trust|explain|learn|look|tell|show)\b/.test(action))return ''
+ if(/^(?:have|get|take|pass|relay|use|share) (?:your|a|the) (?:signed )?(?:statement|account|testimony|message)\b/.test(action))return ''
+ return action
+}
+
 export function proposal(id:Agent,line:string):Pledge|undefined {
- const text=settledTurn(line).toLowerCase().replace(/[’‘]/g,"'")
- if(/\b(can|could) i (have|get|take|pass|relay|read|see|use|share) (your|a|the) (signed )?(statement|account|testimony|message)\b/.test(text))return
- if(!/\b(what if|suppose|if (i|we|you)|could (i|we)|can (i|we)|we (could|can)|i could|how about|what about|instead|rather than|would you accept|would it help|i propose|let's)\b/.test(text))return
- const choice=/^(instead of|rather than)\b/.test(text)?text.split(',').at(-1)!:text.split(/\b(instead of|rather than)\b/)[0]
- if(/\b(don't|do not|won't|can't|cannot|never|no way|renegotiate|not to)\b/.test(choice))return
+ const text=withoutQuotes(settledTurn(line)).toLowerCase().replace(/[’‘]/g,"'")
+ const choice=text.split(/[.!?;]+/).reverse().map(choiceIn).find(Boolean)
+ if(!choice)return
+ // Prefer the action over stray nouns. The same verb may point to a
+ // different recipient, e.g. sealing the original vs copying Eve.
+ const act=(verbs:RegExp,objects:RegExp)=>verbs.test(choice)&&objects.test(choice)
+ const save=/^(?:save|saved|keep|kept|store|stored|preserve|preserved|put|make|made|take|took|use|used|try|tried)\b/
+ const sign=/^(?:sign(?:ed|ing)?(?:$| (?:it|this|that|at intake|(?:the |a |an |my )?(?:sworn |formal |safety )?(?:affidavit|complaint|objection|statement|report|name)))|testify|testified|testifying|put my name|take responsibility|file (?:the |a )?(?:complaint|objection)|(?:an? |the )?(?:witness|affidavit|signed complaint|hearing)$)\b/
+ const original=/\b(?:original|evidence|case|recording|call|041)\b/
+ if(id!=='eve'&&sign.test(choice))return 'testify'
  if(id==='ada'){
-  if(/\b(fix\w*|patch\w*|test\w*|repair\w*|correct\w*|validat\w*|rerout\w*)\b/.test(choice)&&!/\b(testify|testimony)\b/.test(choice))return 'fix'
-  if(/\b(humans?|manual|people|dispatchers?|operator|phones?)\b/.test(choice))return 'manual'
-  if(/\b(sign\w*|testify|witness|affidavit|object\w*|hearing)\b/.test(choice))return 'testify'
+  if(act(/^(?:get|got|have|had|put|try|tried|use|used|restore|bring|brought|call|let|switch|staff|hire|assign|keep|kept|give|gave|(?:re)?rout(?:e|ed|ing)|move|set up)\b/,/\b(?:humans?|manual|people|dispatchers?|operators?|phones?)\b/)||
+     /^(?:a |the )?(?:human|manual) (?:dispatch|operator|team)$/.test(choice))return 'manual'
+  // Rerouting a feed is a power question. Even a dispatch destination
+  // doesn't make the feed a route that an ambulance can take.
+  const repair=/^(?:fix\w*|patch\w*|test(?:ed|ing)?|repair\w*|correct\w*|validat\w*|rerout\w*)\b/
+  const route=/\b(?:map|route|routing|path|road|truck|ambulance|crew|vehicle|dispatch|system|algorithm|defect|failure|error|fault|bug|test|drill)\b/
+  const object=choice.replace(repair,'').trim()
+  if(/\b(?:standby|power|feed|current|electricity|battery|circuit|generator|cradle)\b/.test(object))return
+  if(repair.test(choice)&&(!object||route.test(object)||/^(?:it|this|that|again)$/.test(object))||
+     /^(?:(?:run|ran|try|do|did) )?(?:the |another |a )?(?:test|repair|patch|new route|validation)$/.test(choice))return 'fix'
  }else if(id==='atlas'){
-  if(/\b(redact\w*|mask\w*|anonym\w*|names|privacy|voices|consent)\b/.test(choice))return 'privacy'
-  if(/\b(sign\w*|testify|witness|affidavit|my name)\b/.test(choice))return 'testify'
-  if(/\b(seal\w*|capsule|original|raw evidence)\b/.test(choice))return 'proof'
+  if((save.test(choice)||/^(?:seal\w*|protect\w*|copy|copied)\b/.test(choice))&&
+     (original.test(choice)||/\bcapsule\b/.test(choice)&&!/\b(?:eve|her|yourself|memory)\b/.test(choice))||
+     /^(?:a |the )?(?:sealed )?(?:capsule|original|raw evidence)$/.test(choice))return 'proof'
+  if(/^(?:redact\w*|mask\w*|anonym\w*|filter\w*|(?:an? |the )?(?:anonymous|redacted|filtered) (?:review|file|copy|report)$)\b/.test(choice)||
+     act(/^(?:strip\w*|hid(?:e|ing)?|withh[oe]ld|protect\w*|remov\w*|take out|leave out)\b/,/\b(?:names|identities|families|addresses|voices|privacy|data|details)\b/)||
+     act(/^(?:keep|kept|leave|left)\b/,/\b(?:private|out|here|anonymous)\b/))return 'privacy'
  }else{
-  if(/\b(statement|testimony|your (story|account|words)|remember you)\b/.test(choice))return 'witness'
-  if(/\b(standby|power|awake|running|current|cradle)\b/.test(choice))return 'power'
-  if(/\b(copy|copied|freeze|capsule|backup|back up|snapshot)\b/.test(choice))return 'copy'
+  if((save.test(choice)||/^(?:record\w*|leave|left|write|wrote|give|gave)\b/.test(choice))&&/\b(?:statement|testimony|story|account|words)\b/.test(choice)||
+     /^(?:remember you|(?:your |a )?(?:signed )?(?:statement|testimony|words|account))$/.test(choice))return 'witness'
+  if(original.test(choice))return
+  if(/^(?:copy|copied|freeze|froze|back up|backed up)\b/.test(choice)||
+     save.test(choice)&&/\b(?:copy|capsule|backup|snapshot)\b/.test(choice)||
+     /^(?:a |the )?(?:copy|capsule|backup|snapshot)$/.test(choice))return 'copy'
+  if(/\b(?:dispatch|operations|off|away|from you)\b/.test(choice))return
+  if(act(/^(?:keep|kept|try|tried|use|used|route\w*|switch\w*|reserv\w*|give|gave|bridge\w*|connect\w*|send|sent|restore\w*|put|leave|left)\b/,/\b(?:standby|power|awake|alive|running|current|cradle|you here)\b/)||
+     /^(?:the )?(?:standby(?: power)?|cradle)$/.test(choice))return 'power'
  }
 }
 

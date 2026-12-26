@@ -121,3 +121,66 @@ test('an apology after a threat does not claim to release a pledge, and Atlas kn
  assert.equal(s.tape,'case')
  assert(!s.safety)
 })
+
+test('speculating about loss or looking up an item leaves each channel’s actual alternative intact',()=>{
+ const offers:[Agent,string,string[]][]=[
+  ['eve','What if I made you a copy?',[
+   'What if I cut the power?', 'What happens if I turn off standby?', 'What if the power goes out?',
+   'What if I route power to dispatch?', 'Can I see your cradle?', 'Can I hear your statement?',
+   'What if I erase your copy?', 'What if the capsule is empty?', 'What happens if I copy you?',
+   'What if I copy the case?', 'What if I keep the original in the capsule?'
+  ]],
+  ['atlas','Could we seal the raw evidence?',[
+   'Can I see the original?', 'What if I publish their names?', 'What if I leave names in?',
+   'Can I hear their voices?', 'What if Atlas signed the order?', 'What if I refuse to sign?',
+   'Can we sign a statement?', 'Can we trust the copy?', 'What if the capsule breaks?',
+   'What if I sign the order?', 'What if I put Eve in the capsule?'
+  ]],
+  ['ada','What if we put human operators on the phones?',[
+   'What if the test fails?', 'What happens if I patch the route?', 'What if I fire the dispatchers?',
+   'What if I disconnect human dispatch?', 'Can I talk to a human?', 'What if I never sign?',
+   'Can you tell me if I signed?', 'He said “what if I patched the route?”', 'What if the director objects?',
+   'What if I reroute the upload?', 'What if I fix the lights?', 'What if I test your memory?'
+  ]]
+ ]
+ for(const [id,offer,questions] of offers){
+  const base=newIncident(41)
+  const original=exchange(base,id,offer)
+  assert.equal(base.people[id].suggestion,offer)
+  for(const line of questions){
+   const s=structuredClone(base)
+   const r=exchange(s,id,line)
+   const m=s.people[id]
+   assert.equal(r.reading.plan,'',line)
+   assert.equal(m.suggestion,offer,line)
+   assert.equal(r.lead.target,original.lead.target,line)
+   assert.equal(m.threats,0,line)
+   assert(!m.petition&&!m.offers.length&&!s.testimony&&!s.access&&!s.release,line)
+  }
+ }
+})
+
+test('rerouting electricity never offers to repair Ada’s map or invites release from dispatch duty',()=>{
+ const base=newIncident(41)
+ exchange(base,'ada','I will put human operators on the phones.')
+ const promise=base.people.ada.offers[0]
+ assert.equal(promise.target,'manual')
+ for(const line of ['What if I reroute the feed?', 'What if I reroute power to the cradle?',
+  'What if I reroute the standby feed to Dispatch?', 'What if I test the power?', 'What if I patch the circuit?']){
+  const s=structuredClone(base)
+  const ans=exchange(s,'ada',line)
+  assert.equal(ans.reading.plan,'',line)
+  assert.doesNotMatch(ans.response,/let go of|release|first promise/,line)
+  exchange(s,'ada','Yes.')
+  assert.deepEqual(s.people.ada.offers,[promise])
+  assert.equal(s.feed,'idle')
+ }
+ for(const line of ['What if I reroute the ambulance?', 'What if I fix the map instead?', 'What if I repair the route?',
+  'What if I patch the failed route?', 'Would you withdraw if I repaired the broken map?']){
+  const s=structuredClone(base)
+  const ans=exchange(s,'ada',line)
+  assert.match(ans.response,/let go of the first promise/,line)
+  exchange(s,'ada','No.')
+  assert.deepEqual(s.people.ada.offers,[promise])
+ }
+})

@@ -86,3 +86,24 @@ test('applying before or after sealing and asking Atlas to apply each protect bo
   assert.match(aftermath(s).facts[0].head,/Identities withheld/)
  }
 })
+
+test('a draft press arriving after Atlas finishes cannot reintroduce identifying details',()=>{
+ const s=newIncident(41)
+ execute(s,'signature','sign',2)
+ inspect(s,'consent')
+ transmit(s,'atlas','consent')
+ exchange(s,'atlas','I will protect the families’ privacy.')
+ assert(execute(s,'recorder','field-1').success)
+ assert(!s.release)
+ advance(s,350)
+ assert(s.release)
+ assert(s.log.some(b=>b.signal==='filter'&&b.from==='atlas'))
+ for(const leftover of ['field-4','field-16','filter']){
+  const before=structuredClone(s)
+  const late=execute(s,'recorder',leftover)
+  assert(!late.success)
+  assert.match(late.message,/already active.*route and time/)
+  assert.equal(s.audit,anonymousMask)
+  assert.deepEqual(s,before)
+ }
+})

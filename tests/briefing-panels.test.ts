@@ -33,6 +33,8 @@ test('the opening reveals the drill failure without leaking a different case or 
   assert(live.includes(pulseText(s)))
   assert(live.includes(defect(s).fact))
   assert(live.includes(s.callsign))
+  assert(live.some(word=>/CALL\s+041/i.test(word) && word.toUpperCase().includes(s.case.district.toUpperCase())))
+  assert(!live.some(word=>/UNIT\s+041/i.test(word)))
   assert(labels(s,1,-1,'live').includes(s.case.district.toUpperCase()))
  }
 })

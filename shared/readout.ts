@@ -93,7 +93,7 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     }
    }else if(id==='launch'||i===14){
     const on=dispatch(s)!=='unsafe'
-    hero(on?dispatch(s).toUpperCase():'ROUTE FAILED',briefing?'NIGHT DRILL   /   CALL   041':s.case.district+'   /   UNIT   041',on?green:red)
+    hero(on?dispatch(s).toUpperCase():'ROUTE FAILED',briefing?'NIGHT DRILL   /   CALL   041':s.case.district+'   /   CALL   041',on?green:red)
     for(let j=0;j<3;j++){
      rect(27+197*j,235,165,45,s.trial[j]>=0?'#234948':'#242e32')
      label((briefing?undefined:routesFor(s)[j].options[s.trial[j]]?.toUpperCase())??['CREW','ROUTE','ACCESS'][j],39+197*j,258,15,dim,'ibm-plex-mono',139)

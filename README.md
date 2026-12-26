@@ -43,6 +43,7 @@ The entire incident works locally with typed conversation and quick replies. **E
 
 | Component | Source |
 | --- | --- |
+| Design review and paired playtests, with spoilers | [Mechanics](docs/Mechanics.md) |
 | The incident, dialogue, evidence and consequences | [shared/story](shared/story) |
 | Facility geometry and physical construction | [tools/level](tools/level) and [object references](design/references) |
 | Surface production and lighting | [tools/surfaces](tools/surfaces) and [tools/light](tools/light) |

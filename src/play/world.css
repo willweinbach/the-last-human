@@ -139,8 +139,12 @@ body:not([data-panel=""]) #speech{bottom:var(--bottom)}
    a reply, a clock warning or both can arrive without moving a control. */
 body[data-panel="map"] #game{
   --plan-edge:calc(.3rem + max(.4rem,env(safe-area-inset-left),env(safe-area-inset-right)));
-  --plan-text:min(calc(1.12rem * var(--subtitle-size,1)),max(1rem,4dvh));
-  --plan-line:calc(3.45 * var(--plan-text));--plan-note:4.5rem;
+  --plan-width:calc(50vw - var(--plan-edge));
+  /* Keep ten em for the speaker and text. Reserve extra lines for a
+     warning when zoom or a display cutout narrows either column. */
+  --plan-text:min(calc(1.12rem * var(--subtitle-size,1)),max(1rem,4dvh),var(--plan-width) / 10);
+  --plan-line:calc(3.45 * var(--plan-text));
+  --plan-note:4.5rem;
   --plan-band:max(var(--plan-line),var(--plan-note))
 }
 body[data-panel="map"] #drawer{
@@ -151,22 +155,22 @@ body[data-panel="map"] #drawer{
 .plan{height:100%;max-height:100%;max-width:100%}
 body[data-panel="map"] :is(#speech,#notice){
   top:calc(env(safe-area-inset-top) + var(--plan-band) / 2);bottom:auto;left:50%;translate:-50% -50%;
-  max-width:min(43em,50vw - var(--plan-edge));text-align:left;line-height:1.28;padding:.28em .6em;
+  max-width:min(43em,var(--plan-width));text-align:left;line-height:1.28;padding:.28em .6em;
   max-height:calc(var(--plan-band) - 2px);overflow:hidden
 }
 body[data-panel="map"] #speech{font-size:var(--plan-text)}
 body[data-panel="map"] #speech strong{display:inline-block}
 body[data-panel="map"] #notice{font-size:clamp(12px,2vw,.94rem)}
 @media(width < 315px),(480px <= width < 800px) and (aspect-ratio > 1/1){
-  body[data-panel="map"] #game{--plan-note:5.6rem}
+  body[data-panel="map"] #game{--plan-note:clamp(5.6rem,21.5rem - var(--plan-width),7.5rem)}
 }
 @media(min-width:480px) and (aspect-ratio > 1/1){
   body[data-panel="map"] #speech:has(+ #notice:not([hidden])){left:calc(50% - .2rem);translate:-100% -50%}
   body[data-panel="map"] #speech:not([hidden]) + #notice{left:calc(50% + .2rem);translate:0 -50%}
 }
 @media(width < 480px),(max-aspect-ratio:1/1){
-  body[data-panel="map"] #game{--plan-band:calc(var(--plan-line) + var(--plan-note))}
-  body[data-panel="map"] :is(#speech,#notice){max-width:calc(100vw - 2 * var(--plan-edge));text-align:center}
+  body[data-panel="map"] #game{--plan-width:calc(100vw - 2 * var(--plan-edge));--plan-band:calc(var(--plan-line) + var(--plan-note))}
+  body[data-panel="map"] :is(#speech,#notice){text-align:center}
   body[data-panel="map"] #speech:has(+ #notice:not([hidden])){top:calc(env(safe-area-inset-top) + var(--plan-line) / 2);max-height:var(--plan-line)}
   body[data-panel="map"] #speech:not([hidden]) + #notice{top:calc(env(safe-area-inset-top) + var(--plan-line) + var(--plan-note) / 2);max-height:var(--plan-note)}
 }

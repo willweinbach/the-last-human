@@ -37,6 +37,8 @@ export function counter(b:Model,p:Vec,yaw:number,n:number,kitchen=false,finish=a
    b.box([0,.347,0],[w,.694,.559],walnut,.005)
    panels(-w/2,w/2,-.2795,.2795,(x,z,width,depth)=>b.box([x,.776,z],[width,.166,depth],walnut))
   }else b.block([0,.43,0],[w,.86,.559],walnut,.008)
+  // Allow for the top overhang and the drawer and cupboard pulls.
+  b.solid([0,.726,.021],[w+.044,.354,.662],'trim')
   b.box([0,.058,.002],[w+.013,.116,.565],gunmetal,.006)
   const graphite=M.surface('#68737b',.482,.049,'deskWear')
   const surface=kitchen?M.stoneware:b.room==='ops'?graphite:M.oak

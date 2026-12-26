@@ -144,6 +144,8 @@ function bus(b:Model){
 export function standby(b:Model){
  I.station(b,'power',()=>{
   b.solid([0,.79,-.322],[1.414,1.58,1.044])
+  // Side grilles project beyond the steel returns. Allow 2 mm at curved contacts.
+  b.solid([0,.71,-.291],[1.518,.82,.346],'trim')
   b.box([0,.066,-.392],[1.436,.132,.944],gun,.009)
   b.box([0,.132,-.378],[1.419,.067,.902],satin,.008)
   b.box([0,.762,-.289],[1.368,1.225,.535],body,.018)

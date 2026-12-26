@@ -27,6 +27,8 @@ export function screen(b:Model,p:Vec,yaw:number,w:number,h:number,m:M.Paint,twoS
  b.at(p,yaw,()=>{
   const bottom=.242
   b.block([0,(h+bottom)/2,0],[w,h-bottom,.061],gunmetal,.007)
+  // The horizontal raceway lips and mounting tabs sit outside the core.
+  b.solid([0,.69,0],[w,.218,.14],'trim')
   for(const d of twoSided?[1,-1]:[1])b.at(O,d<0?Math.PI:0,()=>{
    b.box([0,(.837+h)/2,.036],[w-.037,h-.858,.029],M.surface(m.color,.871,.013,'cubicleWeave'),.008)
    b.box([0,.554,.035],[w-.034,.552,.019],filing,.003)

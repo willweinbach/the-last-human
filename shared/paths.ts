@@ -45,7 +45,7 @@ export class Wayfinding {
   this.walk=walk
   for(let i=0;i<N;i++){
    const [x,z]=coords(i)
-   if(walk.clear(x,z,RADIUS+.058,this.locks))this.base[i]=1
+   if(walk.clear(x,z,RADIUS+.058,this.locks,RADIUS))this.base[i]=1
   }
   this.pass.set(this.base)
  }
@@ -75,10 +75,12 @@ export class Wayfinding {
   return out
  }
  private visible(a:Point,b:Point){
+  // At 120 mm sampling, an 8 mm allowance on trim covers a point
+  // halfway between samples, even when rounding a projecting corner.
   const steps=Math.ceil(distance(a,b)/.12)
   for(let k=1;k<=steps;k++){
    const t=k/steps,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t
-   if(!this.walk.clear(x,z,RADIUS+.028,this.locks))return false
+   if(!this.walk.clear(x,z,RADIUS+.028,this.locks,RADIUS+.008))return false
   }
   return true
  }

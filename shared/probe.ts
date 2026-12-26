@@ -1,7 +1,7 @@
 /** Spatial sampling for the off-screen part of glossy reflections. This grid has
  * no graphics dependency and runs identically in the baker and in browsers. */
 import {locations,rooms,type Room,type Vec} from './site.ts'
-import {Walking} from './walk.ts'
+import {Walking,RADIUS} from './walk.ts'
 import type {Solid} from './level.ts'
 
 const dims:Record<Room,[number,number]>={
@@ -25,7 +25,7 @@ export function probes(boxes:Solid[]){
    const px=x+(k%nx+.5)*dx,pz=z+(Math.floor(k/nx)+.5)*dz
    let a=px,b=pz
    // Keep captures out of cabinets. Search nearby with a repeatable disk sequence.
-   for(let j=1;!walking.clear(a,b,.33)&&j<501;j++){
+   for(let j=1;!walking.clear(a,b,.33,undefined,RADIUS)&&j<501;j++){
     const r=.139*Math.sqrt(j),p=j*2.39996323
     a=px+Math.cos(p)*r;b=pz+Math.sin(p)*r
     if(a<x+.5||a>e-.5||b<z+.5||b>s-.5){a=px;b=pz}

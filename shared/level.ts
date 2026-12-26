@@ -19,7 +19,7 @@ export type Component=
  | {type:'rain';id:string}
  | {type:'shutter';id:string}
 export type Batch={room:Room; first:number;count:number;start:number;vertices:number;fade:number; bounds:[Vec,Vec];actor?:number;mode:'surface'|'glass'|'void'|'decal'}
-export type Solid={x:number;z:number;hw:number;hd:number;angle:number;low:number;high:number;kind?:'glass'|'rail'|'chair';object?:string}
+export type Solid={x:number;z:number;hw:number;hd:number;angle:number;low:number;high:number;kind?:'glass'|'rail'|'chair'|'trim';object?:string}
 export type Light={room:Room;p:Vec;color:Vec;watts:number;size:[number,number];n:Vec;u:Vec;range:number;circuit:Circuit;source?:StationID}
 export type Entry={p:Vec;room:Room;spec:Component;rest:number}
 export type Sign={text:string;face:'number'|'wide'|'micro'|'label'|'display'|'logo'|'arrow'|'symbol'|'barcode';color:string;bg?:string;align?:'left'|'center'|'right';scale?:number;turn?:number}

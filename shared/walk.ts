@@ -72,7 +72,7 @@ export class Walking {
    const g=gates[id]
    for(const p of [-1,1]){
     const j=g.width/2+.041,dx=g.axis==='x'?0:j*p,dz=g.axis==='x'?j*p:0
-    this.static.push(collider({x:g.x+dx,z:g.z+dz,hw:g.axis==='x'?.218:.09,hd:g.axis==='x'?.09:.218,low:0,high:2.7,angle:0}))
+    this.static.push(collider({x:g.x+dx,z:g.z+dz,hw:g.axis==='x'?.218:.094,hd:g.axis==='x'?.094:.218,low:0,high:2.7,angle:0}))
    }
   }
   this.solid=this.static.filter(b=>b.high>.07&&b.low<1.83)
@@ -104,11 +104,13 @@ export class Walking {
  look(dx:number,dy:number){
   this.yaw=angle(this.yaw+dx);this.pitch=clamp(this.pitch+dy,-1.43,1.4)
  }
- clear(x:number,z:number,r=RADIUS,closed?:Set<GateID>){
+ // Planners can omit their extra padding on projecting trim where
+ // two sets of grips face each other across a narrow passage.
+ clear(x:number,z:number,r=RADIUS,closed?:Set<GateID>,trimRadius=r){
   if(!onFloor(x,z))return false
   const p:Point=[x,z]
   const bins=r>QUERY_MARGIN?this.solid:this.nearby.get(zone(sector(x),sector(z)))
-  if(bins?.some(b=>push(p,b,r,false)))return false
+  if(bins?.some(b=>push(p,b,b.kind==='trim'?Math.min(trimRadius,r):r,false)))return false
   if(closed){
    for(const id of closed){
     const g=gates[id]

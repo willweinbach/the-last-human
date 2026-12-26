@@ -95,6 +95,7 @@ export function console(b:Model,id:'tape'|'vote'){
   for(let i=0;i<8;i++)b.box([(.054+i*.012)*k,1.115,.0024],[.004,.026,.0026],gas,.0008)
  }
  // The external calibration BNCs are looped back in idle operation.
+ b.solid([0,.853,.121],[.218,.278,.114],'trim')
  b.box([0,.855,-.004],[.494,.404,.015],casting,.006)
  b.face([0,.855,.0038],.472,.378,M.portion(panel,.1,.03,.77,.948))
  for(const s of hands){

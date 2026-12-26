@@ -5,7 +5,7 @@ import {defect,documentFor} from '../shared/story/evidence.ts'
 import {messages} from '../shared/story/conversation.ts'
 import {LIMIT,promises,type Story} from '../shared/story/protocol.ts'
 import {accepts,willingToSpeak} from '../shared/story/judgment.ts'
-import {reservation} from '../shared/story/reservations.ts'
+import {reservation,testimonyStatus} from '../shared/story/reservations.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {preview} from './context.ts'
 
@@ -132,7 +132,7 @@ export function brief(v:Scene) {
   yourShortcut:v.open?'open':'closed',yourGuidance:v.guide?stations[v.guide].label:undefined,
   activeThreats:v.threats,pastDisputedClaims:v.falsehoods,apologiesOrRetractions:v.regrets,
   operatorQuotesFromEarlier:v.earlier,offeredToStayOnThisLine:v.company,
-  promises:v.offers.map(p=>({terms:promises[p.target],status:p.status,quote:p.said,
+  promises:v.offers.map(p=>({terms:promises[p.target],status:testimonyStatus(m,p)??p.status,quote:p.said,
    ...(p.handedOver?{handover:p.target==='power'?'Accepted the copy in place of standby.':'Accepted the retested route in place of the team.'}:{})})),
   hasBeenAskedToWithdraw:v.petition,yourDecision:yourDecision(s,v.id),
   // Retain the exact exchange for local audit and performance validation.

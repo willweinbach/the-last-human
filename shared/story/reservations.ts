@@ -4,7 +4,7 @@ import {fileNames,heading} from './evidence.ts'
 import {followup} from './followup.ts'
 import {regardIntent,witnessIntent} from './interpret.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
-import type {FileID,Memory,Pledge,Story,Task} from './protocol.ts'
+import type {Contract,FileID,Memory,Pledge,Story,Task} from './protocol.ts'
 
 // A later refusal can undo a concession. Company alone never grants it.
 export function choiceEvidence(m:Memory){
@@ -33,6 +33,13 @@ export function witnessEvidence(m:Memory){
   const yes=witnessIntent(turn.body)
   if(yes!==undefined)return {index:i,yes}
  }
+}
+
+// A signed objection is a permanent fact. Speaking at the hearing is
+// a separate choice. Keep the signature on file even after a refusal.
+export function testimonyStatus(m:Memory,p:Pick<Contract,'target'|'said'|'status'>){
+ if(m.id!=='atlas'||p.target!=='testify'||p.status!=='honored'||witnessIntent(p.said)!==true)return
+ return witnessEvidence(m)?.yes===false?'Signed only':'Hearing pending'
 }
 
 // A complete question about the current terms needs the live judgment,

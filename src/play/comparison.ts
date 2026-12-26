@@ -21,7 +21,7 @@ export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
   const agreements = agents.flatMap(id =>
     s.people[id].offers
       .filter(o => o.status !== 'released' || o.handedOver)
-      .map(o => agentName(id) + ' · ' + promiseOutcome(s, o) + ' · ' + promises[o.target])
+      .map(o => agentName(id) + ' · ' + promiseOutcome(s, o, s.people[id]) + ' · ' + promises[o.target])
   )
   return {
     seed: s.seed,

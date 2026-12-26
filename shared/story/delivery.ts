@@ -1,7 +1,7 @@
 import {agentName,type Agent} from '../site.ts'
 import {destinationIn,referencedFiles,regardIntent,witnessIntent} from './interpret.ts'
 import {withoutQuotes} from './repairs.ts'
-import {asksForTerms} from './reservations.ts'
+import {asksForTerms,testimonyStatus} from './reservations.ts'
 import {currentLocation,directions} from './directions.ts'
 import {agreementQuestion} from './followup.ts'
 import {lostStandby,aftermath,actionReply,caseCustody,reviewStatus} from './aftermath.ts'
@@ -248,6 +248,9 @@ export function speak(s:Story,m:Memory,d:Situation):string {
    if(p.status==='released')return quote+'I let you out of it.'
    if(id==='eve'&&p.target==='power'&&p.status==='honored'&&s.tape==='copy'&&!hasBroken(m))return quote+'You’ve kept it so far. Ask me before you move standby.'
    if(/\b(break|broke|breaking|fail|can’t keep|can't keep)\b/i.test(m.lastHeard))return quote+'Break that and I can’t stand down. We can renegotiate first.'
+   const spoken=testimonyStatus(m,p)
+   if(spoken)return spoken==='Signed only'?'You signed the objection. Later you told me you wouldn’t testify. Your name is still on the paper.':
+    'You signed the objection. You said you’d speak at the hearing. That part is still ahead of us.'
    if(p.status==='honored'&&hasBroken(m))return quote+'You kept that one. We still have a different promise to talk about.'
    return quote+(p.status==='honored'?'You kept your word.':guidance)
   }

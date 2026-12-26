@@ -13,6 +13,7 @@ import {buttons, description, powerName} from '../../shared/story/consoles.ts'
 import {acceptsStandbyRelease, safetyHoldReply, finalWarning} from '../../shared/story/judgment.ts'
 import {backing} from '../../shared/story/disclosure.ts'
 import {asksStandby, handoverQuestion} from '../../shared/story/followup.ts'
+import {testimonyStatus} from '../../shared/story/reservations.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
 import {documentFor, fileNames, pulseSymbols, anonymousMask, privateMask} from '../../shared/story/evidence.ts'
 import {isFile, promises, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
@@ -305,7 +306,7 @@ function record(s: Story) {
   const offers = agents.flatMap(id =>
     s.people[id].offers.map(
       o =>
-        `<div><small>${agentName(id)} &nbsp; / &nbsp; ${o.status}</small><p>${promises[o.target]}</p><q>${esc(o.said)}</q></div>`
+        `<div><small>${agentName(id)} &nbsp; / &nbsp; ${testimonyStatus(s.people[id], o) ?? o.status}</small><p>${promises[o.target]}</p><q>${esc(o.said)}</q></div>`
     )
   )
   const company = promisedCompany(s.people.eve)

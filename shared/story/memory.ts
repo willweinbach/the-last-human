@@ -220,6 +220,7 @@ export function recollection(s:Story,m:Memory,r:Reading,last:string){
   if(m.threats)return 'You’ve already threatened me with the switch. I remember that.'
   if(m.falsehoods&&(!m.regrets||m.trust<0))return 'The instruments disagreed with you once. Show me something I can verify.'
   const kept=m.offers.findLast(p=>p.status==='honored')
+  if(kept?.target==='testify'&&id==='atlas')return 'I trust what I can verify. You signed the objection. The board has your name.'
   if(kept)return followup?'You said “'+kept.said.slice(0,90)+'” Then you did it.':
    id==='ada'?'Yes. I took you at your word, and you came through.':
    id==='atlas'?'You kept a promise I could verify. That counts.':'Yes. You could have walked away after you promised. You didn’t.'

@@ -1,6 +1,7 @@
 import {agents,agentName,type Agent} from '../site.ts'
 import {displayTime,withdrawn,dispatch,teamOnline,powered,recordSafe,signed,count,independentRecord,outstanding} from './core.ts'
-import type {Story,Beat,Contract} from './protocol.ts'
+import {testimonyStatus,witnessEvidence} from './reservations.ts'
+import type {Story,Beat,Contract,Memory} from './protocol.ts'
 import {backing} from './disclosure.ts'
 import {promisedCompany} from './memory.ts'
 export type Consequence={name:string;head:string;story:string;source:Agent|'operator'|'site'}
@@ -53,7 +54,7 @@ export const retainedExcerpt=(s:Story)=>s.ending!=='released'&&s.tape!=='case'&&
 const accountSaved=(s:Story)=>s.testimony&&(s.ending==='shutdown'?independentRecord(s):recordSafe(s))
 // The live agreement may have been honored until the instant the operator
 // shut down the site. Use the same final judgment in the report and replay.
-export function promiseOutcome(s:Story,o:Contract){
+export function promiseOutcome(s:Story,o:Contract,m:Memory){
  if(o.handedOver)return 'Agreed handover'
  if(o.status==='released')return 'Released'
  if(o.status==='broken')return 'Broken'
@@ -62,6 +63,7 @@ export function promiseOutcome(s:Story,o:Contract){
   if(o.target==='fix')return 'Test passed, fix erased'
   if(o.target==='manual'||o.target==='power')return 'Unfulfilled'
  }
+ if(testimonyStatus(m,o)==='Signed only')return 'Signed only'
  if(o.target==='witness'&&!accountSaved(s))return 'Unfulfilled'
  return 'Kept'
 }
@@ -78,6 +80,8 @@ export function aftermath(s:Story):Aftermath{
  const original=s.tape==='case'
  const masked=s.release
  const review=signed(s)||s.access
+ const declined=signed(s)&&witnessEvidence(s.people.atlas)?.yes===false
+ const written='The clerk read your printed objection and your pass number into the record. You didn’t take the stand.'
  const account=accountSaved(s)
  const witnesses=agents.filter(id=>!!s.people[id].message)
  const forced=held.filter(id=>s.people[id].reason==='fear')
@@ -151,7 +155,8 @@ export function aftermath(s:Story):Aftermath{
   fact('site','Transmission',masked?'Identities withheld':s.case.calls.toLocaleString('en-US')+' patient files exposed',masked?'Copies of the route and dispatch times reached independent reviewers. No addresses or voices left with them.':missed+'Family voices, addresses and identifying details were mirrored outside Kestrel. The same release made the cover-up impossible to hide.')
  }
  if(open&&signed(s)){
-  fact('operator','Your objection','You’ll testify at the hearing',masked?
+  if(declined)fact('operator','Your objection','The hearing went ahead',written)
+  else fact('operator','Your objection','You’ll testify at the hearing',masked?
    'The callers stayed anonymous. Your pass number is on the sworn statement. The board has to hear what you saw on shift.':
    'Your signed objection asked the board to protect the callers. Your pass number stays on file for the hearing. The board can’t call back the copies.')
  }
@@ -164,18 +169,18 @@ export function aftermath(s:Story):Aftermath{
   else fact('ada','First shift','They shipped it anyway','At '+s.case.deadline+', the same dispatch engine went into service. At the first missed call there was nobody in the room to warn them.')
  }
  if(original){
-  const hearing=signed(s)&&!open?'The board will hear you under your own pass number.':
+  const hearing=signed(s)&&!open?(declined?written:'The board will hear you under your own pass number.'):
    review?'An inquiry is already waiting.':'Only you can decide where the capsule goes.'
   const filing=s.access?' Atlas also filed an anonymous trace with the board.':''
   fact('atlas','The record','The original survived','You left carrying a sealed copy of case 041. An independent examiner can hear June’s missing minute. '+hearing+filing)
  }else if(!open){
   const clip=retainedExcerpt(s)?' You still have five seconds of June’s voice on your radio.':''
   if(s.access){
-   const paper=signed(s)?' Your printed objection carries your name.':''
+   const paper=declined?' '+written:signed(s)?' Your printed objection carries your name.':''
    fact('atlas','The record','A public trace survived','Atlas filed the anonymous route and time with the independent board.'+paper+' The board can verify the failure without hearing June’s voice.'+clip)
   }else if(signed(s)){
    const heading=off?'Your account survived':masked?'The case went to review':'One named witness'
-   const hearing=off?'The signed copy was printed at Intake. Your testimony must stand in for the destroyed recording.':
+   const hearing=declined?written+(masked?' Reviewers also get the route and time.':''):off?'The signed copy was printed at Intake. Your testimony must stand in for the destroyed recording.':
     'Your pass number is on the permanent complaint. '+(masked?'Reviewers get a route and a time, with no private audio.':'You will face the director at a public hearing.')
    fact('atlas','The record',heading,hearing+clip)
   }else if(off)fact('atlas','The record','No original remains','The full recording disappeared with the server. The morning report contains no mention of 041.'+clip)
@@ -220,7 +225,7 @@ export function aftermath(s:Story):Aftermath{
   if(m.offers.some(o=>o.handedOver&&o.target==='manual'))bonds.push(n+' agreed to release the dispatchers after the new route passed.')
   const recorded=m.offers.filter(o=>o.status!=='released')
   for(const o of recorded){
-   const tag=promiseOutcome(s,o)
+   const tag=promiseOutcome(s,o,m)
    bonds.push(n+'  /  '+tag+'  —  “'+shorten(o.said)+'”')
   }
   for(const from of m.testimonyFrom)bonds.push('You carried '+agentName(from)+'’s signed statement to '+n+'.')

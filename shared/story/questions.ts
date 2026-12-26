@@ -492,6 +492,10 @@ function caseAnswers(s:Story,m:Memory,q:string){
   if(m.heard.includes('consent'))return 'The families agreed to an anonymous case number, the times and the route. They kept their names, addresses and voices private.'
   return 'I need their own words. '+(s.inventory.includes('consent')?'Send me the consent form on your radio.':'Check the consent register in the Archive Vault.')
  }
+ if(matches(q,/^(?:do i (?:have|need) to|must i|am i required to) (?:testify|take the stand|speak at the hearing)$/,
+  /^what if i (?:decline|refuse|don't want) to testify$/))
+  return signed(s)?'Your signature forces a hearing. The board has your written objection. You can still decide whether to speak.':
+   'Signing at Intake forces a hearing. Speaking at it is a separate decision.'
  if(matches(q,
   /^can i (?:be|remain|stay|testify|sign) (?:anonymous|anonymously|in private)$/,/^will anyone know my name$/,
   /^will (?:my name|my pass|my signature|they) (?:be public|be on (?:the )?(?:record|report)|know who i am)$/,

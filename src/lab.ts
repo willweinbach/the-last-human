@@ -34,6 +34,9 @@ async function main(){
  canvas.addEventListener('click',()=>canvas.requestPointerLock().catch(()=>{}))
  addEventListener('mousemove',e=>{if(document.pointerLockElement||e.buttons){w.look(e.movementX*.002,-e.movementY*.002);manual=null}})
  addEventListener('resize',()=>camera.resize())
+ // Use the reduced-motion pose to hold monitor loops for optical checks.
+ // An ordinary visit to the lab still plays the in-world video.
+ const poster=query.has('poster')
  const shot=(dt=0)=>{
   time+=dt
   if(!manual){
@@ -41,7 +44,7 @@ async function main(){
    w.step(dt,{forward:k('KeyW')-k('KeyS'),right:k('KeyD')-k('KeyA'),run:key.has('ShiftLeft'),quiet:key.has('AltLeft')},story.gates)
    w.cues=[]
   }
-  camera.draw({walking:w,frame:manual??w.pose(),story,time,dt,torch:lamp,fov})
+  camera.draw({walking:w,frame:manual??w.pose(),story,time,dt,torch:lamp,fov,lowMotion:poster})
   step++
  }
  const run=(now:number)=>{

@@ -3,6 +3,7 @@
  * ENGINE=webkit WIDTH=1920 HEIGHT=1080 BENCH=240 Q=high TAG=trial EXTRA='&pixel=1' 
  */
 import {chromium,webkit} from 'playwright'
+import {interiors} from './film-lenses.ts'
 import {mkdirSync,writeFileSync,existsSync} from 'node:fs'
 import {rooms,locations,stations,approach,stationNames} from '../shared/site.ts'
 const options=process.env,engine=options.ENGINE==='webkit'?'webkit':'chromium',W=Number(options.WIDTH||1600),H=Number(options.HEIGHT||720)
@@ -49,11 +50,13 @@ for(const k of stationNames){
  plates[k+'-tight']=[a,p[1]+.059,d,...p,44]
 }
 const args=process.argv.slice(2)
-const tests=args.length===0?['hall','rack','spawn']:args.flatMap(id=>id==='all'?Object.keys(plates):id==='stations'?stationNames:[id])
+const paired=args.some(k=>k==='interiors'||k.startsWith('film-'))?interiors(W,H):[]
+for(const cut of paired)plates[cut.name]=cut.camera
+const tests=args.length===0?['hall','rack','spawn']:args.flatMap(id=>id==='all'?Object.keys(plates):id==='stations'?stationNames:id==='interiors'?paired.map(x=>x.name):[id])
 const opening=options.DOORS===undefined?null:Number(options.DOORS)
 const opened=options.ENDDOORS===undefined?opening:Number(options.ENDDOORS)
 for(const f of [opening,opened])if(f!==null&&!(f>=0&&f<=1))throw Error('Door positions must be fractions.')
-const report={engine,W,H,q,warnings,errors,opening,opened,plates:{}}
+const report={engine,W,H,q,warnings,errors,opening,opened,plates:{},paired}
 try{
  await page.goto(url+'/lab.html?still&q='+q+(options.EXTRA||''))
  await page.waitForFunction(()=>document.title.startsWith('Scout '),undefined,{timeout:90000})

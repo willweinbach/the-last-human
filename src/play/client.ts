@@ -88,8 +88,9 @@ export class Client {
       pick: (x, y, touch) => {
         if (!this.free) return
         const {left, top, width, height} = this.canvas.getBoundingClientRect()
-        const direction = ray(this.w.pose(this.pref.reduced ? 0 : 1), this.lens, width, height, x - left, y - top)
-        const id = pick(this.w, this.s, direction, touch)
+        const pose = this.w.pose(this.pref.reduced ? 0 : 1)
+        const direction = ray(pose, this.lens, width, height, x - left, y - top)
+        const id = pick(this.w, this.s, direction, touch, pose)
         if (id) this.use(true, id)
       },
       capture: code => this.bindKey(code),

@@ -121,6 +121,8 @@ export function stageReceivers(root:string,d:LevelIndex,tmp:string):Address{
  const header=Buffer.alloc(52)
  const rays=Math.max(1,Number(process.env.SHADOW??96)),indirect=Math.max(8,Number(process.env.BOUNCE??256))
  new Uint32Array(header.buffer,header.byteOffset,8).set([d.lightWidth,d.lightHeight,0,d.nVerts,corners.length,n,rays,indirect])
+ // The close-range socket retake is exposed separately from the main
+ // pass. Its 1.0 white and .31 occlusion are matched to the Cycles cut.
  new Float32Array(header.buffer,header.byteOffset+32,4).set([Number(process.env.GAIN??1.35),Number(process.env.WHITE??1),Number(process.env.OCCLUSION??.31),0])
  writeFileSync(tmp+'input.bin',header)
  writeFileSync(tmp+'targets.bin',Buffer.concat([Buffer.from(pads.pack().buffer),Buffer.from(charts.pack().buffer)]))

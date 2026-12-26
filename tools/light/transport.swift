@@ -60,11 +60,20 @@ report("\(device.name), scene \(meta.manifest), \(desc.triangleCount) triangles"
 struct Input{
  var width=UInt32(meta.lightWidth), height=UInt32(meta.lightHeight), charts=UInt32(cards.length/80), nverts=UInt32(meta.nVerts)
  var offset:UInt32=0, span:UInt32=0
- var rays=UInt32(settings["SHADOW"] ?? "6")!, indirect=UInt32(settings["BOUNCE"] ?? "16")!
- var gain=Float(settings["GAIN"] ?? "0.28")!, white=Float(settings["WHITE"] ?? "1")!, ao=Float(settings["OCCLUSION"] ?? "0.31")!,unused:Float=0
+ // Keep the fallbacks separate. Apple Swift 6.4.4 reused the first
+ // nil-coalescing fallback across grouped property initializers. Pin the
+ // measured full-scene profile so another toolchain reproduces the plates.
+ var rays=UInt32(settings["SHADOW"] ?? "6")!
+ var indirect=UInt32(settings["BOUNCE"] ?? "16")!
+ var gain=Float(settings["GAIN"] ?? "0.28")!
+ var white=Float(settings["WHITE"] ?? "0.28")!
+ var ao=Float(settings["OCCLUSION"] ?? "0.28")!
+ var unused:Float=0
  var order:UInt32=0
 }
 var params=Input()
+precondition(MemoryLayout<Input>.stride==52)
+report("Transport gain \(params.gain), white \(params.white), occlusion \(params.ao)")
 params.unused=Float(settings["GLOSS"] ?? "4")!
 let labels=allocate(count*4,"charts")
 let direct=allocate(count*8,"direct irradiance")

@@ -6,6 +6,7 @@ load seventeen sets of equipment into graphics memory. This file neither
 renders scenes nor re-encodes the print used by the game.
 """
 import argparse
+from contextlib import chdir
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -133,11 +134,13 @@ def assemble(blender, draft, w, h):
     sequence = scene.sequence_editor_create()
     for i, name in enumerate(['Stereo mix', 'Picture', 'English CC'], 1):
         sequence.channels[i].name = name
-    sound = sequence.strips.new_sound('01   ·   Dialogue and sound', str(MIX), 1, 1)
+    # The sequence editor stores a second directory on the strip. Asking
+    # for a relative path at creation keeps both copies portable.
+    with chdir(ROOT):
+        sound = sequence.strips.new_sound('01   ·   Dialogue and sound', '//sound/print.flac', 1, 1)
     sound.show_waveform = True
     sound.volume = 1.
     sound.color_tag = 'COLOR_04'
-    sound.sound.filepath = '//' + MIX.relative_to(ROOT).as_posix()
     sound.select = False
     notes = [
         TITLE.upper(), '', 'Opening sequence    /    24 fps    /    90 seconds', '',
@@ -156,8 +159,8 @@ def assemble(blender, draft, w, h):
         path = stage(shot)
         # An H.264 closed GOP starts each shot. All slices refer to the
         # distributed picture, with no machine-specific media paths.
-        picture = sequence.strips.new_movie(label, str(SOURCE), 2, 1)
-        picture.filepath = '//../public/film/briefing.mp4'
+        with chdir(ROOT):
+            picture = sequence.strips.new_movie(label, '//../public/film/briefing.mp4', 2, 1)
         picture.left_handle = shot['start'] + 1
         picture.right_handle = shot['end'] + 1
         picture.use_proxy = False
@@ -188,6 +191,13 @@ def assemble(blender, draft, w, h):
     blender.data.texts.new('Cut list').write('\n'.join(notes) + '\n')
     scene.frame_set(1)
     layout(blender)
+    for screen in blender.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'FILE_BROWSER' and space.params:
+                    # Overwrite old bytes in Blender's fixed-length folder field.
+                    space.params.directory = b'x' * max(128, len(space.params.directory))
+                    space.params.directory = b'//'
     return scene
 
 
@@ -198,6 +208,7 @@ def validate(blender, scene, w, h, resolve_media):
     audio = [p for p in seq.strips if p.type == 'SOUND']
     assert len(pictures) == 23 and len(scene.timeline_markers) == 23
     assert len(audio) == 1 and (audio[0].left_handle, audio[0].right_handle) == (1, 2161)
+    assert set(blender.utils.blend_paths()) == {'//sound/print.flac', '//../public/film/briefing.mp4'}
     assert len(text) == 26 and seq.channels[3].mute
     assert (scene.render.resolution_x, scene.render.resolution_y) == (w, h)
     assert scene.frame_end == LENGTH

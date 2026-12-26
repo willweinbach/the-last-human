@@ -344,3 +344,57 @@ test('a file picked up after Send or after key-up stays private during interpret
  assert.deepEqual(m.heard.toSorted(),['call','order'])
  assert.equal(reads,2)
 })
+
+test('the radio displays the settled user line up to the first authorized word and clears it on interruption',async t=>{
+ let initialized=false,response='',out!:LiveHooks,feed!:(data:ArrayBuffer)=>void
+ const words='Where am I?'
+ await loopback(t,{
+  read:async()=>assert.fail('A direct current-room request needs no language model'),
+  live:(_v,capture,hooks)=>{
+   assert(capture)
+   out=hooks
+   return {
+    append:()=>{hooks.input('Where am');initialized=true},release:()=>hooks.final(words),
+    say:line=>{response=line},close:()=>{}
+   }
+  }
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.method(Headset.prototype,'capture',async(_signal:AbortSignal,send:(data:ArrayBuffer)=>void)=>{
+  feed=send
+  return {stop:()=>{},release:async()=>{}}
+ })
+ const s=newIncident(17)
+ const r=new Radio(s,{online:true})
+ t.after(()=>r.dispose())
+ await r.enable()
+ r.tune('atlas',false)
+ const ask=async()=>{
+  response='';initialized=false
+  await r.talk(true)
+  feed(Int16Array.from({length:3000},(_,i)=>4300*Math.sin(i*.09)).buffer)
+  await until(()=>initialized&&r.state.input==='Where am')
+  await r.talk(false)
+  await until(()=>!!response)
+  assert.match(response,/hall/i)
+  assert.equal(r.state.phase,'delivered')
+  assert.equal(r.state.input,words)
+  assert.equal(r.state.output,'')
+  assert(r.state.busy&&!r.state.speaking&&!r.state.listening)
+ }
+ await ask()
+ out.output(response.split(' ').slice(0,2).join(' '))
+ await until(()=>!!r.state.output)
+ assert.equal(r.state.input,'')
+ assert(response.startsWith(r.state.output))
+ out.end()
+ await until(()=>!r.state.busy)
+ assert.equal(r.state.input,'')
+ await ask()
+ r.interrupt()
+ assert.equal(r.state.input,'')
+ assert.equal(r.state.output,'')
+ assert.equal(r.state.phase,'idle')
+ assert.equal(s.people.atlas.turns,2)
+})

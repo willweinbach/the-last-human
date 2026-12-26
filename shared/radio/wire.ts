@@ -27,7 +27,7 @@ export type ServerMessage =
 
 export interface RadioState {
  online:boolean
- phase:'idle'|'connecting'|'listening'|'thinking'|'speaking'|'offline'
+ phase:'idle'|'connecting'|'listening'|'thinking'|'delivered'|'speaking'|'offline'
  listening:boolean
  speaking:boolean
  busy:boolean

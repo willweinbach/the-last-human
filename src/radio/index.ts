@@ -191,7 +191,10 @@ export class Radio {
    t.deciding=vote?.from===t.id&&vote.at===this.s.t&&this.s.people[t.id].stance==='withdraw'&&
     last?.speaker===t.id&&last.at===vote.at&&last.body===t.answer
   }
-  this.publish({input:'',output:t.kind==='voice'&&t.audible?'':t.answer,from:t.id,phase:'thinking',busy:true})
+  // The simulation has heard and acted on the complete transmission.
+  // Keep the confirmed words visible through the actor's first breath.
+  const wait=t.kind==='voice'&&t.audible
+  this.publish({input:wait?t.words:'',output:wait?'':t.answer,from:t.id,phase:'delivered',busy:true})
   this.changed()
  }
  private receive(t:Turn,msg:ServerMessage|ArrayBuffer) {
@@ -215,7 +218,7 @@ export class Radio {
     this.publish({input:t.words})
     break
    case 'output':
-    if(t.kind==='voice'&&t.answer&&msg.words)this.publish({output:clean(msg.words,500),from:t.id})
+    if(t.kind==='voice'&&t.answer&&msg.words)this.publish({input:'',output:clean(msg.words,500),from:t.id})
     break
    case 'result': {
     if(t.received||t.kind==='cue'||t.held)return

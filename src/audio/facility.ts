@@ -176,7 +176,7 @@ export class Facility {
       if(!m.voice)m.voice=mix.play(m.clip,gain,{at:pos,loop:true,phase:m.phase,rate:m.pitch*speed,attack:.15,bus:'room',wet:.16})
       if(m.voice){
         if(m.nextTest<mix.now&&tests<2){
-          m.blocked=room===w.room&&dist(w,pos)>3&&w.occluded([w.x,1.62,w.z],[pos.x,pos.y??1.62,pos.z])
+          m.blocked=dist(w,pos)>3&&w.occluded([w.x,1.62,w.z],[pos.x,pos.y??1.62,pos.z])
           m.nextTest=mix.now+.31
           tests++
         }

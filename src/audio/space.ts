@@ -57,7 +57,10 @@ export function place(ear:Ear, source:Position, obstructed=false):Field {
       const path=passage(ear,source,door)
       x=path.x; z=path.z; dist=path.bend; level=path.transmission; hz=path.cutoff
     } else {level=.025; hz=440}
-  } else if(obstructed) {level=.56; hz=1850}
+  }
+  // An intervening rack still blocks the direct sound just across an open
+  // doorway. Ease off the extra loss where the door already blocks the path.
+  if(obstructed) {level*=1-.44*level; hz=Math.min(1850,hz)}
   const dx=x-ear.x,dz=z-ear.z
   const radius=source.radius??2.35
   const r=Math.hypot(dist,(source.y??1.62)-1.62)

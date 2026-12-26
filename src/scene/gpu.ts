@@ -105,7 +105,7 @@ export class Target{
   gl.deleteFramebuffer(this.fb);gl.deleteTexture(this.tex);if(this.depth)gl.deleteTexture(this.depth)
  }
 }
-export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram) {
+export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false) {
  // Two packed vec4 pairs per luminaire. Each std140 block exactly fits
  // the WebGL 2 minimum uniform block size (16 KiB for 512 fixtures).
  if(d.lamps.length>512)throw Error('Lighting bank exceeds 512 emitters')
@@ -139,15 +139,48 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram) {
   gl.bindBufferBase(gl.UNIFORM_BUFFER,k,b)
   return b
  }
+ // Culling always uses the physical axes, prior to the shader-only encoding.
+ const grid=packets(keys,light,axes)
+ if(packed)for(let i=0;i<d.lamps.length;i++){
+  const j=i*8,c=light[j+7]
+  // The sign marks the brighter bounce group. Zero has standard fill.
+  if(c===2||c===6||c===7||c===8||c===12||c===14)light[j+7]=-c
+  // Only an exact axis-aligned downward rectangle can skip projection.
+  const [ux,uy,uz,w,vx,vy,vz,h]=axes.subarray(j,j+8)
+  if(uy!==0||vy!==0)continue
+  const x=Math.abs(ux)===1&&uz===0&&vx===0&&vz===ux
+  const z=Math.abs(uz)===1&&ux===0&&vz===0&&vx===-uz
+  // The magnitude in W remains the original aperture half-width.
+  if(w>0&&(x||z))axes.set([x?w:h,x?h:w,4*w*h,-w],j)
+ }
  const buffers=[bank('LampOutput',0,light),bank('LampAxes',1,axes)]
  gl.bindBuffer(gl.UNIFORM_BUFFER,null)
  const t=gl.TEXTURE_2D,groups=handle(gl)
  gl.bindTexture(t,groups)
- const grid=packets(keys,light,axes)
  gl.texImage2D(t,0,gl.RGBA32UI,grid.width,grid.height,0,gl.RGBA_INTEGER,gl.UNSIGNED_INT,grid.data)
  gl.texParameteri(t,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(t,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
  gl.texParameteri(t,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(t,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  return {groups,buffers}
+}
+// The material id, tint, roughness and circuit must agree at all three
+// corners. Smooth emission is intentionally absent from this comparison.
+export function equalFaceData(vertices:Uint8Array,indices:Uint32Array){
+ if(STRIDE!==32||!indices.length||!vertices.length||vertices.byteOffset%4||vertices.byteLength%32||indices.length%3)return false
+ const v=new Uint32Array(vertices.buffer,vertices.byteOffset,vertices.byteLength/4)
+ const low=new Uint8Array(new Uint32Array([1]).buffer)[0]===1
+ const id=low?0xff000000:0xff,bus=low?0xff0000:0xff00
+ for(let j=0;j<indices.length;j+=3){
+  const a=indices[j]*8,b=indices[j+1]*8,c=indices[j+2]*8
+  if(a>=v.length||b>=v.length||c>=v.length)return false
+  // Different tile corners share a seal class. A material class boundary
+  // inside one triangle would invalidate the flat seal optimization.
+  const A=vertices[4*a+31],B=vertices[4*b+31],C=vertices[4*c+31]
+  if((A<4)!==(B<4)||(A<4)!==(C<4)||(A<=10)!==(B<=10)||(A<=10)!==(C<=10))return false
+  if(((v[a+6]^v[b+6])|(v[a+6]^v[c+6]))||
+    (((v[a+3]^v[b+3])|(v[a+3]^v[c+3]))&id)||
+    (((v[a+7]^v[b+7])|(v[a+7]^v[c+7]))&bus))return false
+ }
+ return true
 }
 export function geometry(gl:GL,b:Bundle,pages?:Pages){
  const mesh=required(gl.createVertexArray(),'mesh')

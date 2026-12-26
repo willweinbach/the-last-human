@@ -3,6 +3,22 @@ precision highp float;
 precision highp int;
 precision highp sampler2DArray;
 precision highp usampler2D;
+#ifdef PACKED_SCENE
+flat in vec4 faceTag;
+centroid in vec4 pointMetal;
+centroid in vec4 normalLight;
+centroid in vec4 chartFilm;
+centroid in vec4 chartEdges;
+centroid in vec4 corner;
+flat in vec4 tint;
+#define wp (pointMetal.xyz)
+#define N (normalLight.xyz)
+#define tex (chartFilm.xy)
+#define deposit (chartFilm.zw)
+#define irradianceCoord (chartEdges.xy)
+#define tileSide (chartEdges.zw)
+#define layer (int(faceTag.x)&2047)
+#else
 centroid in vec3 wp;
 centroid in vec3 N;
 centroid in vec2 tex;
@@ -17,6 +33,7 @@ centroid in vec4 info;
 flat in vec4 mat;
 flat in int signal;
 flat in int layer;
+#endif
 uniform sampler2DArray uBase;
 uniform sampler2DArray uPhotographs;
 uniform sampler2DArray uDetail;
@@ -95,6 +112,36 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  if(l2>P.w*P.w||dot(normal,D)<-.08)return vec3(0);
  vec4 a=powerBank[2*id+1];
  vec4 U=axesBank[2*id];
+#ifdef PACKED_SCENE
+ // The negative width marks a precisely axis-aligned, downward light.
+ // In this case the two original tangent clamps act directly on x and z.
+ float h,area,w2;
+ vec3 delta;
+ if(U.w<0.){
+  h=D.y;
+  if(h<=0.)return vec3(0);
+  float t=h/max(.044,reflectDir.y);
+  vec2 Q=reflectDir.xz*t-D.xz;
+  delta=D;
+  delta.xz+=clamp(Q,-U.xy,U.xy);
+  area=U.z;
+  w2=sq(U.x)+sq(U.y);
+ }else{
+  vec4 V=axesBank[2*id+1];
+  vec3 n=cross(U.xyz,V.xyz);
+  h=dot(-D,n);
+  if(h<=0.)return vec3(0);
+  float t=h/max(.044,-dot(reflectDir,n));
+  vec3 Q=reflectDir*t-D;
+  vec2 xy=clamp(vec2(dot(Q,U.xyz),dot(Q,V.xyz)),vec2(-U.w,-V.w),vec2(U.w,V.w));
+  delta=D+xy.x*U.xyz+xy.y*V.xyz;
+  area=4.*U.w*V.w;
+  w2=sq(U.w)+sq(V.w);
+ }
+ float dist=sqrt(l2);
+ int c=int(abs(a.w)+.5);
+ vec3 radiant=a.rgb*(uPower[c]*(1.-smoothstep(.70*P.w,P.w,dist)));
+#else
  vec4 V=axesBank[2*id+1];
  vec3 n=cross(U.xyz,V.xyz);
  float h=dot(-D,n);
@@ -107,6 +154,7 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  vec3 Q=reflectDir*t-D;
  vec2 xy=clamp(vec2(dot(Q,U.xyz),dot(Q,V.xyz)),vec2(-U.w,-V.w),vec2(U.w,V.w));
  vec3 delta=D+xy.x*U.xyz+xy.y*V.xyz;
+#endif
  vec3 L=normalize(delta);
  float NoL=max(.0001,dot(normal,L));
  vec3 H=normalize(view+L);
@@ -114,13 +162,22 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  float a2=max(.00009,sq(sq(rough)));
  float f=NoH*NoH*(a2-1.)+1.;
  float spec=a2/(PI*f*f);
+#ifdef PACKED_SCENE
+ float projected=max(.0001,area*h/(dist*l2+.0001));
+#else
  float projected=max(.0001,4.*U.w*V.w*h/(dist*l2+.0001));
+#endif
  spec=spec/(1.+projected*spec*.47);
  float vis=.5/(NoL*sqrt(facing*facing*(1.-a2)+a2)+facing*sqrt(NoL*NoL*(1.-a2)+a2)+.0001);
  vec3 F=fresnel(specular,VoH);
  // Integrate the finite lamp footprint in the near field.
+#ifdef PACKED_SCENE
+ float radiance=clamp(h/dist,0.,1.)*NoL/max(.075,l2+.48*w2);
+ float fill=a.w<0.?.069:.012;
+#else
  float radiance=clamp(h/dist,0.,1.)*NoL/max(.075,l2+.48*(sq(U.w)+sq(V.w)));
  float fill=(c==2||c==6||c==7||c==8||c==12||c==14)?.069:.012;
+#endif
  return radiant*(min(vec3(1.5),spec*vis*F*.144)+base*fill)*radiance;
 }
 vec3 ambientAt(int k,vec3 p,float level){
@@ -164,7 +221,11 @@ void closeView(vec2 coordinates,bool panel,inout vec3 pigment,inout vec3 relief)
  float footprint=max(min(a,b),max(a,b)*.214)*uResident;
  if(uPass!=0||footprint>=1.2)return;
  vec2 base=panel?clamp(coordinates,0.,.999999):fract(coordinates);
+#ifdef PACKED_SCENE
+ if(faceTag.y<0.){base=base.yx;dx=dx.yx;dy=dy.yx;}
+#else
  if(mat.y<0.){base=base.yx;dx=dx.yx;dy=dy.yx;}
+#endif
  vec2 spans=vec2(6.,4.);
  vec2 mapped=base*spans;
  ivec2 tile=ivec2(mapped);
@@ -233,6 +294,11 @@ vec4 runoff(vec2 pixel,float exposure){
  return weight*vec4(water.xy*vec2(.84,.47),water.z,behind*wash);
 }
 void main(){
+#ifdef PACKED_SCENE
+ // Decode finishSlot from the original flat word. The vertex stage
+ // already applied physical span to the object-space deposition UVs.
+ vec4 mat=vec4(floor(faceTag.w),faceTag.yz,fract(faceTag.w)*64.);
+#endif
  const int LETTERS=112;
  const int DISPLAY=113;
  const int AMBIENT=114;
@@ -244,9 +310,15 @@ void main(){
  vec3 n0=normalize(N)*(gl_FrontFacing?1.:-1.);
  vec3 n=n0;
  vec3 base=tint.rgb;
+#ifdef PACKED_SCENE
+ float metal=pointMetal.w;
+ float rough=tint.a;
+ float light=normalLight.w*16.;
+#else
  float metal=info.r;
  float rough=tint.a;
  float light=info.g*16.;
+#endif
  float alpha=1.;
  float trim=0.;
  vec4 ir=texture(uIrradiance,irradianceCoord);
@@ -276,12 +348,21 @@ void main(){
   }
   base*=scan;
   if(wp.y<.018&&n0.y>.965){
+#ifdef PACKED_SCENE
+   int seal=int(faceTag.x)>>16;
+   if(seal<2){
+#else
    if(info.w<.04){
+#endif
     // Integrate the gasket across the actual sample footprint. Sub-pixel
     // joints still have the correct weight at the end of a 26 m aisle.
     vec2 uvWidth=max(fwidth(tileSide),vec2(.00000001));
     vec2 scale=uvWidth/max(fwidth(wp.xz),vec2(.0000001));
+#ifdef PACKED_SCENE
+    vec2 band=(seal==1?.002:.00135)*scale;
+#else
     vec2 band=(info.w>.0138?.002:.00135)*scale;
+#endif
     vec2 m=.5*uvWidth, gap=min(tileSide,1.-tileSide);
     vec2 cover=clamp((min(gap+m,band)-max(gap-m,-band))/uvWidth,0.,1.);
     trim=max(cover.x,cover.y);
@@ -429,6 +510,9 @@ void main(){
   color+=spec*min(sampleScene,vec3(1.25+3.*(1.-rough)))*energy*uSpecular*uDim*(1.-smoothstep(.745,.94,rough));
  }
  if(light>.001){
+#ifdef PACKED_SCENE
+  int signal=(int(faceTag.x)>>11)&31;
+#endif
   float modulate=uPower[signal];
   if(signal==4||signal==5||signal==17){
    float seed=hash(floor(wp*18.91)+vec3(signal));

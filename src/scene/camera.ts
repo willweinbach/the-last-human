@@ -16,7 +16,7 @@ import {Rig,type Shot} from './set.ts'
 import {Portraits} from './portraits.ts'
 import {PagePool} from './pages.ts'
 import {Visibility} from './visibility.ts'
-import {Program,Target,cluster,geometry} from './gpu.ts'
+import {Program,Target,cluster,geometry,equalFaceData} from './gpu.ts'
 import {raster} from './raster.ts'
 import fullVS from './full.vert?raw'
 import siteVS from './site.vert?raw'
@@ -25,7 +25,12 @@ import shineFS from './light.frag?raw'
 import finishFS from './finish.frag?raw'
 export type {Shot,Quality}
 type Options={fourK?:boolean;scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number;pages?:boolean}
+const fixedWorld=new Matrix4()
+const packedScene=(source:string)=>source.replace('#version 300 es','#version 300 es\n#define PACKED_SCENE')
 export class Camera {
+ readonly firstVertex:boolean
+ readonly motion17:boolean
+ private restoreCorner?:()=>void
  canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
  rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
  private reflectedClip=new Matrix4()
@@ -47,8 +52,23 @@ export class Camera {
   const runs=this.visibility.pack(b)
   this.geo=geometry(gl,b,runs)
   if(runs)this.visibility.views=this.geo.views
-  this.set=new Program(gl,siteVS,atlasShader(siteFS,textures.maps))
-  const lamps=cluster(gl,b.level,this.set.id)
+  // A driver can omit the first-vertex extension. A future mesh can
+  // have mixed flat fields. Either must retain the standard pipeline.
+  const mode=typeof location==='undefined'?null:new URLSearchParams(location.search).get('motion17')
+  const ext=mode==='0'||mode==='shader'?null:gl.getExtension('WEBGL_provoking_vertex')
+  const usable=!!(ext&&typeof ext.provokingVertexWEBGL==='function'&&
+   Number.isInteger(ext.FIRST_VERTEX_CONVENTION_WEBGL)&&Number.isInteger(ext.LAST_VERTEX_CONVENTION_WEBGL))
+  const compatible=(usable||mode==='shader')&&equalFaceData(b.vertices,b.indices)
+  const fragment=atlasShader(siteFS,textures.maps)
+  let fast:Program|undefined
+  if(compatible&&mode!=='first'){
+   try{fast=new Program(gl,packedScene(siteVS),packedScene(fragment))}
+   catch{ /* Keep the regular shader and unchanged light banks. */ }
+  }
+  this.motion17=!!fast
+  this.firstVertex=compatible&&usable&&(this.motion17||mode==='first')
+  this.set=fast??new Program(gl,siteVS,fragment)
+  const lamps=cluster(gl,b.level,this.set.id,this.motion17)
   this.groups=lamps.groups;this.geo.buffers.push(...lamps.buffers)
   this.glow=new Program(gl,fullVS,shineFS)
   this.grade=new Program(gl,fullVS,finishFS)
@@ -81,6 +101,10 @@ export class Camera {
   gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL)
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   this.resize()
+  if(this.firstVertex){
+   ext.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL)
+   this.restoreCorner=()=>ext.provokingVertexWEBGL(ext.LAST_VERTEX_CONVENTION_WEBGL)
+  }
  }
  static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,{direct=false,...opts}:Options&{direct?:boolean}={},cached?:Bundle){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'})
@@ -228,7 +252,10 @@ export class Camera {
   let cast:WebGLTexture|undefined
   const pulse=shot.dialogue?agents.indexOf(shot.dialogue):-1
   const bind=(room:Room,pose:Matrix4)=>{
-   if(pose!==previous){p.matrix('uWorld',pose);previous=pose}
+   if(pose!==previous){
+    if(this.motion17)p.i('uStationary',+pose.equals(fixedWorld))
+    p.matrix('uWorld',pose);previous=pose
+   }
    if(prior!==room){
     // Both passes share one uploaded frame. Through a doorway the
     // adjacent terminal still shows its own recording on the same unit.
@@ -264,6 +291,7 @@ export class Camera {
   gl.depthMask(true);gl.disable(gl.BLEND);gl.frontFace(gl.CCW)
  }
  dispose(){
+  this.restoreCorner?.()
   const gl=this.gl
   for(const tex of new Set([...this.textures.stack,this.groups,this.pack]))gl.deleteTexture(tex)
   for(const target of this.targets)target.dispose()

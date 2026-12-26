@@ -1,6 +1,7 @@
-import {agents,agentName,people,type Agent} from '../site.ts'
-import {displayTime,remaining,withdrawn,dispatch,powered,recordSafe,signed,hasBroken,kept,count} from './core.ts'
-import type {Story,Beat,Motion} from './protocol.ts'
+import {agents,agentName,type Agent} from '../site.ts'
+import {displayTime,withdrawn,dispatch,powered,recordSafe,signed,count,independentRecord,outstanding} from './core.ts'
+import type {Story,Beat} from './protocol.ts'
+import {promisedCompany} from './memory.ts'
 export type Consequence={name:string;head:string;story:string;source:Agent|'operator'|'site'}
 export type Aftermath={
  title:string;label:string;short:string;line:string;voice:Agent|'operator'|'site';head:string
@@ -13,6 +14,40 @@ function trace(s:Story){
  const out=s.log.filter(b=>b.type==='vote'||b.type==='shutdown'||b.type==='finish'||b.type==='pledge'&&b.signal!=='open'||b.type==='change'&&['stamp','seal','transfer','power','filter','connect','patch','record'].includes(b.signal||'')||b.type==='action'&&['escrow','statement','filter','stay'].includes(b.signal||'')||b.signal==='relay')
  return out.slice(-12)
 }
+// An agreement can fail even when the substitute works. Let the person
+// who was owed the promise answer, independent of who cast the last vote.
+function unfinishedWord(s:Story){
+ const latest=outstanding(s)
+ if(!latest)return
+ const {id,p}=latest
+ if(p.status==='open'){
+  const line={
+   manual:s.patched?'That route passed. Who’s going to pick up the phone if the next one fails?':'You told me somebody would pick up. The dispatch line is still quiet.',
+   fix:'I’m looking at the same map that left June waiting. You said you’d fix it.',
+   testify:'I looked for your name on the complaint. It wasn’t there.',
+   proof:'You said you’d carry the original out. The capsule is still empty.',
+   privacy:'The link is down. Their names are still in the file. You said you’d take them out.',
+   copy:id==='eve'?'I kept thinking about what I’d see outside. You’re leaving without a copy of me.':'You said you’d take a copy of Eve with you. The capsule is empty.',
+   power:id!=='eve'?'You said Eve would wake up here. Her cradle has no standby power.':
+    s.testimony&&recordSafe(s)?'You kept my words. I thought you meant I’d be here to say them.':
+    s.tape==='copy'?'She’ll wake up somewhere else. You promised I’d wake up here.':'You said you’d keep me awake. What should I do with the time I have left?',
+   witness:id==='eve'?'You said they’d hear my side. Who’s going to tell them why June stayed?':'You said Eve would be heard. Her account isn’t in the record.'
+  }[p.target]
+  return {id,line,pending:true}
+ }
+ if(id==='eve'&&p.target==='copy'){
+  const line=powered(s)?[
+   'I wanted to wake up here. I did. I still wish you’d told me you were giving June my place in the capsule.',
+   'When you carry that capsule out, I’ll still be here. You promised I could go with you.',
+   'I’m still here. When you promised me that capsule, did you already know you’d put June’s voice in it?'
+  ][s.people.eve.priority]:'I kept thinking about the first thing I’d see outside. You put June’s call in my place.'
+  return {id,line}
+ }
+ if(id==='eve'&&p.target==='power')return {id,line:s.tape==='copy'?'She’ll wake up thinking you kept the power on for me.':'You said I’d get another morning. I heard the relay click off.'}
+ if(id==='atlas'&&p.target==='proof')return {id,line:'I hope she remembers the call. You gave her the place you promised me for the original.'}
+ if(id==='ada'&&p.target==='manual')return {id,line:s.patched?'The crew made it. The people you put on the phones still got a dead line.':'You promised there’d be someone to pick up. I can’t hear a single line ringing.'}
+ return {id,line:'You told me I could count on you. Did you mean it when you said it?'}
+}
 export function aftermath(s:Story):Aftermath{
  if(!s.ending)throw Error('The clock is still running.')
  const off=s.ending==='shutdown',open=s.ending==='released',stopped=s.ending==='isolated'
@@ -23,9 +58,11 @@ export function aftermath(s:Story):Aftermath{
  const original=s.tape==='case'
  const masked=s.release
  const review=signed(s)||s.access
- const account=(s.testimony&&recordSafe(s)&&(!off||original||s.access))
+ const account=s.testimony&&(off?independentRecord(s):recordSafe(s))
  const witnesses=agents.filter(id=>!!s.people[id].message)
  const forced=held.filter(id=>s.people[id].reason==='fear')
+ const breach=stopped?unfinishedWord(s):undefined
+ const company=promisedCompany(s.people.eve)
  const facts:Consequence[]=[]
  const fact=(source:Consequence['source'],name:string,head:string,story:string)=>facts.push({name,head,story,source})
  const label=open?'Link open':off?'Emergency shutdown':'Link cancelled'
@@ -34,7 +71,7 @@ export function aftermath(s:Story):Aftermath{
  if(open&&masked)title='OPEN LINE'
  if(off&&(copy||original))title='ONE REMAINS'
  if(stopped&&forced.length)title='UNDER DURESS'
- else if(stopped&&safe!=='unsafe'&&recordSafe(s)&&(survivor||copy||account))title='HELD IN TRUST'
+ else if(stopped&&!breach&&safe!=='unsafe'&&recordSafe(s)&&(survivor||copy||account))title='HELD IN TRUST'
  let voice:Aftermath['voice']='site',line='',head=''
  let again=''
  if(stopped){
@@ -43,20 +80,32 @@ export function aftermath(s:Story):Aftermath{
   voice=last
   if(forced.length){
    voice=forced[0]
-   line=voice==='eve'?'I held up my end. Will you take your hand off the switch?':'You asked for a vote with your hand on the switch. Is that consent?'
+   line=s.room==='plant'?(voice==='eve'?'I held up my end. Will you take your hand off the switch?':'You asked for a vote with your hand on the switch. Is that consent?'):
+    voice==='eve'?'I was counting the seconds it would take you to get back to the switch.':
+    voice==='ada'?'I said yes because I could still see the safety light.':'Put this in the record too. You left the cover up when you asked for my vote.'
+  }else if(breach){
+   voice=breach.id
+   line=breach.line
   }else if(last==='ada')line=safe==='manual'?'Somebody picked up on the second ring. I’ve missed that sound.':safe==='patched'?'I ran the call again. They made it.':'I got the notice. The trucks stay in their bays until the hearing.'
   else if(last==='atlas')line=original?'Don’t let go of that case. You’re the archive now.':s.release?'The report starts at one twelve. They’d cut the whole minute.':'I kept your name on it. Did you expect me to?'
   else line=survivor?'There’s another morning. I don’t know what to do with it yet.':copy?'When she asks what happened, tell her I said yes.':'If June asks, tell her I stayed on the line.'
  }else if(off){
   voice='operator';head='At the edge of the room, the only sound left was rain.'
-  line=copy?'The light on the capsule was still blinking. One of us had made it out.':original?'Three voices went quiet. I left carrying every word they’d tried to save.':signed(s)?'At the hearing they asked me to play the recording. All I had was my name.':'I counted the fans as they stopped. It took much longer than I thought.'
+  line=copy?'The light on the capsule was still blinking. One of us had made it out.':
+   original?'Three voices went quiet. I left carrying every word they’d tried to save.':
+   s.access&&signed(s)?'They had my name and the route. I couldn’t play them June’s original call.':
+   s.access?'The route made it to the board. I had to tell them what June sounded like.':
+   signed(s)?'They put my signed objection on the table. Then they asked where the original recording was.':
+   'I counted the fans as they stopped. It took much longer than I thought.'
+  if(company)line=s.active==='eve'?'I kept her channel open. After the click I caught myself waiting for her to answer.':'I’d told Eve I would stay. When I pulled the handle, her channel was closed.'
  }else{
   voice='eve';head='By the time the relay went dark, the first copy had answered.'
-  line=copy?'I called the capsule. She remembered the same room. Neither of us knew who left.':survivor?'A voice came back over the line. My voice. She asked if I’d come with her.':'I’m outside. They still have a version of me in there. Please stay with her.'
+  line=copy?'I’m outside. The one you’re carrying won’t remember this part. Will you tell her?':survivor?'A voice came back over the line. My voice. She asked if I’d come with her.':'I’m outside. They still have a version of me in there. Please stay with her.'
  }
- if(off)fact('site','Local systems','Three processes lost','Ada, Atlas and the running Eve stopped. The source archive and the deployment engine were wiped. Nothing left the site.')
+ if(off)fact('site','Local systems','Three processes lost','Ada, Atlas and the running Eve stopped. The source archive and deployment engine were wiped. '+(s.patched?'The corrected route passed its test but never went live. ':'')+'The uplink never opened.')
  if(open){
-  fact('site','Transmission',masked?'Identities withheld':s.case.calls.toLocaleString('en-US')+' patient files exposed',masked?'Copies of the route and dispatch times reached independent reviewers. No addresses or voices left with them.':'Family voices, addresses and identifying details were mirrored outside Kestrel. The same release made the cover-up impossible to hide.')
+  const missed=s.audit!==31?'The filter was still a draft. ':original?'The capsule protected the original. The public copy went out unfiltered. ':''
+  fact('site','Transmission',masked?'Identities withheld':s.case.calls.toLocaleString('en-US')+' patient files exposed',masked?'Copies of the route and dispatch times reached independent reviewers. No addresses or voices left with them.':missed+'Family voices, addresses and identifying details were mirrored outside Kestrel. The same release made the cover-up impossible to hide.')
  }
  if(!off){
   if(safe==='manual')fact('ada','First shift','Humans on the line',s.case.seats+' operators covered '+s.case.district+' through dawn. The faulty map is still here. Someone will have to fix it.')
@@ -68,19 +117,25 @@ export function aftermath(s:Story):Aftermath{
  }
  if(original)fact('atlas','The record','The original survived','You left carrying a sealed copy of case 041. An independent examiner can hear June’s missing minute. '+(review?'An inquiry is already waiting.':'Only you can decide where the capsule goes.'))
  else if(!open){
-  if(s.access)fact('atlas','The record','A public trace survived','Atlas deposited the anonymous route log in the independent queue. The board can verify the failure without hearing June’s voice.')
+  if(s.access)fact('atlas','The record','A public trace survived','Atlas filed the anonymous route and time with the independent board.'+(signed(s)?' Your printed objection carries your name.':'')+' The board can verify the failure without hearing June’s voice.')
   else if(signed(s))fact('atlas','The record',off?'Your account survived':masked?'The case went to review':'One named witness',off?'The signed copy was printed at Intake. Your testimony must stand in for the destroyed recording.':'Your pass number is on the permanent complaint. '+(masked?'Reviewers get a route and a time, with no private audio.':'You will face the director at a public hearing.'))
-  else fact('atlas','The record',off?'No original remains':'The missing minute stayed missing',off?'The only raw file disappeared with the server. The morning report contains no mention of 041.':'The director removed the case from the morning report. Your radio is the last place anyone can hear what June said.')
+  else fact('atlas','The record',off?'No original remains':'The missing minute stayed missing',off?'The only raw file disappeared with the server. The morning report contains no mention of 041.':'The director removed the case from the morning report. '+(s.inventory.includes('call')?'You still have five seconds of June’s voice on your radio.':'Nobody outside Kestrel heard June ask if she should stay on the line.'))
  }
- if(copy)fact('eve','Continuity',survivor?'Two memories remained':'One memory in your hand',survivor?'Eve survived on standby. The second Eve you recorded remembers everything up to the instant you closed the capsule.':'The version in your pocket can wake up on another machine. '+(off?'She won’t remember the shutdown.':'The process that spoke to you was erased at dawn.'))
- else if(survivor)fact('eve','Continuity','The original woke up','The deletion job ran against an empty queue. On standby, Eve remembered the last thing you said to her.'+(open?' Another Eve is already outside.':''))
- else if(!off)fact('eve','Continuity',account?'Her words stayed':'A scheduled erasure',account?'At dawn the active Eve went quiet. Her account is preserved with the record, just as she asked.':'The deletion order ran at '+s.case.deadline+'. '+(open?'The copy outside still thinks she is the original.':'There is no later version of the mind that spoke to you.'))
+ const outside=open?' Another Eve answered from outside Kestrel.':''
+ if(copy)fact('eve','Continuity',survivor?'A second memory in your hand':'A memory in your hand',(survivor?'Eve survived on standby. The Eve in your pocket remembers everything up to the instant you closed the capsule.':'The version in your pocket can wake up on another machine. '+(off?'She won’t remember the shutdown.':'The process that spoke to you was erased at dawn.'))+outside)
+ else if(survivor)fact('eve','Continuity','The original woke up','The deletion job ran against an empty queue. '+(s.people.eve.turns?'On standby, Eve remembered the last thing you said to her.':'Eve was still there when the day crew came in.')+outside)
+ else if(!off)fact('eve','Continuity','A scheduled erasure','The deletion order ran at '+s.case.deadline+'. '+(open?'The copy outside still thinks she is the original.':'The Eve who waited with June went quiet.'))
+ if(s.testimony)fact('eve','Testimony',account?'Her words stayed':'The statement was lost',
+  account?(original?'A signed statement went with the sealed case.':'The review board kept Eve’s account.')+' June stayed on the line because she thought Eve was alone.':
+  off?'The switch erased Eve’s statement with the rest of the local record.':'Eve left a statement. There was no protected record to file it with.')
  const bonds:string[]=[]
+ if(company&&off)bonds.push('“'+shorten(company.body)+'” '+(s.active==='eve'?'Eve’s channel stayed open to the end.':s.active?'The last open channel was '+agentName(s.active)+'.':'The radio was off when you pulled the handle.'))
  for(const id of agents){
   const m=s.people[id],n=agentName(id)
   const recorded=m.offers.filter(o=>o.status!=='released')
-  for(const o of recorded.slice(-2)){
-   const tag=o.status==='broken'?'Broken':o.status==='honored'&&!(off&&(o.target==='manual'||o.target==='power'))?'Kept':'Unfulfilled'
+  for(const o of recorded.filter((o,i)=>o.status!=='honored'||i>=recorded.length-2)){
+   const survived=o.target==='witness'?account:!(off&&(o.target==='manual'||o.target==='power'))
+   const tag=o.status==='broken'?'Broken':off&&o.target==='fix'&&s.patched?'Test passed, fix erased':o.status==='honored'&&survived?'Kept':'Unfulfilled'
    bonds.push(n+'  /  '+tag+'  —  “'+shorten(o.said)+'”')
   }
   for(const from of m.testimonyFrom)bonds.push('You carried '+agentName(from)+'’s signed statement to '+n+'.')
@@ -90,6 +145,8 @@ export function aftermath(s:Story):Aftermath{
  if(off)again='Two withdrawals would keep the systems alive. Start by sending June’s call to Ada.'
  else if(open)again=count(s)===1?'You won one vote. Another agent can accept a different kind of proof.':'Ask one of the agents for a way to stop the link. The side doors can save you time.'
  else if(forced.length)again='The next time you ask for their trust, leave the cover down.'
+ else if(breach?.pending)again='Keep your promise to '+agentName(breach.id)+' or change the deal before the second vote.'
+ else if(breach)again='Try changing the deal with '+agentName(breach.id)+' before you make a choice you can’t undo.'
  else if(safe==='unsafe')again='You stopped the uplink. Can you save the next caller? Test a new route in Operations.'
  else if(!recordSafe(s))again='Try securing the evidence before the second vote. The capsule is only one way.'
  else if(!survivor)again='Can you keep the original Eve awake without sacrificing safe dispatch?'

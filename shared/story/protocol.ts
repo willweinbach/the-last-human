@@ -72,6 +72,7 @@ export type Memory={
  next:number
  actions:number
  promisedHelp:boolean
+ filterPaused?:boolean
  metAt:number
  lastSaid:string
  lastHeard:string

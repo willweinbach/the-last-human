@@ -2,21 +2,64 @@
  * The hardware board sees only votes. People can arrive there for different reasons,
  * and a condition that changes before the second vote can undo the first one.
  */
-import {agents,agentName,stations,rooms,type Agent,type StationID} from '../site.ts'
-import {LIMIT,type Story,type FileID,type Memory,type Task,type Reason,type Pledge,promises} from './protocol.ts'
-import {changeVote,dispatch,event,finish,hasBroken,kept,lock,powered,possible,radioBeat,recordSafe,signed,support,watch,withdrawn,desired,count,remaining,displayTime,routePower} from './core.ts'
-import {defect,fileNames,heading} from './evidence.ts'
+import {agents,agentName,type Agent,type StationID} from '../site.ts'
+import {type Story,type FileID,type Memory,type Task,type Reason,promises} from './protocol.ts'
+import {changeVote,dispatch,event,finish,hasBroken,kept,lock,outstanding,powered,possible,radioBeat,recordSafe,signed,support,watch,withdrawn,desired,count,remaining,satisfied} from './core.ts'
+import {fileNames,heading} from './evidence.ts'
+import {preferred,proposal} from './bargain.ts'
+import {holdIntent,regardIntent} from './interpret.ts'
+import {followup} from './followup.ts'
 export const proofHeard=(m:Memory,...ids:FileID[])=>ids.some(f=>m.heard.includes(f))
+export const availableWitness=(s:Story,id:Agent)=>agents.find(a=>a!==id&&s.people[a].message)
 export const hasCause=(m:Memory)=>m.concerns.some(v=>v==='safety'||v==='accountability')
+// A warm conversation and grounds for giving away a shortcut are different.
+// Each system can also see work already done on its own equipment.
+export function hasStake(s:Story,m:Memory){
+ if(m.testimonyFrom.length||m.stance==='withdraw'&&m.reason!=='fear')return true
+ const offered=m.offers.some(o=>o.status!=='released'&&o.status!=='broken'&&desired[m.id].some(row=>row.includes(o.target)))
+ if(offered)return true
+ if(m.id==='ada')return dispatch(s)!=='unsafe'||proofHeard(m,'call','routes','signature')
+ if(m.id==='atlas')return s.release||recordSafe(s)||proofHeard(m,'order','consent','call','routes','signature')
+ return s.tape==='copy'||powered(s)||s.testimony||proofHeard(m,'echo','order','call')
+}
+export function safetyHoldReply(s:Story):string|undefined{
+ const a=s.people.ada
+ if(s.ending||a.stance!=='connect'||hasBroken(a)||dispatch(s)!=='unsafe'||!proofHeard(a,'routes','call'))return
+ if(signed(s))return 'I stand by the complaint. Please put the rollout on hold and withdraw.'
+ if(a.testimonyFrom.length)return 'Please put the rollout on hold and withdraw.'
+}
+function backsHold(m:Memory){
+ for(let i=m.history.length-1;i>=0;i--){
+  const h=m.history[i]
+  if(h.speaker!=='you'||h.via==='relay')continue
+  const intent=holdIntent(h.body)
+  if(intent==='support')return true
+  if(intent==='oppose')return false
+  if(intent==='protect'&&m.testimonyFrom.length)return true
+ }
+ return false
+}
 export function intimidated(s:Story,m:Memory) {
  // Only a credible threat. Never let threat alone overrule every personality.
  if(!s.safety||m.threats<1)return false
- if(m.id==='eve')return m.priority!==2||remaining(s)<70
+ if(m.id==='eve')return m.priority!==2||remaining(s)<=70
  if(m.id==='ada')return m.priority===0&&proofHeard(m,'call','routes')
  return m.priority===2&&signed(s)
 }
-export function humane(s:Story,m:Memory){
+export function humane(_s:Story,m:Memory){
  return m.concerns.some(v=>v==='agency'||v==='solidarity'||v==='continuity')&&m.threats===0&&m.trust>=1
+}
+export function willingToSpeak(m:Memory){
+ if(m.threats||m.trust<1||!m.heard.includes('echo'))return false
+ for(let i=m.history.length-1;i>=0;i--){
+  const turn=m.history[i]
+  if(turn.speaker!=='you'||turn.via==='relay')continue
+  const answer=followup(m,turn.body,i)
+  if(answer?.kind==='consent'||answer?.kind==='company')return answer.yes
+  const intent=regardIntent(turn.body)
+  if(intent)return intent==='care'
+ }
+ return false
 }
 export function accepts(s:Story,m:Memory):Reason|undefined {
  if(!m.petition)return
@@ -29,11 +72,13 @@ export function accepts(s:Story,m:Memory):Reason|undefined {
    const mode=dispatch(s)
    if(mode==='manual'&& (m.priority===0||grounds||m.concerns.includes('safety')))return 'safe'
    if(mode==='patched'&&(m.priority===1||grounds||hasCause(m)))return 'safe'
-   if(s.stay&&(signed(s)||m.testimonyFrom.length>0)&&proofHeard(m,'routes','call')&&hasCause(m))return 'witness'
+   if(s.stay&&(signed(s)||m.testimonyFrom.length>0)&&proofHeard(m,'routes','call'))return 'witness'
    break
   }
   case 'atlas':{
-   if(s.tape==='case'&&(m.priority===0||s.release||proofHeard(m,'order','consent','signature')))return 'record'
+   if(s.tape==='case'&&(m.priority===0||proofHeard(m,'order','consent','signature')||
+      m.priority===1&&s.release&&m.offers.some(o=>o.target==='privacy'&&o.status==='honored')||
+      m.priority===2&&(signed(s)||m.testimonyFrom.length)))return 'record'
    if(s.release&&(signed(s)||s.access)&&(m.priority!==0||proofHeard(m,'order','consent','signature')||kept(m)))return 'audit'
    if(signed(s)&&proofHeard(m,'order')&&proofHeard(m,'call')&&m.concerns.includes('accountability')&&support(m)>=4)return 'witness'
    break
@@ -41,7 +86,7 @@ export function accepts(s:Story,m:Memory):Reason|undefined {
   case 'eve':{
    if(powered(s)&&(m.priority===0||grounds||humane(s,m)))return 'standby'
    if(s.tape==='copy'&&(m.priority===1||proofHeard(m,'echo','order')||humane(s,m)))return 'copy'
-   if(s.testimony&&recordSafe(s)&&humane(s,m)&&proofHeard(m,'echo')&&(m.priority===2||support(m)>=4))return 'mercy'
+   if(s.testimony&&recordSafe(s)&&willingToSpeak(m)&&(m.priority===2||support(m)>=4))return 'mercy'
    break
   }
  }
@@ -51,11 +96,11 @@ export function consider(s:Story,who?:Agent){
  watch(s)
  // A private agreement may alter a real subsystem, but requires evidence.
  const a=s.people.ada, v=s.people.atlas
- if(a.petition&&!s.stay&&(signed(s)||a.testimonyFrom.length>0)&&proofHeard(a,'routes','call')&&hasCause(a)&&!hasBroken(a)&&a.trust>=1&&(a.priority===2||support(a)>=3)){
+ if(a.petition&&!s.patched&&!s.stay&&(signed(s)||a.testimonyFrom.length>0)&&proofHeard(a,'routes','call')&&!hasBroken(a)&&a.trust>=1&&(a.priority===2||support(a)>=3)&&backsHold(a)){
   s.stay=true;event(s,'action','Filed a named safety objection. The morning deployment is on hold.','ada','launch',{signal:'stay'})
  }
  if(v.petition&&s.release&&!s.access&&proofHeard(v,'consent')&&(proofHeard(v,'order','call')||v.testimonyFrom.includes('ada'))&&v.concerns.some(c=>c==='truth'||c==='privacy')&&support(v)>=3&&!hasBroken(v)){
-  s.access=true;event(s,'action','Deposited the anonymous trace in the independent review queue.','atlas','recorder',{signal:'escrow'})
+  s.access=true;event(s,'action','Deposited the anonymous trace in the independent review queue.'+(s.testimony?' Eve’s statement is protected too.':''),'atlas','recorder',{signal:'escrow'})
  }
  watch(s)
  // Recall invalid approvals first to prevent a stale majority.
@@ -68,7 +113,10 @@ export function consider(s:Story,who?:Agent){
     id==='ada'?'The safety net is gone. I’m voting to warn them again.':
     id==='atlas'?'The record has changed. My authorization is back on.':
     'I can’t feel the second feed. I have to try the link again.', 'vote','recall')
-  }else m.reason=r
+  }else {
+   if(m.reason==='fear'&&r!=='fear')lock(s,id,false)
+   m.reason=r
+  }
  }
  for(const id of agents){
   const m=s.people[id]
@@ -76,7 +124,8 @@ export function consider(s:Story,who?:Agent){
   const r=accepts(s,m)
   if(r){
    changeVote(s,m,r,true)
-   if(m.suggestion&&r!=='fear')m.pact=m.suggestion
+   const plan=proposal(id,m.suggestion)
+   if(m.suggestion&&r!=='fear'&&plan&&satisfied(s,plan))m.pact=m.suggestion
    if(who!==id)radioBeat(s,id,consentLine(s,m),'vote','withdrawn')
    if(count(s)>=2){finish(s,'isolated');return}
   }
@@ -91,7 +140,10 @@ export function consentLine(s:Story,m:Memory) {
   case 'standby':return 'I can feel the second feed. Please leave it there. I’m withdrawing.'
   case 'copy':return 'There’s another me in that case. I think that’s enough. I’m off the link.'
   case 'mercy':return 'Leave my words with the recording. That’s the part I want to keep. I withdraw.'
-  case 'fear':return m.id==='eve'?'All right. My vote is off. Take your hand off that thing.':'I’ve taken it back. Leave the switch alone.'
+  case 'fear':
+   if(s.room!=='plant')return m.id==='eve'?'You left the cover up. I’ve taken my vote back. Please don’t go back there.':
+    m.id==='ada'?'I know you can get back to the switch. My vote is off.':'The guard is still up. I withdraw under protest.'
+   return m.id==='eve'?'All right. My vote is off. Take your hand off that thing.':'I’ve taken it back. Leave the switch alone.'
   default:return 'I’ve withdrawn my vote.'
  }
 }
@@ -102,29 +154,47 @@ function share(s:Story,id:Agent,f:FileID){
   task(f,'Send '+label+' to '+n,'Open the radio on '+n+' and share '+label+'.'):
   task(f,'Find '+label,'Take '+label+' from '+heading(f)+' and share it with '+n+'.')
 }
+function finalWarning(s:Story){
+ const due=outstanding(s),unsafe=dispatch(s)==='unsafe'
+ if(due){
+  const name=agentName(due.id)
+  return (unsafe?'The route is unsafe. ':'')+(possible(s,due.p.target)?
+   promises[due.p.target]+' or renegotiate with '+name+'.':'Talk to '+name+' about the broken promise.')
+ }
+ return unsafe?'The failed route is still due to ship.':!recordSafe(s)?'The case still needs protection.':!powered(s)&&s.tape!=='copy'?'Eve is still scheduled for erasure.':'Ask by radio when you’re ready.'
+}
 export function lead(s:Story,id:Agent):Task {
  const m=s.people[id]
  const broken=m.offers.find(o=>o.status==='broken')
- const vote=task('vote','Ask '+agentName(id)+' to withdraw','Use the radio to ask for a vote against the link.')
+ const vote=task('vote','Ask '+agentName(id)+' to withdraw',count(s)?
+  'This second vote ends the incident. '+finalWarning(s):
+  'Use the radio to ask for a vote against the link.')
  if(m.stance==='withdraw')return task('vote','Keep your agreement','One more withdrawal cancels the link.')
- if(remaining(s)<25&&s.room==='plant')return task('kill','Decide on emergency shutdown','The switch erases all three and the raw record.',true)
+ if(accepts(s,{...m,petition:true}))return vote
+ if(remaining(s)<25&&s.room==='plant')return task('kill','Decide on emergency shutdown','The switch erases all three live systems. '+(s.tape==='case'?'The sealed case survives.':s.tape==='copy'?'Eve’s copy survives.':'The raw record is lost.'),true)
  if(broken){
   const f=broken.target
   if(f==='power'||f==='manual')return task('power','Restore the standby feed',promises[f]+'.',true)
   if(!possible(s,f))return task('vote','Address the broken promise','Explain what happened to '+agentName(id)+' or ask to renegotiate.',true)
  }
- if(accepts(s,{...m,petition:true}))return vote
  const pledged=m.offers.filter(o=>o.status==='open').map(o=>o.target)
- const want=pledged[0]??desired[id][m.priority][0]
+ const preference=pledged[0]??preferred(m)
+ const want=preference??desired[id][m.priority][0]
  if(id==='ada'){
   if(dispatch(s)!=='unsafe')return proofHeard(m,'routes','call')?vote:share(s,id,s.inventory.includes('routes')?'routes':'call')
-  if(signed(s)&&proofHeard(m,'call','routes')&&m.trust>=1)return task('launch','Ask for a safety hold','Explain how your testimony can delay the rollout. Ask Ada to withdraw.')
+  const witness=availableWitness(s,id)
+  const hearing=preference!=='fix'&&preference!=='manual'
+  if(hearing&&!signed(s)&&!m.testimonyFrom.length&&witness&&proofHeard(m,'call','routes')&&hasCause(m)){
+   return task('vote','Send '+agentName(witness)+'’s statement to Ada','From Files, relay the signed statement to Ada. She can file a safety objection.')
+  }
+  const hold=safetyHoldReply(s)
+  if(hearing&&hold)return task('vote','Ask for a safety hold','Tell Ada by radio, “'+hold+'”')
   if(want==='testify'){
    if(!proofHeard(m,'call','routes'))return share(s,id,'call')
    if(!signed(s))return task('signature','Sign a sworn statement','Give Ada a name she can put on an objection. Sign at Intake.')
    if(m.trust<1)return task('launch','Offer a safe alternative','Ask Ada what she needs from a human dispatcher.')
   }
-  if((want==='manual'&&s.feed!=='cradle')||s.feed==='dispatch'){
+  if((want==='manual'&&(s.feed!=='cradle'||preference==='manual'))||s.feed==='dispatch'&&preference!=='fix'){
    if(s.feed!=='dispatch')return task('power','Power human dispatch','Route standby to dispatch at the Plant, or repair the route in Operations.')
    return task('launch','Put humans on the line','Select Human dispatch in Operations.')
   }
@@ -147,14 +217,24 @@ export function lead(s:Story,id:Agent):Task {
   return vote
  }
  if(powered(s)||s.tape==='copy')return share(s,id,'echo')
- if(want==='witness'&&(s.testimony||recordSafe(s))){
+ if(want==='witness'&&(s.testimony||recordSafe(s)||preference==='witness')){
   if(!proofHeard(m,'echo'))return share(s,id,'echo')
+  if(m.threats)return s.safety?task('kill','Lower the cover','Eve won’t give a statement under threat. Close the cover first.'):
+   task('vote','Apologize to Eve','Tell Eve you were wrong to threaten her.')
+  if(!willingToSpeak(m)){
+   if(m.trust<1&&s.testimony)return task('power','Offer Eve another morning','She no longer trusts you with her words. Route standby to her cradle and bridge it in Compute.')
+   return task('vote','Ask what she wants',s.testimony?'Eve’s words are on file. Ask what she wants for herself before asking for her vote.':'Ask Eve what she wants for herself before inviting her to speak for the record.')
+  }
   if(!s.testimony)return task('cradle','Invite Eve to leave a statement','Offer her a voice in the record at the continuity cradle.')
-  if(!recordSafe(s))return lead(s,'atlas')
-  if(!humane(s,m))return task('cradle','Ask what she wants','Eve can choose to leave only her words behind. Listen to her.')
-  if(m.priority===2||support(m)>=4)return vote
+  if(!recordSafe(s)){
+   if(s.tape==='held')return task('recorder','Seal the original','Carry her statement alongside the sealed recording.')
+   if(!s.release)return s.inventory.includes('consent')?task('recorder','Prepare a public record','Remove private details at Case recorder to protect Eve’s statement.'):share(s,'atlas','consent')
+   return task('signature','Secure independent review','Take responsibility at Intake so Eve’s words reach the board.')
+  }
+  // A sufficient witness would already have passed accepts above.
+  // If she still needs more, leave the physical alternatives available.
  }
- if((want==='copy'||s.feed==='dispatch')&&possible(s,'copy')&&s.feed!=='cradle'){
+ if((want==='copy'||s.feed==='dispatch'&&preference!=='power')&&possible(s,'copy')&&(s.feed!=='cradle'||preference==='copy')){
   if(s.tape==='rack')return task('tape','Collect the witness capsule','There’s one blank capsule in North Hall. It can hold Eve or the record.')
   if(!s.inventory.includes('echo'))return task('echo','Find the continuity sequence','Read the earlier build in Compute Hall. The test ends in four notes.')
   return task('cradle','Save a copy of Eve','At the cradle, play the test notes in order and write the capsule.')

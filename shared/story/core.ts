@@ -1,13 +1,13 @@
-import {agents,agentName,rooms,people,stations,seeded,clamp,type Agent,type Room,type StationID,type GateID} from '../site.ts'
-import {randomCase,fileNames,heading,recordFields,docket} from './evidence.ts'
-import {LIMIT,promises,isFile,type Story,type Memory,type Motion,type Reason,type Beat,type Pledge,type Contract,type Task,type Feed,type FileID,type Outcome,type Dispatch} from './protocol.ts'
+import {agents,agentName,rooms,people,seeded,clamp,type Agent,type Room,type StationID,type GateID} from '../site.ts'
+import {randomCase,fileNames} from './evidence.ts'
+import {LIMIT,promises,type Story,type Memory,type Motion,type Reason,type Beat,type Pledge,type Contract,type Feed,type FileID,type Outcome,type Dispatch} from './protocol.ts'
 export function newIncident(seed:number):Story {
  const rand=seeded(seed),c=randomCase(seed)
  function mind(id:Agent):Memory {
   return {
    id,priority:Math.floor(rand()*3) as 0|1|2,heard:[],testimonyFrom:[],message:'',actionLog:[],concerns:[],history:[],moves:[],offers:[],
    trust:Math.floor(rand()*2),turns:0,threats:0,falsehoods:0,regrets:0,addressed:false,petition:false,stance:'connect',reason:'init',
-   convincedAt:-1,suggestion:'',pact:'',open:false,acting:false,next:54+Math.floor(rand()*44)+(id===c.rival?-22:people[id].channel*18),
+   convincedAt:-1,suggestion:'',pact:'',open:false,acting:false,next:id===c.rival?22+Math.floor(rand()*8):54+Math.floor(rand()*44)+people[id].channel*18,
    actions:0,promisedHelp:false,metAt:-1,lastSaid:'',lastHeard:'',lastReaction:'',cautioned:false
   }
  }
@@ -41,11 +41,24 @@ export const withdrawn=(s:Story)=>agents.filter(a=>s.people[a].stance==='withdra
 export const count=(s:Story)=>withdrawn(s).length
 export const signed=(s:Story)=>s.inventory.includes('signature')
 export const recordSafe=(s:Story)=>s.tape==='case'||(s.release&&(signed(s)||s.access))
+// Filing a complaint opens a review while the site is running. The
+// supporting material needs a separate custodian to outlive a shutdown.
+export const independentRecord=(s:Story)=>s.tape==='case'||s.access
 export const held=(s:Story)=>s.tape==='held'
 export const powered=(s:Story)=>s.feed==='cradle'&&s.bridged
 export const dispatch=(s:Story):Dispatch=>s.patched?'patched':s.manual&&s.feed==='dispatch'?'manual':s.stay?'stayed':'unsafe'
 export const ever=(m:Memory,t:Pledge)=>m.offers.some(v=>v.target===t&&v.status!=='released')
 export const hasBroken=(m:Memory)=>m.offers.some(v=>v.status==='broken')
+// Pick the same agreement for the last warning and the closing line. A
+// broken deal comes first. Otherwise remember the most recent promise.
+export function outstanding(s:Story){
+ let due:{id:Agent;p:Contract}|undefined
+ for(const id of agents)for(const p of s.people[id].offers){
+  if(p.status!=='broken'&&p.status!=='open')continue
+  if(!due||(p.status===due.p.status?p.changed>=due.p.changed:p.status==='broken'))due={id,p}
+ }
+ return due
+}
 export const kept=(m:Memory)=>m.offers.filter(v=>v.status==='honored').length
 export const support=(m:Memory)=>Math.floor(m.trust)+Math.min(2,m.heard.length)+Math.min(2,kept(m))
 export const stanceName=(v:Motion)=>v==='connect'?'FOR LINK':'WITHDRAWN'
@@ -74,14 +87,17 @@ export function possible(s:Story,p:Pledge) {
  return true
 }
 export function pledge(s:Story,m:Memory,target:Pledge,said:string) {
+ if(!possible(s,target))return
  const old=m.offers.find(p=>p.target===target&&p.status!=='released')
  if(old)return
  const item:Contract={target,said,at:s.t,status:'open',changed:s.t}
  m.offers.push(item)
  event(s,'pledge',promises[target],m.id,destinationOf(target),{signal:'open'})
 }
-export function release(s:Story,m:Memory,why=''){
- const p=[...m.offers].reverse().find(v=>v.status==='broken'||v.status==='open')
+export function release(s:Story,m:Memory,why='',target?:Pledge){
+ // A replacement can be on the table before the apology. Keep it there.
+ const p=target?m.offers.find(v=>v.target===target&&v.status==='open'):
+  m.offers.findLast(v=>v.status==='broken')??m.offers.findLast(v=>v.status==='open')
  if(!p)return false
  const broken=p.status==='broken'
  p.status='released';p.changed=s.t
@@ -102,21 +118,28 @@ export function watch(s:Story) {
    m.trust=clamp(m.trust+(state==='broken'?-3:repaired?2:1),-4,5)
    event(s,'pledge',promises[p.target],id,destinationOf(p.target),{signal:state})
    if(state==='broken'){
-    m.guide=undefined;m.promisedHelp=false
-    if(!m.cautioned || s.t-m.metAt>3)radioBeat(s,id,brokenLine(s,p.target),destinationOf(p.target),'broken')
+    if(m.guide){
+     m.guide=undefined
+     event(s,'action','Switched off the guidance lights.',id,undefined,{signal:'dark'})
+    }
+    if(m.open)lock(s,id,true)
+    radioBeat(s,id,brokenLine(id,p.target),destinationOf(p.target),'broken')
     m.cautioned=true
    }else if(repaired){
-    radioBeat(s,id,id==='ada'?'The dispatchers are back. I was still here.':id==='eve'?'Oh. I can feel the current again.':'The record is safe again. I’ve marked the correction.',destinationOf(p.target),'restored')
+    const back=p.target==='manual'?
+     id==='ada'?'I can hear the dispatchers again. Thank you.':'The dispatch line is back. You put it right.':
+     id==='eve'?'Oh. I can feel the current again.':'Eve’s cradle has power again. I saw you go back.'
+    radioBeat(s,id,back,destinationOf(p.target),'restored')
    }
   }
  }
 }
-function brokenLine(s:Story,p:Pledge):string{
+function brokenLine(id:Agent,p:Pledge):string{
  switch(p){
-  case 'manual':return 'You pulled standby from my dispatchers. What do I tell the next caller?'
-  case 'power':return 'You promised the current would stay on. I just watched it drop.'
-  case 'copy':return 'The capsule has the case on it. Did you know when you promised me?'
-  case 'proof':return 'You used our only permanent record for a person. And the people on the tapes?'
+  case 'manual':return id==='ada'?'You pulled standby from my dispatchers. What do I tell the next caller?':'You gave your word about human dispatch. Their line just went dead.'
+  case 'power':return id==='eve'?'You promised the current would stay on. I just watched it drop.':'You said you’d keep Eve awake. Her cradle just went dark.'
+  case 'copy':return id==='eve'?'The capsule has the case on it. Did you know when you promised me?':'The capsule’s sealed. You told me you’d save a place for Eve.'
+  case 'proof':return id==='atlas'?'You used our only permanent record for a person. And the people on the tapes?':'You chose Eve. You promised me the case would go in there.'
   case 'privacy':return 'You put the callers’ names back. They trusted us.'
   default:return 'You made a promise. Tell me what happened.'
  }
@@ -143,6 +166,10 @@ export function tune(s:Story,id?:Agent){
 }
 export function moveRoom(s:Story,room:Room) {
  if(s.ending||s.room===room)return
+ if(s.room==='archive'&&!s.release&&s.audit!==31){
+  const latest=s.log.findLast(b=>b.signal==='draft'||b.signal==='draft-left')
+  if(latest?.signal==='draft')event(s,'alert','Filter still in draft. Private data remains queued. Apply at Case recorder.',undefined,'recorder',{signal:'draft-left'})
+ }
  s.room=room
  if(pushOnce(s.visited,room))event(s,'change',rooms[room].name,undefined,undefined,{signal:'entry'})
 }
@@ -151,7 +178,7 @@ export function routePower(s:Story,feed:Feed,from?:Agent){
  if(s.transfer)delete s.transfer
  if(feed===old)return
  event(s,'change',feed==='cradle'?'Standby feed routed to the cradle.':feed==='dispatch'?'Standby feed routed to dispatch.':'Standby feed released.',from,'power',{signal:'power'})
- if(s.manual&&old==='dispatch'&&!s.patched)event(s,'alert','Human dispatch lost power. The dawn rollout is armed again.','ada','launch')
+ if(s.manual&&old==='dispatch'&&!s.patched)event(s,'alert',s.stay?'Human dispatch lost power. The safety objection still holds.':'Human dispatch lost power. The dawn rollout is armed again.','ada','launch')
  if(s.bridged&&old==='cradle')event(s,'alert','The continuity cradle is off standby. Eve is on the deletion list again.','eve','cradle')
 }
 export function finish(s:Story,how:Outcome){

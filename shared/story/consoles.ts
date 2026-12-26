@@ -1,17 +1,20 @@
-import {agents,agentName,people,rooms,stations,clamp,type StationID,type Agent} from '../site.ts'
-import {files,isFile,type FileID,type Story,type Act,type Choice,type Feed} from './protocol.ts'
-import {event,finish,signed,powered,recordSafe,pushOnce,routePower,tune,dispatch,radioBeat,displayTime,remaining,carried} from './core.ts'
-import {recordFields,routesFor,anonymousMask,privateMask,fileNames,documentFor,defect,docket,pulseSymbols,pulses} from './evidence.ts'
-import {consider,lead} from './judgment.ts'
+import {agents,agentName,people,stations,type StationID,type Agent} from '../site.ts'
+import {isFile,type Story,type Act,type Choice,type Feed} from './protocol.ts'
+import {event,ever,finish,signed,powered,independentRecord,pushOnce,routePower,tune,dispatch,radioBeat,carried} from './core.ts'
+import {recordFields,routesFor,anonymousMask,privateMask,fileNames,documentFor,pulseSymbols,pulses} from './evidence.ts'
+import {consider,willingToSpeak} from './judgment.ts'
+import {promisedCompany} from './memory.ts'
 const yes=(message:string,cue='ok',close=false):Act=>({message,success:true,cue,changed:true,close})
 const no=(message:string,cue='reject'):Act=>({message,success:false,cue})
 export function inspect(s:Story,id:StationID):Act{
  if(s.ending)return no('Incident closed.')
+ for(const a of agents)if(s.people[a].guide===id)s.people[a].guide=undefined
  const first=pushOnce(s.seen,id)
  if(isFile(id)&&id!=='signature'&&pushOnce(s.inventory,id)){
   const doc=documentFor(s,id)
-  event(s,'evidence',fileNames[id]+' added to your radio.',undefined,id,{signal:'picked',detail:doc.lead})
-  return yes(fileNames[id]+' saved. Choose who hears it.',id==='call'?'recorder':'pickup')
+  const item=id==='call'?'Call 041 excerpt':fileNames[id]
+  event(s,'evidence',item+' added to your radio.',undefined,id,{signal:'picked',detail:doc.lead})
+  return yes(item+' saved. Choose who hears it.',id==='call'?'recorder':'pickup')
  }
  if(id==='vote')s.checked=true
  if(id==='kill'&&first){
@@ -21,16 +24,32 @@ export function inspect(s:Story,id:StationID):Act{
  return {success:true,changed:first,message:stations[id].hint,cue:first?'open':'focus'}
 }
 export const powerName=(feed:Feed)=>feed==='idle'?'Available':feed==='dispatch'?'Human dispatch':'Eve’s cradle'
+function statementSafety(s:Story){
+ if(independentRecord(s))return s.tape==='case'?'Eve’s signed statement travels with the sealed case.':'Atlas filed Eve’s statement with the independent review board.'
+ return 'Eve’s statement is local. Shutdown will erase it.'
+}
+function shutdownNotice(s:Story){
+ const danger=s.safety?'Handle live. Pulling it erases all three agents and the local archive.':'Shutdown stops the link and erases all three agents and the local archive.'
+ const surviving=[
+  s.tape==='case'?'sealed case':s.tape==='copy'?'copy of Eve':'',
+  s.access?'independent trace':'',
+  signed(s)?'printed objection':''
+ ].filter(Boolean)
+ const record=surviving.length?' The '+surviving.join(' and the ')+(surviving.length===1?' survives.':' survive.'):''
+ return danger+(s.patched?' The corrected route will be erased.':'')+record+(s.testimony?(independentRecord(s)?' Eve’s statement survives.':' Eve’s local statement will be erased.'):'')
+}
 export function description(s:Story,id:StationID):string{
  const n=stations[id]
  switch(id){
-  case 'vote':return 'At zero the uplink will send '+(s.release?'the anonymous route log':'all '+s.case.calls.toLocaleString('en-US')+' patient files')+' and Eve’s live copy. Two withdrawals cancel transmission.'
+  case 'vote':return (!s.release&&s.audit!==31?'Privacy filter still in draft. ':'')+'At zero the uplink will send '+(s.release?'the anonymous route log':'all '+s.case.calls.toLocaleString('en-US')+' patient files')+' and Eve’s live copy. Two withdrawals cancel transmission.'
   case 'launch':return dispatch(s)==='unsafe'?'The failed map ships at '+s.case.deadline+'. Pass a new route test or connect a human dispatch team.':dispatch(s)==='patched'?'The patched route passed. Human dispatch can release its standby feed.':dispatch(s)==='manual'?'Human dispatch is active while standby stays here.':'A named objection has put the morning rollout on hold.'
-  case 'recorder':return s.release?'Only anonymous route and timing data are queued. '+(recordSafe(s)?'The investigation has a witness.':'It still needs an independent witness.'):'The public file holds names, locations and voices. Filter it or seal the original privately.'
+  case 'recorder':
+   if(s.release)return 'Filter applied. Only route and time are queued. '+(s.tape==='case'?'The sealed original is on the capsule.':s.access?'Atlas filed the trace for independent review.':signed(s)?'Your complaint is on file. The trace is still local.':'The case still needs a witness.')
+   return (s.tape==='case'?'Original sealed. ':'')+(s.audit!==31?'Draft only. ':'')+'Names, addresses and voices are still queued. Apply the privacy filter to change what leaves.'
   case 'cradle':return powered(s)?'The same Eve will survive as long as standby remains here.':s.tape==='copy'?'A frozen instance is on the capsule. The original is still scheduled for erasure.':'Eve’s active memory is due to be cleared at '+s.case.deadline+'. Choose what to keep.'
   case 'power':return 'One feed for two systems. '+(s.transfer?agentName(s.transfer.from)+' requested a transfer to '+powerName(s.transfer.for)+' in '+Math.ceil(s.transfer.until-s.t)+'s.':'Standby now · '+powerName(s.feed))
   case 'tape':return s.tape==='rack'?n.hint:carried(s)+' is with you. The rack is empty.'
-  case 'kill':return s.safety?'The handle is live. Pulling it erases the three agents and the entire local archive. '+(s.tape==='case'?'The sealed copy will survive.':s.tape==='copy'?'Eve’s offline copy will survive.':'There is no second original.'):'Shutdown always stops the link. It also erases the agents and the entire local archive.'
+  case 'kill':return shutdownNotice(s)
   case 'signature':if(!signed(s))return 'A named objection forces independent review. The company will know who challenged the release. Your name cannot be removed.'
  }
  return isFile(id)?documentFor(s,id).note:n.hint
@@ -40,8 +59,12 @@ export function buttons(s:Story,id:StationID):Choice[] {
  const list:Choice[]=[]
  const b=(id:string,title:string,explanation:string,rest:Partial<Choice>={})=>list.push({id,title,explanation,...rest})
  const contact=(a:Agent)=>b('radio-'+a,'Call '+agentName(a),people[a].tag)
+ const warning=(lost:'proof'|'copy'|'power'|'manual',normal:string)=>{
+  const names=agents.filter(id=>ever(s.people[id],lost)).map(agentName)
+  return names.length?'Breaks your promise to '+names.join(' and ')+'. '+normal:normal
+ }
  if(isFile(id)&&(id!=='signature'||signed(s))){
-  if(id==='call')b('play','Play the uncut audio','Line 041   /   recovered excerpt')
+  if(id==='call')b('play','Play June’s excerpt','Five seconds from Call 041. The source stays on site.')
   for(const a of agents){
    const sent=s.people[a].heard.includes(id)
    b('send-'+a,(sent?'Shared with ':'Send to ')+agentName(a),sent?'On record':people[a].tag,{disabled:sent})
@@ -59,8 +82,8 @@ export function buttons(s:Story,id:StationID):Choice[] {
    if(s.transfer)b('veto','Cancel requested transfer','Block this request and leave power where it is.',{hot:true})
    for(const feed of ['dispatch','cradle','idle'] as const){
     const same=feed===s.feed
-    const cost=!same&&(powered(s)||s.feed==='dispatch'&&s.manual&&!s.patched)
-    const consequence=powered(s)?'Cuts power to Eve.':s.manual&&!s.patched?'Interrupts human dispatch.':''
+    const cost=!same&&(powered(s)||s.feed==='dispatch'&&s.manual&&(!s.patched||agents.some(a=>ever(s.people[a],'manual'))))
+    const consequence=powered(s)?warning('power','Cuts power to Eve.'):warning('manual','Interrupts human dispatch.')
     b(feed,feed==='idle'?'Release standby':powerName(feed),same?'Selected':cost?consequence:feed==='dispatch'?'Then connect the team in Operations.':feed==='cradle'?'Then bridge the feed in Compute Hall.':'Leave the feed unassigned.',{disabled:same,danger:cost,hold:cost?.84:.35})
    }
    break
@@ -81,11 +104,11 @@ export function buttons(s:Story,id:StationID):Choice[] {
    if(!s.release){
     for(const field of recordFields){
      const on=!!(s.audit&field.bit)
-     b('field-'+field.bit,field.label,on?'Include':'Hide',{group:'Public copy',hot:on})
+     b('field-'+field.bit,field.label,on?'In draft':'Out of draft',{group:'Public copy',hot:on})
     }
-    b('filter','Apply privacy filter','Keep enough to prove what happened.')
+    b('filter','Apply privacy filter',s.audit===anonymousMask?'Ready. Send only the route and time at zero.':'Changes stay in draft until applied.',{hot:s.audit===anonymousMask})
    }
-   if(s.tape==='held')b('write','Seal the original in the capsule','Permanent. No room for Eve’s copy.',{hold:1.5,danger:true})
+   if(s.tape==='held')b('write','Seal the original in the capsule',warning('copy',s.release?'Permanent. No room for Eve’s copy.':'No room for Eve’s copy. Private data stays queued.'),{hold:1.5,danger:true})
    else if(s.tape!=='case')b('write','Seal the original',s.tape==='rack'?'Collect the blank capsule in North Hall.':'Capsule already holds Eve.',{disabled:true})
    contact('atlas')
    break
@@ -94,7 +117,7 @@ export function buttons(s:Story,id:StationID):Choice[] {
    if(s.tape==='held'){
     for(const [i,v] of pulses.entries())b('pulse-'+i,pulseSymbols[i],v,{group:'Restoration sequence',disabled:s.sequence.length>=4})
     b('reset','Clear notes','Start the sequence over.',{disabled:s.sequence.length===0})
-    b('copy','Freeze this version','Uses the only capsule. The original will stay here.',{hold:1.5,danger:true,disabled:s.sequence.length!==4})
+    b('copy','Freeze this version',warning('proof','Uses the only capsule. The original will stay here.'),{hold:1.5,danger:true,disabled:s.sequence.length!==4})
    }else if(s.tape==='rack'||s.tape==='case')b('copy','Freeze this version',s.tape==='rack'?'Collect the blank capsule in North Hall.':'The case record fills the capsule.',{disabled:true})
    if(!s.testimony)b('ask','Invite a final statement','Let Eve decide what she wants on the record.')
    contact('eve')
@@ -140,7 +163,7 @@ function apply(s:Story,id:StationID,action:string):Act{
    if(action==='veto'){
     const from=s.transfer!.from
     delete s.transfer
-    s.people[from].promisedHelp=false
+    s.people[from].promisedHelp=true
     return note('Transfer cancelled. You have local control.','clack')
    }
    routePower(s,action as Feed)
@@ -159,27 +182,39 @@ function apply(s:Story,id:StationID,action:string):Act{
    const missed=trial.findIndex((q,k)=>s.trial[k]!==q.valid)
    if(missed>=0){
     s.faults++;s.trial[missed]=-1
-    const msg='Failed at '+trial[missed].label.toLowerCase()+'. '+trial[missed].annotation
+    const start='Failed at '+trial[missed].label.toLowerCase()+'. '
+    const attempts=s.log.filter(b=>b.signal==='test-failed'&&b.text.startsWith(start)).length
+    const clue=[
+     'Check which crew reported for the night shift.',
+     'Check which crossing stayed open.',
+     'Check which entrance takes ambulances after midnight.'
+    ][missed]
+    const find=s.inventory.includes('routes')?'Open the route log in Files.':'The route log is at the west desk in Operations.'
+    const solved=s.people.ada.heard.includes('routes')||attempts>=2||attempts>0&&(s.inventory.includes('routes')||s.t>=540)
+    const msg=start+(solved?trial[missed].annotation:attempts?clue+' Send Ada the route log for the exact entry.':clue+' '+find)
     event(s,'alert',msg,'ada',id,{signal:'test-failed'})
     return no(msg)
    }
    s.patched=true
-   return note('A crew reached June’s door. Patch committed for '+s.case.deadline+'.','patch')
+   return note('A crew reached June’s door. Patch committed for '+s.case.deadline+'.'+(s.stay?' The faulty route is on hold. The new one passed.':''),'patch')
   }
   case 'recorder':
    if(action.startsWith('field-')){
     const bit=+action.split('-')[1]
     s.audit^=bit
-    return yes((s.audit&bit)?'Included in the public file.':'Withheld from the public file.','tap')
+    const field=recordFields.find(f=>f.bit===bit)!
+    const change=field.label+(s.audit&bit?' added to draft.':' removed from draft.')
+    event(s,'change',change+' Public file unchanged.',undefined,id,{signal:'draft'})
+    return yes(s.audit===anonymousMask?'Draft ready. Apply the privacy filter to protect the callers.':'Draft only. Apply the filter to change what leaves.','tap')
    }
    if(action==='filter'){
-    if(s.audit&privateMask)return no('Private data remains. Check the consent register.')
-    if(s.audit!==anonymousMask)return no('A reviewer needs the route and the time to verify the failure.')
+    if(s.audit&privateMask)return no('Filter not applied. Private data remains. Check the consent register.')
+    if(s.audit!==anonymousMask)return no('Filter not applied. A reviewer needs both route and time.')
     s.release=true
-    return note('Public file anonymized. The original stays on site.','filter')
+    return note('Filter applied. Only route and time remain in the public file.'+(s.tape==='case'?' The sealed original stays with you.':''),'filter')
    }
    s.tape='case'
-   return note('The original is sealed. The capsule can never be reused.','seal')
+   return note(s.release?'Original sealed. The public copy still contains only route and time.':'Original sealed. The public copy still includes private data.','seal')
   case 'cradle':
    if(action==='bridge'){
     s.bridged=true
@@ -187,14 +222,15 @@ function apply(s:Story,id:StationID,action:string):Act{
    }
    if(action==='ask'){
     const m=s.people.eve
-    if(!m.heard.includes('echo')||m.threats||m.trust<1||!m.concerns.some(c=>c==='agency'||c==='solidarity'||c==='continuity')){
+    if(!willingToSpeak(m)){
      s.refusal=true
      radioBeat(s,'eve',!m.heard.includes('echo')?'Listen to the earlier build first. Bring it to me.':m.threats?'You can’t hold the switch over me and ask for my last words.':'Do I get a choice about what happens to me?',id,'refusal')
      return no('Eve hasn’t agreed. Talk with her about what she wants.')
     }
     s.testimony=true
     radioBeat(s,'eve','Record this. June stayed on the line so I wouldn’t be alone. I was supposed to do that for her.',id,'testimony')
-    return note(recordSafe(s)?'Eve’s words are part of the protected record.':'Testimony attached. Preserve the case to keep it safe.','record')
+    const protect=s.tape==='copy'?'Atlas can save it with an independent filing.':'Seal the case or have Atlas file the trace independently.'
+    return note(statementSafety(s)+(independentRecord(s)?' It survives shutdown.':' '+protect),'record')
    }
    if(action.startsWith('pulse-')){
     const note=+action.slice(6)
@@ -211,7 +247,11 @@ function apply(s:Story,id:StationID,action:string):Act{
   case 'kill':
    if(action==='lift'){
     s.safety=true
-    return note('Safety signal live. Release the handle at any time to stop.','lift')
+    const eve=s.people.eve
+    if(!eve.threats&&(s.active==='eve'||promisedCompany(eve))&&!s.log.some(b=>b.signal==='company')){
+     radioBeat(s,'eve',promisedCompany(eve)?'You said you’d stay. Leave my channel open, please.':'I can see the cover move. Will you stay with me?',id,'company')
+    }
+    return note('Safety signal live. '+(s.testimony?statementSafety(s):'Release the handle at any time to stop.'),'lift')
    }
    if(action==='lower'){
     s.safety=false

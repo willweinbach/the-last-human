@@ -639,7 +639,28 @@ function standby(s:Story,id:Agent){
   s.patched?'dispatch. The corrected route has passed.':'dispatch. Connect the human team in Operations.')
 }
 
+function transferQuestion(q:string){
+ return matches(q,
+  /^how long (?:(?:does|would|will|should) it take )?to (?:move|switch|route|transfer|reroute|divert) (?:the )?(?:feed|power|standby(?: power| feed)?)(?: to (?:the )?(?:cradle|dispatch|phones|eve))?$/,
+  /^how long (?:does|will|should) (?:the |a |your )?(?:power |standby )?transfer take$/,
+  /^how (?:long|much time|many seconds) (?:do (?:i|we) have|(?:is )?left) to (?:cancel|veto|block) (?:the |your )?(?:standby |power )?(?:request|transfer)$/,
+  /^(?:when (?:does|will) (?:the )?(?:feed|standby(?: power)?|power) (?:move|switch|transfer)|how (?:long|many seconds) (?:until|before) (?:the )?(?:feed|standby(?: power)?|power) (?:moves|switches|transfers))$/,
+  /^(?:when (?:does|will) (?:it|the feed|standby) (?:switch|move)|how long (?:until|before) (?:standby|power|the feed) gets) to (?:the )?(?:cradle|dispatch|phones|eve)$/,
+  /^(?:how (?:long|many seconds) (?:until|before) (?:the |your )?(?:power |standby )?transfer|when (?:is|will) (?:the |your )?(?:standby |power )?transfer(?: happen| go through)?)$/)
+}
+
+export function asksTransferTiming(words:string,id:Agent){
+ return /\b(?:how|when)\b/i.test(words)&&transferQuestion(question(words,id))
+}
+
 function power(s:Story,m:Memory,q:string){
+ // A requested transfer runs on its own 22-second timer. Operating the
+ // selector by hand takes effect as soon as the hold completes.
+ if(transferQuestion(q)){
+  if(s.transfer)return standby(s,m.id)
+  if(/\b(?:cancel|veto|block|until|before|when)\b/.test(q))return 'No transfer is pending. '+standby(s,m.id)
+  return 'Hold the selector at the Plant. The feed moves in less than a second. '+standby(s,m.id)
+ }
  if(/^can (?:eve|dispatch|the dispatchers|the cradle) and (?:eve|dispatch|the dispatchers|the cradle) share (?:the )?standby(?: (?:power|feed))?$/.test(q)){
   return 'There’s only one spare feed. '+standby(s,m.id)
  }

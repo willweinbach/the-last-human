@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newIncident,radioBeat,tune} from '../shared/story/core.ts'
-import {advance} from '../shared/story/clock.ts'
+import {advance,transferRequest} from '../shared/story/clock.ts'
 import {execute,inspect} from '../shared/story/consoles.ts'
 import {standbyQuestion} from '../shared/story/followup.ts'
 import {parseReading} from '../shared/story/interpret.ts'
-import {asksForRepeat} from '../shared/story/questions.ts'
+import {asksForRepeat,asksTransferTiming} from '../shared/story/questions.ts'
 import {committed} from '../server/bridge.ts'
 import {scene} from '../shared/radio/scene.ts'
 import {playTurn} from '../shared/radio/turn.ts'
@@ -80,4 +80,45 @@ test('a repeat of a superseded offer stays a quotation, even on a second repeat'
  assert.equal(playTurn(s,'atlas','Say again.','text').response,quote)
  playTurn(s,'atlas','Yes.','text')
  assert(!s.people.atlas.petition&&!s.people.atlas.offers.length)
+})
+
+test('a transfer countdown belongs to the pending feed, including on a repeat',()=>{
+ for(const id of ['ada','atlas','eve'] as const){
+  const s=newIncident(41)
+  tune(s,id)
+  const ask=(line:string)=>playTurn(s,id,line,'voice',stale).response
+  assert.match(ask('How long will it take to move the feed?'),/Plant.*less than a second.*free/)
+  assert(transferRequest(s,'eve','cradle'))
+  for(const line of ['How long to move standby?', 'How long does it take to reroute power?',
+   'When does the feed switch?', 'How long do I have to cancel the transfer?',
+   'When will it switch to the cradle?', 'How many seconds before standby switches?']){
+   assert(asksTransferTiming(line,id))
+   assert.match(ask(line),/cradle.*switches in 22 seconds/)
+   assert(!s.people[id].petition&&!s.people[id].offers.length)
+  }
+  advance(s,21.25)
+  assert.match(ask('Could you repeat that?'),/switches in 1 second\./)
+  advance(s,.75)
+  assert.match(ask('Say that again.'),/routed to the cradle/)
+  assert.match(ask('How long do we have to cancel the transfer?'),/No transfer is pending/)
+  assert.equal(s.feed,'cradle')
+  assert.match(playTurn(s,id,'How long until the link?','text').response,/09:38 until the link/)
+ }
+ for(const line of ['When does the feed switch? Cancel it.','What if I move the feed?',
+   'How long to move the feed and will you withdraw?','When will the upload happen?',
+   'Say “How long does the transfer take?”','How long do we have to cancel the link?'])
+  assert(!asksTransferTiming(line,'eve'))
+})
+
+test('the three-minute alert counts withdrawals already made',()=>{
+ for(const first of [true,false]){
+  const s=newIncident(41)
+  s.t=419.9
+  for(const m of Object.values(s.people))m.next=450
+  if(first)s.people.eve.stance='withdraw'
+  advance(s,.1)
+  const message=s.log.at(-1)
+  assert.equal(message?.signal,'time')
+  assert.match(message!.text,first?/One more withdrawal/:/Two withdrawals/)
+ }
 })

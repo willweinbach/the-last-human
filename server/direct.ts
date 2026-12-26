@@ -14,7 +14,7 @@ const clock=/^(?:how (?:much )?long(?:er)?(?: do (?:i|we) have| (?:until|before)
 // Use the same complete-question matcher as the actor. A noun by itself
 // never authorizes a shortcut. The preview can decide whether to wait for
 // an interpreter, but only the live game can supply the actual answer.
-const instrument=/\b(?:votes?|withdraw(?:als?|n)?|voting|tally|(?:up)?link|transmit|upload|broadcast|transmission|sending|queued?|fields?|public file|filter|redaction|patient files|deadline|at (?:zero|0|00:00)|dispatch|route|test result|standby|power|capsule|recorder|kill switch|cradle)\b/i
+const instrument=/\b(?:votes?|withdraw(?:als?|n)?|voting|tally|(?:up)?link|transmit|upload|broadcast|transmission|sending|queued?|fields?|public file|filter|redaction|patient files|deadline|at (?:zero|0|00:00)|dispatch|route|test result|standby|power|feed|transfer|capsule|recorder|kill switch|cradle)\b/i
 export function onInstruments(s:Story,id:Agent,line:string,r:Reading){
  const m=s.people[id]
  // playTurn already discards any interpretation of these exact lines.

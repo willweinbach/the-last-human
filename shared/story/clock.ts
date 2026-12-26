@@ -1,6 +1,6 @@
 import {agents,people,seeded,stations,type Agent} from '../site.ts'
 import {LIMIT,isFile,type Story,type Memory,type Feed,type Task} from './protocol.ts'
-import {dispatch,event,finish,hasBroken,lock,radioBeat,remaining,routePower,signed} from './core.ts'
+import {count,dispatch,event,finish,hasBroken,lock,radioBeat,remaining,routePower,signed} from './core.ts'
 import {lead,consider,accepts,hasStake} from './judgment.ts'
 import {perform} from './conversation.ts'
 import {applyPublicFilter,backing} from './disclosure.ts'
@@ -148,7 +148,9 @@ function alert(s:Story) {
   const warning=left===90?'The outside relay is warming up.':left===60?'One minute. The emergency switch is in the Plant.':left===30?'Thirty seconds until transmission.':'Transmission in ten seconds.'
   event(s,'clock',warning,undefined,'vote',{signal:left===60?'minute':'countdown'})
  }else if(left===300||left===180){
-  event(s,'clock',left===300?'Five minutes until the link opens.':'Three minutes. Two withdrawals still cancel the link.',undefined,'vote',{signal:'time'})
+  const warning=left===300?'Five minutes until the link opens.':
+   count(s)===1?'Three minutes. One more withdrawal cancels the link.':'Three minutes. Two withdrawals cancel the link.'
+  event(s,'clock',warning,undefined,'vote',{signal:'time'})
  }
 }
 /** Chronologically process exact crossed times. Timers are invariant to the display refresh rate. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {agents, approach, stationNames, stations} from '../shared/site.ts'
-import {Walking, basis} from '../shared/walk.ts'
+import {Walking, basis, still} from '../shared/walk.ts'
 import {changeVote, finish, newIncident, tune} from '../shared/story/core.ts'
 import {buttons, execute, inspect} from '../shared/story/consoles.ts'
 import {routesFor} from '../shared/story/evidence.ts'
@@ -183,6 +183,15 @@ test('subtitle phrases preserve dialogue in order including quoted and unbroken 
     const pages = captionPages(sentence, size, 5, s => s.length)
     assert.equal(pages.join(' '), sentence)
     assert.ok(pages.every(page => page.length > 0))
+  }
+})
+
+test('a direction ending in a room name keeps that room together with the instruction', () => {
+  const line = 'Route standby to my cradle in the Plant, then bridge it here in Compute.'
+  for (const width of [31, 33, 35, 37]) {
+    const pages = captionPages(line, width, 5, text => text.length)
+    assert.equal(pages.at(-1), 'then bridge it here in Compute.')
+    assert.equal(pages.join(' '), line)
   }
 })
 
@@ -713,4 +722,72 @@ test('the station and private files warn about the same decisive evidence relay 
   assert.doesNotMatch(station(s, 'routes'), warning)
   transmit(s, 'ada', 'routes')
   assert(!s.ending)
+})
+
+test('a highlighted order tolerates a little drift while stopping, without widening acquisition or clicks', () => {
+  const w = new Walking([]),
+    s = newIncident(41)
+  const [x, z] = approach('order', 2)
+  const aim = (degrees: number) => w.set(x, z, Math.PI + (degrees * Math.PI) / 180)
+  aim(35)
+  const first = inReach(s, w, false)
+  assert.equal(first, 'order')
+  for (const side of [-1, 1]) {
+    aim(side * 44)
+    assert.equal(inReach(s, w, false), undefined)
+    assert.equal(inReach(s, w, false, first), 'order')
+    assert.equal(pick(w, s, basis(w.yaw), false), undefined)
+    aim(side * 56)
+    assert.equal(inReach(s, w, false, first), undefined)
+    assert.equal(inReach(s, w, true), 'order')
+  }
+})
+
+test('releasing Run at the deletion order keeps the prompt through deceleration', () => {
+  const s = newIncident(41)
+  const [x, z] = approach('order', 2)
+  for (const rate of [24, 60, 120]) {
+    const w = new Walking([])
+    w.set(x, z, Math.PI + (38 * Math.PI) / 180)
+    w.vx = Math.sin(w.yaw) * 4.65
+    w.vz = -Math.cos(w.yaw) * 4.65
+    let target = inReach(s, w, false)
+    assert.equal(target, 'order')
+    for (let frame = 0; frame < rate; frame++) {
+      w.step(1 / rate, still, s.gates)
+      target = inReach(s, w, false, target)
+      assert.equal(target, 'order')
+    }
+    assert.equal(inReach(s, w, false), undefined)
+    w.look(0.42, 0)
+    target = inReach(s, w, false, target)
+    assert.equal(target, undefined)
+    w.look(-0.42, 0)
+    assert.equal(inReach(s, w, false, target), undefined)
+  }
+})
+
+test('the previous prompt never bypasses physical reach, face, occlusion, inventory or a new target', () => {
+  const s = newIncident(41)
+  const w = new Walking([])
+  const aim = (d: number) => {
+    const [x, z] = approach('order', d)
+    w.set(x, z, (d > 0 ? Math.PI : 0) + Math.PI / 4)
+  }
+  aim(2.41)
+  assert.equal(inReach(s, w, false, 'order'), 'order')
+  aim(2.43)
+  assert.equal(inReach(s, w, false, 'order'), undefined)
+  aim(-1.6)
+  assert.equal(inReach(s, w, false, 'order'), undefined)
+  const [x, z] = approach('tape', 1.5)
+  const cabinet = new Walking([{x: x - 0.72, z, hw: 0.2, hd: 1, angle: 0, low: 0, high: 2}])
+  cabinet.set(x, z, -Math.PI / 4)
+  w.set(x, z, -Math.PI / 4)
+  assert.equal(inReach(s, w, false, 'tape'), 'tape')
+  assert.equal(inReach(s, cabinet, false, 'tape'), undefined)
+  s.tape = 'held'
+  assert.equal(inReach(s, w, false, 'tape'), undefined)
+  w.look((3 * Math.PI) / 4, 0)
+  assert.equal(inReach(s, w, false, 'tape'), 'vote')
 })

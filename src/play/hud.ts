@@ -86,6 +86,7 @@ export class Instruments {
     text($('strong', this.speech), '')
     text($('span', this.speech), '')
     this.pointer = 0
+    this.focusID = undefined
     this.lastNotice = ''
     this.lastCaption = ''
     this.voiceNotice = ''
@@ -166,6 +167,9 @@ export class Instruments {
         (!inTalk || (!pending && (r.speaking || r.listening || !!sound || r.from !== s.active)))
     )
   }
+  reachable(s: Story, w: Walking, touch: boolean) {
+    return inReach(s, w, touch, this.focusID)
+  }
   update(s: Story, w: Walking, route: Navigation, r: RadioState, torch: boolean, p: Preferences) {
     const left = remaining(s)
     text(this.time, displayTime(left))
@@ -175,7 +179,7 @@ export class Instruments {
     text(this.inventory, carried(s))
     show(this.notice, this.until > s.t && this.until > 0)
     const blocker = w.gateInSight()
-    const id = inReach(s, w, p.touch)
+    const id = this.reachable(s, w, p.touch)
     const blocked = blocker && s.gates[blocker]
     this.focusID = id
     show(this.focus, !!(id || blocked))

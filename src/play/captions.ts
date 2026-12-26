@@ -27,7 +27,13 @@ export function captionPages(line: string, width: number, tag: number, measure: 
     }
     if (end < words.length) {
       if (sentence - from >= (end - from) * 0.45) end = sentence
-      else if (pause - from >= (end - from) * 0.64) end = pause
+      else if (pause - from >= (end - from) * (words.length - end < 3 ? 0.4 : 0.64)) end = pause
+      else if (words.length - end < 3 && end - from >= 5) {
+        // Keep the last instruction legible instead of flashing a single
+        // word on its own. Only move words that fit alongside the ending.
+        const start = Math.max(from + 3, words.length - 4)
+        if (measure(words.slice(start).join(' ')) <= width) end = Math.min(end, start)
+      }
     }
     pages.push(words.slice(from, end).join(' '))
     from = end
@@ -40,6 +46,7 @@ export class CaptionFlow {
   private context = document.createElement('canvas').getContext('2d')
   private previous = ''
   private layout = ''
+  private speaker = ''
   private pages: string[] = []
   private started = 0
   constructor(el: HTMLElement) {
@@ -73,8 +80,11 @@ export class CaptionFlow {
       if (ctx) ctx.font = `400 ${em}px Inter, sans-serif`
       const measure = (text: string) => ctx?.measureText(text).width ?? text.length * em * 0.55
       this.pages = captionPages(line, available, measure(name.toUpperCase()) + em, measure)
-      if (!this.previous || !line.startsWith(this.previous) || this.layout !== layout || t < this.started)
+      // A panel, resize or text-size change reflows the current utterance.
+      // The radio keeps playing, so keep the same position in the line.
+      if (!this.previous || !line.startsWith(this.previous) || name !== this.speaker || t < this.started)
         this.started = t
+      this.speaker = name
       this.previous = line
       this.layout = layout
     }

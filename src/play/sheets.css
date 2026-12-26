@@ -1,7 +1,9 @@
 #drawer,#modal{display:grid;justify-items:end;align-items:center;padding:clamp(8px,2vw,32px);pointer-events:none;background:linear-gradient(to left,#03071140,transparent 60%)}
+/* The drawer stays mounted when the controls inside it are rebuilt. */
+#drawer,#modal>.sheet{animation:reveal .18s ease}
 #modal{pointer-events:auto;background:#030610cc;justify-items:center;animation:reveal .22s ease}
 [data-stage="play"] #modal{background:#03061075}
-.sheet{--accent:var(--paper);pointer-events:auto;display:flex;flex-direction:column;width:min(31rem,100%);max-height:100%;min-height:0;min-width:0;background:var(--panel);border:1px solid var(--line);box-shadow:0 14px 72px #0008;animation:reveal .18s ease;overflow:hidden}
+.sheet{--accent:var(--paper);pointer-events:auto;display:flex;flex-direction:column;width:min(31rem,100%);max-height:100%;min-height:0;min-width:0;background:var(--panel);border:1px solid var(--line);box-shadow:0 14px 72px #0008;overflow:hidden}
 .sheet>header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.25rem 1.5rem 1.05rem;border-bottom:1px solid var(--line)}
 .sheet header .code,.report .code{display:flex;align-items:center;gap:.65rem;color:var(--muted);margin-bottom:.42rem}
 .sheet header .code:before,.report .code:before{display:block;content:"";width:1.1em;height:.85em;background:var(--signal)}

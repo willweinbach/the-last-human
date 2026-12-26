@@ -2,10 +2,24 @@ import {stations, stationNames, type StationID, type Vec} from '../../shared/sit
 import {HEIGHT, basis, type Pose, type Walking} from '../../shared/walk.ts'
 import type {Story} from '../../shared/story/protocol.ts'
 
-export function inReach(s: Story, w: Walking, touch: boolean) {
-  const focus = w.nearStation(2.42, touch)
+const reach = 2.42
+
+/** Acquire with the normal cone. A visible prompt can survive about ten
+ * degrees of drift while the operator coasts to a stop. Recheck the broader
+ * touch query for reach, front face, competing targets and occlusion. */
+export function inReach(s: Story, w: Walking, touch: boolean, previous?: StationID) {
+  const focus = w.nearStation(reach, touch)
   if (focus === 'tape' && s.tape !== 'rack') return
-  return focus
+  if (focus || touch || !previous) return focus
+  if (previous === 'tape' && s.tape !== 'rack') return
+  if (w.nearStation(reach, true) !== previous) return
+  const {p} = stations[previous]
+  const dx = p[0] - w.x,
+    dy = p[1] - HEIGHT,
+    dz = p[2] - w.z
+  const dir = basis(w.yaw, w.pitch)
+  const alignment = (dx * dir[0] + dy * dir[1] + dz * dir[2]) / Math.hypot(dx, dy, dz)
+  if (alignment >= (Math.hypot(dx, dz) < 1 ? 0.36 : 0.6)) return previous
 }
 
 /** Convert a CSS-pixel position to a camera ray. The camera's YXZ convention,
@@ -37,7 +51,7 @@ export function pick(w: Walking, s: Story, dir: Vec, touch: boolean) {
     const dx = p[0] - w.x,
       dy = p[1] - HEIGHT,
       dz = p[2] - w.z
-    if (Math.hypot(dx, dz) > 2.42 || dx * Math.sin(yaw) + dz * Math.cos(yaw) > -0.04) continue
+    if (Math.hypot(dx, dz) > reach || dx * Math.sin(yaw) + dz * Math.cos(yaw) > -0.04) continue
     const t = dx * dir[0] + dy * dir[1] + dz * dir[2]
     if (t < 0) continue
     const r = Math.hypot(dx - t * dir[0], dy - t * dir[1], dz - t * dir[2])

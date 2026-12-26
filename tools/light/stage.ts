@@ -1,3 +1,4 @@
+import {checkLightCharts} from './chart-check.ts'
 import {surfaceID,sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 /** Prepare immutable triangles and a spatial index of rectangular luminaires for Metal. */
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
@@ -24,6 +25,7 @@ writeFileSync(D+'static.bin',geo)
 const anchors=d.batches.filter(b=>b.mode==='surface'&&b.actor===undefined&&b.bounds[0][1]<.34&&b.bounds[1][1]>.006)
 const samples=readFileSync(D+'vertices.bin')
 const idx=new Uint32Array(raw.buffer,raw.byteOffset,raw.length/4)
+checkLightCharts(d.lightWidth,d.lightHeight,readFileSync(D+'charts.bin'),samples,idx)
 const pos=new Float32Array(samples.buffer,samples.byteOffset,samples.length/4),stride=d.stride/4
 const feet=new Uint32Array(anchors.reduce((s,b)=>s+b.count,0))
 let end=0

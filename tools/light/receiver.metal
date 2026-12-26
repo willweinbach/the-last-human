@@ -10,7 +10,8 @@ float3 incoming(Hit h,float3 dir,device const Vertex *vertices,device const uint
  float3 pigment=pow(float3(v.color.rgb)/255.f,2.2f)*avg[layerOf(v)].rgb;
  if(v.mix.g)return min(pigment*float(v.mix.g)*(.14f*16.f/255.f),.87f);
  float3 b=float3(1.f-h.st.x-h.st.y,h.st),E;
- if(v.lu.x){
+ // Use the resolved perVertex() values across chart boundaries.
+ if(chartFace(v,vertices[tri.y],vertices[tri.z])){
   float2 uv=(float2(v.lu)*b.x+float2(vertices[tri.y].lu)*b.y+float2(vertices[tri.z].lu)*b.z)/65535.f;
   uint2 dims=uint2(a.width,a.height),xy=min(uint2(uv*float2(dims)),dims-1u);
   E=energy(atlas[xy.x+xy.y*a.width]);

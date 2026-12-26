@@ -120,20 +120,39 @@ kernel void incident(BASIC){
  float3 d=direct(env,p,n,lamps,groups,toss(i*37+50),max(2u,a.rays>>1),visibility)*a.gain;
  corners[i]=half4(half3(min(d,24.f)),half(visibility));
 }
+// A rolled edge can join two different light charts, or one chart to
+// unwrapped hardware. The stage check proves this test against the actual
+// chart owners. Only on one plane may we interpolate atlas addresses.
+bool chartFace(Vertex a,Vertex b,Vertex c){
+ return a.lu.x&&b.lu.x&&c.lu.x&&all(a.normal.xyz==b.normal.xyz)&&all(a.normal.xyz==c.normal.xyz);
+}
+// incident() leaves the charted entries in corners empty. Fetch each such
+// endpoint from its own plane at the current bounce order.
+float3 edgeLight(Vertex v,uint i,device const half4 *corners,device const half4 *tex,constant Input &a){
+ if(!v.lu.x)return float3(corners[i].rgb)+float3(.012f,.016f,.019f);
+ uint2 pos=uint2(float2(v.lu)/65535.f*float2(a.width,a.height));
+ return float3(tex[pos.x+a.width*pos.y].rgb);
+}
 float3 gather(Hit h,device const half4 *corners,device const Vertex *vertices,device const uint *indices,device const float4 *avg,device const half4 *tex,constant Input &a,float3 dir){
  if(!h.ok)return float3(.009,.012,.016);
- Vertex v=vertices[indices[3*h.prim]];
+ uint3 tri=uint3(indices[3*h.prim],indices[3*h.prim+1],indices[3*h.prim+2]);
+ Vertex v=vertices[tri.x];
  float3 n=float3(v.normal.xyz)/127;
  float3 pigment=pow(float3(v.color.rgb)/255,2.2f)*avg[layerOf(v)].rgb;
  float3 emissive=pigment*float(v.mix.g)*(16.f/255.f);
  if(dot(n,dir)>.6f)return float3(0);
  if(v.mix.g>0)return min(.14f*emissive,.87f);
- if(v.lu.x==0){
-  float3 d=float3(corners[indices[3*h.prim]].rgb)*(1.f-h.st.x-h.st.y);
-  d+=float3(corners[indices[3*h.prim+1]].rgb)*h.st.x+float3(corners[indices[3*h.prim+2]].rgb)*h.st.y;
+ Vertex b=vertices[tri.y],c=vertices[tri.z];
+ if(!(v.lu.x||b.lu.x||c.lu.x)){
+  float3 d=float3(corners[tri.x].rgb)*(1.f-h.st.x-h.st.y);
+  d+=float3(corners[tri.y].rgb)*h.st.x+float3(corners[tri.z].rgb)*h.st.y;
   return min(float3(2.5f),pigment*(d+float3(.012f,.016f,.019f))*mix(.94f,.46f,float(v.mix.r)/255.f));
  }
- Vertex b=vertices[indices[3*h.prim+1]],c=vertices[indices[3*h.prim+2]];
+ if(!chartFace(v,b,c)){
+  float3 d=edgeLight(v,tri.x,corners,tex,a)*(1.f-h.st.x-h.st.y);
+  d+=edgeLight(b,tri.y,corners,tex,a)*h.st.x+edgeLight(c,tri.z,corners,tex,a)*h.st.y;
+  return min(float3(1.72f),pigment*d*mix(.94f,.46f,float(v.mix.r)/255.f));
+ }
  float2 uv=(float2(v.lu)*(1.f-h.st.x-h.st.y)+float2(b.lu)*h.st.x+float2(c.lu)*h.st.y)/65535.f;
  uint2 pos=uint2(uv*float2(a.width,a.height));
  float3 incident=float3(tex[pos.x+a.width*pos.y].rgb);
@@ -258,7 +277,8 @@ float3 photoRadiance(primitive_acceleration_structure env,float3 origin,float3 r
    float power=float(v.mix.g)*(16.f/255.f);
    float metal=float(v.mix.r)/255.f;
    float3 flux;
-   if(v.lu.x){
+   // perVertex() has resolved every endpoint, including charted ones.
+   if(chartFace(v,b,c)){
     float2 lu=(float2(v.lu)*lambda.x+float2(b.lu)*lambda.y+float2(c.lu)*lambda.z)*(1.f/65535.f);
     uint2 p=min(uint2(lu*float2(a.width,a.height)),uint2(a.width-1,a.height-1));
     flux=energy(tex[p.x+p.y*a.width]);

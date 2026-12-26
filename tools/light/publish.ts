@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync,copyFileSync,renameSync,mkdirSync} from 'node
 import {packCorners} from '../../shared/corner-light.ts'
 import {gzipSync,constants} from 'node:zlib'
 import sharp from 'sharp'
+import {apron} from './apron.ts'
 import {probes} from '../../shared/probe.ts'
 import {type LevelIndex} from '../../shared/level.ts'
 const root='.local/site/',dst=root+'expose/'
@@ -25,8 +26,10 @@ console.log('Light and shadow',(full.size/1e6).toFixed(2),'MB,',(low.size/1e6).t
 
 const env=probes(d.solids)
 const reflection=await sharp(readFileSync(root+'specular.raw'),{raw:{width:env.width,height:env.height,channels:4}})
- .webp({quality:91,alphaQuality:90,effort:4,smartSubsample:true}).toFile(dst+'gloss.webp')
-console.log('Environment reflections',env.list.length,(reflection.size/1e6).toFixed(2),'MB')
+ .webp({quality:91,alphaQuality:90,effort:4,smartSubsample:true}).toBuffer()
+const gloss=await apron(root,d,reflection)
+writeFileSync(dst+'gloss.webp',gloss)
+console.log('Environment reflections',env.list.length,(gloss.length/1e6).toFixed(2),'MB')
 
 // The previous playable set remains available during construction and tracing.
 // Check all output before the first rename. These live on the same volume.

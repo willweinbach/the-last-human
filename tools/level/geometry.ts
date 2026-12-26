@@ -181,7 +181,9 @@ export class Model{
   const first=seg.vertices
   const r=m.repeat,wt=w*r,ht=h*r
   const su=dot(p,U)*r+.372,sv=-dot(p,T)*r+.628,ratio=sty.textureAspect??1
-  const [u,v,du,dv]=m.uv??(m.local?[0,0,1,1]:[su-Math.floor(su)-wt*.5,sv-Math.floor(sv*ratio)/ratio-ht*.5,wt,ht])
+  const [u,v,du,dv]=m.uv??(m.local?[0,0,1,1]:
+   m.centerUV?[m.centerUV[0]-wt*.5,m.centerUV[1]/ratio-ht*.5,wt,ht]:
+   [su-Math.floor(su)-wt*.5,sv-Math.floor(sv*ratio)/ratio-ht*.5,wt,ht])
   const i=mul(U,.5*w),j=mul(T,.5*h)
   seg.put(two(p,i,-1,j,-1),n,u,v+dv,sty)
   seg.put(two(p,i,1,j,-1),n,u+du,v+dv,sty)

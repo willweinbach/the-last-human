@@ -378,7 +378,10 @@ function handset(b:Model,p:Vec,yaw:number,m:M.Paint,archive=false,modular=archiv
    [.101,.058,.037,0,-.028],[.11,.048,.032,0,-.025],[.115,.036,.027,0,-.023],
    [.118,.022,.02,0,-.023]
   ]
-  const shell=m===receiver?M.photograph('phoneGrip','#c1c6c7',.297,.082):M.surface(m.color,.331,.042,'printerResin',5.2)
+  // The off-hook shell spans 276 mm along the curved back. Register
+  // that whole length inside the 16:9 resin scan, including both shoulders.
+  const shell=m===receiver?M.photograph('phoneGrip','#c1c6c7',.297,.082):
+   M.surface(m.color,.331,.042,'printerResin',archive?1.86:5.2)
   b.at(O,0,()=>{
    if(modular)return mouldedGrip(b,rows,m,shell,archive)
    for(const i of [0,1])fabric(b,12,rows.length-1,(u,v)=>perimeter(rows[Math.round(v*(rows.length-1))],(i+u)*.5,.681),i?m:shell)
@@ -393,9 +396,9 @@ function handset(b:Model,p:Vec,yaw:number,m:M.Paint,archive=false,modular=archiv
     const z=s*.084
     b.lathe([0,0,z],[0,.024,z],[[0,.024],[.017,.02643],[.065,.02878],[.116,.02994],
      [.167,.03052],[.22,.03084],[.29,.031],[.38,.03094],[.47,.03076],
-     [.58,.03062],[.69,.03029],[.79,.02912],[.89,.02686],[.96,.02446],[1,.022]],m,84)
+     [.58,.03062],[.69,.03029],[.79,.02912],[.89,.02686],[.96,.02446],[1,.022]],{...m,repeat:6},84)
     b.lathe([0,.00559,z],[0,.00741,z],[[0,.0308],[.1,.03128],[.27,.03153],[.69,.03153],[.91,.03131],[1,.03087]],M.rubber,84,false)
-    b.lathe([0,.0081,z],[0,.00958,z],[[0,.03085],[.23,.03119],[.6,.03125],[.83,.03112],[1,.03084]],m,84,false)
+    b.lathe([0,.0081,z],[0,.00958,z],[[0,.03085],[.23,.03119],[.6,.03125],[.83,.03112],[1,.03084]],{...m,repeat:4.9},84,false)
     continue
    }
    b.lathe([0,0,s*.084],[0,.024,s*.084],[[0,.024],[.073,.0288],[.17,.0306],[.28,.031],[.46,.0308],[.69,.0304],[.92,.026],[1,.022]],m,28)

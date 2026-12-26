@@ -72,6 +72,8 @@ The deep run also projects the vertices and centroids of 2,730 triangles on the 
 
 ### Rain scale
 
-The full 3,840 × 2,160 rain plate covers 550 × 309.375 mm of the exterior face. The perimeter cuts carry the same normalized coordinates into the live renderer and Cycles. This keeps droplet size fixed regardless of pane dimensions or lens. The image brief is preserved in [architecture.jsonl](../native/architecture.jsonl).
+The [3,840 × 2,160 rain plate](../native/architecture.jsonl) covers a nominal 550 × 309.375 mm of the exterior face. The [browser loader](../../src/scene/assets.ts) and [film importer](../../Cinema/src/walk.py) shift the same cut points by a few millimetres. This breaks up repeating rows while keeping the image stationary. The game stores 60,000 steps per repeat with enough room on both sides for these offsets. The visibility pass and material shader unpack the same coordinates.
 
 The target is consistent with [Blocken and Carmeliet’s observations of droplets on vertical glass](https://pure.tue.nl/ws/files/3895762/24263346104153.pdf#page=5). The authors observed drops starting to run at roughly 4–5 mm on their sample and smaller beads of around 1 mm remaining in the trail. Those sizes are a visual scale reference, with local variation in exposure and wetting. The protected office divider remains dry.
+
+The [BC Housing field study of wind-driven rain](https://www.bchousing.org/publications/Overhangs-Rain-Exposure-Study.pdf#page=7) found the strongest shelter beneath the middle of the overhang. In the browser, the [Intake canopy](../../tools/level/fenestration/canopy.ts) and the [film’s rain direction](../../Cinema/src/outside/rainfall.py) set the transition. The glass stays clearer beneath the canopy, with more spray near its edges and at pavement level. Small moving drops run only on exposed lower panes. The amount of spray and the pace of runoff are artistic choices for this site.

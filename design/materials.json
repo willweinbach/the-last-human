@@ -1624,6 +1624,20 @@
       "neutral": true,
       "meanLuma": 0.164,
       "lumaSD": 0.0791
+    },
+    {
+      "id": "officeCork",
+      "metres": 1.16,
+      "promptFile": "incident-cork.jsonl",
+      "width": 3840,
+      "height": 2160,
+      "sourceDigest": "02f6f972724f13afe655b5a7fa06f7097f3968f0df362cfa17d8ef8ccd8aa3d1",
+      "verified4K": true,
+      "colorBytes": 478642,
+      "detailBytes": 175526,
+      "neutral": false,
+      "meanLuma": 0.5739,
+      "lumaSD": 0.067
     }
   ],
   "sky": [

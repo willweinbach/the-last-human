@@ -28,6 +28,7 @@ use('charcoal',.142,.069,['nylon','rubberBoot','sticking','paper','enamel','varn
 use('optical',.097,.056,['frost','rain','coffee'])
 use('abs',.102,.054,['charcoal'])
 use('vinyl',.459,.064,['capsuleLabel','tapeSpines','servicePass','deskPhoto'])
+use('paper',.31,.055,['officeCork'])
 use('paper',.194,.058,['longNote','heldNote','fixNote','juneArt','order041','consentForm','shiftLog','deskForms','testNote','dutyCard','hearingStub','shelfFiles','streetGrid','meal','crewWall'])
 use('paper',.229,.056,['serviceDocket'])
 use('nylon',.082,.11,['siltMat','caseWeave'])

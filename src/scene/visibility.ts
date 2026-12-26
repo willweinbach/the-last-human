@@ -9,7 +9,7 @@ import {surfaceID} from '../../shared/surface-id.ts'
 import type {Room} from '../../shared/site.ts'
 import type {Bundle,GL} from './assets.ts'
 import type {Rig} from './set.ts'
-import {packRuns,runStride,sector,type Packed,type Pages} from './index-runs.ts'
+import {apronShift,onApron,packRuns,runStride,sector,type Packed,type Pages} from './index-runs.ts'
 
 type Mesh=Pick<Bundle,'level'|'vertices'|'indices'|'visibilityPlan'>
 type Bind=(room:Room,pose:Matrix4)=>void
@@ -23,7 +23,7 @@ const splitAt=704*3 // keep smaller batches whole
 const pieceStride=8 // padded min XYZ, max XYZ, first index, index count
 const whole=new Float64Array(0)
 const pad=.0025 // includes the 2 mm floor joint correction in site.vert
-const mirrorCut=.024 // matches site.frag
+const mirrorCut=.024 // matches the oblique near plane in Camera.pass
 
 // Meshopt may cyclically rotate the indices of each triangle. Accept only
 // complete, coherently wound pairs sharing the diagonal of an actual panel.
@@ -226,6 +226,7 @@ export function visibilityTransfers(plan:VisibilityPlan){
 
 export class Visibility {
  private readonly identity=new Matrix4()
+ private readonly apron=new Matrix4().makeTranslation(0,apronShift,0)
  private gl:GL
  private multi:WEBGL_multi_draw|null
  private groups:Group[][]=[[],[],[],[]]
@@ -271,10 +272,12 @@ export class Visibility {
     if(!rig.bridge.has(actor.spec.id))continue
    }else if(!rig.rooms.has(b.room))continue
    if(i!==undefined&&rig.hidden[i])continue
-   g.pose=i===undefined?this.identity:rig.transforms[i]
-   const box=i===undefined?g.box:this.scratch.copy(g.box).applyMatrix4(g.pose)
+   const road=mirror&&onApron(b)
+   g.pose=i!==undefined?rig.transforms[i]:road?this.apron:this.identity
+   const box=g.pose===this.identity?g.box:this.scratch.copy(g.box).applyMatrix4(g.pose)
    if((mirror&&box.max.y<mirrorCut)||!frustum.intersectsBox(box))continue
-   if(g.panels.length)this.blockers.add(g.panels)
+   // World-space blockers are valid only in their original projection.
+   if(g.panels.length&&!road)this.blockers.add(g.panels)
    g.visible=true
   }
  }
@@ -323,17 +326,19 @@ export class Visibility {
    const packed=this.views?g.packed:undefined,layout=packed?.layout
    if(g.parts.length){
     const p=g.parts,box=this.scratch,l=packed?.lane
+    const raised=g.pose===this.apron
     const k=l?sector(l,this.eye.x,this.eye.y,this.eye.z,this.mirror):0
     for(let j=0;j<p.length;j+=pieceStride){
-     if(this.mirror&&p[j+4]<mirrorCut)continue
+     if(this.mirror&&p[j+4]+(raised?apronShift:0)<mirrorCut)continue
      box.min.fromArray(p,j);box.max.fromArray(p,j+3)
+     if(raised){box.min.y+=apronShift;box.max.y+=apronShift}
      if(!this.frustum.intersectsBox(box)||this.blockers.hidden(box))continue
      const o=j/pieceStride*runStride
      if(layout&&k&&layout[k]){
       this.queue(g,bind,layout[o+k],layout[o+k+1],layout[o],k,layout[k])
      }else this.queue(g,bind,p[j+6],p[j+7],layout?.[o],0,b.first)
     }
-   }else if(kind||b.actor!==undefined||!this.blockers.hidden(g.box))this.queue(g,bind,b.first,b.count,layout?.[0])
+   }else if(kind||g.pose!==this.identity||!this.blockers.hidden(g.box))this.queue(g,bind,b.first,b.count,layout?.[0])
   }
   if(previous)this.flush(previous,bind)
  }

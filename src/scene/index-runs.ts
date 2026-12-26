@@ -12,6 +12,14 @@ export type Pages={indices:Uint16Array;bases:number[]}
 // One base-vertex page number and four optional (first,count) pairs per
 // original piece. The untouched stream always remains at its original offset.
 export const runStride=9
+// The apron lies 180 mm below the lobby. Its planar reflection shifts
+// twice that far, including the reflected eye used for backface bounds.
+export const apronShift=.36
+// The portico and its top landing share the internal floor elevation.
+// Only detached exterior groups stand completely beyond the threshold.
+export function onApron(b:Batch){
+ return b.actor===undefined&&b.mode==='surface'&&b.room==='lobby'&&b.bounds[0][2]>23
+}
 const far=26,low=1.43,high=1.89,reach=2.35,clearance=.08,minAltitude=.00012
 const doors:Partial<Record<Room,Gate>>={
  lobby:gates.airlock,ops:gates.dispatch,staff:gates.office,archive:gates.records,
@@ -49,6 +57,7 @@ function classify(b:Mesh,p:Float32Array,masks:Uint8Array,g:Group){
  const {layout,lane}=g.packed!
  if(!lane)return 0
  const {axis,center,width,anchor,direction}=lane
+ const shift=onApron(data)?apronShift:0
  const omit=new Int32Array(4)
  for(let j=data.first,end=j+data.count;j<end;j+=3){
   const i0=ix[j]*8,i1=ix[j+1]*8,i2=ix[j+2]*8
@@ -64,7 +73,7 @@ function classify(b:Mesh,p:Float32Array,masks:Uint8Array,g:Group){
   if(n2<=minAltitude**2*l2)continue
   const axial=axis===2?nz:nx,side=axis===2?nx:nz,pos=axis===2?z:x
   const common=Math.abs(side)*width+side*(center-(axis===2?x:z))-ny*y+clearance*Math.sqrt(n2)
-  const primary=common+ny*(ny>0?high:low),mirror=common-ny*(ny<0?high:low)
+  const primary=common+ny*(ny>0?high:low),mirror=common-ny*((ny<0?high:low)+shift)
   const plus=axial*((axial>0?far:anchor+reach)-pos)
   const minus=axial*((axial<0?-far:anchor-reach)-pos)
   let mask=0

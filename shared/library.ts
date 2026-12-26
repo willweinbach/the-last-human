@@ -41,7 +41,8 @@ export const scans={
  fieldPlate:[.24,.073,.099,true],cordFilm:[.022,.122,.076,true],tapePile:[.038,.52,.144,true],
  consoleCream:[.37,.055,.073,false],
  latchBakelite:[.088,.18,.149,false],relayPBT:[.07,.187,.128,false],hubGold:[.14,.172,.107,false],
- hubSeal:[.06,.313,.135,false],hubCoil:[.031,.71,.108,false],brushFilament:[.045,.58,.19,true]
+ hubSeal:[.06,.313,.135,false],hubCoil:[.031,.71,.108,false],brushFilament:[.045,.58,.19,true],
+ officeCork:[1.16,.637,.115,false]
 } as const
 export type Sheet=keyof typeof scans
 export const sheets=Object.keys(scans) as Sheet[]

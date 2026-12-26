@@ -6,7 +6,9 @@ import type { Circuit, Sheet } from '../../shared/level.ts'
 export type Coating='surface'|'glass'|'void'|'decal'
 export type Paint = {
   color:string; rough:number; metal:number; sheet:number; circuit:Circuit; emit:number; repeat:number;
-  mode: Coating; uv?: [number,number,number,number]; local?:boolean; tile?:number
+  // Pin a metric finish to a specific center of its source photograph.
+ centerUV?:[number,number];
+ mode: Coating; uv?: [number,number,number,number]; local?:boolean; tile?:number
 }
 export type Mat = Paint | string
 export const surface=(color:string,rough=.6,metal=0,sheet:Sheet='abs',repeat=1/scans[sheet][0]):Paint=>({

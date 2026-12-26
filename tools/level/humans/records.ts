@@ -20,7 +20,7 @@ const deck=M.surface('#a3a39a',.399,.579,'swirls')
 const rim=M.surface('#bebcb6',.337,.76,'aluminum')
 const oxide=M.surface('#402720',.34,.15,'lead')
 const amber=M.surface('#bb702e',.477,.184,'enamel')
-const cork=M.surface('#bca380',.824,.01,'packing')
+const cork=M.surface('#eae5dc',.824,.01,'officeCork')
 
 /** Construct each punched window as a single loop. Root and shoulder
  * tangents meet the circular lands, and the front and back skins share
@@ -308,7 +308,9 @@ function wings(b:Model){
  for(const s of [-1,1]){
   b.at([s*.805,0,-.112],-s*.192,()=>{
    b.block([0,1.083,-.024],[.478,.638,.04],gunmetal,.006)
-   b.box([0,1.083,-.009],[.464,.618,.018],cork,.003)
+   // Bookmatched panels cut from separate portions of a 1.16 m cork sheet.
+   // Keep the manufactured edges and every bevel in the interior of the scan.
+   b.box([0,1.083,-.009],[.464,.618,.018],{...cork,centerUV:[s<0?.25:.75,.5]},.003)
    for(const side of [-1,1])b.box([side*.173,top+.011,-.057],[.062,.022,.159],M.patina,.003)
    if(s<0){
     note(b,[.007,1.167,0],.369,.302,M.portion(M.photograph('juneArt','#f5eee2',.734,.014),.151,0,.698,1),-.037)

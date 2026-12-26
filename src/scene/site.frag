@@ -433,12 +433,36 @@ void main(){
   float overhead=step(2.25,wp.y)*smoothstep(.16,.66,-n0.y)*smoothstep(1.7,3.8,light);
   color+=dye*light*modulate*(1.+overhead*5.6);
  }
+ float apronContact=1.,apronSheen=1.;
  if(uPass==0&&wp.y<.022&&n0.y>.91){
-  // Ground occlusion lives in a separate projection in the environment
-  // atlas alpha. Its mip chain stays continuous across room boundaries.
-  vec2 receiver=(wp.xz+vec2(21.5,24.5))*74./vec2(textureSize(uField,0));
-  float contact=textureGrad(uField,receiver,dFdx(receiver),dFdy(receiver)).a;
-  color*=contact;
+  if(wp.z>22.2){
+   // The road and its 1 mm paint share a separate receiver 180 mm
+   // below the lobby. Do not stamp it on wheel stops or drain covers.
+   if(abs(wp.y+.18)<.002&&abs(wp.x)<23.5&&wp.z<43.5){
+    vec2 cell=vec2(1504.,3520.)+vec2(64.,30.)*(wp.xz-vec2(0.,22.2));
+    vec2 uv=cell/vec2(textureSize(uField,0));
+    apronContact=textureGrad(uField,uv,dFdx(uv),dFdy(uv)).a;
+    color*=apronContact;
+    if(uFloor>0){
+     // A second, coarser footprint records wind-driven rain hitting
+     // the pavement. Sheltered aggregate loses its smooth water film.
+     vec2 rain=vec2(3048.,3840.)+vec2(7.,13.)*(wp.zx-vec2(22.2,0.));
+     rain/=vec2(textureSize(uField,0));
+     float wet=textureGrad(uField,rain,dFdx(rain),dFdy(rain)).a;
+     float shelter=clamp((1.-wet)*1.25,0.,1.);
+     rough=mix(rough,max(.56,rough),shelter);
+     // Smith masking for the equal incident and outgoing elevation
+     // of a planar reflection. Preserve the open road calibration.
+     float a=rough*rough;
+     float g=2.*facing/(facing+sqrt(a*a+(1.-a*a)*facing*facing));
+     apronSheen=mix(1.,g*g,shelter);
+    }
+   }
+  }else{
+   vec2 receiver=(wp.xz+vec2(21.5,24.5))*74./vec2(textureSize(uField,0));
+   float contact=textureGrad(uField,receiver,dFdx(receiver),dFdy(receiver)).a;
+   color*=contact;
+  }
  }
  if(uPass==0&&wp.y<.022&&n0.y>.91&&uFloor>0){
   vec2 hit=gl_FragCoord.xy/uScreen;
@@ -456,7 +480,7 @@ void main(){
   vec3 mirror=textureLod(uMirror,film,lod).rgb*.28;
   mirror+=.218*(textureLod(uMirror,clamp(film+d*.44,.001,.999),lod+.22).rgb+textureLod(uMirror,clamp(film-d*.44,.001,.999),lod+.22).rgb);
   mirror+=.142*(textureLod(uMirror,clamp(film+d,.001,.999),lod+.49).rgb+textureLod(uMirror,clamp(film-d,.001,.999),lod+.49).rgb);
-  color+=F*mirror*(1.-rough*.98);
+  color+=F*mirror*(1.-rough*.98)*apronContact*apronSheen;
  }else if(uPass!=1){
   ivec3 cell=ivec3(clamp(floor((wp+vec3(23,1,26))*2.),vec3(0),vec3(95,15,99)));
   float specWeight=(1.-smoothstep(.644,.895,rough))*(layer==WINDOW?.44:uKind==1?1.:.056+.944*sunlight);

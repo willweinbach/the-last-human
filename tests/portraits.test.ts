@@ -1,0 +1,224 @@
+import test,{type TestContext} from 'node:test'
+import assert from 'node:assert/strict'
+import {agents} from '../shared/site.ts'
+import {Portraits} from '../src/scene/portraits.ts'
+import {crop,cut,takes} from '../tools/portraits/cut.ts'
+
+test('each DCI take fills the panel and advances one rendered pose through both reversals and the seam',()=>{
+ for(const name of agents){
+  const {first,last}=takes[name]
+  const {still,sheet,loop}=cut(first,last)
+  const {width,height,left,top}=crop(name)
+  assert.equal(width*9,height*16)
+  assert.ok(left>=0&&top>=0&&left+width<=4096&&top+height<=2160)
+  assert.equal(new Set(sheet).size,16)
+  assert.equal(sheet[8],still)
+  assert.equal(loop[0],still)
+  assert.equal(loop.length,name==='ada'?238:262)
+  assert.equal(Math.min(...loop),first)
+  assert.equal(Math.max(...loop),last)
+  for(const [i,n] of loop.entries())assert.equal(Math.abs(n-loop[(i+1)%loop.length]),1)
+ }
+ assert.throws(()=>cut(5,18))
+})
+
+class Clip {
+ src='';paused=true;currentTime=0;readyState=2;seeking=false
+ muted=false;defaultMuted=false;playsInline=false;loop=false
+ videoWidth=1024;videoHeight=576;released=0;cancelled=0
+ cb?:()=>void
+ onerror?:(()=>void)|null
+ canPlayType(){return 'probably'}
+ play(){this.paused=false;return Promise.resolve()}
+ pause(){this.paused=true}
+ load(){this.released++}
+ removeAttribute(name:string){assert.equal(name,'src');this.src=''}
+ requestVideoFrameCallback(fn:()=>void){this.cb=fn;return 0}
+ cancelVideoFrameCallback(handle:number){assert.equal(handle,0);this.cancelled++;this.cb=undefined}
+}
+function fixture(t:TestContext,init?:(video:Clip)=>void){
+ const clips:Clip[]=[]
+ const page={hidden:false,createElement(name:string){
+  assert.equal(name,'video')
+  const clip=new Clip()
+  clips.push(clip)
+  init?.(clip)
+  return clip
+ }}
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,'document')
+ Object.defineProperty(globalThis,'document',{value:page,configurable:true})
+ const gl={
+  textures:0,copies:0,mips:0,deletes:0,lost:false,
+  createTexture(){this.textures++;return {}},
+  bindTexture(){},texParameteri(){},
+  texImage2D(...args:unknown[]){assert.equal(args.at(-1),clips.at(-1));this.copies++},
+  generateMipmap(){this.mips++},
+  isContextLost(){return this.lost},
+  deleteTexture(){this.deletes++}
+ }
+ const relay=new Portraits(gl as unknown as WebGL2RenderingContext,true)
+ t.after(()=>{
+  relay.dispose()
+  if(descriptor)Object.defineProperty(globalThis,'document',descriptor)
+  else Reflect.deleteProperty(globalThis,'document')
+ })
+ return {gl,clips,relay,page}
+}
+
+test('silent video advances only on a fresh decoder callback, with one upload shared by both render passes',t=>{
+ const {gl,clips,relay}=fixture(t)
+ relay.update('ops')
+ const a=clips[0]
+ assert.equal(a.src,'/instruments/ada.mp4')
+ assert.ok(a.muted&&a.defaultMuted&&a.playsInline&&a.loop)
+ assert.ok(relay.waiting)
+ assert.equal(relay.forRoom('ops'),undefined)
+ a.cb!()
+ assert.equal(gl.copies,0)
+ relay.update('ops')
+ const first=relay.forRoom('ops')
+ assert.ok(first)
+ assert.ok(!relay.waiting)
+ assert.equal(relay.forRoom('archive'),undefined)
+ assert.equal(relay.forRoom('compute'),undefined)
+ for(let i=0;i<25;i++)relay.update('ops')
+ assert.equal(gl.copies,1)
+ a.cb!();a.cb!()
+ a.seeking=true
+ relay.update('ops')
+ assert.equal(gl.copies,1)
+ a.seeking=false
+ relay.update('ops')
+ assert.equal(gl.copies,2)
+ assert.equal(gl.mips,2)
+ assert.equal(gl.textures,1)
+ assert.equal(relay.forRoom('ops'),first)
+})
+
+test('a room switch retires the old decoder and stale results cannot overwrite a new actor or survive disposal',t=>{
+ const {gl,clips,relay}=fixture(t)
+ relay.update('ops')
+ const a=clips[0],late=a.cb!,error=a.onerror!
+ a.cb!()
+ relay.update('ops')
+ const texture=relay.forRoom('ops')
+ relay.update('archive')
+ const b=clips[1]
+ assert.equal(b.src,'/instruments/atlas.mp4')
+ assert.ok(a.paused&&a.released===1&&a.cancelled===1)
+ late();error()
+ relay.update('archive')
+ assert.equal(relay.forRoom('archive'),undefined)
+ assert.equal(gl.copies,1)
+ b.cb!()
+ relay.update('archive')
+ assert.equal(relay.forRoom('archive'),texture)
+ relay.update('compute')
+ const c=clips[2],last=c.cb!
+ assert.equal(c.src,'/instruments/eve.mp4')
+ relay.dispose();relay.dispose()
+ last()
+ relay.update('compute')
+ assert.equal(clips.length,3)
+ assert.equal(c.released,1)
+ assert.equal(gl.textures,1)
+ assert.equal(gl.deletes,1)
+ assert.equal(gl.copies,2)
+})
+
+test('compact, hidden, unoccupied and reduced-motion views require no decoder or additional texture',t=>{
+ const {gl,page,clips,relay}=fixture(t)
+ const compact=new Portraits(gl as unknown as WebGL2RenderingContext,false)
+ compact.update('archive')
+ compact.dispose()
+ relay.update('lobby')
+ relay.update('staff')
+ relay.update('plant')
+ relay.update('spine')
+ relay.update('compute',true)
+ page.hidden=true
+ relay.update('ops')
+ assert.equal(clips.length,0)
+ page.hidden=false
+ relay.update('ops')
+ relay.update('ops',true)
+ assert.equal(clips[0].released,1)
+ assert.equal(gl.textures,0)
+})
+
+test('blocked autoplay and a missing file return to the relay without a retry every draw',async t=>{
+ const {relay,gl,clips}=fixture(t,v=>{v.play=()=>Promise.reject(new Error('Autoplay denied'))})
+ relay.update('compute')
+ await Promise.resolve()
+ for(let n=0;n<20;n++)relay.update('compute')
+ assert.equal(clips.length,1)
+ assert.equal(clips[0].released,1)
+ assert.equal(gl.copies,0)
+ assert.ok(!relay.waiting)
+ relay.update('archive')
+ clips[1].onerror!()
+ relay.update('archive')
+ assert.equal(clips.length,2)
+ assert.equal(clips[1].released,1)
+ assert.ok(!relay.forRoom('archive'))
+})
+
+test('a browser without frame callbacks samples the 24 fps playhead, including its wraparound',t=>{
+ const {gl,clips,relay}=fixture(t,v=>Object.defineProperty(v,'requestVideoFrameCallback',{value:undefined}))
+ relay.update('ops')
+ const a=clips[0]
+ a.currentTime=.012
+ relay.update('ops')
+ assert.equal(gl.copies,1)
+ a.currentTime=.047
+ relay.update('ops')
+ a.currentTime=0
+ relay.update('ops')
+ assert.equal(gl.copies,3)
+})
+
+test('bad media dimensions, failed uploads and WebGL loss leave a usable fallback',t=>{
+ const {gl,relay,clips}=fixture(t)
+ relay.update('compute')
+ clips[0].videoWidth=400
+ clips[0].cb!()
+ relay.update('compute')
+ assert.equal(gl.copies,0)
+ assert.equal(clips[0].released,1)
+ relay.update('archive')
+ clips[1].cb!()
+ gl.texImage2D=()=>{throw new Error('Upload refused')}
+ relay.update('archive')
+ assert.ok(!relay.forRoom('archive'))
+ assert.equal(clips[1].released,1)
+ relay.update('ops')
+ clips[2].cb!()
+ gl.lost=true
+ relay.update('ops')
+ assert.equal(clips[2].released,1)
+ assert.equal(gl.mips,0)
+})
+
+test('an unsupported H.264 profile keeps the existing sheet without setting a media URL',t=>{
+ const {relay,gl,clips}=fixture(t,v=>{v.canPlayType=()=>''})
+ for(let i=0;i<10;i++)relay.update('archive')
+ assert.equal(clips.length,1)
+ assert.equal(clips[0].src,'')
+ assert.equal(gl.textures,0)
+ assert.ok(!relay.waiting)
+})
+
+test('an abandoned menu releases its decoder, and returning to the same room starts a fresh one',t=>{
+ const {relay,clips}=fixture(t)
+ let now=1
+ t.mock.method(performance,'now',()=>now)
+ t.mock.timers.enable({apis:['setInterval']})
+ relay.update('ops')
+ now+=1600
+ t.mock.timers.tick(1600)
+ assert.equal(clips[0].released,1)
+ relay.update('ops')
+ assert.equal(clips.length,2)
+ assert.equal(clips[1].src,'/instruments/ada.mp4')
+ relay.dispose()
+})

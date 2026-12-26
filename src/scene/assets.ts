@@ -1,3 +1,4 @@
+import {detailLayout,drawDetail} from './instrument-detail.ts'
 import {atlasLayout,uploadAtlas,type AtlasLayers} from './atlas-layers.ts'
 import {startupImage} from '../../shared/startup-image.ts'
 import type {VisibilityPlan} from './visibility.ts'
@@ -266,6 +267,7 @@ class MonitorPair{
  selected=-1
  scale=0
  ratioX=1;ratioY=1
+ get layout(){return detailLayout(this.selected)}
  constructor(gl:GL,q:Quality,native:boolean){
   this.gl=gl
   if(q!=='compact'&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096){
@@ -307,8 +309,7 @@ class MonitorPair{
    }
    if(near&&focus){
     const ctx=focus.getContext('2d',{alpha:false})!
-    ctx.setTransform(1,0,0,1,-(selected%4)*focus.width,-(selected>>2)*focus.height)
-    drawScreenBank(ctx,s,time,0,this.scale,tapeTime,selected)
+    drawDetail(ctx,s,time,this.scale,tapeTime,selected)
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,c.height,gl.RGBA,gl.UNSIGNED_BYTE,focus)
    }
    gl.generateMipmap(gl.TEXTURE_2D)

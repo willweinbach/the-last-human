@@ -1,3 +1,4 @@
+import {detailLayout,drawDetail} from '../src/scene/instrument-detail.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
@@ -40,5 +41,46 @@ test('individual panel renders agree with the live bank to one level of 8-bit co
   let peak=0
   for(let k=0;k<real.length;k++)peak=Math.max(peak,Math.abs(real[k]-rgba[k]))
   assert.ok(peak<=1,'instrument '+i+' peak '+peak)
+ }
+})
+
+test('the clock shares the uplink detail strip and never becomes a second interaction target',()=>{
+ const vote=stationNames.indexOf('vote')
+ assert.equal(stationNames.length,13)
+ assert.deepEqual(detailLayout(-1),{companion:-1,split:1})
+ for(let i=0;i<stationNames.length;i++){
+  if(i===vote)assert.deepEqual(detailLayout(i),{companion:13,split:5/8})
+  else assert.deepEqual(detailLayout(i),{companion:-1,split:1})
+ }
+ // Film close-up centres on the clock above the reachable vote screen.
+ assert.equal(nearestInstrument({x:.5285,y:1.761,z:1.9835,yaw:Math.atan2(.98,-.117),pitch:.029}),vote)
+})
+
+test('both uplink readouts fill exact rows at each detail scale and update as the shift progresses',()=>{
+ const vote=stationNames.indexOf('vote')
+ const s=newIncident(41)
+ for(const scale of [3,4,6]){
+  const w=SCREEN_W*scale,h=SCREEN_H*scale
+  const c=createCanvas(w,h).getContext('2d')
+  const ctx=c as unknown as CanvasRenderingContext2D
+  const boundary=h*detailLayout(vote).split
+  assert.ok(Number.isInteger(boundary))
+  // Endpoints on either side of the join are opaque. Sample specific lit
+  // segments, not font glyphs, so the test works with any installed fonts.
+  const rgba=(x:number,y:number)=>[...c.getImageData(Math.floor(x),Math.floor(y),1,1).data]
+  const segment=(x:number,y:number)=>rgba(x*scale,boundary+(h-boundary)*y/234.43)
+  s.t=0
+  drawDetail(ctx,s,0,scale,undefined,vote)
+  assert.deepEqual(rgba(3*scale,6*scale),[255,51,67,255])
+  assert.deepEqual(rgba(w/2,boundary-1),[9,17,22,255])
+  assert.deepEqual(rgba(w/2,boundary),[14,11,11,255])
+  assert.deepEqual(segment(34,69),[49,21,21,255]) // leading 1
+  assert.ok(segment(144,69)[0]>220)
+  s.t=1
+  drawDetail(ctx,s,1,scale,undefined,vote)
+  assert.ok(segment(34,69)[0]>220) // leading 0
+  assert.deepEqual(rgba(3*scale,6*scale),[255,51,67,255])
+  drawDetail(ctx,s,1,scale,undefined,stationNames.indexOf('tape'))
+  assert.deepEqual(rgba(w/2,h-1),[9,17,22,255])
  }
 })

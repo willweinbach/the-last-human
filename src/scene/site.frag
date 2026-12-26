@@ -42,6 +42,7 @@ uniform sampler2D uIrradiance;
 uniform sampler2D uSky;
 uniform sampler2D uPanels;
 uniform vec4 uPanelLayout;
+uniform vec4 uPanelRows;
 uniform sampler2D uMachines;
 uniform sampler2D uCast;
 uniform vec4 uCastFrame;
@@ -567,7 +568,8 @@ void main(){
   vec2 origin=floor(grid);
   float index=dot(origin,vec2(1.,4.));
   vec2 uv=panelUV*uPanelLayout.xy;
-  if(index==uPanelLayout.z)uv=vec2(0.,uPanelLayout.y)+fract(grid)*vec2(uPanelLayout.w,1.-uPanelLayout.y);
+  if(index==uPanelLayout.z)uv=vec2(0.,uPanelLayout.y)+fract(grid)*vec2(uPanelLayout.w,uPanelRows.y);
+  else if(index==uPanelRows.x)uv=vec2(0.,uPanelRows.z)+fract(grid)*vec2(uPanelLayout.w,uPanelRows.w);
   vec3 displayColor=layer==DISPLAY?texture(uPanels,uv).rgb:texture(uMachines,panelUV).rgb;
   float mask=texture(uBase,vec3(panelUV*3.13,uWear.y)).r;
   base=displayColor*(.944+.081*mask);

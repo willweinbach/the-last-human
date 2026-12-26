@@ -199,6 +199,9 @@ export class Camera {
   const program=this.set.bind()
   const panel=this.textures.displays
   program.v4('uPanelLayout',panel.ratioX,panel.ratioY,panel.selected,Math.min(1,panel.scale/4))
+  const {companion,split}=panel.layout
+  const first=(1-panel.ratioY)*split
+  program.v4('uPanelRows',companion,first,panel.ratioY+first,1-panel.ratioY-first)
   const list=['uBase','uDetail','uText','uIrradiance','uSky','uPanels','uMachines']
   for(const [i,name] of list.entries())program.sampler(name,i,this.textures.stack[i],i<2||(i===3&&this.textures.maps.light)?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
   program.sampler('uGroups',8,this.groups)

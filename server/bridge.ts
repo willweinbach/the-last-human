@@ -35,15 +35,15 @@ export class Budget {
   this.maxCalls=maxCalls
  }
  get available(){return this.calls<this.maxCalls && this.used<this.duration}
- begin(stop:()=>void) {
+ begin(stop:()=>void,expires=Infinity) {
   const now=performance.now()
   this.recent=this.recent.filter(t=>now-t<60000)
-  if(!this.available)return 'limit' as const
+  if(!this.available||expires<=now)return 'limit' as const
   if(this.active||this.recent.length>=24)return 'busy' as const
   this.recent.push(now)
   this.calls++
   this.active=true
-  const timer=setTimeout(stop,Math.min(56000,this.duration-this.used))
+  const timer=setTimeout(stop,Math.min(56000,this.duration-this.used,expires-now))
   let ended=false
   return ()=>{
    if(ended)return
@@ -138,13 +138,49 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   clearTimeout(deadline)
   deadline=setTimeout(()=>finish('unavailable'),ms)
  }
- const hooks:LiveHooks={
-  input:line=>send({type:'input',words:line}),
-  final:line=>{if(phase==='released')void classify(line)},
-  output:line=>send({type:'output',words:line}),
-  audio:chunk=>send(chunk),
-  fail:reason=>finish(reason),
-  end:()=>finish(),
+ // A voice turn can finish the vote and then lose the actor before a
+ // single sample reaches the radio. Retire that take and read only the
+ // committed reply on a fresh, separately metered, output-only session.
+ let unheard:{v:Scene;line:string;at:number}|undefined
+ let take=0
+ function hooks():LiveHooks {
+  const id=++take
+  const current=()=>id===take&&!closed()
+  return {
+   input:line=>{if(current())send({type:'input',words:line})},
+   final:line=>{if(current()&&phase==='released')void classify(line)},
+   output:line=>{if(current())send({type:'output',words:line})},
+   audio:chunk=>{
+    if(!current())return
+    unheard=undefined
+    send(chunk)
+   },
+   fail:reason=>{
+    if(!current())return
+    if(reason==='unavailable'&&phase==='playing'&&unheard&&
+       performance.now()-unheard.at<4500&&ws.readyState===WebSocket.OPEN){
+     const {v,line}=unheard
+     unheard=undefined
+     // Invalidate callbacks before closing, including a synchronous
+     // close event or a late transcript from the failed session.
+     const next=hooks()
+     live?.close()
+     live=undefined
+     lease?.()
+     const grant=budget.begin(()=>finish('limit'),started+56000)
+     if(typeof grant!=='string'){
+      lease=grant
+      try{
+       live=model.live(v,false,next)
+       live.say(line,v)
+       return
+      }catch{ /* The written answer remains on the original channel. */ }
+     }
+    }
+    finish(reason)
+   },
+   end:()=>{if(current())finish()}
+  }
  }
  async function classify(line:string) {
   if(!session||closed())return
@@ -182,17 +218,18 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   check(line && session?.audible)
   phase='playing'
   limit(28000)
-  live??=model.live(v,false,hooks)
+  if(session.type==='voice')unheard={v,line,at:performance.now()}
+  live??=model.live(v,false,hooks())
   live.say(line,v)
  }
  function start(frame:unknown) {
   session=parseStart(frame)
+  started=performance.now()
   const grant=budget.begin(()=>finish('limit'))
   if(typeof grant==='string'){finish(grant);return}
   lease=grant
   if(session.type==='voice') {
    phase='capturing'
-   started=performance.now()
    limit((holdSeconds+3)*1000)
    opening=new SpeechStart()
   } else if(session.type==='cue')perform(session.scene,session.words)
@@ -211,7 +248,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
     const beginning=opening!.append(data)
     if(beginning){
      opening=undefined
-     live=model.live(session!.scene,true,hooks)
+     live=model.live(session!.scene,true,hooks())
      for(const chunk of beginning)live.append(chunk)
     }
    }

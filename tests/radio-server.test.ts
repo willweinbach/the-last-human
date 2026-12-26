@@ -355,6 +355,7 @@ test('a barge-in cancels classification and releases the turn even when its back
 test('connection leases count short exchanges, cancel idempotently and throttle bursts',()=>{
  const short=new Budget(1500,20)
  const noStop=()=>assert.fail('Unexpected timeout')
+ assert.equal(short.begin(noStop,performance.now()-1),'limit')
  const release=short.begin(noStop)
  assert.equal(short.begin(noStop),'busy')
  assert.equal(typeof release,'function')
@@ -464,4 +465,54 @@ test('instrument readback skips interpretation and reads the changed clock at co
  assert.equal(reads,0)
  assert.deepEqual(c.frames.slice(-4),[{type:'result',words:line},{type:'output',words:s.people.eve.lastSaid},4800,{type:'done'}])
  assert.match(s.people.eve.lastSaid,/08:22/)
+})
+
+test('only an unheard voice reply may use one new, metered output session',async t=>{
+ for(const mode of ['recover','heard','twice','budget','silent','typed'] as const){
+  const line='Where am I?',s=preview(v),model=fake(line)
+  const captures:boolean[]=[],scripts:string[]=[]
+  const budget=new Budget(35_000,mode==='budget'?1:2)
+  let appended=0,closed=0
+  model.live=(_,capture,h)=>{
+   captures.push(capture)
+   return {
+    append:()=>appended++,
+    release:()=>h.final(line),
+    say:words=>{
+     scripts.push(words)
+     if(scripts.length===1){
+      if(mode==='heard')h.audio(Buffer.alloc(240))
+      h.fail(mode==='silent'?'silent':'unavailable')
+      h.audio(Buffer.alloc(600))
+      h.end()
+     }else if(mode==='twice')h.fail('unavailable')
+     else setImmediate(()=>{h.output(words);h.audio(Buffer.alloc(4800));h.end()})
+    },
+    close:()=>{closed++;h.fail('unavailable')}
+   }
+  }
+  const game=await createGame({port:0,model,budget})
+  t.after(game.close)
+  const c=await connection(game.url),type=mode==='typed'?'text':'voice'
+  c.ws.on('message',(raw,binary)=>{
+   if(binary||JSON.parse(raw.toString()).type!=='result')return
+   playTurn(s,v.id,line,type)
+   c.send({type:'perform',scene:scene(s,v.id)})
+  })
+  if(type==='voice'){
+   c.send({type,scene:v,audible:true})
+   c.ws.send(signal())
+   c.send({type:'release',scene:v})
+  }else c.send({type,scene:v,words:line,audible:true})
+  await c.ended
+  const retry=mode==='recover'||mode==='twice'
+  assert.equal(s.people.eve.turns,1)
+  assert.equal(appended,type==='voice'?1:0)
+  assert.deepEqual(captures,retry?[true,false]:[type==='voice'])
+  assert.equal(closed,captures.length)
+  assert.deepEqual(scripts,captures.map(()=>s.people.eve.lastSaid))
+  assert.equal(budget.available,!retry&&mode!=='budget')
+  assert.deepEqual(c.frames.map(x=>typeof x==='number'?x:x.type),mode==='recover'?
+   ['result','output',4800,'done']:mode==='heard'?['result',240,'error']:['result','error'])
+ }
 })

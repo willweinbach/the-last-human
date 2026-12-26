@@ -1,3 +1,4 @@
+import {packets} from './lamp-packets.ts'
 import {Matrix4,Vector3,Frustum,Plane,Box3} from 'three'
 import {circuits,type LevelIndex,STRIDE} from '../../shared/level.ts'
 import {roomAt,type Vec} from '../../shared/site.ts'
@@ -103,11 +104,15 @@ export class Target{
   gl.deleteFramebuffer(this.fb);gl.deleteTexture(this.tex);if(this.depth)gl.deleteTexture(this.depth)
  }
 }
-export function cluster(gl:GL,d:LevelIndex) {
- const lamps=new Float32Array(d.lamps.length*16)
+export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram) {
+ // Two packed vec4 pairs per luminaire. Each std140 block exactly fits
+ // the WebGL 2 minimum uniform block size (16 KiB for 512 fixtures).
+ if(d.lamps.length>512)throw Error('Lighting bank exceeds 512 emitters')
+ const light=new Float32Array(512*8),axes=new Float32Array(512*8)
  for(const [i,l]of d.lamps.entries()){
   const V=new Vector3(...l.n).cross(new Vector3(...l.u)).toArray()
-  lamps.set([...l.p,l.range,...l.color.map(c=>c*l.watts),circuits.indexOf(l.circuit),...l.u,l.size[0]*.5,...V,l.size[1]*.5],i*16)
+  light.set([...l.p,l.range,...l.color.map(c=>c*l.watts),circuits.indexOf(l.circuit)],i*8)
+  axes.set([...l.u,l.size[0]*.5,...V,l.size[1]*.5],i*8)
  }
  // Fine local clusters avoid one draw per room light. Order by maximum solid angle.
  const keys=new Uint16Array(24*4*25*12).fill(65535)
@@ -123,14 +128,25 @@ export function cluster(gl:GL,d:LevelIndex) {
   scores.sort((a,b)=>b.score-a.score)
   for(let k=0;k<Math.min(12,scores.length);k++)keys[j*12+k]=scores[k].i
  }
- const tex=(data:Float32Array|Uint16Array,w:number,fp:boolean)=>{
-  const t=gl.TEXTURE_2D,h=handle(gl);gl.bindTexture(t,h)
-  gl.texImage2D(t,0,fp?gl.RGBA32F:gl.RGBA16UI,w,data.length/(w*4),0,fp?gl.RGBA:gl.RGBA_INTEGER,fp?gl.FLOAT:gl.UNSIGNED_SHORT,data)
-  gl.texParameteri(t,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(t,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
-  gl.texParameteri(t,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(t,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-  return h
+ const bank=(name:string,k:number,values:Float32Array)=>{
+  const index=gl.getUniformBlockIndex(program,name)
+  if(index===gl.INVALID_INDEX)throw Error('Missing emitter block '+name)
+  const b=required(gl.createBuffer(),name)
+  gl.bindBuffer(gl.UNIFORM_BUFFER,b)
+  gl.bufferData(gl.UNIFORM_BUFFER,values,gl.STATIC_DRAW)
+  gl.uniformBlockBinding(program,index,k)
+  gl.bindBufferBase(gl.UNIFORM_BUFFER,k,b)
+  return b
  }
- return [tex(lamps,4,true),tex(keys,3,false)]
+ const buffers=[bank('LampOutput',0,light),bank('LampAxes',1,axes)]
+ gl.bindBuffer(gl.UNIFORM_BUFFER,null)
+ const t=gl.TEXTURE_2D,groups=handle(gl)
+ gl.bindTexture(t,groups)
+ const grid=packets(keys,light,axes)
+ gl.texImage2D(t,0,gl.RGBA32UI,grid.width,grid.height,0,gl.RGBA_INTEGER,gl.UNSIGNED_INT,grid.data)
+ gl.texParameteri(t,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(t,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+ gl.texParameteri(t,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(t,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ return {groups,buffers}
 }
 export function geometry(gl:GL,b:Bundle){
  const mesh=required(gl.createVertexArray(),'mesh')

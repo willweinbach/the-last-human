@@ -26,7 +26,7 @@ export class Camera {
  canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
  rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
  private reflectedClip=new Matrix4()
- clusters:WebGLTexture[];geo:ReturnType<typeof geometry>;pack:WebGLTexture
+ groups:WebGLTexture;geo:ReturnType<typeof geometry>;pack:WebGLTexture
  camera=new PerspectiveCamera(69,1,.041,94)
  clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
  visibility:Visibility;pages:PagePool;portraits:Portraits
@@ -41,8 +41,10 @@ export class Camera {
   this.fields=probes(b.level.solids).grids
   this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
   this.visibility=new Visibility(gl,b)
-  this.geo=geometry(gl,b);this.clusters=cluster(gl,b.level)
+  this.geo=geometry(gl,b)
   this.set=new Program(gl,siteVS,siteFS)
+  const lamps=cluster(gl,b.level,this.set.id)
+  this.groups=lamps.groups;this.geo.buffers.push(...lamps.buffers)
   this.glow=new Program(gl,fullVS,shineFS)
   this.grade=new Program(gl,fullVS,finishFS)
   this.pages=new PagePool(gl,q,textures.catalog)
@@ -125,8 +127,7 @@ export class Camera {
   program.v4('uPanelLayout',panel.ratioX,panel.ratioY,panel.selected,Math.min(1,panel.scale/4))
   const list=['uBase','uDetail','uText','uIrradiance','uSky','uPanels','uMachines']
   for(const [i,name] of list.entries())program.sampler(name,i,this.textures.stack[i],i<2?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
-  program.sampler('uLamps',7,this.clusters[0])
-  program.sampler('uGroups',8,this.clusters[1])
+  program.sampler('uGroups',8,this.groups)
   program.sampler('uField',10,this.textures.stack[7])
   program.sampler('uPhotographs',11,this.textures.stack[8],gl.TEXTURE_2D_ARRAY)
   this.pages.bind(program)
@@ -239,7 +240,7 @@ export class Camera {
  }
  dispose(){
   const gl=this.gl
-  for(const tex of new Set([...this.textures.stack,...this.clusters,this.pack]))gl.deleteTexture(tex)
+  for(const tex of new Set([...this.textures.stack,this.groups,this.pack]))gl.deleteTexture(tex)
   for(const target of this.targets)target.dispose()
   this.portraits.dispose()
   this.pages.dispose()

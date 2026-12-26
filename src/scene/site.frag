@@ -36,7 +36,8 @@ uniform vec3 uLow;
 uniform vec3 uHigh;
 uniform vec3 uSites[24];
 uniform float uSpecular;
-uniform sampler2D uLamps;
+layout(std140) uniform LampOutput { vec4 powerBank[1024]; };
+layout(std140) uniform LampAxes { vec4 axesBank[1024]; };
 uniform usampler2D uGroups;
 uniform vec4 uWear;
 uniform float uFloorWear;
@@ -88,13 +89,13 @@ vec3 surfaceNormal(vec2 slope,vec3 Ng,vec2 uv){
 }
 vec3 fresnel(vec3 f0,float v){float x=1.-sat(v);return f0+(1.-f0)*(x*x*x*x*x);}
 vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough,vec3 specular,vec3 base,float facing){
- vec4 P=texelFetch(uLamps,ivec2(0,id),0);
+ vec4 P=powerBank[2*id];
  vec3 D=P.xyz-pos;
  float l2=dot(D,D);
  if(l2>P.w*P.w||dot(normal,D)<-.08)return vec3(0);
- vec4 a=texelFetch(uLamps,ivec2(1,id),0);
- vec4 U=texelFetch(uLamps,ivec2(2,id),0);
- vec4 V=texelFetch(uLamps,ivec2(3,id),0);
+ vec4 a=powerBank[2*id+1];
+ vec4 U=axesBank[2*id];
+ vec4 V=axesBank[2*id+1];
  vec3 n=cross(U.xyz,V.xyz);
  float h=dot(-D,n);
  if(h<=0.)return vec3(0);
@@ -395,16 +396,19 @@ void main(){
   mirror+=.142*(textureLod(uMirror,clamp(film+d,.001,.999),lod+.49).rgb+textureLod(uMirror,clamp(film-d,.001,.999),lod+.49).rgb);
   color+=F*mirror*(1.-rough*.98);
  }else if(uPass!=1){
-  ivec3 cell=ivec3(clamp(floor((wp+vec3(23,1,26))*.5),vec3(0),vec3(23,3,24)));
-  int row=cell.x+24*(cell.y+4*cell.z);
-  int last=0;
+  ivec3 cell=ivec3(clamp(floor((wp+vec3(23,1,26))*2.),vec3(0),vec3(95,15,99)));
   float specWeight=(1.-smoothstep(.644,.895,rough))*(layer==WINDOW?.44:uKind==1?1.:.056+.944*sunlight);
-  if(specWeight>.001&&light<1.1)for(int j=0;j<3;j++){
-   if(j>=uLimit||last==1)break;
-   uvec4 entry=texelFetch(uGroups,ivec2(j,row),0);
-   for(int k=0;k<4;k++){
-    if(entry[k]>=65535u){last=1;break;}
-    color+=specWeight*shadeLamp(int(entry[k]),wp,view,n,R,rough,F0,diffuse,facing);
+  if(uLimit>0&&specWeight>.001&&light<1.1){
+   uvec4 packedIDs=texelFetch(uGroups,ivec2(cell.x,cell.y+16*cell.z),0);
+   int left=int((uLimit==1?packedIDs.y:uLimit==2?packedIDs.z:packedIDs.x)>>27u);
+   for(int j=0;j<3;j++){
+    if(left<=0)break;
+    uvec4 entry=packedIDs&uvec4(511u);
+    for(int k=0;k<4;k++){
+     if(k>=left)break;
+     color+=specWeight*shadeLamp(int(entry[k]),wp,view,n,R,rough,F0,diffuse,facing);
+    }
+    left-=4;packedIDs>>=uvec4(9u);
    }
   }
  }

@@ -1,0 +1,70 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {packets} from '../src/scene/lamp-packets.ts'
+
+type Cell=[number,number,number]
+const center:Cell=[46,2,52] // [0, .5] m along each axis
+function fixture(){
+ const keys=new Uint16Array(24*4*25*12).fill(65535)
+ const light=new Float32Array(512*8),axes=new Float32Array(512*8)
+ function down(id:number,y=1,r=10){
+  light.set([.25,y,.25,r],8*id)
+  axes.set([1,0,0,.1,0,0,1,.25],8*id)
+ }
+ function assign([x,y,z]:Cell,ids:number[]){
+  keys.set(ids,12*((x>>2)+24*((y>>2)+4*(z>>2))))
+ }
+ function read(){
+  const {width,height,data}=packets(keys,light,axes)
+  assert.equal(width,96)
+  assert.equal(height,1600)
+  return ([x,y,z]:Cell,limit=3)=>{
+   const p=4*(x+width*(y+16*z))
+   const lanes=data.slice(p,p+4)
+   const n=lanes[limit===1?1:limit===2?2:0]>>>27
+   const result:number[]=[]
+   for(let j=0;j<n;j++){
+    if(j&&j%4===0)for(let k=0;k<4;k++)lanes[k]>>>=9
+    result.push(lanes[j%4]&511)
+   }
+   return result
+  }
+ }
+ return {down,assign,read}
+}
+test('lamp packet carries all twelve nine-bit IDs, including zero and 511',()=>{
+ const bank=fixture()
+ const ids=[1,0,511,259,510,253,320,98,301,474,31,456]
+ ids.forEach(i=>bank.down(i))
+ bank.assign(center,ids)
+ const read=bank.read()
+ for(const n of [1,2,3])assert.deepEqual(read(center,n),ids.slice(0,n*4))
+ assert.deepEqual(read([0,0,0]),[])
+})
+test('a rejected light does not promote a later fixture above its original quality limit',()=>{
+ const bank=fixture()
+ const ids=[9,10,11,12,13,14,15,16,17,18,19,20]
+ // A plane below the cell and a light whose radius stops short both fail.
+ for(const id of ids)bank.down(id)
+ bank.down(9,-.003)
+ bank.down(11,1,.497)
+ bank.down(16,-.02)
+ bank.down(19,12)
+ // Candidates within two millimetres of either boundary must survive.
+ bank.down(10,-.001)
+ bank.down(12,1,.499)
+ bank.assign(center,ids)
+ const read=bank.read()
+ assert.deepEqual(read(center,1),[10,12])
+ assert.deepEqual(read(center,2),[10,12,13,14,15])
+ assert.deepEqual(read(center,3),[10,12,13,14,15,17,18,20])
+})
+test('each outer face retains the complete list for geometry outside the lookup field',()=>{
+ const bank=fixture()
+ bank.down(390,100,.01)
+ const faces:Cell[]=[[0,2,52],[95,2,52],[46,0,52],[46,15,52],[46,2,0],[46,2,99]]
+ for(const p of faces)bank.assign(p,[390])
+ const read=bank.read()
+ for(const p of faces)assert.deepEqual(read(p),[390])
+ assert.deepEqual(read(center),[])
+})

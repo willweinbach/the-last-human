@@ -194,7 +194,7 @@ export function history(s: Story) {
 // A transfer or promise can change while a button is focused. Give each
 // choice its own identity, including the recipient and the direction of any
 // commitment. In particular, asking about the terms is never a vote request.
-function replies(s: Story) {
+export function replies(s: Story) {
   const id = s.active ?? 'ada',
     m = s.people[id]
   const list: [string, string][] = [

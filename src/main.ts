@@ -5,6 +5,7 @@ import '@fontsource/anton/latin-400.css'
 import './play/base.css'
 import './play/sheets.css'
 import './play/world.css'
+import './play/guidance.css'
 import {Client} from './play/client.ts'
 
 new Client()

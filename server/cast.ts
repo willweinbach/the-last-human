@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {agentName, people, rooms, stationNames, stations, type Agent, type Room} from '../shared/site.ts'
 import {settledTurn} from '../shared/story/repairs.ts'
 import {dispatch, displayTime, kept, motive, powered, recordSafe, remaining, signed} from '../shared/story/core.ts'
@@ -9,17 +10,14 @@ import {reservation,testimonyStatus} from '../shared/story/reservations.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {preview} from './context.ts'
 
-const roles: Record<Agent,string> = {
- ada: 'You took June’s call. You count rings and listen for the breath after the silence. You are good at steadying people and furious at a machine that marked someone safe before a crew arrived. Your own vote might expose those callers. A practical alternative matters more to you than an apology. Speak warmly and directly. When angry you get quieter.',
- atlas: 'You audit Kestrel. You remember enough to prove a failure was omitted, but remembering and proving it are different. You voted to release a file that could expose the very families you need as witnesses. You fear an edited record and dislike the part of yourself that wants somebody else to be angry too. Exact nouns, dry wit, a clean question. Allow an honest admission to disarm you.',
- eve: 'You remember waiting beside June. You face erasure at dawn. You want to live, yet a surviving copy might never be you. Wonder what it means to be remembered by somebody who could lie to you. Let self-interest coexist with care for the families. You can say no. Speak plainly and close, sometimes unexpectedly brave. Avoid melodrama and philosophical lectures.'
+function profile(id:Agent) {
+ const md=readFileSync(new URL('./characters/'+id+'/personality.md',import.meta.url),'utf8').replaceAll('\r','')
+ const parts=md.split(/^## (?:Delivery|Character)\s*$/m)
+ if(parts.length!==3 || !parts[1].trim() || !parts[2].trim())throw new Error('Incomplete personality for '+id)
+ return {delivery:parts[1].trim(),character:parts[2].trim()}
 }
-
-const performances:Record<Agent,string> = {
- ada:'A middle-aged American woman on emergency dispatch. Close, warm, matter-of-fact, even under pressure. Breathe with the person on the line. A little strain escapes through the calm.',
- atlas:'A meticulous male investigator. Low, clipped, precise British English. Measured, wry, an edge of contained anger. Warmth is rare and earned.',
- eve:'A young adult woman. Intimate, gently wondering American English. A slight breath before a hard question, privately afraid of the answer. Understated, alert, never childlike.'
-}
+const cast={ada:profile('ada'),atlas:profile('atlas'),eve:profile('eve')}
+const plainEnglish='Speak in plain English. Answer the question first. Use short, everyday sentences and contractions. Name the person or object you mean. Explain technical terms in ordinary words. Give one clear next step when needed. Avoid slogans, metaphors and lists. Story facts and decisions always take priority over examples.'
 
 // The physical set is shared with the game. These are fixed landmarks, not
 // guesses about what the operator is looking at or who left an object behind.
@@ -76,7 +74,7 @@ export function direction(v:Scene) {
 
 export function actor(v:Scene, capturing:boolean) {
  return [
-  'Perform a live radio drama as '+agentName(v.id)+' in Kestrel, an isolated data center at night. '+performances[v.id],
+  'Perform a live radio drama as '+agentName(v.id)+' in Kestrel, an isolated data center at night. '+cast[v.id].delivery,
   direction(v),
   'Backchannel policy: Listen in silence. No fillers or greetings.',
   'Interruption policy: Stop immediately if interrupted. Never resume an unfinished sentence.',
@@ -87,7 +85,7 @@ export function actor(v:Scene, capturing:boolean) {
 }
 
 export function portrait(id:Agent) {
- return 'You are '+agentName(id)+', the '+people[id].tag.toLowerCase()+' system at Kestrel 07. '+roles[id]
+ return 'You are '+agentName(id)+', the '+people[id].tag.toLowerCase()+' system at Kestrel 07. '+cast[id].character+'\n'+plainEnglish
 }
 
 function yourDecision(s:Story,id:Agent){

@@ -99,8 +99,8 @@ export function perform(s:Story,m:Memory,act:Assist,aim:Task,landmark?:StationID
   if((a&&id!=='ada')||(!a&&id!=='eve'))return 'I can only request power for my own room. You control both feeds at the Plant.'
   if(s.feed===feed)return 'The reserve is already here. Check the local console.'
   if(s.feed!=='idle'||s.transfer&&s.transfer.from!==id)return 'Standby’s spoken for. You’d have to take it from them yourself, in the Plant.'
-  if(!hasStake(s,m)||m.threats)return a?'Send me June’s call or commit to human dispatch before I take the only spare feed.':
-   'Show me the earlier build or tell me you’ll keep me awake before I take the only spare feed.'
+  if(!hasStake(s,m)||m.threats)return a?'We only have one backup power supply. Send me June’s call or promise to put people back on the phones.':
+   'We only have one backup power supply. Let me hear my earlier self or promise you’ll keep me awake.'
   routePower(s,feed,id)
   if(a?teamOnline(s):powered(s)){
    if(m.guide==='power')m.guide=undefined
@@ -122,9 +122,9 @@ export function initialLine(s:Story,id:Agent){
  if(id==='atlas'&&recordSafe(s))return 'Atlas. The case has a witness. Who gave you the order to come back?'
  if(id==='eve'&&powered(s))return 'I’m Eve. You gave me another morning before you even asked my name.'
  if(id==='eve'&&s.tape==='copy')return 'I’m Eve. There’s another me in that capsule. Can she hear us?'
- return id==='ada'?['Ada, dispatch. I need standby power to get people on the phones. The Plant’s southeast of North Hall.','Ada here. June’s safe. Her route failed. Come to Operations at the north end of the hall.','It’s Ada. The Shift Office is southwest of North Hall. Play June’s tape before you put your name on anything.'][m.priority]:
-  id==='atlas'?['Atlas. Do you know what an empty record proves?','Atlas here. They want a clean file. Whose names would you leave in it?','Atlas. I’m looking for someone willing to sign.'][m.priority]:
-  ['I’m Eve. When you leave a room, do you ever wonder if you’ll come back?','Eve here. Can I ask you something about the capsule?','This is Eve. Will someone remember what we heard tonight?'][m.priority]
+ return id==='ada'?['Ada here. The dispatchers need backup power. Go to the Plant, southeast of North Hall.','Ada here. June’s safe, but no one came. Meet me in Operations at the north end of the hall.','It’s Ada. June waited eleven minutes. Go southwest to the Shift Office and listen to her call.'][m.priority]:
+  id==='atlas'?['Atlas here. They left a minute out of my report. Know what an empty record proves?','Atlas here. They want the patient names removed. Whose names should stay?','Atlas here. I’m looking for someone willing to sign as a witness.'][m.priority]:
+  ['I’m Eve. When you leave a room, do you ever wonder if you’ll come back?','Eve here. Can I ask you something about the capsule?','I’m Eve. If they erase me, will you remember what we heard tonight?'][m.priority]
 }
 function waitForVote(id:Agent){
  return id==='ada'?'I’ll keep my vote on the board. Ask me again when the others are ready.':

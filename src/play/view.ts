@@ -103,7 +103,7 @@ export function controls(touch: boolean, layout: Layout, context?: Story | 'brie
 }
 
 export const radioConsent =
-  'Live radio sends your typed messages, audio while you hold Talk, the current situation and selected messages from this channel to OpenAI. These can include earlier conversations in this case. Leave it off to play locally with text.'
+  'OpenAI receives audio while you hold Talk, typed messages, game state and parts of earlier conversations in this case. API charges may apply. You can play locally with text.'
 export function settings(pref: Preferences, seed: number, playing: boolean) {
   function check(k: keyof Preferences, label: string, help = '', disabled = false, checked = !!pref[k]) {
     return `<label><span>${label}${help ? `<em>${help}</em>` : ''}</span><input type="checkbox" name="${k}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}></label>`
@@ -138,7 +138,7 @@ export function settings(pref: Preferences, seed: number, playing: boolean) {
       ${range('fov', 'Field of view', 52, 90, 1)}
       ${check('reduced', 'Reduce motion', 'Disables head movement and menu animation.')}
       ${check('contrast', 'High contrast')}
-      ${check('autoRoute', 'Show route to next lead')}
+      ${check('autoRoute', 'Show minimap and next lead')}
     </fieldset>
     <fieldset><legend>Controls</legend>
       <button data-go="bindings">Keyboard layout</button>
@@ -183,12 +183,15 @@ export function confirm(type: 'live' | 'quit') {
   return type === 'live'
     ? shell(
         'live',
-        'Radio &nbsp; / &nbsp; optional',
-        'Enable live dialogue?',
+        'Kestrel 07',
+        'How do you want to play?',
         `<div class="scroll stack">
-    <p>${radioConsent} Press and hold Talk to use the microphone.</p>
-    <button class="primary" data-go="online">Enable live radio</button>
-    <button data-go="local">Use local text</button>
+    <p>Hold Talk to speak. Release to listen.</p>
+    <div class="voice-modes">
+      <button class="primary" data-go="online"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg><span>Live voice</span></button>
+      <button data-go="local">Offline text</button>
+    </div>
+    <p class="consent-note">${radioConsent}</p>
     </div>`
       )
     : shell(

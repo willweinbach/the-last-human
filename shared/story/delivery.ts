@@ -68,7 +68,7 @@ export function spokenLead(s:Story,m:Memory,aim:Task){
    'You’d have to take the feed from Eve in the Plant. A route test would spare her.'
   if(id==='eve'&&s.bridged)return 'Restore standby to my cradle at the Plant. The bridge here still works.'
   if(id==='ada'&&s.manual)return 'Restore standby to dispatch in the Plant. The phones will come back on.'
-  return id==='eve'?'Route standby to my cradle in the Plant, then bridge it here in Compute.':'Route standby to human dispatch in the Plant. Then put the team on in Operations.'
+  return id==='eve'?'In the Plant, switch backup power to my cradle. Then connect it here in Compute.':'Go to the Plant and switch backup power to human dispatch. Then connect the phones in Operations.'
  }
  if(loc==='signature')return id==='ada'?'Put your name on the objection at Intake. Then I can stop the rollout.':'Sign the statement at Intake. It forces a hearing.'
  if(loc==='echo')return 'Look for the earlier build in Compute Hall. Send me what she said.'

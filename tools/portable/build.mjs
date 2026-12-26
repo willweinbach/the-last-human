@@ -166,6 +166,7 @@ export async function assemble(destination,preview=false){
     for(const id of Object.keys(catalog.entries))for(let i=0;i<24;i++)built('surfaces/'+id+'/'+i+'.bin')
     await sceneFiles(join(stage,'dist'),json(join(stage,'dist/surfaces/manifest.json')))
     for(const file of portableModules)copy(file)
+    for(const name of ['ada','atlas','eve'])copy('server/characters/'+name+'/personality.md')
     for(const name of ['index.js','wrapper.mjs','browser.js','LICENSE','package.json'])copy('node_modules/ws/'+name)
     for(const name of readdirSync('node_modules/ws/lib').sort()){
       assert(/^[\w-]+\.js$/.test(name))

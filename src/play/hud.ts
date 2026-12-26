@@ -1,3 +1,5 @@
+import {compass, Compass} from './compass.ts'
+import {ResponseBar} from './responses.ts'
 import {CaptionFlow} from './captions.ts'
 import {inReach} from './aim.ts'
 import {agents, people, agentName, stations, rooms, type StationID} from '../../shared/site.ts'
@@ -18,6 +20,8 @@ const map = icon('M2 4l5-2 6 2 5-2v14l-5 2-6-2-5 2ZM7 2v14m6-12v14')
 
 export class Instruments {
   root = $('#hud')
+  compass: Compass
+  responses: ResponseBar
   time: HTMLElement
   votes: HTMLElement
   location: HTMLElement
@@ -38,6 +42,8 @@ export class Instruments {
   server = false
   constructor() {
     this.root.innerHTML = `
+    ${compass}
+    <section id="reply-bar" aria-label="Conversation choices" hidden></section>
     <div class="north">
       <div class="timer"><time>10:00</time><div><small>Uplink</small><div id="vote"></div></div></div>
       <div class="room-bar">
@@ -61,12 +67,14 @@ export class Instruments {
       <span id="signal"></span>
     </div>
     <div id="actions">
-      <button data-go="hint">${key('H')} Lead</button>
-      <button data-go="radio">${key('R')} Radio</button>
+      <button data-go="hint" aria-label="Next lead" title="Next lead (H)">${bearing}</button>
+      <button data-go="radio" aria-label="Radio and files" title="Radio and files (R)">${icon('M4 5h12v12H4zM5 5l9-4M7 9h6M7 12h6M7 14h6')}</button>
       <button data-go="type">${key('T')} Type</button>
       <button data-go="quick">${key('Q')} Quick</button>
       <button data-go="ptt" data-shortcut="V" aria-label="Hold to talk">${key('V')} Talk</button>
     </div>`
+    this.compass = new Compass(this.root)
+    this.responses = new ResponseBar($('#reply-bar'))
     this.time = $('.timer time')
     this.votes = $('#vote')
     this.location = $('#location')
@@ -80,6 +88,7 @@ export class Instruments {
     if (el.getAttribute('aria-pressed') !== next) el.setAttribute('aria-pressed', next)
   }
   reset() {
+    this.responses.reset()
     this.flow = new CaptionFlow(this.speech)
     text(this.notice, '')
     text(this.alert, '')
@@ -190,6 +199,8 @@ export class Instruments {
     return inReach(s, w, touch, this.focusID)
   }
   update(s: Story, w: Walking, route: Navigation, r: RadioState, torch: boolean, p: Preferences) {
+    this.compass.update(s,w,route,p.autoRoute)
+    this.responses.update(s,r,p,this.server)
     const left = remaining(s)
     text(this.time, displayTime(left))
     this.time.classList.toggle('urgent', left <= 60)
@@ -222,7 +233,7 @@ export class Instruments {
       )
     }
     show(this.path, !!route.prompt && (!id || id !== route.target))
-    show($('#training'), !p.touch && s.t < 15 && !id && !route.prompt)
+    show($('#training'), !p.touch && s.t < 12 && !id && innerWidth > 950)
     show($('#pad-manual'), s.t < 18 && !id)
     const help = $('#training').children
     show(help[0] as HTMLElement, w.distance < 2)
@@ -244,6 +255,13 @@ export class Instruments {
     show(talk, live)
     show($('[data-go="quick"]', this.root), !live)
     text(this.signal, phase(r))
+    this.root.classList.toggle('listening',r.listening)
+    this.root.classList.toggle('receiving',r.speaking)
+    if (r.listening || r.speaking) this.root.style.setProperty('--signal-level',String(Math.round(r.level*100))+'%')
+    talk.classList.toggle('primary-voice',live)
+    const message=r.listening?' Release':p.online?' Hold to talk':' Voice'
+    if(talk.lastChild?.nodeType===Node.TEXT_NODE && talk.lastChild.textContent!==message)
+      talk.lastChild.textContent=message
   }
 }
 export {pendingInput}

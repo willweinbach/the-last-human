@@ -27,6 +27,7 @@ import {
 } from './screens.ts'
 import {pick, ray, screenX} from './aim.ts'
 import {Input, focusFirst} from './input.ts'
+import {responses} from './responses.ts'
 import {Instruments, phase, channelCue} from './hud.ts'
 
 type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'ending'
@@ -37,6 +38,8 @@ const talkHint = 'Hold Talk to speak. Release when you’re done.'
 
 export class Client {
   pref = preferences()
+  private pendingStart?: boolean
+  private choseAudio = false
   seed = caseSeed(query.get('seed')) ?? randomSeed()
   status: Stage = 'home'
   menu?: Menu
@@ -78,6 +81,7 @@ export class Client {
   recovering = false
   generation = 0
   linked = false
+  private checkingVoice = true
   draft: Partial<Record<Agent, string>> = {}
   origin?: HTMLElement
   error = ''
@@ -214,8 +218,20 @@ export class Client {
       }
     }
   }
+  updateVoiceChoice() {
+    if(this.menu!=='live')return
+    const option=$<HTMLButtonElement>('[data-go="online"]',this.modal)
+    option.disabled=this.checkingVoice
+    text($('span',option), this.checkingVoice?'Connecting…':this.linked?'Live voice':'Retry voice')
+    if(!this.checkingVoice && !this.linked)text($('.consent-note',this.modal),'Voice unavailable. Check the connection to the game server.')
+    else text($('.consent-note',this.modal),radioConsent)
+  }
   async capability() {
+    this.checkingVoice=true
+    this.updateVoiceChoice()
     this.linked = await Radio.available().catch(() => false)
+    this.checkingVoice=false
+    this.updateVoiceChoice()
     this.hud.server = this.linked
     show($('#voice-toggle'), this.linked)
     if (this.menu === 'settings') this.onlineSettings()
@@ -372,7 +388,7 @@ export class Client {
     this.camera!.resize()
     this.radio!.tune('ada')
     this.previous = performance.now()
-    this.hud.toast(this.s, 'Stop the uplink. Convince two systems to withdraw.', 7)
+    this.hud.toast(this.s, 'Convince two systems to withdraw.', 7)
     if (document.hidden) this.overlay('pause')
   }
   dispose() {
@@ -422,9 +438,10 @@ export class Client {
     root.toggleAttribute('data-touch', p.touch)
     root.toggleAttribute('data-confirm-tap', p.confirmTap)
     root.style.setProperty('--subtitle-size', String(p.captionSize))
+    document.body.toggleAttribute('data-live',p.online)
     const live = $('#voice-toggle')
     live.setAttribute('aria-pressed', String(p.online))
-    text($('span', live), p.online ? 'Live voice on' : 'Enable live voice')
+    text($('span', live), p.online ? 'Voice on' : 'Live voice')
     this.film.configure(p)
     labels(this.hud.root, p.keys)
     configure(this.sound, this.radio, p)
@@ -462,7 +479,10 @@ export class Client {
       focusFirst(this.modal, '.scroll button,.scroll input,.scroll select')
       if (next === 'help') focusFirst(this.modal, '.close')
       if (next === 'briefing') focusFirst(this.modal, '[data-go="begin-shift"]')
-      if (next === 'live') focusFirst(this.modal, '[data-go="local"]')
+      if (next === 'live') {
+        this.updateVoiceChoice()
+        focusFirst(this.modal, '[data-go="online"]:enabled')
+      }
       if (next === 'settings') {
         this.onlineSettings()
         this.fullscreenControl()
@@ -530,6 +550,7 @@ export class Client {
         const seed = $<HTMLInputElement>('input[name="seed"]', this.modal)
         if (seed && !seed.reportValidity()) return
       }
+      if (this.menu==='live') this.pendingStart=undefined
       const resume = this.menu === 'pause' || this.menu === 'live' || this.status !== 'play'
       this.overlay(resume ? undefined : 'pause')
     } else if (this.panel === 'quick') this.open('radio')
@@ -831,10 +852,15 @@ export class Client {
       return code === 'KeyP'
     }
     if (this.status === 'home' && code === 'Enter') {
-      this.start(true)
+      this.go('start')
       return true
     }
     if (this.status !== 'play') return false
+    if(this.free && !this.pref.online && /^Digit[456]$/.test(code) && !this.hud.responses.root.hidden){
+      const button=this.hud.responses.root.querySelectorAll('button')[Number(code[5])-4]
+      if(button && getComputedStyle(button).display!=='none')button.click()
+      return true
+    }
     if (code === 'KeyV') {
       this.controls.speak(code)
       return true
@@ -878,6 +904,11 @@ export class Client {
     switch (op) {
       case 'start':
       case 'skip-intro':
+        if(!this.pref.online && !this.choseAudio && (this.linked || this.checkingVoice)) {
+          this.pendingStart=op==='start'
+          this.overlay('live')
+          break
+        }
         this.start(op === 'start')
         break
       case 'playback':
@@ -950,11 +981,24 @@ export class Client {
         break
       case 'online':
       case 'local':
+        if(op==='online' && !this.linked){void this.capability();break}
         this.pref.online = op === 'online'
+        if(this.pref.online){
+          this.pref.audible=true
+          this.pref.muted=false
+          if(!this.pref.voice)this.pref.voice=1
+          if(!this.pref.master)this.pref.master=.85
+        }
         this.radio?.setOnline(this.pref.online)
         this.applyPreferences()
         this.overlay(undefined)
-        if (this.status === 'home') break
+        this.choseAudio=true
+        if (this.status === 'home') {
+          const requested=this.pendingStart
+          this.pendingStart=undefined
+          if(requested!==undefined)this.start(requested)
+          break
+        }
         if (this.panel === 'radio') this.radioOpen(op === 'local')
         else if (op === 'local') this.radioOpen(true)
         else this.hud.toast(this.s, talkHint)
@@ -990,6 +1034,13 @@ export class Client {
       case 'quick':
         this.open('quick')
         break
+      case 'answer': {
+        if (!this.free || this.pref.online || !this.s.active || this.radio?.state.listening) break
+        const active=responses(this.s).some(row=>row.action===action)
+        const line = active && replyFor(this.s,v)
+        if(line && this.send(line))this.canvas.focus({preventScroll:true})
+        break
+      }
       case 'say': {
         if (this.panel !== 'quick' || this.menu) break
         // A pointer can still be down on a line that has just expired.

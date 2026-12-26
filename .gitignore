@@ -15,3 +15,8 @@ tmp/
 __pycache__/
 Intro/release/*.mp4
 output/negative-4k/
+
+# Local playtest and private release assets
+public/
+output/
+source.tar.gz

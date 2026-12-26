@@ -271,6 +271,10 @@ export class Input {
       e.preventDefault()
       return
     }
+    if(free && /^Digit[456]$/.test(code) && !actionFor(this.opts.keys, code)){
+      if(!e.repeat && this.h.key(code)) e.preventDefault()
+      return
+    }
     const button = e.target instanceof HTMLElement && e.target.matches('button,summary')
     if (document.body.dataset.stage === 'play' && permitted(physical(code)) && !(button && code === 'Space')) {
       code = actionFor(this.opts.keys, code) ?? ''

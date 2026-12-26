@@ -12,7 +12,8 @@ export const defaults = {
   captionSize: 1,
   contrast: false,
   reduced: false,
-  autoRoute: false,
+  autoRoute: true,
+  mapVersion: 1,
   confirmTap: false,
   toggleRun: false,
   touch: false,
@@ -68,6 +69,9 @@ export function preferences(): Preferences {
   } catch {
     /* Private sessions can decline local storage. */
   }
+  // Enable the new navigation aid once, while preserving all prior bindings.
+  if (saved && typeof saved === 'object' && !('mapVersion' in saved))
+    Object.assign(saved, {autoRoute: true})
   return restorePreferences(
     saved,
     matchMedia('(pointer: coarse)').matches,

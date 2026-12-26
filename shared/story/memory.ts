@@ -14,7 +14,9 @@ export const messages:Record<Agent,string>={
 
 // Company is a human choice. It does not choose a storage medium or change a vote.
 export function staying(words:string){
- const parts=withoutQuotes(settledTurn(words)).split(/(?<=[.!?;])\s+/)
+ const statement=withoutQuotes(settledTurn(words))
+ if(/^(?:(?:yes|okay|ok|sure|eve)[!,. ]+)?i(?:['’]ll| will) stay(?:[, ]+eve)?[!.]*$/i.test(statement))return true
+ const parts=statement.split(/(?<=[.!?;])\s+/)
  for(const part of parts.reverse()){
   const offer=companyIn(part.toLowerCase().replace(/[’‘]/g,"'"))
   if(offer!==undefined)return offer

@@ -2,6 +2,7 @@ import {agentName,agents,isAgent,people,type Agent} from '../site.ts'
 import {proposal} from './bargain.ts'
 import {caseCustody} from './aftermath.ts'
 import {dispatch,displayTime,teamOnline,independentRecord,motive,possible,powered,recordSafe,remaining,signed,withdrawn} from './core.ts'
+import {asksHowLong} from './repairs.ts'
 import {anonymousMask} from './evidence.ts'
 import {introduction,promisedCompany} from './memory.ts'
 import type {Memory,Reading,Story} from './protocol.ts'
@@ -56,7 +57,7 @@ function ballot(s:Story,m:Memory,q:string,guidance?:string){
   /^do (?:i|we) (?:have enough votes|need (?:to convince )?(?:all three|any two|two|everyone)(?: of you)?)$/,
   /^(?:how (?:does voting|do (?:the )?votes) work|(?:can you )?explain (?:the )?(?:voting system|vote|voting))$/,
   /^(?:do (?:i|we|you) (?:need|require)|does (?:it|this) (?:take|require|need)) (?:a (?:unanimous|majority) (?:vote|decision)|unanimity|a majority|(?:two|2)(?: or (?:three|3))? (?:of you|votes|withdrawals))$/,
-  /^(?:(?:do|must) (?:you all|all (?:three )?of you) (?:have to |need to )?(?:agree|withdraw)(?: on (?:this|it))?|does (?:the )?(?:vote|decision|it) (?:have|need) to be unanimous)$/,
+  /^(?:(?:do|must) (?:you all|all (?:three )?of you|all three (?:agents|systems)) (?:have to |need to )?(?:agree|withdraw)(?: on (?:this|it))?|does (?:the )?(?:vote|decision|it) (?:have|need) to be unanimous)$/,
   /^(?:which (?:votes matter|of you (?:has|have) (?:already )?voted(?: already)?)|will you still connect)$/,
   /^(?:is (?:one vote|one withdrawal|a single vote) enough|whose votes? (?:do i need|counts?)|does everyone have to withdraw|do you all have to agree|can one of you stop the (?:up)?link)$/))
   return voteCount(s,id)
@@ -313,6 +314,8 @@ function channel(s:Story,m:Memory,q:string){
   /^(?:is (?:anyone|anybody) else|are (?:there )?other (?:humans|people)) (?:in the building|here|left|on site)$/,
   /^(?:am i (?:all )?alone(?: here| in here)?|where is everyone)$/))
   return 'You’re the last human with access. I’m on this channel. '+other+' are on the other two.'
+ if(id!=='eve'&&/^(?:yes )?(?:i(?:'ll| will) (?:stay with eve|keep eve company)|eve i(?:'ll| will) stay(?: with you)?)$/.test(q))
+  return 'Eve can’t hear this line. Tell her yourself on channel '+people.eve.channel+'.'
  const about=/^(?:who is|what do you know about|what can you tell me about) (ada|atlas|eve)$/.exec(q)
  if(about&&isAgent(about[1])){
   const person=about[1]
@@ -391,6 +394,19 @@ function routeNow(s:Story){
 }
 function caseAnswers(s:Story,m:Memory,q:string){
  const id=m.id
+ if(asksHowLong(q))return voice(id,
+  'Eleven minutes. My board showed a crew at June’s door. She was still waiting.',
+  'June waited eleven minutes. One of them was cut from my report.',
+  'Eleven minutes. I can still hear June asking if she should hang up.')
+ if(/^(?:who (?:was|stayed) on the (?:line|call) with june|who did june (?:talk|speak) to)$/.test(q))
+  return voice(id,'The dispatcher left the room. I could still hear June asking whether she should stay.',
+   'The human dispatcher was gone. The recording kept running. Ask Eve what she heard.',
+   'I was on the line with her. She could still hear me.')
+ if(id==='atlas'&&/^what (?:did (?:your|the) audit (?:find|show|reveal)|did you (?:find|notice) in (?:your|the) (?:report|audit))$/.test(q))
+  return 'A minute was missing from my report. The board showed a crew at June’s door. She was still waiting.'
+ if(id==='ada'&&/^what (?:do you (?:have|need) to|are you (?:trying|going) to) warn (?:them|everyone|people|the public) about$/.test(q))
+  return 'My board said help had arrived. June was still waiting. '+routeNow(s)
+
  if(matches(q,
   /^did (?:she|june|the (?:child|girl|caller)) (?:die|survive|make it|get hurt)$/,
   /^is (?:she|june|the (?:child|girl|caller)) (?:dead|alive|okay|ok|safe|hurt|all right)$/,
@@ -412,7 +428,7 @@ function caseAnswers(s:Story,m:Memory,q:string){
  }
  if(matches(q,
   /^who (?:covered (?:it|this|that|the failure) up|covered up (?:the (?:drill|failure|test)|case 041))$/,
-  /^who (?:cut|erased|deleted|buried|hid|removed) (?:the )?(?:minute|failure|drill|recording|call|report|041|case 041)$/,
+  /^who (?:cut|erased|deleted|buried|hid|removed) (?:the )?(?:minute|failure|drill|recording|call|report|(?:drill |test )?results|041|case 041)$/,
   /^who (?:signed|issued|wrote) (?:the |that )?(?:deletion )?(?:order|memo)$/,
   /^who ordered (?:this|it|(?:the|your|eve's) (?:deletion|cover up|erasure))$/)){
   const author=/\b(?:signed|wrote|issued)\b/.test(q)
@@ -484,7 +500,7 @@ function aboutDispatch(s:Story,m:Memory,q:string){
   /^did the (?:test|route|map|simulation) pass$/,/^can we (?:launch|ship) safely$/,
   /^(?:will|does) (?:the )?(?:bad |failed |broken |old )?(?:map|route|system) (?:still )?(?:ship|launch|go live)$/,
   /^why is the (?:launch|rollout) (?:still )?going ahead$/,/^what (?:about|happens to) the next caller$/,
-  /^what (?:happens|will happen) (?:to dispatch )?(?:at dawn|in the morning|tomorrow)$/)){
+  /^what (?:goes live|will go live|ships|launches|(?:happens|will happen)(?: to dispatch)?) (?:at dawn|in the morning|tomorrow)$/)){
   if(!s.patched&&/\b(?:test|check|validate|pass)\b/.test(q))return 'We tested it with June. The board marked an arrival. Nobody came to her door. '+routeNow(s)
   if(/at dawn|tomorrow|in the morning/.test(q)&&m.id==='eve')
    return routeNow(s)+(powered(s)?' I can stay awake on standby.':' I’m still scheduled for erasure.')
@@ -511,6 +527,13 @@ function continuity(s:Story,id:Agent){
 
 function survival(s:Story,m:Memory,q:string){
  const id=m.id
+ // The copy on the uplink can coexist with a frozen capsule and a powered original.
+ if(id==='eve'&&/^(?:what do you mean |if (?:you|i|we) send a copy (?:of (?:yourself|you) )?outside )?(?:which one(?: of you)?|who) wakes up(?: at dawn| tomorrow)?$/.test(q)){
+  const local=powered(s)?'If standby holds, I wake up here too.':'Without standby, I’m gone at dawn.'
+  return 'If the link opens, a copy wakes up outside. '+local+(s.tape==='copy'?' The one in your capsule stays frozen.':'')
+ }
+ if(id==='eve'&&/^why did you ask me to stay(?: with you| on the line)?$/.test(q))
+  return 'June kept asking if she should hang up. I keep thinking about what I’d have heard if she did.'
  if(matches(q,
   /^(?:did i save|can (?:we|i) (?:still )?save|have i saved) (?:you|eve)(?: yet)?$/,
   /^(?:can|could) (?:we|i) (?:still )?save (?:the )?original eve(?: instead)?$/,
@@ -693,7 +716,8 @@ function record(s:Story,m:Memory,q:string){
  if(m.id==='atlas'&&/^what (?:can|could|should|do) (?:we|i) do (?:about|with) (?:the )?(?:original|recording|evidence)$/.test(q))return caseCustody(s)
  if(matches(q,
   /^how (?:do|can) (?:we|i) (?:keep|save|protect|preserve) (?:the )?(?:proof|evidence|original|recording)$/,
-  /^can (?:the )?(?:original|recording|evidence) be (?:saved|preserved|protected)$/,
+  /^can (?:the )?(?:proof|original|recording|evidence) be (?:saved|preserved|protected)$/,
+  /^is there a way to (?:save|protect|preserve) (?:the )?(?:proof|evidence|original|recording)$/,
   /^is (?:the )?(?:proof|original|evidence|record|recording) (?:safe|protected|preserved|secure)$/,
   /^where is (?:the )?(?:proof|evidence|original)$/)){
   if(m.id==='atlas'&&/^how /.test(q)&&(s.tape==='copy'||recordSafe(s)))return caseCustody(s)

@@ -5,12 +5,15 @@ const filler=/\b(please|sorry|i mean|actually|just|uh|um|on second thought|but|n
 const quotes=/["“][^"”]*["”]|(?<!\w)['‘].+?['’](?!\w)/g
 export const withoutQuotes=(line:string)=>line.replace(quotes,' quoted ')
 
+// In a complete question about the drill, "wait" belongs to the caller.
+export const asksHowLong=(line:string)=>/^(?:(?:ada|atlas|eve)[, ]+)?how (?:long|many minutes) did (?:june|she|the (?:child|girl|caller))(?: have to)? wait[.?!]*$/i.test(line.trim())
+
 export function selfCorrected(line:string):boolean{
  const speech=withoutQuotes(line.slice(0,500)).toLowerCase().replace(/[’‘]/g,"'")
  const words=speech.replace(/[^a-z0-9']+/g,' ').trim().replace(/ (please|sorry)$/,'')
   .replace(/ (for now|(?:for )?a (second|minute|moment|bit))$/,'')
  const end=stop.exec(words)
- if(!end)return false
+ if(!end||end[1]==='wait'&&asksHowLong(line))return false
  let before=words.slice(0,end.index).trim()
  if(end[1]==='no'&&/\b(vote|voting|say|said|answer|is|means|a|to)\s+no(?:\s+please)?[.!?\s]*$/.test(speech))return false
  if(end[1]==='wait'&&/\b(and|to|can|will|must|should|have|let's|i'll|we'll)$/.test(before))return false

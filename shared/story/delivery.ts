@@ -315,7 +315,7 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(informed)return informed
  const specific=specificQuestion(s,m,aim)
  if(specific)return specific
- if(r.approach==='greeting')return greet(m,m.turns)
+ if(r.approach==='greeting'&&!(id==='eve'&&staying(m.lastHeard)!==undefined))return greet(m,m.turns)
  const proposed=proposal(id,m.lastHeard)
  if(proposed&&m.stance==='connect'&&r.approach!=='where'){
   if(!possible(s,proposed))return 'The capsule is sealed. '+guidance

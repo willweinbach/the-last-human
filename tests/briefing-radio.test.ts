@@ -1,0 +1,95 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {newIncident,radioBeat,tune} from '../shared/story/core.ts'
+import {initialLine,transmit} from '../shared/story/conversation.ts'
+import {execute,inspect} from '../shared/story/consoles.ts'
+import {selfCorrected,parseReading} from '../shared/story/interpret.ts'
+import {promisedCompany} from '../shared/story/memory.ts'
+import {playTurn} from '../shared/radio/turn.ts'
+import {agents,type Agent} from '../shared/site.ts'
+
+function open(id:Agent,seed=41){
+ const s=newIncident(seed)
+ tune(s,'ada')
+ radioBeat(s,'ada',initialLine(s,'ada'),undefined,'contact')
+ if(id!=='ada'){
+  tune(s,id)
+  radioBeat(s,id,initialLine(s,id),undefined,'contact')
+ }
+ return s
+}
+
+test('asking how long June waited never becomes an instruction to wait',()=>{
+ for(const id of agents)for(const line of ['How long did June wait?',id+', how long did she wait?','How many minutes did the girl wait','How long did June have to wait?']){
+  const s=open(id)
+  const m=s.people[id]
+  assert(!selfCorrected(line),line)
+  const stale={reading:parseReading({approach:'withdraw',askVote:true}),reply:'I’m waiting.'}
+  const response=playTurn(s,id,line,'voice',stale).response
+  assert.match(response,/eleven minutes/i,id+' '+line+' '+response)
+  assert(!m.petition&&!m.offers.length&&!m.heard.length)
+ }
+ for(const line of ['Withdraw. Wait.', 'How long did June wait? Wait.', 'I’ll stay with you. Wait.'])
+  assert(selfCorrected(line),line)
+})
+
+test('answers about the opening distinguish an audit from an order and follow a live repair',()=>{
+ for(const seed of [0,1,2,41]){
+  const s=open('atlas',seed)
+  const atlas=(line:string)=>playTurn(s,'atlas',line,'text').response
+  assert.match(atlas('What did your audit find?'),/minute.*report/i)
+  assert.match(atlas('Who buried the results?'),/Shift Office/)
+  inspect(s,'order')
+  assert(!atlas('Who buried the test results?').includes(s.case.manager))
+  transmit(s,'atlas','order')
+  assert(atlas('Who buried the results?').includes(s.case.manager))
+  assert.match(atlas('Do all three agents have to agree?'),/two withdrawal/i)
+  assert.match(atlas('Is there a way to save the proof?'),/capsule/i)
+  const ada=(line:string)=>playTurn(s,'ada',line,'voice').response
+  tune(s,'ada')
+  assert(ada('What goes live at dawn?').includes(s.case.deadline))
+  assert.match(ada('What do you have to warn them about?'),/failed route/)
+  for(const [i,v] of s.case.patch.entries())assert(execute(s,'launch','path-'+i+'-'+v).success)
+  assert(execute(s,'launch','test').success)
+  assert.match(ada('What goes live at dawn?'),/corrected route/i)
+  assert.match(ada('What do you have to warn them about?'),/corrected route/i)
+ }
+})
+
+test('the two Eves in the briefing refer to the uplink and the original, with a separate physical capsule',()=>{
+ const s=open('eve')
+ const ask=(line:string)=>playTurn(s,'eve',line,'text').response
+ for(const line of ['Which one of you wakes up?', 'Who wakes up?', 'If you send a copy of yourself outside, which one of you wakes up?', 'What do you mean, which one of you wakes up?']){
+  assert.match(ask(line),/link.*outside.*standby.*dawn/i,line)
+  assert(!s.people.eve.offers.length&&!s.people.eve.petition)
+ }
+ assert(execute(s,'power','cradle',1).success)
+ assert(execute(s,'cradle','bridge').success)
+ assert.match(ask('Which one of you wakes up?'),/outside.*standby.*too/i)
+ inspect(s,'echo')
+ assert(execute(s,'tape','collect').success)
+ for(const note of s.case.echo)assert(execute(s,'cradle','pulse-'+note).success)
+ assert(execute(s,'cradle','copy',2).success)
+ assert.match(ask('Which one wakes up?'),/outside.*standby.*capsule/i)
+ assert(execute(s,'power','dispatch',1).success)
+ assert.match(ask('Which one wakes up?'),/outside.*dawn.*capsule/i)
+ assert.match(ask('Why did you ask me to stay?'),/June.*hang up/)
+})
+
+test('the player can answer Eve directly, without crossing a channel or turning company into approval',()=>{
+ const wrong=open('ada')
+ assert.match(playTurn(wrong,'ada','I’ll stay with Eve.','voice').response,/Eve.*channel 3/)
+ assert(!promisedCompany(wrong.people.eve))
+ for(const line of ["I’ll stay.", "Yes. I'll stay.", 'Eve, I will stay.']){
+  const s=open('eve'),m=s.people.eve,before=m.trust
+  assert.match(playTurn(s,'eve',line,'voice').response,/stay on this line/i,line)
+  assert(promisedCompany(m))
+  assert(!m.offers.length&&!m.petition&&!m.concerns.length)
+  assert.equal(m.trust,before)
+ }
+ for(const line of ['Yes.', 'I’ll stay?', 'I’ll stay in the office.', 'I’ll stay if you withdraw.', 'She said “I’ll stay.”','I’ll stay. No, wait.']){
+  const s=open('eve')
+  playTurn(s,'eve',line,'text')
+  assert(!promisedCompany(s.people.eve),line)
+ }
+})

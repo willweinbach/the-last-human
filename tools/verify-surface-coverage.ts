@@ -11,6 +11,7 @@
 import {existsSync,openSync,closeSync,readFileSync,readSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
+import {fingerprint} from './level/fingerprint.ts'
 import {LEVEL_VERSION,STRIDE,WINDOW,SKY,LETTERS,DISPLAY,AMBIENT,ACTOR,TAPE,type LevelIndex} from '../shared/level.ts'
 import {SCREEN_W,SCREEN_H} from '../shared/readout.ts'
 import {isSheet,isPrint,sheetIndex,surfaceID} from '../shared/surface-id.ts'
@@ -27,7 +28,7 @@ const layers:Layers=JSON.parse(raw('layers.json').toString())
 if(site.stride!==STRIDE||STRIDE!==32||site.version!==LEVEL_VERSION)throw Error('Unrecognized level layout')
 const data=raw('vertices.bin'),indices=raw('indices.bin')
 if(data.byteLength!==32*site.nVerts||indices.byteLength!==4*site.nIndices||site.nIndices%3)throw Error('Truncated mesh')
-if(createHash('sha256').update(data).update(indices).digest('hex').slice(0,16)!==site.manifest)throw Error('Manifest does not match this mesh')
+if(fingerprint(site,data,indices)!==site.manifest)throw Error('Manifest does not match this mesh')
 const index=new Uint32Array(indices.buffer,indices.byteOffset,site.nIndices)
 const xyz=new Float32Array(data.buffer,data.byteOffset,site.nVerts*8)
 const normal=new Int8Array(data.buffer,data.byteOffset,data.length)

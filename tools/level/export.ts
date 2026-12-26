@@ -1,6 +1,6 @@
 import {surfaceID,isPrint,sheetIndex} from '../../shared/surface-id.ts'
-import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
-import {createHash} from 'node:crypto'
+import {writeFileSync,mkdirSync,existsSync} from 'node:fs'
+import {fingerprint} from './fingerprint.ts'
 import {packScene} from './pack-scene.ts'
 import {plates,PRINT} from '../../shared/plates.ts'
 import {sheets} from '../../shared/library.ts'
@@ -46,8 +46,8 @@ export async function exportSite(m:Model){
   if(!existsSync('output/imagegen/'+treatment.image+'.png'))throw Error('Missing second texture for '+name)
   return {id,name,vertices:used.get(id),finish:treatment}
  })
- const manifest=createHash('sha256').update(vertices).update(indices).digest('hex').slice(0,16)
- const data:LevelIndex={version:LEVEL_VERSION,nVerts,nIndices,stride:STRIDE,atlasDim:1024,labelDim,pages:1, ...map,batches,actors:m.actors,solids:m.solids,lamps:m.lamps,schema:sheets.join(','),prints:plates.join(','),manifest}
+ const data:LevelIndex={version:LEVEL_VERSION,nVerts,nIndices,stride:STRIDE,atlasDim:1024,labelDim,pages:1, ...map,batches,actors:m.actors,solids:m.solids,lamps:m.lamps,schema:sheets.join(','),prints:plates.join(','),fingerprint:'stage',manifest:''}
+ const manifest=data.manifest=fingerprint(data,vertices,indices)
  const meta=Buffer.from(JSON.stringify(data))
  writeFileSync(dir+'/site.json',meta)
  writeFileSync(dir+'/vertices.bin',vertices);writeFileSync(dir+'/indices.bin',indices)

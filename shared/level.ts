@@ -27,7 +27,7 @@ export type LevelIndex={
  version:number; stride:number; lightWidth:number; lightHeight:number; pitch:number
  nVerts:number;nIndices:number;atlasDim:number;labelDim:number;pages:number
  batches:Batch[];actors:Entry[];solids:Solid[]
- lamps:Light[];schema:string;prints:string;manifest:string
+ lamps:Light[];schema:string;prints:string;manifest:string;fingerprint?:'stage'
 }
 // Shared with the light transport baker, the Blender importer and the live renderer.
 export const STRIDE=32

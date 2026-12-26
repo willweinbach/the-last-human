@@ -1,5 +1,5 @@
 /** Terminations on the rear face of the fitting, plus the built-in
- * switch and rheostat on the repair bench. Dimensions are millimetres. */
+ * switch and dimmer on the repair bench. Dimensions are millimetres. */
 import type {Model} from '../geometry.ts'
 import * as M from '../material.ts'
 import {circle,press,round} from '../formed.ts'
@@ -75,7 +75,8 @@ function dial(b:Model){
  b.disc(pt(0,20.7,0),Y,.00883,anodised,32)
  // A filled witness cut continues over the face and down the skirt.
  b.at(O,-.54,()=>{
-  b.box(pt(0,20.7,-5.56),pt(.849,.119,6.31),enamel)
+  b.box(pt(0,20.7,-5.6225),pt(.849,.119,6.445),enamel)
+  b.plane(pt(0,20.26975,-9.23025),pt(.849,0,0),pt(0,-.9795,-.7705),enamel)
   b.box(pt(0,13.03,-9.32),pt(.849,13.5,.591),enamel)
  })
 }

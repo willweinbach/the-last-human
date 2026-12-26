@@ -174,10 +174,13 @@ function closure(b:Model,a:number,family:Family){
  const lip=wet?-28.9:dry?-18.3:-19.5
  const end:Point[]=wet?[
   [a*.49,lip],[a*.87,lip+4],[a+4,-18],[a+11,-7],[a+19,1],[a+fit,5],
-  [a+fit,21],[a+18,28],[a+14.7,62],[a+5,79],[a-3,83.5]
+  [a+fit,21],[a+18,28],[a+14.7,62],[a+6,79],[a+4.2,81.05],[a-2.3,83.5]
+ ]:dry?[
+  [a+9.9,lip],[a+12.37,lip+1.06],[a+fit,lip+3.54],[a+fit,79.45],
+  [a+11.82,82.12],[a+8.58,83.5]
  ]:[
   [a+fit-6,lip],[a+fit-2,lip+1.25],[a+fit,lip+5.8],[a+fit,61],
-  [a+fit-1,69],[a+fit-12.2,81.2],[a+fit-16.1,83.5]
+  [a+fit-1,69],[a+fit-10.9,81.2],[a+fit-14.22,83.5]
  ]
  const rim=[...end,...end.slice().reverse().map(([x,y]):Point=>[-x,y])]
  const skin=wet?nylon:dry?satinBronze:office?enamel:natural
@@ -246,14 +249,46 @@ function catchPair(b:Model,a:number,z:number){
   b.cylinder(pt(x,34.5,z-15.5),pt(x,34.5,z+15.5),.00232,burnished,8)
  }
 }
+/** The sealed lens rises into a moulded terminal. A 1.6 mm silicone
+ * band transitions continuously from the lens crown to the flat PIR seat. */
+function mouldedTerminal(b:Model,a:number){
+ const edge=a*.81+(a-a*.81)*.61
+ const profile=[
+  [0,-26.8,-23.55],[a*.37,-26.8+5.5*.37/.81,-23.55],
+  [a*.81,-21.3,-20.9],[edge,-17.5,-17.25],[a,-10.5,-10.5]
+ ]
+ for(const hand of sides){
+  const {s,style}=b.patchData(silicone)
+  s.reserve(2*profile.length,6*(profile.length-1))
+  for(const [i,[x,lens,pod]] of profile.entries()){
+   const [left,,low]=profile[i?i-1:i],[right,,high]=profile[Math.min(profile.length-1,i+1)]
+   const N=b.frame.axis(unit([hand*(high-low)/(right-left),-1,(pod-lens)/1.6]))
+   const q=s.vertices
+   for(const [y,z] of [[lens,-55],[pod,-53.4]]){
+    s.put(b.frame.world(pt(hand*x,y,z)),N,.22+x*.009,.34-(55+z)*.009,style)
+   }
+   if(i){
+    if(hand>0)s.quad(q-2,q,q+1,q-1)
+    else s.quad(q,q-2,q-1,q+1)
+   }
+  }
+  for(let i=1;i<profile.length;i++){
+   const [left,,low]=profile[i-1],[x,,pod]=profile[i]
+   section(b,hand,left,low,x,pod,.8,108.4,nylon)
+  }
+ }
+}
 function controls(b:Model,a:number,z:number,family:Family){
  const wet=family==='sealed',office=family==='commercial'
  const epoxy=office?enamel:wet?nylon:natural
  const x=office?12:21,c=wet?23.55:18.77
  const center=z+55
  b.at(pt(0,0,center),0,()=>{
-  b.box(pt(0,(-7-c)/2,0),pt(a*2+.8,c-7,110),epoxy,.00175)
-  b.box(pt(0,(-8-c)/2,-54.4),pt(a*2.01,c-8,1.44),silicone,0,59)
+  if(wet)mouldedTerminal(b,a)
+  else{
+   b.box(pt(0,(-7-c)/2,0),pt(a*2+.8,c-7,110),epoxy,.00175)
+   b.box(pt(0,(-8-c)/2,-54.4),pt(a*2.01,c-8,1.44),silicone,0,59)
+  }
   b.at(pt(0,-c,-4),0,()=>{
    const scale=x/21
    turned(b,[[22,-3.69],[24.87,-1.78],[25,.08]],24,silicone,scale)
@@ -283,10 +318,16 @@ function controls(b:Model,a:number,z:number,family:Family){
    for(let i=0;i<n;i++)s.tri(end-n+i,end-n+(i+1)%n,end)
    if(s.vertices-base!==n*rows.length+1)throw Error('Sensor register')
   })
-  b.disc(pt(0,-c-.05,34),nY,.0048,seal,12)
-  b.disc(pt(0,-c-.09,34),nY,.00335,M.optic,12)
-  b.disc(pt(0,-c-.05,-39),nY,.003,silicone,10)
-  b.disc(pt(0,-c-.09,-39),nY,.00161,M.bright('#a1e7a8',1.55,'server'),10)
+  // Form the short annular shoulders against the pod. Separate sockets
+  // keep the pilot and photocell clear of overlapping faces at a distance.
+  b.at(pt(0,-c,34),0,()=>{
+   turned(b,[[3.35,-.76],[4.8,0]],12,seal)
+   b.disc(pt(0,-.76,0),nY,.00335,M.optic,12)
+  })
+  b.at(pt(0,-c,-39),0,()=>{
+   turned(b,[[1.61,-.68],[3,0]],8,silicone)
+   b.disc(pt(0,-.68,0),nY,.00161,M.bright('#a1e7a8',1.55,'server'),8)
+  })
  })
 }
 

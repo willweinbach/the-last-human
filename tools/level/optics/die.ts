@@ -7,6 +7,38 @@ import {Z,nZ,unit} from '../frame.ts'
 import {pt,mm,sides,captive,dark,stock,type Point} from './shop.ts'
 import {circle} from '../formed.ts'
 
+/** Keep the physical contour and drilled edges fixed. Ear clipping can
+ * connect a bore to a far corner with a 0.04 mm high sliver over 148 mm.
+ * Swap interior diagonals of convex pairs until the worse triangle stops
+ * improving. This preserves the material mapping after half-float packing. */
+function triangulate(outline:Vector2[],holes:Vector2[][]){
+ const faces=ShapeUtils.triangulateShape(outline,holes)
+ const p=[...outline,...holes.flat()]
+ const score=(a:number,b:number,c:number)=>{
+  const u=p[a],v=p[b],w=p[c]
+  const area=(v.x-u.x)*(w.y-u.y)-(v.y-u.y)*(w.x-u.x)
+  return area/(u.distanceToSquared(v)+v.distanceToSquared(w)+w.distanceToSquared(u))
+ }
+ let changed=true
+ while(changed){
+  changed=false
+  const edge=new Map<number,[number,number]>()
+  scan:for(let i=0;i<faces.length;i++)for(let j=0;j<3;j++){
+   const f=faces[i],a=f[j],b=f[(j+1)%3],c=f[(j+2)%3]
+   const pair=edge.get(b*p.length+a)
+   if(!pair){edge.set(a*p.length+b,[i,c]);continue}
+   const [k,d]=pair
+   const now=Math.min(score(a,b,c),score(b,a,d))
+   if(Math.min(score(c,d,b),score(d,c,a))<=now+1e-8)continue
+   faces[i]=[c,d,b]
+   faces[k]=[d,c,a]
+   changed=true
+   break scan
+  }
+ }
+ return faces
+}
+
 export function die(b:Model,rim:Point[],skin:Paint,packing:Paint,depth:number,bevel:number,screw:number){
  const outline=rim.map(([x,y])=>new Vector2(x,y))
  const count=rim.length
@@ -53,7 +85,7 @@ export function die(b:Model,rim:Point[],skin:Paint,packing:Paint,depth:number,be
   const m=front?skin:packing
   const outer=front?corner.map(c=>c.inset):outline
   const cutouts=front?holes:[]
-  const triangles=ShapeUtils.triangulateShape(outer,cutouts)
+  const triangles=triangulate(outer,cutouts)
   const {s,style}=b.patchData(m),base=s.vertices
   const N=b.frame.axis(front?Z:nZ)
   s.reserve(outer.length+n*cutouts.length,triangles.length*3)

@@ -81,5 +81,23 @@ export function captive(b:Model,x:number,y:number,z:number,phase:number){
    }
   }
  }
- b.disc(pt(x,y,z+1.895),[0,0,1],.00229,M.obsidian,8)
+ // Follow the lobes to the bottom of the socket. A round insert at a
+ // shallow depth would poke through the sloping crown between lobes.
+ const recess=b.patchData(dark),q=recess.s,base=q.vertices
+ q.reserve(k*2+1,k*9)
+ for(let j=0;j<2;j++)for(let i=0;i<k;i++){
+  const angle=i*TAU/k+phase,c=Math.cos(angle),t=Math.sin(angle)
+  const r=1.69*(i%2?.745:1)*(j?.947:1)
+  const d=j?r:r+1.14
+  const slope=j?.96:.081,v=Math.sqrt(1-slope*slope)
+  const P=b.frame.world(pt(x+r*c,y+r*t,z+(j?1.03:2.17)))
+  q.put(P,b.frame.axis([-c*v,-t*v,slope]),.47+.027*c*d,.44-.027*t*d,recess.style)
+ }
+ const center=q.vertices
+ q.put(b.frame.world(pt(x,y,z+1.03)),b.frame.axis([0,0,1]),.47,.44,recess.style)
+ for(let i=0;i<k;i++){
+  const a=base+i,c=base+(i+1)%k
+  q.quad(a,c,c+k,a+k)
+  q.tri(a+k,c+k,center)
+ }
 }

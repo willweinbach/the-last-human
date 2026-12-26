@@ -123,6 +123,36 @@ function checkPart(room:Room,draw:(b:Model)=>void){
  return b
 }
 
+/** Cross-sections at each joint must be completely covered by the
+ * backing seal. Testing both ends catches a taper peeking past the cap. */
+function sealedEnds(b:Model,l:number,w:number){
+ const [s]=b.sections.values()
+ const d=s.data
+ const p=(i:number):Vec=>{
+  const x=d.getFloat32(i*STRIDE,true),y=d.getFloat32(i*STRIDE+4,true),z=d.getFloat32(i*STRIDE+8,true)
+  return w>l?[-z,y,x]:[x,y,z]
+ }
+ for(const sign of [-1,1]){
+  const z=sign*Math.max(l,w)*.5
+  const rim=new Map<number,Vec>()
+  for(let i=0;i<s.vertices;i++){
+   const q=p(i)
+   if(Math.abs(q[2]-z)<1e-6)rim.set(i,q)
+  }
+  const inside:((q:Vec)=>boolean)[]=[]
+  for(let i=0;i<s.count;i+=3){
+   const a=rim.get(s.ids[i]),c=rim.get(s.ids[i+1]),e=rim.get(s.ids[i+2])
+   if(!(a&&c&&e)||d.getInt8(s.ids[i]*STRIDE+(w>l?12:14))!==-sign*127)continue
+   const test=(v:Vec,r:Vec,q:Vec)=>sign*((r[0]-v[0])*(q[1]-v[1])-(r[1]-v[1])*(q[0]-v[0]))<1e-8
+   inside.push(q=>test(a,c,q)&&test(c,e,q)&&test(e,a,q))
+  }
+  check.ok(rim.size>0&&inside.length>0)
+  for(const v of rim.values())if(!inside.some(fn=>fn(v))){
+   check.fail('Exposed joint at '+b.room+' '+v)
+  }
+ }
+}
+
 const linear:[Room,number,number,Circuit][]=[
  ['spine',2.39,.128,'house'],['plant',2.42,.155,'house'],
  ['lobby',6.466,.089,'house'],['lobby',2.907,.065,'house'],['lobby',1.663,.065,'house'],['lobby',3.624,.065,'house'],
@@ -143,6 +173,7 @@ for(const [room,l,w,c] of linear){
  check.ok(len(sub(source.n,nY))<1e-6)
  check.ok(Math.abs(dot(source.n,source.u))<1e-6)
  check.equal(b.sections.size,1,'Solid lamps should batch with their room')
+ sealedEnds(b,l,w)
  const L=Math.max(l,w)
  const axis=(x:number,y:number,z:number):Vec=>w>l?[z,y,-x]:[x,y,z]
  const wet=room==='plant'&&c==='house'
@@ -154,8 +185,31 @@ for(const [room,l,w,c] of linear){
   const station=room==='spine'?1.04:wet?1.06:L*.372
   contact(b,axis(0,.18,sign*station),nY,.18-.0835)
  }
+ if(room!=='lobby'){
+  // The bit well is 1.14 mm below the crown. Check both the centre and
+  // a point just outside the narrowest part of one lobe for breakout.
+  const x=Math.min(l,w)*.5-.0065
+  const d=.1-(.0152-.00225)
+  contact(b,axis(x,.0346,L/2+.1),axis(0,0,-1),d-.00103)
+  const r=.00218
+  const h=.00217-.00073*(r-.00169*.745)/(.00351-.00169*.745)
+  contact(b,axis(x-Math.sin(.72)*r,.0346+Math.cos(.72)*r,L/2+.1),axis(0,0,-1),d-h)
+ }
+ if(c==='house'&&L>2.1&&room!=='lobby'&&room!=='staff'){
+  const seat=wet?.02355:.01877
+  const lensDepth=.01228*(room==='ops'?12/21:1)
+  contact(b,axis(0,-.2,L/2-.059),Y,.2-seat-lensDepth)
+  contact(b,axis(0,-.2,L/2-.094),Y,.2-seat-.00068)
+  contact(b,axis(0,-.2,L/2-.021),Y,.2-seat-.00076)
+  if(wet)contact(b,axis(w*.405,-.2,L/2-.055),Y,.2-.0209)
+ }
  if(room==='plant'&&c==='work')contact(b,[-.21,.026,.568],X,.21-.0605-.0207)
 }
+// This actual installed cap once lost an entire triangle's UV area when
+// the texture phase was quantized, even though a drawing at the origin passed.
+checkPart('archive',b=>b.at([-8.459,3.052,-7.564],Math.PI/2,()=>{
+ strip(b,O,2.876,.135,'#fff6e7',58,'house',5.07,6.3)
+}))
 for(const [room,r] of [['staff',.137],['lobby',.14],['lobby',.108]] as const){
  const b=checkPart(room,m=>can(m,O,r,'#fef8e5',15))
  check.deepEqual(b.lamps[0].size,[1.62*r,1.62*r])

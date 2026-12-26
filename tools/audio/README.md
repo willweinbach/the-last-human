@@ -29,7 +29,7 @@ From the project root, run the following with the project's existing Node and Pl
 
 ```sh
 node --test tests/audio*.test.ts
-TAG=review node tools/audio/render.mjs office cradle interrupt carry reel kill archive release
+TAG=review node tools/audio/render.mjs office cradle retry interrupt carry reel kill archive release
 TAG=review node tools/audio/render.mjs rooms turn dialogue trolley collision stress rig steps mute tour
 ENGINE=webkit RATE=44100 HZ=15 TAG=review node tools/audio/render.mjs tour turn interrupt carry reel dialogue mute
 METRICS_ONLY=1 TAG=review node tools/audio/render.mjs all
@@ -37,7 +37,7 @@ METRICS_ONLY=1 TAG=review node tools/audio/render.mjs all
 
 The headless harness uses an offline audio graph. It reads game files locally through a request interceptor, with no server, account, live radio connection, sound device, microphone or graphics render. The dialogue test plays original Intro speech samples through the radio playback path. The route test reads the current local site index when available. For one department’s collision and actor data, set `WING` to its isolated build name. Measurements and optional stereo WAV files go in `.local/sound/<tag>`. Use a new tag when changing sample rate or frame rate. Metrics-only mode skips writing fresh WAV files.
 
-Review the per-second stereo levels, largest change between samples, peaks and correlation alongside the caption and cue timeline. The tour must visit all 13 stations and reach shutdown with no dropped cues. The full run covers the ten-minute clock and 15 seconds of aftermath. The turn check measures channel arrival offsets after a half-turn. The trolley case checks two physical contacts with the maintenance cart, one at walking speed and the other at a run. The reel case checks both physical reel angles against June’s audio playhead. The carry and interruption cases measure the four rendered pitches after their attack. Listen to the actual route and endings whenever revising the mix. An offline render cannot evaluate a specific player’s speakers, network or live voice delivery.
+Review the per-second stereo levels, largest change between samples, peaks and correlation alongside the caption and cue timeline. The tour must visit all 13 stations and reach shutdown with no dropped cues. The full run covers the ten-minute clock and 15 seconds of aftermath. The turn check measures channel arrival offsets after a half-turn. The trolley case checks two physical contacts with the maintenance cart, one at walking speed and the other at a run. The reel case checks both physical reel angles against June’s audio playhead. The carry and interruption cases measure the four rendered pitches after their attack. The retry case plays a wrong answer, tries again 160 ms after rejection, and measures the new note against the rejected tone over its first 190 ms. Listen to the actual route and endings whenever revising the mix. An offline render cannot evaluate a specific player’s speakers, network or live voice delivery.
 
 
 ## Clock, intervention and deadline checks

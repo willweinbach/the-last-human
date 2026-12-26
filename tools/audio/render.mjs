@@ -23,7 +23,7 @@ const tag=process.env.TAG??'pass'
 const folder=resolve('.local/sound',tag)
 await mkdir(folder,{recursive:true})
 const probes={urgent:77,priority:60,tie:31,late:31,veto:31,slam:15,slamEast:8,slamWest:8,slamNorthwest:8,pull:11,miss:11,pattern:13}
-const lengths={...probes,office:19,kill:14,release:32,archive:28,cradle:21,rooms:28,quiet:12,
+const lengths={...probes,office:19,kill:14,release:32,archive:28,cradle:21,retry:19,rooms:28,quiet:12,
   mute:10,speech:16,steps:15,all:615,stress:15,turn:10,tour:164,rig:24,dialogue:32,interrupt:14,carry:10,collision:9,reel:15,trolley:8}
 const tests=process.argv.slice(2)
 if(!tests.length)tests.push('office','kill','archive','cradle','release')
@@ -237,6 +237,20 @@ try{
           r.speaking=t>=5.28&&t<7
           if(t>=5.28&&t<8.9)r.output='Transmission'
         }
+        if(test==='retry'){
+          if(at(0)){face('echo');act('echo')}
+          if(at(6.9)){face('tape');act('tape','collect')}
+          if(at(7.5))face('cradle')
+          for(const [attempt,start] of [8,11.55].entries()){
+            for(let j=0;j<4;j++)if(at(start+j*.49)){
+              const value=(s.case.echo[j]+Number(!attempt&&j===2))%4
+              act('cradle','pulse-'+value)
+            }
+            const end=start+3.39
+            if(t>end-1.5&&t<end)mixer.hold('cradle','copy',(t-end+1.5)/1.5)
+            if(at(end))act('cradle','copy')
+          }
+        }
         if(test==='cradle'){
           if(at(0)){face('echo');act('echo')}
           if(at(7.1)){face('tape');act('tape','collect')}
@@ -329,19 +343,26 @@ try{
       }
       // Check rendered notes, including the decay after the initial attack.
       // A scheduled-but-inaudible note must fail even if its caption appears.
-      const melody=[]
-      if(test==='carry'||test==='interrupt'){
-        for(const cue of cues.filter(c=>c.clip.startsWith('tone')).slice(-4)){
-          const freq=[293.665,440,587.33,880][Number(cue.clip.at(-1))]
-          const offset=Math.round((cue.at/1000+.106)*sampleRate)
-          const count=Math.round(.086*sampleRate)
-          let a=0,b=0
-          for(let i=0;i<count;i++){
-            const mid=(l[offset+i]+r[offset+i])/2
-            const phase=2*Math.PI*freq*i/sampleRate
-            a+=mid*Math.sin(phase);b+=mid*Math.cos(phase)
-          }
-          melody.push(20*Math.log10(Math.hypot(a,b)*2/count))
+      const melody=[],frequencies=[293.665,440,587.33,880]
+      function amplitude(cue,freq,delay,width){
+        const offset=Math.round((cue.at/1000+delay)*sampleRate)
+        const count=Math.round(width*sampleRate)
+        let a=0,b=0
+        for(let i=0;i<count;i++){
+          const mid=(l[offset+i]+r[offset+i])/2
+          const phase=2*Math.PI*freq*i/sampleRate
+          const weight=1-Math.cos(2*Math.PI*i/(count-1))
+          a+=weight*mid*Math.sin(phase);b+=weight*mid*Math.cos(phase)
+        }
+        return 20*Math.log10(Math.hypot(a,b)*2/count)
+      }
+      let retryMargin
+      if(test==='carry'||test==='interrupt'||test==='retry'){
+        const notes=cues.filter(c=>c.clip.startsWith('tone')).slice(-4)
+        for(const cue of notes)melody.push(amplitude(cue,frequencies[Number(cue.clip.at(-1))],.106,.086))
+        if(test==='retry'){
+          const first=notes[0],frequency=frequencies[Number(first.clip.at(-1))]
+          retryMargin=amplitude(first,frequency,0,.19)-amplitude(first,frequencies[0]*.703,0,.19)
         }
       }
       const arrivals=[]
@@ -356,7 +377,7 @@ try{
       }
       mixer.dispose()
       measured.sort((a,b)=>a-b)
-      return {events:audit?.events,feed:s.feed,decodedBytes,arrivals,melody,reel,reached:itinerary?.reached,peak,meters,peakGraph,overlays,cues,offsets,timeline,ending:s.ending,msP95:measured[Math.floor(measured.length*.95)]}
+      return {events:audit?.events,feed:s.feed,tape:s.tape,errors:s.corruptions,decodedBytes,arrivals,melody,retryMargin,reel,reached:itinerary?.reached,peak,meters,peakGraph,overlays,cues,offsets,timeline,ending:s.ending,msP95:measured[Math.floor(measured.length*.95)]}
     },{test,seconds,sampleRate,fps,actors,solids,speech,metrics,probe,omit})
     const file=folder+'/'+engine+'-'+test
     const signal=Buffer.concat(pcm)
@@ -418,6 +439,18 @@ try{
         if(test==='miss'||test==='pull')assert.ok(!report.cues.some(c=>c.clip==='gripback'))
         assert.equal(report.cues.filter(c=>c.clip==='breaker').length,test==='pull'?1:0)
       }
+    }
+    if(test==='retry'){
+      const phrase=report.cues.filter(c=>c.group==='tape'&&c.clip.startsWith('tone')).map(c=>c.clip)
+      const response=report.cues.filter(c=>c.group==='pattern').map(c=>c.clip)
+      assert.equal(report.tape,'copy')
+      assert.equal(report.errors,1)
+      assert.ok(report.retryMargin>15,'rejection ringing into retry '+report.retryMargin)
+      assert.ok(report.melody.every(db=>db>-51))
+      assert.equal(phrase.length,4)
+      assert.notEqual(response[2],phrase[2])
+      assert.deepEqual(response.slice(4),phrase)
+      assert.equal(report.cues.filter(c=>c.clip==='catch').length,1)
     }
     if(test==='mute')for(const m of report.meters)if(m.sec<3||m.sec>7)assert.ok(m.max<1e-6)
     if(test==='reel'){

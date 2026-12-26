@@ -117,7 +117,9 @@ export function buttons(s:Story,id:StationID):Choice[] {
    if(s.tape==='held'){
     for(const [i,v] of pulses.entries())b('pulse-'+i,pulseSymbols[i],v,{group:'Restoration sequence',disabled:s.sequence.length>=4})
     b('reset','Clear notes','Start the sequence over.',{disabled:s.sequence.length===0})
-    b('copy','Freeze this version',warning('proof','Uses the only capsule. The original will stay here.'),{hold:1.5,danger:true,disabled:s.sequence.length!==4})
+    const ready=s.sequence.length===4
+    const clue=s.inventory.includes('echo')?'Enter the four notes from the Continuity test above.':'Find the four notes on the Earlier build screen in Compute Hall.'
+    b('copy','Freeze this version',warning('proof',ready?'Uses the only capsule. You can’t seal the case afterwards.':clue),{hold:1.5,danger:true,disabled:!ready})
    }else if(s.tape==='rack'||s.tape==='case')b('copy','Freeze this version',s.tape==='rack'?'Collect the blank capsule in North Hall.':'The case record fills the capsule.',{disabled:true})
    if(!s.testimony)b('ask','Invite a final statement','Let Eve decide what she wants on the record.')
    contact('eve')
@@ -241,9 +243,14 @@ function apply(s:Story,id:StationID,action:string):Act{
     return yes(s.sequence.map(i=>pulseSymbols[i]).join(' · '),'tone-'+note)
    }
    if(action==='reset'){s.sequence=[];return yes('Sequence cleared.','cancel')}
-   if(s.sequence.some((n,i)=>s.case.echo[i]!==n)){
+   const missed=s.sequence.findIndex((n,i)=>s.case.echo[i]!==n)
+   if(missed>=0){
     s.corruptions++;s.sequence=[]
-    return no('The test memory doesn’t match. Listen to the earlier build again. Capsule still blank.')
+    if(!s.inventory.includes('echo'))return no('Capsule still blank. Find the four notes on the Earlier build screen in Compute Hall.')
+    const clue=s.people.eve.heard.includes('echo')||s.corruptions>1?
+     'Note '+(missed+1)+' should be '+pulseSymbols[s.case.echo[missed]]+'.':
+     'Check note '+(missed+1)+' in the Continuity test above.'
+    return no('Capsule still blank. '+clue+' Play all four again.')
    }
    s.tape='copy'
    return note('Eve copied. This version ends here. The original is still awake.','seal')

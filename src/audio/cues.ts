@@ -86,11 +86,14 @@ export class Cues {
       act.cue==='stamp'?this.hardware.at(id,'paper'):id==='kill'&&action?this.hardware.at(id,'cover'):station(id)
     this.lastStation=m.now
     this.release(false)
+    // A fast retry can start between the two rejection tones. Keep the
+    // next control, especially a four-note response, free of the old error.
+    m.stop('reject',.024)
     if(!act.success){
       m.play('key2',.14,{at,rate:.79})
       if(act.cue!=='cancel'){
-        m.play('tone0',.17,{at,rate:.93,delay:.048})
-        m.play('tone0',.12,{at,rate:.703,delay:.161})
+        m.play('tone0',.17,{at,rate:.93,delay:.048,group:'reject'})
+        m.play('tone0',.12,{at,rate:.703,delay:.161,group:'reject'})
       }
       return
     }
@@ -277,6 +280,7 @@ export class Cues {
     this.release(false)
     const m=this.mix
     m.stop('pattern')
+    m.stop('reject',.024)
     m.stop('countdown',.046)
     this.clockUntil=0
     m.stop('picker',.135)

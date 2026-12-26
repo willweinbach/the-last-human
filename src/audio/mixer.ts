@@ -323,6 +323,14 @@ export class Mixer {
     const t=this.now
     v.stopping=true
     v.level.gain.cancelScheduledValues(t)
+    // A fade on a source that has yet to start could expose a fragment of
+    // its attack if the launch time falls inside the release envelope.
+    if(v.start>=t){
+      v.level.gain.setValueAtTime(0,t)
+      v.end=t
+      v.unit.stop(t)
+      return
+    }
     approach(v.level.gain,0,t,time*.17)
     v.end=Math.min(v.end,t+time)
     v.unit.stop(v.end)

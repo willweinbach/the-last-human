@@ -108,3 +108,12 @@ test('Deadline takes precedence over a pending transfer, and finish is idempoten
   assert.equal(plays.filter(c=>c.clip==='dog'||c.clip==='breaker').length,0)
   assert.equal(plays.filter(c=>c.clip==='gear').length,1)
 })
+
+test('The next cradle response cancels the previous rejection before playing its first note',()=>{
+  const {cues,voices}=schedule(newIncident(41))
+  cues.act('cradle',{success:false,cue:'reject',message:''},'copy')
+  assert.equal(voices.filter(v=>v.spec.group==='reject'&&!v.stopping).length,2)
+  cues.act('cradle',{success:true,cue:'tone-3',message:''},'pulse-3')
+  assert.equal(voices.filter(v=>v.spec.group==='reject'&&!v.stopping).length,0)
+  assert.deepEqual(voices.filter(v=>v.spec.group==='pattern'&&!v.stopping).map(v=>v.clip),['tone3'])
+})

@@ -1,6 +1,6 @@
 import {agents,agentName,people,stations,type StationID,type Agent} from '../site.ts'
 import {isFile,type Story,type Act,type Choice,type Feed} from './protocol.ts'
-import {event,ever,finish,signed,powered,independentRecord,pushOnce,routePower,tune,dispatch,radioBeat,carried} from './core.ts'
+import {event,ever,finish,signed,powered,independentRecord,pushOnce,routePower,tune,teamOnline,radioBeat,carried} from './core.ts'
 import {recordFields,routesFor,anonymousMask,privateMask,fileNames,documentFor,pulseSymbols,pulses} from './evidence.ts'
 import {consider,willingToSpeak} from './judgment.ts'
 import {promisedCompany} from './memory.ts'
@@ -42,7 +42,17 @@ export function description(s:Story,id:StationID):string{
  const n=stations[id]
  switch(id){
   case 'vote':return (!s.release&&s.audit!==31?'Privacy filter still in draft. ':'')+'At zero the uplink will send '+(s.release?'the anonymous route log':'all '+s.case.calls.toLocaleString('en-US')+' patient files')+' and Eve’s live copy. Two withdrawals cancel transmission.'
-  case 'launch':return dispatch(s)==='unsafe'?'The failed map ships at '+s.case.deadline+'. Pass a new route test or connect a human dispatch team.':dispatch(s)==='patched'?'The patched route passed. Human dispatch can release its standby feed.':dispatch(s)==='manual'?'Human dispatch is active while standby stays here.':'A named objection has put the morning rollout on hold.'
+  case 'launch':{
+   if(s.patched){
+    const promised=agents.some(a=>ever(s.people[a],'manual'))
+    if(teamOnline(s))return 'The new route passed. '+s.case.seats+' dispatchers are on the phones. '+(promised?'Moving standby breaks your promise.':'They need standby to stay connected.')
+    if(promised)return 'The new route passed. You also promised human dispatch. '+(s.feed==='dispatch'?'Connect the team here.':'Route standby to dispatch at the Plant.')
+    return 'The new route passed. '+(s.feed==='dispatch'?'Standby is here if you want human backup.':'The corrected map can run without standby.')
+   }
+   if(teamOnline(s))return 'Human dispatch is active while standby stays here.'
+   if(s.stay)return 'A named objection has put the morning release on hold. You can still test a new route.'
+   return 'The failed map ships at '+s.case.deadline+'. Pass a new route test or connect a human dispatch team.'
+  }
   case 'recorder':
    if(s.release)return 'Filter applied. Only route and time are queued. '+(s.tape==='case'?'The sealed original is on the capsule.':s.access?'Atlas filed the trace for independent review.':signed(s)?'Your complaint is on file. The trace is still local.':'The case still needs a witness.')
    return (s.tape==='case'?'Original sealed. ':'')+(s.audit!==31?'Draft only. ':'')+'Names, addresses and voices are still queued. Apply the privacy filter to change what leaves.'
@@ -82,9 +92,9 @@ export function buttons(s:Story,id:StationID):Choice[] {
    if(s.transfer)b('veto','Cancel requested transfer','Block this request and leave power where it is.',{hot:true})
    for(const feed of ['dispatch','cradle','idle'] as const){
     const same=feed===s.feed
-    const cost=!same&&(powered(s)||s.feed==='dispatch'&&s.manual&&(!s.patched||agents.some(a=>ever(s.people[a],'manual'))))
+    const cost=!same&&(powered(s)||teamOnline(s))
     const consequence=powered(s)?warning('power','Cuts power to Eve.'):warning('manual','Interrupts human dispatch.')
-    b(feed,feed==='idle'?'Release standby':powerName(feed),same?'Selected':cost?consequence:feed==='dispatch'?'Then connect the team in Operations.':feed==='cradle'?'Then bridge the feed in Compute Hall.':'Leave the feed unassigned.',{disabled:same,danger:cost,hold:cost?.84:.35})
+    b(feed,feed==='idle'?'Release standby':powerName(feed),same?'Selected':cost?consequence:feed==='dispatch'?(s.manual?'Reconnect the dispatchers.':'Then connect the team in Operations.'):feed==='cradle'?'Then bridge the feed in Compute Hall.':'Leave the feed unassigned.',{disabled:same,danger:cost,hold:cost?.84:.35})
    }
    break
   case 'launch':{
@@ -95,8 +105,8 @@ export function buttons(s:Story,id:StationID):Choice[] {
     }
     b('test','Run simulation','Test all three choices against the night log.',{disabled:s.trial.includes(-1),hot:!s.trial.includes(-1)})
    }
-   const active=dispatch(s)==='manual'
-   if(!s.patched)b('operator',active?'Dispatch connected':'Connect human dispatch',s.feed!=='dispatch'?'Route standby to dispatch in the Plant.':active?'Using standby power.':s.case.seats+' operators available.',{disabled:active||s.feed!=='dispatch'})
+   const active=teamOnline(s)
+   b('operator',active?'Dispatch connected':s.manual?'Dispatch disconnected':'Connect human dispatch',s.feed!=='dispatch'?'Route standby to dispatch in the Plant.':active?'Using standby power.':s.case.seats+' operators available.',{disabled:active||s.feed!=='dispatch'})
    contact('ada')
    break
   }

@@ -4,7 +4,7 @@
  */
 import {agents,agentName,type Agent,type StationID} from '../site.ts'
 import {type Story,type FileID,type Memory,type Task,type Reason,promises} from './protocol.ts'
-import {changeVote,dispatch,event,finish,hasBroken,kept,lock,outstanding,powered,possible,radioBeat,recordSafe,signed,support,watch,withdrawn,desired,count,remaining,satisfied} from './core.ts'
+import {changeVote,dispatch,teamOnline,event,finish,hasBroken,kept,lock,outstanding,powered,possible,radioBeat,recordSafe,signed,support,watch,withdrawn,desired,count,remaining,satisfied} from './core.ts'
 import {fileNames,heading} from './evidence.ts'
 import {preferred,proposal} from './bargain.ts'
 import {holdIntent,regardIntent} from './interpret.ts'
@@ -70,7 +70,7 @@ export function accepts(s:Story,m:Memory):Reason|undefined {
  switch(m.id){
   case 'ada':{
    const mode=dispatch(s)
-   if(mode==='manual'&& (m.priority===0||grounds||m.concerns.includes('safety')))return 'safe'
+   if(teamOnline(s)&&(m.priority===0||grounds||m.concerns.includes('safety')))return 'safe'
    if(mode==='patched'&&(m.priority===1||grounds||hasCause(m)))return 'safe'
    if(s.stay&&(signed(s)||m.testimonyFrom.length>0)&&proofHeard(m,'routes','call'))return 'witness'
    break
@@ -169,6 +169,12 @@ export function lead(s:Story,id:Agent):Task {
  const vote=task('vote','Ask '+agentName(id)+' to withdraw',count(s)?
   'This second vote ends the incident. '+finalWarning(s):
   'Use the radio to ask for a vote against the link.')
+ // A possible second vote must still warn about every outstanding deal,
+ // including cases where the operator has chosen to keep Eve awake.
+ if(m.stance==='connect'&&count(s)===0&&m.offers.some(o=>o.target==='manual'&&o.status==='open')&&!teamOnline(s)&&s.patched){
+  return s.feed==='dispatch'?task('launch','Put humans on the line','Connect human dispatch at Dispatch control in Operations.'):
+   task('power','Power human dispatch','The route passed. To keep your other promise, route standby to dispatch at the Plant.')
+ }
  if(m.stance==='withdraw')return task('vote','Keep your agreement','One more withdrawal cancels the link.')
  if(accepts(s,{...m,petition:true}))return vote
  if(remaining(s)<25&&s.room==='plant')return task('kill','Decide on emergency shutdown','The switch erases all three live systems. '+(s.tape==='case'?'The sealed case survives.':s.tape==='copy'?'Eve’s copy survives.':'The raw record is lost.'),true)

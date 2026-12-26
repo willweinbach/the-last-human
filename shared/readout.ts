@@ -1,7 +1,7 @@
 /** Instrument artwork is drawn from live case state in play and from the same views on the film set. */
 import {witnessTrace,witnessSeconds} from './trace.ts'
 import {agentName,agents,people,stations,stationNames,type StationID,type Agent} from './site.ts'
-import {remaining,displayTime,count,signed,powered,dispatch,recordSafe} from './story/core.ts'
+import {remaining,displayTime,count,signed,powered,dispatch,teamOnline,recordSafe} from './story/core.ts'
 import {docket,defect,pulseText,routesFor} from './story/evidence.ts'
 import type {Story} from './story/protocol.ts'
 export const SCREEN_W=640,SCREEN_H=360
@@ -93,7 +93,8 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     }
    }else if(id==='launch'||i===14){
     const on=dispatch(s)!=='unsafe'
-    hero(on?dispatch(s).toUpperCase():'ROUTE FAILED',briefing?'NIGHT DRILL   /   CALL   041':s.case.district+'   /   CALL   041',on?green:red)
+    hero(on?dispatch(s).toUpperCase():'ROUTE FAILED',briefing?'NIGHT DRILL   /   CALL   041':teamOnline(s)?s.case.seats+' OPERATORS   /   PHONES LIVE':
+     s.manual?'PHONES OFFLINE   /   RESTORE STANDBY':s.feed==='dispatch'?'STANDBY   /   AWAITING OPERATORS':s.case.district+'   /   CALL   041',on?green:red)
     for(let j=0;j<3;j++){
      rect(27+197*j,235,165,45,s.trial[j]>=0?'#234948':'#242e32')
      label((briefing?undefined:routesFor(s)[j].options[s.trial[j]]?.toUpperCase())??['CREW','ROUTE','ACCESS'][j],39+197*j,258,15,dim,'ibm-plex-mono',139)

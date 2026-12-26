@@ -46,7 +46,10 @@ export const recordSafe=(s:Story)=>s.tape==='case'||(s.release&&(signed(s)||s.ac
 export const independentRecord=(s:Story)=>s.tape==='case'||s.access
 export const held=(s:Story)=>s.tape==='held'
 export const powered=(s:Story)=>s.feed==='cradle'&&s.bridged
-export const dispatch=(s:Story):Dispatch=>s.patched?'patched':s.manual&&s.feed==='dispatch'?'manual':s.stay?'stayed':'unsafe'
+// A repair changes tomorrow's map. The people answering the phones tonight
+// still need standby current, even after the ambulance passes its test.
+export const teamOnline=(s:Story)=>s.manual&&s.feed==='dispatch'
+export const dispatch=(s:Story):Dispatch=>s.patched?'patched':teamOnline(s)?'manual':s.stay?'stayed':'unsafe'
 export const ever=(m:Memory,t:Pledge)=>m.offers.some(v=>v.target===t&&v.status!=='released')
 export const hasBroken=(m:Memory)=>m.offers.some(v=>v.status==='broken')
 // Pick the same agreement for the last warning and the closing line. A
@@ -71,7 +74,7 @@ export const desired:Record<Agent,Pledge[][]>={
 }
 export function satisfied(s:Story,target:Pledge) {
  switch(target){
-  case 'manual':return dispatch(s)==='manual'||(s.manual&&s.feed==='dispatch')
+  case 'manual':return teamOnline(s)
   case 'fix':return s.patched
   case 'testify':return signed(s)
   case 'proof':return s.tape==='case'
@@ -178,7 +181,8 @@ export function routePower(s:Story,feed:Feed,from?:Agent){
  if(s.transfer)delete s.transfer
  if(feed===old)return
  event(s,'change',feed==='cradle'?'Standby feed routed to the cradle.':feed==='dispatch'?'Standby feed routed to dispatch.':'Standby feed released.',from,'power',{signal:'power'})
- if(s.manual&&old==='dispatch'&&!s.patched)event(s,'alert',s.stay?'Human dispatch lost power. The safety objection still holds.':'Human dispatch lost power. The dawn rollout is armed again.','ada','launch')
+ if(s.manual&&old==='dispatch')event(s,'alert',s.patched?'Human dispatch lost power. The repaired route still stands.':s.stay?'Human dispatch lost power. The safety objection still holds.':'Human dispatch lost power. The dawn rollout is armed again.','ada','launch')
+ if(teamOnline(s))event(s,'change','The dispatchers are back on the phones.',from,'launch')
  if(s.bridged&&old==='cradle')event(s,'alert','The continuity cradle is off standby. Eve is on the deletion list again.','eve','cradle')
 }
 export function finish(s:Story,how:Outcome){

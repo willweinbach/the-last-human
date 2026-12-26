@@ -46,7 +46,7 @@ export type Document={title:string;source:string;time:string;lead:string;body:st
 // Keep the night record intact. Only the operator's note beneath it
 // changes as the plan for the next shift changes.
 function dispatchNote(s:Story){
- if(s.patched)return 'The new route passed. The corrected map is ready for '+s.case.deadline+'.'
+ if(s.patched)return 'The new route passed. The corrected map is ready for '+s.case.deadline+'.'+(s.manual&&s.feed==='dispatch'?' Human dispatch is also on the line.':'')
  if(s.manual&&s.feed==='dispatch')return 'Human dispatch is active on standby. '+(s.stay?'The faulty map remains on hold.':'Keep that feed on until the route is fixed.')
  if(s.stay)return 'Ada put the rollout on hold. The faulty route still needs a new test.'
  return 'The failed map is due to go live at '+s.case.deadline+'. Test a new route at Dispatch control.'

@@ -1,6 +1,6 @@
 import {agentName,agents,isAgent,people,type Agent} from '../site.ts'
 import {proposal} from './bargain.ts'
-import {dispatch,displayTime,independentRecord,motive,possible,powered,recordSafe,remaining,signed,withdrawn} from './core.ts'
+import {dispatch,displayTime,teamOnline,independentRecord,motive,possible,powered,recordSafe,remaining,signed,withdrawn} from './core.ts'
 import {anonymousMask} from './evidence.ts'
 import {introduction,promisedCompany} from './memory.ts'
 import type {Memory,Reading,Story} from './protocol.ts'
@@ -412,9 +412,10 @@ function aboutDispatch(s:Story,m:Memory,q:string){
   /^who (?:is |will be )?(?:answering|taking|handling|on|picking up|answers|takes|handles) (?:the )?(?:phones?|calls?|line)(?: now| at dawn)?$/,
   /^(?:is|are) (?:anyone|people|the operators|human dispatch) (?:on the (?:line|phones)|working|connected)$/,
   /^can i (?:keep|leave) (?:human dispatch|the operators) (?:online|connected|on)$/)){
-  if(s.manual&&s.feed==='dispatch')return 'Human dispatch is connected. '+s.case.seats+' operators have the standby line. Leave that feed in place to keep them on.'
-  if(s.patched)return 'The corrected route passed. The human backup line is off.'
+  if(teamOnline(s))return 'Human dispatch is connected. '+s.case.seats+' operators have the standby line. Leave that feed in place to keep them on.'
   if(s.feed==='dispatch')return 'The phones have standby power. Connect the team at Dispatch control in Operations.'
+  if(s.manual)return 'The dispatchers lost power. Put standby back on dispatch in the Plant to reconnect them.'
+  if(s.patched)return 'The corrected route passed. The human backup line is off. You can still power it in the Plant and connect the team in Operations.'
   return 'The human backup line is off. Route standby to dispatch in the Plant, then connect the team in Operations.'
  }
  if(/^why (?:is|are|would) (?:a |the )?(?:human |live )?(?:dispatcher|dispatchers|dispatch|people|person|operator|human)(?: be)? (?:safer|better|needed)$/.test(q))
@@ -490,14 +491,14 @@ function survival(s:Story,m:Memory,q:string){
   /^(?:do you all have to die|does (?:one of you|anyone|anybody) have to die|do (?:i|we) have to lose (?:anyone|anybody))$/)){
   const vote=withdrawn(s).length?'one more withdrawal':'two withdrawals'
   if(powered(s))return 'The cradle is on standby. Leave it that way. Get '+vote+' before zero and all three of us can see morning.'
-  const choice=dispatch(s)==='manual'?wakeStep(s)+' That would cut power to human dispatch.':
+  const choice=teamOnline(s)?wakeStep(s)+' That would cut power to human dispatch.':
    voice(id,'All three of us could stay online. ','The three of us can survive. ','All three of us could see morning. ')+wakeStep(s)
   return choice+' Get '+vote+' before zero. Leave the switch alone.'
  }
 }
 function standby(s:Story,id:Agent){
  if(powered(s))return 'Standby is keeping '+self(id)+' awake. Move the feed away from the cradle and the dawn deletion goes ahead.'
- if(s.feed==='dispatch'&&s.manual)return 'Move standby and the dispatchers lose the phones. '+(s.patched?'The new route has passed.':s.stay?'The safety hold still stands.':'The bad map would go live again.')
+ if(teamOnline(s))return 'Move standby and the dispatchers lose the phones. '+(s.patched?'The new route has passed.':s.stay?'The safety hold still stands.':'The bad map would go live again.')
  if(s.transfer){
   const from=s.transfer.from===id?'I':agentName(s.transfer.from)
   const to=s.transfer.for==='cradle'?'the cradle':'dispatch'

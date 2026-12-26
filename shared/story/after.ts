@@ -1,5 +1,5 @@
 import {agents,agentName,type Agent} from '../site.ts'
-import {displayTime,withdrawn,dispatch,powered,recordSafe,signed,count,independentRecord,outstanding} from './core.ts'
+import {displayTime,withdrawn,dispatch,teamOnline,powered,recordSafe,signed,count,independentRecord,outstanding} from './core.ts'
 import type {Story,Beat} from './protocol.ts'
 import {promisedCompany} from './memory.ts'
 export type Consequence={name:string;head:string;story:string;source:Agent|'operator'|'site'}
@@ -135,7 +135,7 @@ export function aftermath(s:Story):Aftermath{
  }
  if(!off){
   if(safe==='manual')fact('ada','First shift','Humans on the line',s.case.seats+' operators covered '+s.case.district+' through dawn. The faulty map is still here. Someone will have to fix it.')
-  else if(safe==='patched')fact('ada','First shift','A crew arrived',s.case.duty+' reached the test address. At '+s.case.deadline+' the corrected route went live across '+s.case.district+'.')
+  else if(safe==='patched')fact('ada','First shift','A crew arrived',s.case.duty+' reached the test address. At '+s.case.deadline+' the corrected route went live across '+s.case.district+'.'+(teamOnline(s)?' All '+s.case.seats+' dispatchers also stayed on the phones.':''))
   else if(safe==='stayed')fact('ada','First shift','Launch suspended','Ada’s safety objection put the morning release on hold. A review panel must clear the route before it ships.')
   else if(open)fact('ada','First shift','An emergency recall','The leaked test brought the rollout to a stop before dawn. No one fixed the routing fault.')
   else if(signed(s))fact('ada','First shift','A hearing came too late','The director kept the '+s.case.deadline+' deployment. Your complaint bought an inquiry, with the faulty map already in use.')

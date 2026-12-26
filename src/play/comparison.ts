@@ -1,5 +1,5 @@
 import {agentName} from '../../shared/site.ts'
-import {withdrawn} from '../../shared/story/core.ts'
+import {teamOnline, withdrawn} from '../../shared/story/core.ts'
 import {aftermath, type Aftermath} from '../../shared/story/after.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
 import type {Story} from '../../shared/story/protocol.ts'
@@ -21,6 +21,7 @@ export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
     events: {
       Uplink: heading('Transmission') ?? result.label,
       Dispatch: heading('First shift') ?? 'Deployment engine erased',
+      'Human backup': !stop && s.patched && teamOnline(s) ? 'Operators stayed on the line' : '',
       'Case 041': record ?? (s.release ? 'Route and time went public' : 'The raw file went public'),
       'Eve at Kestrel': heading('Continuity') ?? 'Stopped at the switch',
       'Eve’s statement': words ?? 'No statement taken',

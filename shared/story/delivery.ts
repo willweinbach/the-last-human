@@ -7,7 +7,7 @@ import {orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
 import {acknowledgeName,promisedCompany,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
 import {type Reading,type Story,type Memory,type Task,type FileID,type Approach,type Motion} from './protocol.ts'
-import {remaining,displayTime,motive,hasBroken,count,possible,dispatch,powered,recordSafe} from './core.ts'
+import {remaining,displayTime,motive,hasBroken,count,possible,dispatch,teamOnline,powered,recordSafe} from './core.ts'
 import {availableWitness,consentLine} from './judgment.ts'
 import {defect,fileNames,heading} from './evidence.ts'
 type Situation={r:Reading;conflict:string;shown:FileID[];message:string;repaired:boolean;repeated:boolean;was:Motion;changed:boolean;last:string;priorMoves:Approach[];aim:Task}
@@ -59,8 +59,10 @@ export function spokenLead(s:Story,m:Memory,aim:Task){
  if(loc==='order')return 'There’s a signed order in the Shift Office. Send me that page.'
  if(loc==='tape')return 'Bring the blank capsule from North Hall. We only get one recording.'
  if(loc==='power'){
-  if(id==='eve'&&s.feed==='dispatch'&&s.manual&&!s.patched)return 'The Plant can switch standby to me. That would cut off human dispatch.'
-  if(id==='ada'&&s.feed==='cradle'&&s.bridged)return 'You’d have to take the feed from Eve in the Plant. A route test would spare her.'
+  if(id==='eve'&&teamOnline(s))return 'The Plant can switch standby to me. That would cut off human dispatch.'
+  if(id==='ada'&&powered(s))return s.patched?'The map passed. Keeping the phones open would take standby from Eve. You can ask me to change our deal.':
+   'You’d have to take the feed from Eve in the Plant. A route test would spare her.'
+  if(id==='ada'&&s.manual)return 'Restore standby to dispatch in the Plant. The phones will come back on.'
   return id==='eve'?'Route standby to my cradle in the Plant, then bridge it here in Compute.':'Route standby to human dispatch in the Plant. Then put the team on in Operations.'
  }
  if(loc==='signature')return id==='ada'?'Put your name on the objection at Intake. Then I can stop the rollout.':'Sign the statement at Intake. It forces a hearing.'

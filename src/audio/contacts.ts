@@ -18,7 +18,9 @@ export function intakes(actors:Entry[]) {
   }
   return [...groups.values()].map(({x,y,z,speed,n})=>({
     pos:{x:x/n,y:y/n,z:z/n,room:'spine' as const,radius:2.36},
-    pitch:clamp(speed/n/8.6,.77,1.29)
+    // Seven blades pass per revolution (chassis/extraction.ts). Match
+    // their mean passage rate to the rack loop's 107 Hz mode (press.py).
+    pitch:clamp((speed/n)*7/(2*Math.PI*107),.77,1.29)
   }))
 }
 

@@ -241,6 +241,10 @@ export class Mixer {
   }
 
   play(clip:Clip,gain:number,spec:Spec={}):Voice|undefined {
+    // A real device can stop while the incident advances. Scheduling on its
+    // frozen clock would release all missed sounds together on recovery.
+    // Offline renders deliberately schedule between suspended frames.
+    if(this.ctx.state!=='running'&&!('startRendering' in this.ctx))return
     const record=inventory.get(clip)
     if(!record||this.destroyed||gain<=0)return
     const [bank,[offset,len]]=record, b=this.buffers.get(bank)

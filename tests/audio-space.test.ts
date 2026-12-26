@@ -85,13 +85,16 @@ test('Interaural offset has correct direction, centre and physical range',()=>{
 
 
 test('Fan banks across the service aisle stay separate and follow their actual signed rates',()=>{
+  // Match the two facing arrays' drive setpoints and signed angular units.
+  const rpm=[1041.5,1050.5]
   const fans=[5.065,8.115].flatMap((z,row)=>[1.906,2.223,2.54].map((x,i)=>({
     room:'spine' as const,p:[x,.346,z] as [number,number,number],rest:0,
-    spec:{type:'fan' as const,id:'intake-'+row+'-'+i,rate:(row?-1:1)*(7.51+row+i*.3),axis:'z' as const}
+    spec:{type:'fan' as const,id:'intake-'+row+'-'+i,rate:(row?-1:1)*(rpm[row]+i*1.2)*Math.PI/30,axis:'z' as const}
   })))
   const rows=intakes(fans)
   assert.equal(rows.length,2)
   for(const {pos} of rows)assert.ok(Math.abs(pos.x-2.223)<.00001)
+  for(const [i,row] of rows.entries())assert.ok(Math.abs(row.pitch*107-(rpm[i]+1.2)*7/60)<.001)
   assert.ok(rows[1].pitch>rows[0].pitch)
   assert.ok(rows[1].pos.z-rows[0].pos.z>3)
 })

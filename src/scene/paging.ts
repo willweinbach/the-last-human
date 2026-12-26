@@ -62,6 +62,31 @@ export function firstWalk(catalog:Catalog){
  const tiles=Array.from({length:area},(_,i)=>i).sort((a,b)=>d(a)-d(b))
  return tiles.flatMap(i=>faces.map(id=>id*area+i))
 }
+// The center of the print covers the door latches. The control
+// housing wraps its visible corners around the left of a portrait scan.
+// The row-major 6 × 4 cells cover latches and corners before the frame and tile
+// centers. Slot allocation and the material shader remain unchanged.
+export function entryPages(catalog:Catalog,extended:boolean){
+ const hints=firstWalk(catalog)
+ if(!hints.length)return []
+ const doors=hints.filter((_,i)=>i%2===0)
+ const enamel=Math.floor(hints[1]/area)*area
+ const pages=doors.slice(0,12)
+ const add=(bank:number,ids:number[])=>{for(const id of ids)pages.push(bank+id)}
+ add(enamel,[0,18,1,19,2,6,12,20])
+ pages.push(...doors.slice(12))
+ add(enamel,[3,7,13,21])
+ const aux=(name:string,ids:number[])=>{
+  const k=catalog.findIndex(item=>item?.name===name)
+  if(k>=0)add(k*area,ids)
+ }
+ for(const name of ['wallService','serviceWing'])aux(name,[5,11,17,23])
+ if(extended){
+  aux('hubRails',[6,7,8,0,1,2])
+  aux('groundSlate',[20,21,2,3,14,15])
+ }
+ return pages
+}
 export function emptyAddress(){return new Uint8Array(SURFACE_CAPACITY*area*2)}
 type Slot={id:number;load:number;seen:number;dye:number}
 export class PagePlan{
@@ -98,7 +123,13 @@ export class PagePlan{
   // Avoid bandwidth churn on subpixel bits of wiring between two frames.
   this.order=keys.filter(key=>this.score[key]>1.6).slice(0,this.capacity)
   this.wanted=new Set(this.order)
-  for(const s of this.slots)if(this.wanted.has(s.id))s.seen=this.probing
+  for(const s of this.slots)if(this.wanted.has(s.id))s.seen=this.stamp(s.id)
+ }
+ // Keep recently prominent faces for up to six extra observations.
+ // A quick look across a door should not evict its whole face for a
+ // passing sliver of cable. Observed surfaces always win.
+ private stamp(id:number){
+  return this.probing+Math.min(6,Math.log2(1+this.score[id]))
  }
  /** Never evict a tile which is still visible in the active working set.
   * Leaving the previous view resident makes repeated head turns cheap. */
@@ -120,7 +151,7 @@ export class PagePlan{
    this.current.delete(old)
    this.table[old*2]=this.table[old*2+1]=0
   }
-  this.slots[at]={id,load:now,seen:visible?this.probing:-1,dye:0}
+  this.slots[at]={id,load:now,seen:visible?this.stamp(id):-1-at,dye:0}
   this.current.set(id,at)
   this.table[id*2]=at+1
   this.table[id*2+1]=0

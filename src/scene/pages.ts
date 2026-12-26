@@ -7,7 +7,7 @@ import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
 import {filtering,handle,required,type Quality,type GL} from './assets.ts'
-import {PagePlan,area,pageW,pageH,firstWalk,decodePage,urlFor,type Catalog} from './paging.ts'
+import {PagePlan,area,pageW,pageH,entryPages,decodePage,urlFor,type Catalog} from './paging.ts'
 import {SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import stage from './site.vert?raw'
 import request from './request.frag?raw'
@@ -24,6 +24,8 @@ export class PagePool{
  pending=new Set<number>();ready:Load[]=[]
  fault=new Set<number>()
  private ahead:number[]=[]
+ private nextWarm=0
+ private opening=false
  private filling=new Set<number>()
  stream=new AbortController()
  observed=-Infinity
@@ -111,11 +113,10 @@ export class PagePool{
   gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,this.bytes)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
   this.plan.observe(this.bytes)
-  // Start only on an idle first view, after gameplay has already loaded.
-  // Retain the complete on-demand path on mobile and constrained networks.
-  if(this.plan.probing===1&&this.size===1024&&!this.plan.order.length){
-   const link=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection
-   if(!link?.saveData&&!['slow-2g','2g','3g'].includes(link?.effectiveType??''))this.ahead=firstWalk(this.plan.catalog)
+  // A UHD first view can already need dozens of pages. Fetch those
+  // before using spare slots for surfaces along the initial approach.
+  if(this.plan.probing===1&&this.size===1024&&this.canPrefetch()){
+   this.ahead=entryPages(this.plan.catalog,this.opening)
   }
   for(let i=this.ready.length-1;i>=0;i--){
    const p=this.ready[i]
@@ -131,7 +132,7 @@ export class PagePool{
  private release(id:number){this.pending.delete(id);this.filling.delete(id)}
  private request(){
   if(this.stream.signal.aborted)return
-  const cap=this.size>=768?6:3
+  const cap=this.opening?2:this.size>=768?6:3
   for(const key of this.plan.order){
    if(this.pending.size>=cap)break
    if(this.plan.current.has(key)||this.pending.has(key)||this.fault.has(key))continue
@@ -139,7 +140,7 @@ export class PagePool{
    void this.fetch(key)
   }
   // Never enqueue background transfers ahead of an observed need.
-  if(this.plan.order.length)return
+  if(!this.ahead.length||this.plan.order.some(id=>!this.plan.current.has(id))||!this.canPrefetch())return
   while(this.ahead.length&&this.pending.size<cap&&this.pending.size+this.plan.slots.length<this.plan.capacity){
    const id=this.ahead.shift()!
    if(this.plan.current.has(id)||this.pending.has(id)||this.fault.has(id))continue
@@ -150,7 +151,7 @@ export class PagePool{
  private async fetch(id:number){
   const {signal}=this.stream
   try{
-   const r=await fetch(urlFor(this.plan.catalog,id),{signal,priority:this.filling.has(id)?'low':'auto'})
+   const r=await fetch(urlFor(this.plan.catalog,id),{signal,priority:this.opening||this.filling.has(id)?'low':'auto'})
    if(!r.ok)throw Error('Page '+id+' is unavailable')
    const raw=await r.arrayBuffer()
    this.pulls++;this.transferred+=raw.byteLength
@@ -163,7 +164,7 @@ export class PagePool{
   }finally{
    if(!this.ready.some(x=>x.id===id)){
     this.release(id)
-    this.request()
+    if(!this.opening)this.request()
    }
   }
  }
@@ -186,11 +187,28 @@ export class PagePool{
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   this.uploads++
  }
- frame(max=2){
+ private canPrefetch(){
+  const link=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection
+  return !link?.saveData&&!['slow-2g','2g','3g'].includes(link?.effectiveType??'')
+ }
+ // Consume the first, already issued visibility fence while the movie
+ // plays. Never draw an additional frame or advance the game clock.
+ warm(now:number){
+  if(this.size!==1024||this.plan.probing>1||now<this.nextWarm||!this.busy||!this.canPrefetch())return
+  this.nextWarm=now+125
+  this.frame(1,true)
+ }
+ frame(max=2,opening=false){
   if(this.stream.signal.aborted)return
+  const enter=this.opening&&!opening
+  this.opening=opening
   this.collect()
+  if(enter)this.request()
   const now=performance.now()
-  if(this.filling.size)this.ready.sort((a,b)=>Number(this.plan.wanted.has(b.id))-Number(this.plan.wanted.has(a.id)))
+  if(this.ready.length>1){
+   const priority=(p:Load)=>this.plan.wanted.has(p.id)?this.plan.score[p.id]:0
+   this.ready.sort((a,b)=>priority(b)-priority(a))
+  }
   while(this.ready.length&&max-->0){
    const p=this.ready.shift()!
    const slot=this.plan.slotFor(p.id,now,this.filling.has(p.id))

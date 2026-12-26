@@ -1019,6 +1019,12 @@ export class Client {
     const active = !this.menu && this.status === 'play'
     this.controls.poll(dt)
     if (this.menu || !this.camera || !this.radio || !this.sound || (!active && this.status === 'play')) return
+    if (this.status === 'opening') {
+      const video = this.film.media
+      if (!this.loading && !this.error && !document.hidden && !video.paused && !video.seeking &&
+          video.readyState === video.HAVE_ENOUGH_DATA) this.camera.pages.warm(now)
+      return
+    }
     if (this.status === 'play') {
       advance(this.s, delta)
       const move = this.controls.step(dt)

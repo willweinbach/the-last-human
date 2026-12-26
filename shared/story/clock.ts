@@ -153,7 +153,11 @@ function alert(s:Story) {
 /** Chronologically process exact crossed times. Timers are invariant to the display refresh rate. */
 export function advance(s:Story,dt:number){
  if(!Number.isFinite(dt)||dt<=0||s.ending)return
- const end=Math.min(LIMIT,s.t+dt)
+ // Rounding error from many fractional frames can otherwise leave the
+ // handle live for a frame after zero, or defer Eve’s 70-second decision.
+ // Snap within a nanosecond of a whole second, without losing small steps.
+ const target=s.t+dt,second=Math.round(target)
+ const end=Math.min(LIMIT,second>s.t&&Math.abs(target-second)<1e-9?second:target)
  while(!s.ending&&s.t<end){
   const nextClock=warningTimes.find(t=>t>s.t)??LIMIT
   const nextDecision=Math.min(s.people.ada.next,s.people.atlas.next,s.people.eve.next)

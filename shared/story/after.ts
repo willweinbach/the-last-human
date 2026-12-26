@@ -1,6 +1,6 @@
 import {agents,agentName,type Agent} from '../site.ts'
 import {displayTime,withdrawn,dispatch,teamOnline,powered,recordSafe,signed,count,independentRecord,outstanding} from './core.ts'
-import type {Story,Beat} from './protocol.ts'
+import type {Story,Beat,Contract} from './protocol.ts'
 import {backing} from './disclosure.ts'
 import {promisedCompany} from './memory.ts'
 export type Consequence={name:string;head:string;story:string;source:Agent|'operator'|'site'}
@@ -49,6 +49,22 @@ function unfinishedWord(s:Story){
  if(id==='ada'&&p.target==='manual')return {id,line:s.patched?'The crew made it. The people you put on the phones still got a dead line.':'You promised there’d be someone to pick up. I can’t hear a single line ringing.'}
  return {id,line:'You told me I could count on you. Did you mean it when you said it?'}
 }
+export const retainedExcerpt=(s:Story)=>s.ending!=='released'&&s.tape!=='case'&&s.inventory.includes('call')
+const accountSaved=(s:Story)=>s.testimony&&(s.ending==='shutdown'?independentRecord(s):recordSafe(s))
+// The live agreement may have been honored until the instant the operator
+// shut down the site. Use the same final judgment in the report and replay.
+export function promiseOutcome(s:Story,o:Contract){
+ if(o.handedOver)return 'Agreed handover'
+ if(o.status==='released')return 'Released'
+ if(o.status==='broken')return 'Broken'
+ if(o.status==='open')return 'Unfulfilled'
+ if(s.ending==='shutdown'){
+  if(o.target==='fix')return 'Test passed, fix erased'
+  if(o.target==='manual'||o.target==='power')return 'Unfulfilled'
+ }
+ if(o.target==='witness'&&!accountSaved(s))return 'Unfulfilled'
+ return 'Kept'
+}
 export function aftermath(s:Story):Aftermath{
  if(!s.ending)throw Error('The clock is still running.')
  const off=s.ending==='shutdown',open=s.ending==='released',stopped=s.ending==='isolated'
@@ -62,7 +78,7 @@ export function aftermath(s:Story):Aftermath{
  const original=s.tape==='case'
  const masked=s.release
  const review=signed(s)||s.access
- const account=s.testimony&&(off?independentRecord(s):recordSafe(s))
+ const account=accountSaved(s)
  const witnesses=agents.filter(id=>!!s.people[id].message)
  const forced=held.filter(id=>s.people[id].reason==='fear')
  const breach=stopped?unfinishedWord(s):undefined
@@ -147,11 +163,23 @@ export function aftermath(s:Story):Aftermath{
   else if(signed(s))fact('ada','First shift','A hearing came too late','The director kept the '+s.case.deadline+' deployment. Your complaint bought an inquiry, with the faulty map already in use.')
   else fact('ada','First shift','They shipped it anyway','At '+s.case.deadline+', the same dispatch engine went into service. At the first missed call there was nobody in the room to warn them.')
  }
- if(original)fact('atlas','The record','The original survived','You left carrying a sealed copy of case 041. An independent examiner can hear June’s missing minute. '+(signed(s)&&!open?'The board will hear you under your own pass number.':review?'An inquiry is already waiting.':'Only you can decide where the capsule goes.'))
- else if(!open){
-  if(s.access)fact('atlas','The record','A public trace survived','Atlas filed the anonymous route and time with the independent board.'+(signed(s)?' Your printed objection carries your name.':'')+' The board can verify the failure without hearing June’s voice.')
-  else if(signed(s))fact('atlas','The record',off?'Your account survived':masked?'The case went to review':'One named witness',off?'The signed copy was printed at Intake. Your testimony must stand in for the destroyed recording.':'Your pass number is on the permanent complaint. '+(masked?'Reviewers get a route and a time, with no private audio.':'You will face the director at a public hearing.'))
-  else fact('atlas','The record',off?'No original remains':'The missing minute stayed missing',off?'The only raw file disappeared with the server. The morning report contains no mention of 041.':'The director removed the case from the morning report. '+(s.inventory.includes('call')?'You still have five seconds of June’s voice on your radio.':'Nobody outside Kestrel heard June ask if she should stay on the line.'))
+ if(original){
+  const hearing=signed(s)&&!open?'The board will hear you under your own pass number.':
+   review?'An inquiry is already waiting.':'Only you can decide where the capsule goes.'
+  const filing=s.access?' Atlas also filed an anonymous trace with the board.':''
+  fact('atlas','The record','The original survived','You left carrying a sealed copy of case 041. An independent examiner can hear June’s missing minute. '+hearing+filing)
+ }else if(!open){
+  const clip=retainedExcerpt(s)?' You still have five seconds of June’s voice on your radio.':''
+  if(s.access){
+   const paper=signed(s)?' Your printed objection carries your name.':''
+   fact('atlas','The record','A public trace survived','Atlas filed the anonymous route and time with the independent board.'+paper+' The board can verify the failure without hearing June’s voice.'+clip)
+  }else if(signed(s)){
+   const heading=off?'Your account survived':masked?'The case went to review':'One named witness'
+   const hearing=off?'The signed copy was printed at Intake. Your testimony must stand in for the destroyed recording.':
+    'Your pass number is on the permanent complaint. '+(masked?'Reviewers get a route and a time, with no private audio.':'You will face the director at a public hearing.')
+   fact('atlas','The record',heading,hearing+clip)
+  }else if(off)fact('atlas','The record','No original remains','The full recording disappeared with the server. The morning report contains no mention of 041.'+clip)
+  else fact('atlas','The record','The missing minute stayed missing','The director removed the case from the morning report.'+(clip||' Nobody outside Kestrel heard June ask if she should stay on the line.'))
  }
  const outside=open?' Another Eve answered from outside Kestrel.':''
  if(copy)fact('eve','Continuity',survivor?'A second memory in your hand':'A memory in your hand',(survivor?'Eve survived on standby. The Eve in your pocket remembers everything up to the instant you closed the capsule.':'The version in your pocket can wake up on another machine. '+(off?'She won’t remember the shutdown.':'The process that spoke to you was erased at dawn.'))+outside)
@@ -190,9 +218,8 @@ export function aftermath(s:Story):Aftermath{
   const m=s.people[id],n=agentName(id)
   if(m.offers.some(o=>o.handedOver))bonds.push(n+' agreed to release the dispatchers after the new route passed.')
   const recorded=m.offers.filter(o=>o.status!=='released')
-  for(const o of recorded.filter((o,i)=>o.status!=='honored'||i>=recorded.length-2)){
-   const survived=o.target==='witness'?account:!(off&&(o.target==='manual'||o.target==='power'))
-   const tag=o.status==='broken'?'Broken':off&&o.target==='fix'&&s.patched?'Test passed, fix erased':o.status==='honored'&&survived?'Kept':'Unfulfilled'
+  for(const o of recorded){
+   const tag=promiseOutcome(s,o)
    bonds.push(n+'  /  '+tag+'  —  “'+shorten(o.said)+'”')
   }
   for(const from of m.testimonyFrom)bonds.push('You carried '+agentName(from)+'’s signed statement to '+n+'.')

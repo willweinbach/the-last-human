@@ -1,9 +1,9 @@
-import {agentName} from '../../shared/site.ts'
+import {agents, agentName} from '../../shared/site.ts'
 import {signed, teamOnline, withdrawn} from '../../shared/story/core.ts'
-import {aftermath, type Aftermath} from '../../shared/story/after.ts'
+import {aftermath, promiseOutcome, retainedExcerpt, type Aftermath} from '../../shared/story/after.ts'
 import {backing} from '../../shared/story/disclosure.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
-import type {Story} from '../../shared/story/protocol.ts'
+import {promises, type Story} from '../../shared/story/protocol.ts'
 import {esc} from './view.ts'
 
 // This is the whole record kept between consecutive runs. Retain no previous
@@ -16,6 +16,13 @@ export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
   const words = heading('Testimony')
   const record = heading('The record')
   const company = stop && promisedCompany(s.people.eve)
+  // Persist fixed labels only. The original phrasing can contain private
+  // details, and the order in which deals were struck is immaterial.
+  const agreements = agents.flatMap(id =>
+    s.people[id].offers
+      .filter(o => o.status !== 'released' || o.handedOver)
+      .map(o => agentName(id) + ' · ' + promiseOutcome(s, o) + ' · ' + promises[o.target])
+  )
   return {
     seed: s.seed,
     title: result.title,
@@ -27,6 +34,9 @@ export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
       Dispatch: heading('First shift') ?? 'Deployment engine erased',
       'Human backup': !stop && s.patched && teamOnline(s) ? 'Operators stayed on the line' : '',
       'Case 041': record ?? (s.release ? 'Route and time went public' : 'The raw file went public'),
+      'Independent filing': s.access ? 'Atlas filed the anonymous trace' : '',
+      'Radio excerpt': retainedExcerpt(s) ? 'Five seconds of June’s call' : '',
+      'Your word': [...new Set(agreements)].sort().join(' / '),
       'Eve at Kestrel': heading('Continuity') ?? 'Stopped at the switch',
       'Eve’s statement': words ?? 'No statement taken',
       'Last call': company ? (s.active === 'eve' ? 'You stayed with Eve' : 'Eve’s line went quiet') : '',

@@ -445,6 +445,7 @@ export class Client {
     document.body.toggleAttribute('data-menu', !!next)
     if (next) {
       if (playing && !previous) {
+        this.camera?.portraits.suspend()
         this.radio?.pause(true)
         this.sound?.pause(true)
       }

@@ -1,5 +1,5 @@
 import {agentAt,type Agent,type Room} from '../../shared/site.ts'
-import type {GL} from './assets.ts'
+import {filtering,type GL} from './assets.ts'
 
 const width=1024,height=576
 
@@ -17,6 +17,9 @@ export class Portraits {
  private sample=-1
  private callback?:number
  private lastDraw=0
+ private shown=0
+ private pendingTime?:number
+ private held?:{room:Room;time:number}
  private idle?:ReturnType<typeof setInterval>
  constructor(gl:GL,enabled:boolean){
   this.gl=gl
@@ -27,15 +30,26 @@ export class Portraits {
  forRoom(room:Room){
   if(this.ready&&this.room===room)return this.texture
  }
+ // Stop decoding immediately on pause. The existing texture stays valid
+ // while the same room seeks back to its last presented frame.
+ suspend(){
+  if(this.room&&this.ready)this.held={room:this.room,time:this.shown}
+  this.close()
+  this.room=undefined
+ }
  /** Call once before binding the scene samplers, with texture unit 0 active. */
  update(room:Room,reduced=false){
   if(!this.enabled)return
-  const selected=reduced||document.hidden?undefined:room
+  if(reduced)this.held=undefined
+  if(document.hidden&&!reduced){this.suspend();return}
+  const selected=reduced?undefined:room
   if(this.room!==selected){
+   const resume=this.held&&this.held.room===selected?this.held.time:undefined
+   this.held=undefined
    this.close()
    this.room=selected
    const agent=selected&&agentAt(selected)
-   if(agent)try{this.open(agent)}catch{this.close()}
+   if(agent)try{this.open(agent,resume)}catch{this.close()}
   }
   const v=this.video
   if(!v)return
@@ -59,19 +73,19 @@ export class Portraits {
     if(!texture){this.close();return}
     this.texture=texture
     gl.bindTexture(target,texture)
-    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
-    gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-    gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
-    gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+    // The upper displays are usually viewed from below. Keep the finer
+    // horizontal detail when the vertical footprint spans several texels.
+    filtering(gl,target,true,false,2)
    }else gl.bindTexture(target,this.texture)
    // Direct whole-frame uploads avoided the synchronous stall measured
    // on WebKit when copying video into immutable subimage storage.
    gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v)
    gl.generateMipmap(target)
+   this.shown=this.pendingTime??v.currentTime
    this.ready=true
   }catch{this.close()}
  }
- private open(agent:Agent){
+ private open(agent:Agent,resume?:number){
   const video=document.createElement('video')
   if(!video.canPlayType('video/mp4; codecs="avc1.64001f"'))return
   this.video=video
@@ -83,20 +97,22 @@ export class Portraits {
   // request on every draw if a clip is unavailable or autoplay is off.
   const fail=()=>{if(this.video===video)this.close()}
   video.onerror=video.onpause=fail
-  const mark=()=>{
+  const mark:VideoFrameRequestCallback=(_,frame)=>{
    if(this.video!==video)return
+   this.pendingTime=frame?.mediaTime
    this.dirty=true
    this.callback=video.requestVideoFrameCallback(mark)
   }
   if(typeof video.requestVideoFrameCallback==='function')
    this.callback=video.requestVideoFrameCallback(mark)
   video.src='/instruments/'+agent+'.mp4'
+  if(resume!==undefined){
+   video.currentTime=resume
+   this.ready=true
+  }
   this.idle=setInterval(()=>{
    // Rendering stops entirely in the pause menu and on the report.
-   if(document.hidden||performance.now()-this.lastDraw>1000){
-    this.close()
-    this.room=undefined
-   }
+   if(document.hidden||performance.now()-this.lastDraw>1000)this.suspend()
   },1000)
   void video.play().catch(fail)
  }
@@ -105,6 +121,7 @@ export class Portraits {
   this.video=undefined
   this.ready=this.dirty=false
   this.sample=-1
+  this.pendingTime=undefined
   if(!v)return
   clearInterval(this.idle)
   if(this.callback!==undefined)v.cancelVideoFrameCallback(this.callback)
@@ -116,6 +133,7 @@ export class Portraits {
  }
  dispose(){
   this.enabled=false
+  this.held=undefined
   this.close()
   if(this.texture)this.gl.deleteTexture(this.texture)
   this.texture=undefined

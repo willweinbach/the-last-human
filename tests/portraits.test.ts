@@ -26,7 +26,7 @@ class Clip {
  src='';paused=true;currentTime=0;readyState=2;seeking=false
  muted=false;defaultMuted=false;playsInline=false;loop=false
  videoWidth=1024;videoHeight=576;released=0;cancelled=0
- cb?:()=>void
+ cb?:(now?:number,frame?:{mediaTime:number})=>void
  onerror?:(()=>void)|null
  canPlayType(){return 'probably'}
  play(){this.paused=false;return Promise.resolve()}
@@ -50,7 +50,7 @@ function fixture(t:TestContext,init?:(video:Clip)=>void){
  const gl={
   textures:0,copies:0,mips:0,deletes:0,lost:false,
   createTexture(){this.textures++;return {}},
-  bindTexture(){},texParameteri(){},
+  bindTexture(){},texParameteri(){},getExtension(){return null},
   texImage2D(...args:unknown[]){assert.equal(args.at(-1),clips.at(-1));this.copies++},
   generateMipmap(){this.mips++},
   isContextLost(){return this.lost},
@@ -93,6 +93,22 @@ test('silent video advances only on a fresh decoder callback, with one upload sh
  assert.equal(gl.mips,2)
  assert.equal(gl.textures,1)
  assert.equal(relay.forRoom('ops'),first)
+})
+
+test('a tilted monitor can use two anisotropic samples without changing its upload schedule',t=>{
+ const {relay,gl,clips}=fixture(t)
+ const applied:number[]=[]
+ Object.assign(gl,{
+  getExtension:(name:string)=>name==='EXT_texture_filter_anisotropic'
+   ?{MAX_TEXTURE_MAX_ANISOTROPY_EXT:1,TEXTURE_MAX_ANISOTROPY_EXT:2}:null,
+  getParameter:()=>8,
+  texParameterf:(_:number,param:number,value:number)=>{assert.equal(param,2);applied.push(value)}
+ })
+ relay.update('archive')
+ for(let n=0;n<3;n++){clips[0].cb!();relay.update('archive')}
+ assert.deepEqual(applied,[2])
+ assert.equal(gl.copies,3)
+ assert.equal(gl.textures,1)
 })
 
 test('a room switch retires the old decoder and stale results cannot overwrite a new actor or survive disposal',t=>{
@@ -221,4 +237,62 @@ test('an abandoned menu releases its decoder, and returning to the same room sta
  assert.equal(clips.length,2)
  assert.equal(clips[1].src,'/instruments/ada.mp4')
  relay.dispose()
+})
+
+test('same-room resume holds the uploaded pose through the seek, ignoring later undrawn frames',t=>{
+ const {relay,clips,gl}=fixture(t)
+ relay.update('ops')
+ const a=clips[0]
+ a.currentTime=2.35
+ a.cb!(0,{mediaTime:56/24})
+ relay.update('ops')
+ const pose=relay.forRoom('ops')
+ assert.ok(pose)
+ a.currentTime=3.1
+ a.cb!()
+ relay.suspend()
+ assert.equal(a.released,1)
+ assert.equal(relay.forRoom('ops'),undefined)
+ relay.update('ops')
+ const b=clips[1]
+ assert.equal(b.currentTime,56/24)
+ assert.equal(relay.forRoom('ops'),pose)
+ assert.equal(gl.textures,1)
+ b.seeking=true
+ b.cb!()
+ relay.update('ops')
+ assert.equal(gl.copies,1)
+ b.seeking=false
+ relay.update('ops')
+ assert.equal(gl.copies,2)
+ assert.equal(relay.forRoom('ops'),pose)
+})
+
+test('a held pose never leaks into another room or survives reduced motion or a failed restart',t=>{
+ const {relay,clips}=fixture(t)
+ relay.update('ops')
+ clips[0].currentTime=4
+ clips[0].cb!()
+ relay.update('ops')
+ relay.suspend()
+ relay.update('archive')
+ assert.equal(clips[1].currentTime,0)
+ assert.equal(relay.forRoom('archive'),undefined)
+ clips[1].currentTime=5
+ clips[1].cb!()
+ relay.update('archive')
+ relay.suspend()
+ relay.update('archive',true)
+ relay.update('archive')
+ assert.equal(clips[2].currentTime,0)
+ assert.equal(relay.forRoom('archive'),undefined)
+ clips[2].currentTime=3
+ clips[2].cb!()
+ relay.update('archive')
+ relay.suspend()
+ relay.update('archive')
+ assert.equal(clips[3].currentTime,3)
+ clips[3].onerror!()
+ assert.equal(relay.forRoom('archive'),undefined)
+ assert.ok(!relay.waiting)
 })

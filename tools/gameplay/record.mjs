@@ -1,7 +1,8 @@
 /**
  * Play an opening sequence in the packaged game. The only inputs are
- * clicks, keys and typed words. LIVE=1 uses the same opt-in as a player,
- * with authored text only. Audio capture stays inside the new page.
+ * ordinary game controls and authored lines. LIVE=1 enables the same opt-in
+ * as a player. TAKE=hearing with LIVE=1 uses synthetic speech. Capture
+ * stays inside the new page and never accesses a hardware microphone.
  */
 import {chromium} from 'playwright'
 import {resolve, join} from 'node:path'
@@ -12,6 +13,8 @@ import assert from 'node:assert/strict'
 import {artSlot} from '../art-slot.mjs'
 import {capture} from './capture.mjs'
 import {approach} from './walk.mjs'
+import {hearing} from './hearing.mjs'
+import {installOperator} from './operator.mjs'
 import {createGame} from '../../server/game.ts'
 import {readCredential} from '../../server/credential.ts'
 import {backend} from '../../server/bridge.ts'
@@ -50,8 +53,10 @@ export async function staging(live=false){
 }
 
 const sample='Why did June stay on the line?'
-export async function record(tag,{live=false,width=1920,height=1080,fourK=width>=3840,quality=95}={}){
+export async function record(tag,{live=false,scenario='call',width=1920,height=1080,fourK=width>=3840,quality=95}={}){
  assert(/^[a-z0-9][a-z0-9_-]{0,50}$/i.test(tag))
+ assert(['call','hearing'].includes(scenario))
+ const spoken=scenario==='hearing'&&live
  assert(Number.isInteger(width)&&width>=960&&width<=4096&&Number.isInteger(height)&&height>=540&&height<=2160)
  assert(Number.isInteger(quality)&&quality>=85&&quality<=100)
  const dir=join(cache,tag)
@@ -59,15 +64,16 @@ export async function record(tag,{live=false,width=1920,height=1080,fourK=width>
  await mkdir(dir)
  const release=await artSlot('playback-'+tag)
  let server,browser
- const report={width,height,live,fourK,tag,route:[],marks:[],errors:[],packets:0}
+ const report={width,height,live,fourK,tag,scenario,route:[],marks:[],errors:[],packets:0}
  try{
   server=await staging(live)
   browser=await chromium.launch({headless:true,channel:'chromium',args:[
-   '--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist',
+   '--use-fake-device-for-media-stream','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist',
    '--disable-background-timer-throttling','--disable-renderer-backgrounding'
   ]})
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,permissions:[]})
   const take=await capture(page,server.url,dir,quality)
+  if(spoken)await installOperator(page,server.url)
   const visible=selector=>page.locator(selector+':visible').first()
   const go=key=>visible('[data-go="'+key+'"]').click()
   const press=key=>page.keyboard.press(key)
@@ -85,6 +91,7 @@ export async function record(tag,{live=false,width=1920,height=1080,fourK=width>
   }))
   page.setDefaultTimeout(10000)
   await page.goto(server.url+'/?seed=41')
+  if(spoken)assert(await page.evaluate(()=>window.__caller?.safe()),'No synthetic caller')
   await go('settings')
   const option=key=>visible('input[name="'+key+'"]')
   assert(!await option('online').isChecked())
@@ -118,17 +125,20 @@ export async function record(tag,{live=false,width=1920,height=1080,fourK=width>
   const input=visible('#message input')
   await input.waitFor()
   await mark('sent')
-  await wait(live?7900:4700)
-  await input.click()
-  await input.pressSequentially(sample,{delay:70})
-  await wait(380)
-  await input.press('Enter')
-  await mark('question')
-  await wait(live?12500:6450)
-  await mark('response')
-  await press('Escape')
-  await wait(1950)
-  await mark('office')
+  if(scenario==='hearing')await hearing(page,{mark,report})
+  else{
+   await wait(live?7900:4700)
+   await input.click()
+   await input.pressSequentially(sample,{delay:70})
+   await wait(380)
+   await input.press('Enter')
+   await mark('question')
+   await wait(live?12500:6450)
+   await mark('response')
+   await press('Escape')
+   await wait(1950)
+   await mark('office')
+  }
   await wait(1000)
   const result=await take.stop()
   report.frames=result.frames.length
@@ -146,7 +156,7 @@ export async function record(tag,{live=false,width=1920,height=1080,fourK=width>
 }
 
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
- const {LIVE,WIDTH,HEIGHT,QUALITY}=process.env
- const run=await record(process.argv[2],{live:LIVE==='1',width:+WIDTH||1920,height:+HEIGHT||1080,quality:+QUALITY||95})
+ const {LIVE,WIDTH,HEIGHT,QUALITY,TAKE}=process.env
+ const run=await record(process.argv[2],{live:LIVE==='1',scenario:TAKE,width:+WIDTH||1920,height:+HEIGHT||1080,quality:+QUALITY||95})
  console.log(run.canvas,run.frames,'frames',run.sound)
 }

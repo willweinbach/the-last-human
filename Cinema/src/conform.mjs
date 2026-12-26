@@ -2,6 +2,8 @@
  * Conform the 24 fps negative to the release cut. Run from Cinema/.
  *   node src/conform.mjs ready       # cache finished cuts
  *   node src/conform.mjs rush ada   # review with the corresponding audio
+ *   node src/conform.mjs sequence rewind june  # contiguous scene review
+ *   node src/conform.mjs leader      # verify splice timing on a test signal
  *   node src/conform.mjs finish      # verify and join the full feature
  *   node src/conform.mjs publish     # also replace the game copy, atomically
  *
@@ -22,7 +24,7 @@ const {width,height,rate,shots}=JSON.parse(readFileSync('edit.json'))
 const env=process.env
 const source=env.NEGATIVES||'work/master'
 const press=env.PRESS||'work/press'
-const dest=env.CONFORM||'work/conform'
+const dest=command==='leader'?'work/check/leader':env.CONFORM||'work/conform'
 const mix=env.MIX||'../Intro/production/mix.wav'
 const profile=env.FORMAT||'h264'
 const web=profile==='h264'
@@ -57,7 +59,13 @@ function checkEdit(){
  }
  assert.equal(pos,2160)
  for(const label of selection)assert(names.has(label),'Unknown cut '+label)
- assert(['cut','ready','rush','finish','publish','verify'].includes(command),'Specify cut, ready, rush, finish, publish or verify')
+ assert(['cut','ready','rush','sequence','finish','publish','verify','leader'].includes(command),'Specify cut, ready, rush, sequence, finish, publish, verify or leader')
+ if(command==='leader')assert(web&&!selection.length,'Test all web splices')
+ if(command==='sequence'){
+  assert(selection.length>0,'Specify each consecutive shot')
+  const start=shots.findIndex(s=>s.name===selection[0])
+  assert.deepEqual(selection,shots.slice(start,start+selection.length).map(s=>s.name))
+ }
  if(['publish','finish','verify'].includes(command))assert(!selection.length,'No partial publications')
  if(command==='publish')assert(web&&source==='work/master'&&press==='work/press'&&mix==='../Intro/production/mix.wav','Publish only the game master')
  mkdirSync(spool,{recursive:true});mkdirSync(dest+'/review',{recursive:true})
@@ -133,9 +141,26 @@ function soundtrack(list,out){
  const size=checkFile(tmp,frames,true)
  renameSync(tmp,out);console.log('Mixed',out,frames,'frames',size)
 }
+// Only an encoder and time-base test. Its work tree can never publish.
+function leader(){
+ const made=new Map()
+ for(const s of shots){
+  const n=count(s)
+  const to=file(s)
+  if(made.has(n))copyFileSync(made.get(n),to)
+  else{
+   execFileSync('ffmpeg',[...log,'-f','lavfi','-i','color=gray:s='+width+'x'+height+':r='+rate,
+    '-frames:v',String(n),...col,...enc,'-threads',String(threads),'-video_track_timescale','24000','-movflags','+faststart',to])
+   made.set(n,to)
+  }
+  checkFile(to,n)
+ }
+ soundtrack(shots,dest+'/leader.mp4')
+}
 checkEdit()
 const final=dest+'/The Last Human.'+ext
-if(command==='verify')console.log(checkFile(final,2160,true))
+if(command==='leader')leader()
+else if(command==='verify')console.log(checkFile(final,2160,true))
 else{
  let cuts=0
  for(const s of shots){
@@ -146,6 +171,10 @@ else{
   assert(!missing,'Missing '+missing)
   await encode(s,paths);cuts++
   if(command==='rush')soundtrack([s],dest+'/review/'+s.name+'.'+ext)
+ }
+ if(command==='sequence'){
+  const list=selection.map(key=>shots.find(s=>s.name===key))
+  soundtrack(list,dest+'/review/'+list[0].name+'-to-'+list.at(-1).name+'.'+ext)
  }
  if(command==='publish'||command==='finish'){
   assert.equal(cuts,shots.length)

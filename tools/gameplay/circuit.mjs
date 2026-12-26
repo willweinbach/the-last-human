@@ -40,7 +40,7 @@ export async function circuit(page,{mark,report}){
   await destination.click()
   await get('#guide').waitFor()
   await mark('to-'+id)
-  await approach(page,id,{report,sprint:false})
+  await approach(page,id,{report,sprint:false,lookCloser:true})
   await wait(630)
   await mark(id)
   await press('e')

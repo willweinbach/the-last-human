@@ -50,11 +50,18 @@ export async function approach(page,id,{station=id,report,sprint=true,lookCloser
  if(!arrived)throw Error('Could not reach '+id+' using the route. '+JSON.stringify(latest))
  if(lookCloser){
   // The route prompt appears at arm's reach from the aisle. Take one
-  // more step toward each instrument in the hearing run, using normal
+  // more step toward each instrument in the recording, using normal
   // movement and look keys. Read the result before opening the drawer.
   const step={
    call:[['w',234],['ArrowDown',175]],
    signature:[['w',274],['ArrowRight',328]],
+   power:[['w',269],['ArrowRight',352]],
+   cradle:[['w',265],['ArrowRight',125]],
+   tape:[['w',268],['ArrowRight',354]],
+   consent:[['w',270],['ArrowRight',302]],
+   recorder:[['w',263],['ArrowRight',135]],
+   routes:[['w',265],['ArrowRight',120]],
+   launch:[['w',255]],
    vote:[['w',270],['ArrowRight',330],['ArrowUp',95]]
   }[id]
   assert(step,'No closer approach for '+id)

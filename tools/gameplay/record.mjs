@@ -115,7 +115,7 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   await press('h')
   await visible('#guide').waitFor()
   await mark('route')
-  await approach(page,'call',{report,sprint:false,lookCloser:scenario==='hearing'})
+  await approach(page,'call',{report,sprint:false,lookCloser:scenario==='hearing'||scenario==='circuit'})
   await mark('console')
   await wait(650)
   await press('e')

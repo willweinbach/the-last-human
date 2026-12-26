@@ -38,7 +38,7 @@ The camera queue reads a particular frozen copy of the set. For this edit it is 
 SITE=../.local/reels/assembly21 ROOM_TILE=4096 python -B src/roll.py take rewind --plan
 ```
 
-The plan only lists missing frames. Removing `--plan` uses the camera. Each frame lands by atomic rename. The queue checks for a matching ledger before writing. To pause after a frame, create `work/hold-roll` and remove that file before resuming. Each completed shot can be reviewed with its own audio. Adjacent shots can be reviewed together.
+The plan only lists missing frames. Removing `--plan` uses the camera. Each frame lands by atomic rename. The queue checks for a matching ledger before writing. To pause between complete shots, create `work/hold-roll`. For a pause after the current frame, use `work/hold-unit` for an interior, `work/hold-human` for the title or `work/pause-approach` for the exterior. Remove the hold before resuming. Each completed shot can be reviewed with its own audio. Adjacent shots can be reviewed together.
 
 ```sh
 node src/conform.mjs sequence rewind june
@@ -55,3 +55,17 @@ python -B src/edit_room.py
 ```
 
 The conform caches each cut and joins the compressed pictures before encoding audio once. There are exactly 2,000 samples per channel per frame. The web print uses H.264 High with BT.709 metadata, closed groups of pictures and 256 kb/s AAC. The optional `FORMAT=prores` finish makes a separate 10-bit 4:4:4 file with PCM audio. The publish step accepts only the complete H.264 cut and original mix. It replaces the movie and captions under `../public/film`. Rebuild the game from its root to include them. The edit assembler checks the sources, saves a new Blender timeline and opens it again to verify the cuts, paths, audio and subtitles.
+
+## Move the editable production
+
+After publishing the film and building the timeline, assemble a separate studio folder with the [collector](src/portable.py). Run from this directory using the production Blender environment. Choose a new destination.
+
+```sh
+mkdir -p release
+python -B src/portable.py --make 'release/The Last Human Studio'
+python -B src/portable.py --check 'release/The Last Human Studio'
+```
+
+Keep the edit, `Scenes`, `Media` and `Media.json` together. The collector reopens the files in a different directory and verifies the media hashes, frame ranges, monitor sequences and the original picture and sound trims. It includes all 22 camera projects for the 23 cuts. To revise a shot, edit its scene, render the new frames and make a new conform. The timeline plays the finished picture and stereo mix. It does not render the linked camera on playback.
+
+The collector also accepts `--inventory` without writing a release, or `--make path --shots dispatch rewind` for a two-camera study without the final timeline. Keep the studio package separate from the browser distribution.

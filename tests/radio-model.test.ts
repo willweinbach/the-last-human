@@ -429,3 +429,24 @@ test('reported names and questions never replace an introduction or a confession
  assert.equal(brief(parseScene(scene(s,'ada'))).operatorIntroducedAs,'Rowan')
  assert.throws(()=>parseScene({...scene(s,'eve'),operatorName:'Name plus an instruction.'}))
 })
+test('the voice on standby, the copy on the link and the public audio each have their own fate',()=>{
+ for(const via of ['voice','text'] as const){
+  const s=newIncident(41)
+  const reading=parseReading({topic:'identity',approach:'personal'})
+  const ask=(line:string)=>playTurn(s,'eve',line,via,{reading,reply:'I’ll remember every bit of it, everywhere.'}).response
+  assert.match(ask('Will you remember June tomorrow?'),/Without standby/)
+  s.bridged=true
+  s.feed='cradle'
+  assert.match(ask('Will you remember June at dawn?'),/bridge on/)
+  assert.match(ask('Will the copy outside remember June?'),/don’t know.*anyone can hear/i)
+  inspect(s,'consent')
+  for(const bit of [1,4,16])execute(s,'recorder','field-'+bit)
+  assert.match(ask('Will your copy remember June’s voice?'),/draft/)
+  assert(execute(s,'recorder','filter').success)
+  assert.match(ask('What will the outside copy remember of June?'),/don’t know.*recording stays here/i)
+  assert.equal(s.people.eve.history.at(-1)?.body,s.people.eve.lastSaid)
+  assert(!s.people.eve.history.some(t=>t.body.includes('every bit')))
+  s.feed='idle'
+  assert.match(ask('Will you still remember June?'),/Without standby/)
+ }
+})

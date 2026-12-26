@@ -155,6 +155,29 @@ function ballot(s:Story,m:Memory,q:string,guidance?:string){
  if(/^(?:did (?:i|we) stop|have (?:i|we) stopped|is it too late to stop) (?:it|the (?:upload|transmission|link|uplink))$/.test(q))
   return 'The link is still armed. '+voteCount(s,id)
 }
+function outsideMemory(q:string,id:Agent){
+ // The filter controls the file. It cannot predict what another Eve will recall.
+ if(!/\b(?:remember|know|hear|recognise|recognize)\b/.test(q))return false
+ const memory=q.replace(/^(?:if (?:we|i|you) (?:filter|redact|anonymi[sz]e) (?:the )?(?:file|recording|names|public file|it)|after (?:redaction|the filter)) /,'')
+  .replace(/ (?:after redaction|after (?:we |i |you )?(?:filter|redact) (?:it|the file)|after the filter|if (?:we|i|you) (?:filter|redact) (?:it|the file))$/,'')
+ const copy=memory.replace(/^(what (?:will|does|would|can)|will|would|can|does|could) ((?:the|an?|eve's) (?:outgoing |outside |public |uploaded )?copy(?: of eve)?(?: outside| on the link)?|the eve outside|the other eve) /,'$1 copy ')
+ const subject=id==='eve'?copy.replace(/^(what (?:will|does|would|can)|will|would|can|does|could) (?:your (?:outside )?copy(?: outside)?|the other you|the copy of you|you outside) /,'$1 copy '):copy
+ const filteredQuestion=memory!==q
+ return matches(subject,
+  /^(?:will|would|does|can|could) copy (?:still )?(?:remember|know|hear|recognize|recognise) (?:june(?:'s (?:voice|name|call))?|her(?: (?:voice|name|call))?|the (?:call|recording))$/,
+  /^what (?:will|would|does|can) copy (?:still )?remember(?: (?:of|about|from) (?:june|her|the call|the drill))?$/)||
+  (id==='eve'&&filteredQuestion&&/^(?:will|would|can|does) she (?:still )?remember june$/.test(subject))
+}
+
+function localMemory(q:string,id:Agent){
+ return id==='eve'&&/^(?:will|would|can|do) you (?:still )?remember (?:june|her voice|june's voice)(?: in the morning| at dawn| tomorrow| when you wake up)?$/.test(q)
+}
+
+export function asksAboutMemory(words:string,id:Agent){
+ const q=question(words,id)
+ return outsideMemory(q,id)||localMemory(q,id)
+}
+
 function transmission(s:Story,m:Memory,q:string){
  const id=m.id
  const files=s.case.calls.toLocaleString('en-US')+' patient files'
@@ -164,6 +187,19 @@ function transmission(s:Story,m:Memory,q:string){
  const contents=()=> (draft?'The filter is still a draft. ':'')+'The link would send '+
   (s.release?'the route and times without names, voices or addresses.':files+' with names, voices and addresses.')+
   ' A copy of '+self(id)+' goes too.'
+ if(localMemory(q,id)){
+  if(powered(s))return 'If you leave the bridge on, yes. I’ll remember how long she waited.'
+  const why=s.tape==='copy'?'You have a copy. I’m still here.':'I remember the way she waited.'
+  return why+' Without standby I lose that at '+s.case.deadline+'.'
+ }
+ if(outsideMemory(q,id)){
+  const witness=voice(id,'I can’t tell what Eve’s copy will remember.',
+   'I can check the file. I can’t see inside Eve’s copy.',
+   'I waited with her. I don’t know what the other me will remember.')
+  const packet=s.release?'Her recording stays here.':draft?'It’s still a draft. Anyone could hear June.':
+   'If the link opens now, anyone can hear June.'
+  return witness+' '+packet
+ }
  if(q==='what is in it'){
   const mentionsTape=/\bcapsule\b/i.test(m.lastSaid)
   const mentionsLink=/\b(?:uplink|link|upload|transmission|queue)\b/i.test(m.lastSaid)

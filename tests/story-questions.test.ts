@@ -82,3 +82,21 @@ test('an applied filter keeps identifying details here in every harm, receipt an
  assert.match(receipt.response,/names stay here/i)
  assert(s.release)
 })
+test('a copy remembering June and a public recording are different risks before and after filtering',()=>{
+ for(const id of agents){
+  const s=newIncident(41)
+  inspect(s,'consent')
+  for(const phase of ['open','draft','filtered']){
+   if(phase==='draft')for(const bit of [1,4,16])execute(s,'recorder','field-'+bit)
+   if(phase==='filtered')assert(execute(s,'recorder','filter').success)
+   for(const question of ['Will the outside copy remember June?', 'What does the copy outside remember about June?', 'Would a copy of Eve still remember her voice after redaction?', 'Does the copy hear June’s voice?', ...(id==='eve'?['What will your copy remember about June?','If we filter the file, will she still remember June?']:[])]){
+    const reply=exchange(s,id,question).response
+    assert.match(reply,/don’t know|can’t tell|can’t see/,question+' '+reply)
+    assert.match(reply,phase==='filtered'?/stays here/:phase==='draft'?/draft/:/anyone/i,question+' '+reply)
+    assert.equal(s.release,phase==='filtered')
+    assert.equal(s.tape,'rack')
+    assert.equal(s.people[id].stance,'connect')
+   }
+  }
+ }
+})

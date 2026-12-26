@@ -293,10 +293,14 @@ function requestedHelp(id:Agent,t:string,pending:boolean):Reading['assist']{
 
 // A conditional edit cannot be scheduled by listening in on another
 // channel. Hold Atlas's own initiative until the operator asks again.
+const editSignal=/^(?:only )?(?:on|at|upon) my (?:mark|signal|cue|word|command|go ahead|say so|okay|ok)\b/
+const moreTime=/^(?:give me|i (?:still )?(?:need|want)|(?:can|could|may) i have) (?:(?:just )?(?:a|another|a few|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:more )?(?:moments?|minutes?|secs?|seconds?)|(?:some )?time)\b/
 function editDelay(t:string){
  const words=t.replace(/^(?:(?:but|except|just|please|actually|do it|do that) )+/,'')
+ const duration=moreTime.exec(words)
+ if(editSignal.test(words)||(duration&&/^(?: first| please)?$/.test(words.slice(duration[0].length))))return true
  if(/^(?:if|when|as soon as) you (?:can|have (?:time|a chance))\b/.test(words))return false
- if(/^wait (?:for|until) .+ (?:before (?:you )?|to )(?:withdraw|vote|disconnect|stand down|revoke|change your vote)\b/.test(words))return false
+ if((duration||/^wait (?:for|until) /.test(words))&&/ (?:before (?:you )?|to )(?:withdraw|vote|disconnect|stand down|revoke|change your vote)\b/.test(words))return false
  if(/^(?:(?:before (?:that|you do)|first) let me |(?:let me|i (?:still )?(?:need|have|want) to) .+ first$)/.test(words))return true
  return postponedReply.test(words)||
   /^(?:later|hold off|after \w+ing|(?:not |only )?(?:if|when|once|after|until|as soon as) (?:i|we|you|ada|eve|my|our|the))\b/.test(words)||
@@ -304,14 +308,18 @@ function editDelay(t:string){
 }
 function waitToEdit(part:string,t:string){
  const line=part.trim().replace(/^(?:(?:atlas|please|hey)[, ]+)+/,'')
+ const cue=editSignal.exec(t)
+ if(cue&&filterTarget(helpRequest('atlas',t.slice(cue[0].length))))return true
  const first=/^(?:(?:only )?(?:if|when|once|after) (?:i|we)|(?:first )?let me) (?:talk|speak|give|say|ask|confirm|approve|call|signal|tell)\b[^,]*, *(?:then )?(.+)$/.exec(line)
  const before=/^before you ([^,]+), *(?:let me|i (?:need|want|have) to)\b/.exec(line)
  if(first&&filterTarget(helpRequest('atlas',first[1]))||before&&filterTarget(before[1]))return true
  if(/\b(?:if|unless)\b/.test(t))return false
  if(/^leave (?:the )?(?:names|public file|public copy|file|record|voices) (?:alone|in|untouched)\b/.test(t))return true
  const wait=/^(?:wait|hold off|stop) (?:(?:until|for) .{1,75} (?:before (?:you )?|to )|on |before (?:you )?|to )?(.+)$/.exec(t)
- const negative=/^(?:do not|don't|never|i (?:don't|do not) want you to) (.+)$/.exec(t)
- const action=(wait?.[1]??negative?.[1]??'').split(/\b(?:until|when|once|after|before)\b/)[0]
+ const negative=/^(?:do not|don't|never|i (?:don't|do not) want you to|i am not ready for you to) (.+)$/.exec(t)
+ const withheld=/^i am not (?:asking|telling) you to (.+?) (?:(?:just|quite|right) )?(?:yet|now|until)\b/.exec(t)
+ const later=moreTime.test(t)?/\bbefore (?:you )?(.+)$/.exec(t):undefined
+ const action=(wait?.[1]??negative?.[1]??withheld?.[1]??later?.[1]??'').split(/\b(?:until|when|once|after|before)\b/)[0]
  if(!action||/\b(?:your|the) (?:power|feed|vote|order|channel|capsule)\b/.test(action))return false
  return /^(?:redact|filter|anonymi[sz])\w*\b|^apply(?:ing)? (?:the )?(?:privacy )?filter\b/.test(action)||
   /^(?:mask|strip|edit|remov|withhold|cut|chang|touch|hide|take out)\w*\b/.test(action)&&(publicFields.test(action)||/\banything\b/.test(action))

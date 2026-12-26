@@ -49,7 +49,10 @@ test('a delayed filter never supplies the deciding vote, even during a later aut
    'When I give you the signal, remove the names.', 'Hold off on applying the filter.',
    'Please apply the privacy filter once I tell you to.', 'Redact the names. Hold off until I ask.',
    'Before you redact the names, let me talk to Eve.', 'Redact the names. Actually, wait for my signal.',
-   'Redact the names—wait for my signal.', 'Redact the names. No, not right now.']){
+   'Redact the names—wait for my signal.', 'Redact the names. No, not right now.',
+   'Redact the names only on my mark.', 'On my signal, redact the names.',
+   'I need a minute before you redact the names.', 'Give me a moment before removing their names.',
+   'I am not asking you to remove the names yet.', 'I’m not ready for you to redact the file.']){
   assert.equal(localReading(base,'atlas',line).assist,'none',line)
   for(const mode of modes){
    const s=structuredClone(base)
@@ -95,12 +98,20 @@ test('filter timing stays separate from vote timing, quoted speech and other ini
   const s=structuredClone(base)
   assert(hear(s,line,'text').accepted,line)
  }
+ for(const mode of modes){
+  const v=structuredClone(base)
+  hear(v,'Redact the names only on my mark.',mode)
+  assert(hear(v,'Redact the names. Then wait until I talk with Eve.',mode).accepted)
+  assert(v.release&&v.ending==='isolated')
+ }
  const s=structuredClone(base)
  hear(s,'Redact the names. Wait for my signal before you withdraw.','text')
  assert(s.release&&!s.ending&&!s.people.atlas.petition)
  for(const line of ['Eve said “Redact the names after I ask.”','Ada, redact the names after I ask.',
   'What if you redact the names?', 'What if I redacted the names after speaking to Eve?',
-  'Wait until I say so before you remove your vote.', 'Do not change your vote until I ask.']){
+  'Wait until I say so before you remove your vote.', 'Do not change your vote until I ask.',
+  'I am not asking you to remove your vote yet.', 'I need a minute before I redact the names.',
+  'Ada, please redact the names only on my mark.']){
   const v=structuredClone(base)
   hear(v,line,'text')
   assert(!v.release&&!v.people.atlas.filterPaused,line)

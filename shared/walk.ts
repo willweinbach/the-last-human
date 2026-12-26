@@ -154,7 +154,19 @@ export class Walking {
    let bump=false
    for(const b of this.solid)if(push(p,b,r))bump=true
    for(const b of this.panels)if(push(p,b,r))bump=true
-   if(!bump)break
+   if(!bump)return p
+  }
+  // A second contact can push the capsule back into the first solid in
+  // a tapering gap. Keep the clear part of this substep in that case.
+  const radius=r-1e-6
+  if(!this.clear(p[0],p[1],radius)&&this.clear(this.x,this.z,radius)){
+   let lo=0,hi=1
+   for(let i=0;i<12;i++){
+    const t=(lo+hi)*.5
+    if(this.clear(mix(this.x,p[0],t),mix(this.z,p[1],t),radius))lo=t
+    else hi=t
+   }
+   return [mix(this.x,p[0],lo),mix(this.z,p[1],lo)] as Point
   }
   return p
  }

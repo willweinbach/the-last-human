@@ -1,3 +1,4 @@
+import {atlasShader} from './atlas-layers.ts'
 import {sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import {Matrix4,PerspectiveCamera,Frustum,Vector3} from 'three'
 import {circuits,type LevelIndex} from '../../shared/level.ts'
@@ -45,7 +46,7 @@ export class Camera {
   const runs=this.visibility.pack(b)
   this.geo=geometry(gl,b,runs)
   if(runs)this.visibility.views=this.geo.views
-  this.set=new Program(gl,siteVS,siteFS)
+  this.set=new Program(gl,siteVS,atlasShader(siteFS,textures.maps))
   const lamps=cluster(gl,b.level,this.set.id)
   this.groups=lamps.groups;this.geo.buffers.push(...lamps.buffers)
   this.glow=new Program(gl,fullVS,shineFS)
@@ -143,9 +144,9 @@ export class Camera {
   const panel=this.textures.displays
   program.v4('uPanelLayout',panel.ratioX,panel.ratioY,panel.selected,Math.min(1,panel.scale/4))
   const list=['uBase','uDetail','uText','uIrradiance','uSky','uPanels','uMachines']
-  for(const [i,name] of list.entries())program.sampler(name,i,this.textures.stack[i],i<2?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
+  for(const [i,name] of list.entries())program.sampler(name,i,this.textures.stack[i],i<2||(i===3&&this.textures.maps.light)?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
   program.sampler('uGroups',8,this.groups)
-  program.sampler('uField',10,this.textures.stack[7])
+  program.sampler('uField',10,this.textures.stack[7],this.textures.maps.field?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
   program.sampler('uPhotographs',11,this.textures.stack[8],gl.TEXTURE_2D_ARRAY)
   this.pages.bind(program)
   program.sampler('uStock',16,this.pack)

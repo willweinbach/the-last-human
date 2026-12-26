@@ -1,3 +1,4 @@
+import {atlasLayout,uploadAtlas,type AtlasLayers} from './atlas-layers.ts'
 import {startupImage} from '../../shared/startup-image.ts'
 import type {VisibilityPlan} from './visibility.ts'
 import {isPrint,sheetID,surfaceID,encodedBus,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
@@ -126,7 +127,7 @@ class PictureQueue{
    else this.free++
   }
  }
- async use<T>(path:string,size:number|undefined,upload:(img:ImageBitmap)=>T,fallback?:string):Promise<T>{
+ async use<T>(path:string,size:number|undefined,upload:(img:ImageBitmap)=>T|Promise<T>,fallback?:string):Promise<T>{
   const {signal}=this.controller
   let img:ImageBitmap|undefined
   try{
@@ -139,7 +140,9 @@ class PictureQueue{
     img=await decode(file,size,path==='/site/lettering.webp')
     try{
      if(signal.aborted)throw signal.reason
-     return upload(img)
+     const result=upload(img)
+     // Hold the source until an oversized atlas has uploaded both halves.
+     return result instanceof Promise?await result:result
     }finally{img.close()}
    })
   }catch(error){
@@ -149,8 +152,15 @@ class PictureQueue{
  }
 }
 
-function flat(gl:GL,queue:PictureQueue,url:string,mips=true,repeat=false,aniso=0){
+function flat(gl:GL,queue:PictureQueue,url:string,mips=true,repeat=false,aniso=0,maps?:AtlasLayers){
  return queue.use(url,undefined,img=>{
+  if(maps){
+   const shape=atlasLayout(img.width,img.height,gl.getParameter(gl.MAX_TEXTURE_SIZE),mips)
+   if(shape){
+    maps[mips?'field':'light']=shape
+    return uploadAtlas(gl,handle(gl),img,shape,queue.controller.signal)
+   }
+  }
   const tex=handle(gl)
   try{
    gl.bindTexture(gl.TEXTURE_2D,tex)
@@ -161,7 +171,7 @@ function flat(gl:GL,queue:PictureQueue,url:string,mips=true,repeat=false,aniso=0
   }catch(error){gl.deleteTexture(tex);throw error}
  })
 }
-export type Textures={catalog:Catalog;stack:WebGLTexture[];layers:Float32Array;ids:Float32Array;displays:MonitorPair;photoIDs:Float32Array}
+export type Textures={maps:AtlasLayers;catalog:Catalog;stack:WebGLTexture[];layers:Float32Array;ids:Float32Array;displays:MonitorPair;photoIDs:Float32Array}
 function banks(gl:GL,q:Quality,used:Set<number>,catalog:Catalog,queue:PictureQueue){
  const active=sheets.filter((n,i)=>used.has(sheetID(i)))
  const layers=new Float32Array(SURFACE_CAPACITY).fill(0),ids=new Float32Array(SURFACE_CAPACITY).fill(0)
@@ -275,11 +285,12 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false,
  if(catalog.length)queue.images=index?.images
  const {items,textures,layers,ids,page,photoIDs}=banks(gl,q,b.used,catalog,queue)
  const extra:WebGLTexture[]=[]
+ const maps:AtlasLayers={}
  const supplementary=[
   ()=>flat(gl,queue,'/site/lettering.webp',true,false,4),
-  ()=>flat(gl,queue,q==='compact'?'/site/irradiance-half.webp':'/site/irradiance.webp',false),
+  ()=>flat(gl,queue,q==='compact'?'/site/irradiance-half.webp':'/site/irradiance.webp',false,false,0,maps),
   ()=>flat(gl,queue,'/materials/forest.sky.webp',true,true),
-  ()=>flat(gl,queue,'/site/gloss.webp',true),
+  ()=>flat(gl,queue,'/site/gloss.webp',true,false,0,maps),
   ()=>flat(gl,queue,b.used.has(117)&&q!=='compact'?'/instruments/relay.webp':'/instruments/studio.webp',true,false,3)
  ]
  items.unshift(...supplementary.map((read,slot)=>async()=>{extra[slot]=await read()}))
@@ -308,5 +319,5 @@ export async function prepare(gl:GL,q:Quality,b:Bundle,on:Progress,native=false,
  }
  const [labels,light,sky,gloss,cast]=extra
  const displays=new MonitorPair(gl,q,native)
- return {catalog,stack:[...textures,labels,light,sky,...displays.textures,gloss,page,cast],layers,ids,displays,photoIDs}
+ return {maps,catalog,stack:[...textures,labels,light,sky,...displays.textures,gloss,page,cast],layers,ids,displays,photoIDs}
 }

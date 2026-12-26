@@ -146,6 +146,52 @@ test('a voiced take retains soft consonants, respects a long breath and closes a
  assert.equal(trimLead(audio).length,audio.length)
 })
 
+test('voiced PCM starts on the matching transcript packet even if the next audio packet is late',()=>{
+ const played:Buffer[]=[],output:string[]=[]
+ const ignore=()=>{}
+ const take=new Take('Carry this to Eve.',{
+  input:ignore,final:ignore,output:words=>output.push(words),
+  audio:buf=>played.push(buf),fail:()=>assert.fail('unexpected interruption'),end:ignore
+ })
+ const voice=Buffer.alloc(4800)
+ voice.writeInt16LE(890,80)
+ take.audio(Buffer.alloc(4800))
+ take.audio(voice)
+ assert.equal(played.length,0)
+ take.transcript('Car')
+ assert.equal(played.length,0)
+ take.transcript('ry')
+ assert.equal(played.length,1)
+ assert.equal(played[0].readInt16LE(55*48),890)
+ assert.deepEqual(output,['Carry'])
+ take.transcript(' this to Eve.')
+ take.audio(voice)
+ assert.equal(played.length,2)
+ assert.deepEqual(played[1],voice)
+})
+
+test('a corrected split contraction releases its original pause once, after the match',()=>{
+ const heard:Buffer[]=[]
+ const ignore=()=>{}
+ const take=new Take('We both will not go.',{
+  input:ignore,final:ignore,output:ignore,audio:buf=>heard.push(buf),
+  fail:()=>assert.fail('unexpected interruption'),end:ignore
+ })
+ const voice=Buffer.alloc(4800),pause=Buffer.alloc(9600)
+ voice.writeInt16LE(2400,390)
+ take.transcript('We both')
+ take.audio(voice)
+ take.transcript(' won')
+ take.audio(pause)
+ take.audio(voice)
+ assert.equal(heard.length,1)
+ take.transcript('’t')
+ assert.deepEqual(heard,[voice,Buffer.concat([pause,voice])])
+ take.transcript(' go.')
+ take.audio(voice)
+ assert.deepEqual(heard,[voice,Buffer.concat([pause,voice]),voice])
+})
+
 test('a silent or stalled voice cannot keep the radio busy indefinitely',()=>{
  let error=''
  const ignore=()=>{}

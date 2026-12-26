@@ -130,6 +130,20 @@ export class Take {
    this.shown=end
    this.hooks.output(clean(this.script.slice(0,end),500))
   }
+  this.drain()
+ }
+ // PCM and matching words arrive independently. Whichever arrives second
+ // can start the voice immediately. Keep all pauses once playback begins.
+ private drain() {
+  if(!this.pending||this.uncertain||!this.voiced||!this.confirmed||
+     this.confirmed<Math.min(5,this.target.length))return false
+  const queued=Buffer.concat(this.preRoll)
+  const part=this.playing?queued:trimLead(queued)
+  this.playing=true
+  this.preRoll=[]
+  this.pending=0
+  this.hooks.audio(part)
+  return true
  }
  audio(buf:Buffer) {
   if(this.closed)return
@@ -138,22 +152,12 @@ export class Take {
   const signal=peak(buf)
   if(signal>=230)this.voiced=true
   this.quiet=signal>=125?0:this.quiet+ms
-  if(!this.playing||this.uncertain){
+  if(!this.playing||this.uncertain||this.pending){
    this.preRoll.push(buf)
    this.pending+=ms
    while (this.pending>500&&!this.voiced&&this.preRoll.length>1)this.pending-=this.preRoll.shift()!.length/bytesPerMs
-   if(!this.uncertain && this.voiced && this.confirmed>=Math.min(5,this.target.length) && this.confirmed>0){
-    this.playing=true
-    this.hooks.audio(trimLead(Buffer.concat(this.preRoll)))
-    this.preRoll=[]
-    this.pending=0
-   } else if((!this.playing&&this.elapsed>=5300)||this.pending>2400)this.finish(false)
+   if(!this.drain()&&((!this.playing&&this.elapsed>=5300)||this.pending>2400))this.finish(false)
    return
-  }
-  if(this.pending){
-   this.hooks.audio(Buffer.concat(this.preRoll))
-   this.preRoll=[]
-   this.pending=0
   }
   this.hooks.audio(buf)
   const ratio=this.confirmed/Math.max(1,this.target.length)

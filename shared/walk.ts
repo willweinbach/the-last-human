@@ -4,6 +4,9 @@ import type {Story} from './story/protocol.ts'
 /** Capsule projected on a level floor. Units are metres, seconds, radians. */
 export const RADIUS=.238,HEIGHT=1.625
 const DOOR_DEPTH=.115
+const QUERY_MARGIN=.35
+const sector=(v:number)=>Math.floor(v*.5)
+const zone=(i:number,j:number)=>i+64*j
 type Bounds=Solid&{c:number;s:number;r:number}
 function collider(box:Solid):Bounds{
  return {...box,c:Math.cos(box.angle),s:Math.sin(box.angle),r:Math.hypot(box.hw,box.hd)}
@@ -56,6 +59,7 @@ function doorBox(id:GateID,side:number,t:number):Bounds{
 }
 export class Walking {
  static:Bounds[];solid:Bounds[]
+ private nearby=new Map<number,Bounds[]>()
  panels:Bounds[]=[]
  doors:Record<GateID,Transit>
  cues:PendingSound[]=[]
@@ -72,6 +76,17 @@ export class Walking {
    }
   }
   this.solid=this.static.filter(b=>b.high>.07&&b.low<1.83)
+  // Wayfinding checks thousands of intermediate points per route. Index
+  // static solids by their projected footprint plus the largest search
+  // radius used by the planner. Moving leaves are still tested separately.
+  for(const b of this.solid){
+   const c=Math.abs(b.c),s=Math.abs(b.s)
+   const dx=c*b.hw+s*b.hd+QUERY_MARGIN,dz=s*b.hw+c*b.hd+QUERY_MARGIN
+   for(let j=sector(b.z-dz);j<=sector(b.z+dz);j++)for(let i=sector(b.x-dx);i<=sector(b.x+dx);i++){
+    const key=zone(i,j),list=this.nearby.get(key)
+    if(list)list.push(b);else this.nearby.set(key,[b])
+   }
+  }
   this.doors=Object.fromEntries(gateNames.map(id=>[id,{id,open:0,target:0,held:0,blocked:false,moving:false}])) as Record<GateID,Transit>
   this.refresh()
  }
@@ -92,7 +107,8 @@ export class Walking {
  clear(x:number,z:number,r=RADIUS,closed?:Set<GateID>){
   if(!onFloor(x,z))return false
   const p:Point=[x,z]
-  if(this.solid.some(b=>push(p,b,r,false)))return false
+  const bins=r>QUERY_MARGIN?this.solid:this.nearby.get(zone(sector(x),sector(z)))
+  if(bins?.some(b=>push(p,b,r,false)))return false
   if(closed){
    for(const id of closed){
     const g=gates[id]

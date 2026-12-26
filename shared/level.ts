@@ -35,4 +35,8 @@ export const ATTR={
  position:0, normal:12, layer:15, uv:16, light:20, color:24, properties:28
 } as const
 export const LEVEL_VERSION=5
+// LH71 is a transport revision. The in-memory scene format stays at v5.
+export const LEVEL_BLOCKS=0x3137484c
+export const VERTICES_PER_BLOCK=65536
+export const INDICES_PER_BLOCK=3*65536
 export interface LevelHeader{ meta:number; vertices:number; indices:number }

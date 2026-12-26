@@ -2,8 +2,8 @@ import {isPrint,sheetID,surfaceID,encodedBus,SURFACE_CAPACITY} from '../../share
 import {registry,type Catalog} from './paging.ts'
 import {finishIndex} from '../../shared/finish.ts'
 import {unpackCorners} from '../../shared/corner-light.ts'
-import {MeshoptDecoder} from 'meshoptimizer/decoder'
-import {type LevelIndex,STRIDE,LEVEL_VERSION} from '../../shared/level.ts'
+import {readScene,unpackBody} from './stream.ts'
+import {type LevelIndex,STRIDE} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
 import {scans,sheets,type Sheet} from '../../shared/library.ts'
 import {SCREEN_W,SCREEN_H,drawScreenBank} from '../../shared/readout.ts'
@@ -12,33 +12,25 @@ export type GL=WebGL2RenderingContext
 export type Quality='compact'|'standard'|'high'
 export type Progress=(n:number,stage:string)=>void
 export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;used:Set<number>}
-export async function fetchLocal(path:string){
- const r=await fetch(path)
+export async function fetchLocal(path:string,signal?:AbortSignal){
+ const r=await fetch(path,{signal})
  if(!r.ok)throw Error('Asset unavailable  '+path+' ('+r.status+')')
  return r
-}
-async function unpack(path:string){
- const data=await(await fetchLocal(path)).arrayBuffer()
- if(new DataView(data).getUint16(0)!==0x1f8b)return data
- const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
- return new Response(stream).arrayBuffer()
 }
 function schemaMatches(schema:string,all:readonly string[]){
  return typeof schema==='string'&&schema.length>0&&schema.split(',').every((item,n)=>item===all[n])
 }
 export async function building():Promise<Bundle>{
- const [raw,extra]=await Promise.all([unpack('/site/kestrel.lh'),unpack('/site/corners.lh'),MeshoptDecoder.ready])
- const view=new DataView(raw)
- if(view.getUint32(0,true)!==0x3037484c)throw Error('Bad building package')
- const header=view.getUint32(4,true),v=view.getUint32(8,true),i=view.getUint32(12,true)
- if(16+header+v+i!==raw.byteLength)throw Error('Incomplete building package')
- const level:LevelIndex=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,16,header)))
+ const controller=new AbortController()
+ const {signal}=controller
+ const [{level,vertices,indices},extra]=await Promise.all([
+  fetchLocal('/site/kestrel.lh',signal).then(readScene),
+  fetchLocal('/site/corners.lh',signal).then(unpackBody).then(body=>new Response(body).arrayBuffer())
+ ]).catch(error=>{controller.abort();throw error})
+ if(extra.byteLength<8)throw Error('Incomplete light package')
  const lightID=Array.from(new Uint8Array(extra,0,8),v=>v.toString(16).padStart(2,'0')).join('')
- if(level.version!==LEVEL_VERSION||!schemaMatches(level.schema,sheets)||typeof level.prints!=='string'||!level.prints||level.stride!==STRIDE||level.manifest!==lightID)throw Error('The light and building versions differ. Reload the game.')
+ if(!schemaMatches(level.schema,sheets)||typeof level.prints!=='string'||!level.prints||level.manifest!==lightID)throw Error('The light and building versions differ. Reload the game.')
  const corners=unpackCorners(new Uint8Array(extra,8),level.nVerts)
- const vertices=new Uint8Array(level.nVerts*STRIDE),indices=new Uint32Array(level.nIndices)
- MeshoptDecoder.decodeVertexBuffer(vertices,level.nVerts,STRIDE,new Uint8Array(raw,16+header,v))
- MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer),level.nIndices,4,new Uint8Array(raw,16+header+v,i))
  const used=new Set<number>()
  // Working sets built against a previous printing can differ in index
  // order. Map by image identity and reject any absent *visible* source.

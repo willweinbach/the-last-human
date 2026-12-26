@@ -1,8 +1,7 @@
 import {surfaceID,isPrint,sheetIndex} from '../../shared/surface-id.ts'
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {gzipSync} from 'node:zlib'
-import {MeshoptEncoder} from 'meshoptimizer'
+import {packScene} from './pack-scene.ts'
 import {plates,PRINT} from '../../shared/plates.ts'
 import {sheets} from '../../shared/library.ts'
 import {LEVEL_VERSION,STRIDE,LETTERS,DISPLAY,WINDOW,AMBIENT,ACTOR,SKY,TAPE,type Batch,type LevelIndex} from '../../shared/level.ts'
@@ -57,11 +56,7 @@ export async function exportSite(m:Model){
  console.log(m.actors.length,'actors,',m.solids.length,'colliders,',m.lamps.length,'lights,',layers.length,'image layers and display banks.')
  console.log('Wiring',m.leads,'paths,',Math.round(m.leadMetres),'metres')
  if(process.env.RAW_ONLY)return
- await MeshoptEncoder.ready
- const v=MeshoptEncoder.encodeVertexBuffer(vertices,nVerts,STRIDE),i=MeshoptEncoder.encodeIndexBuffer(indices,nIndices,4)
- const header=Buffer.alloc(16);header.writeUInt32LE(0x3037484c,0)
- header.writeUInt32LE(meta.length,4);header.writeUInt32LE(v.length,8);header.writeUInt32LE(i.length,12)
- const out=gzipSync(Buffer.concat([header,meta,v,i]),{level:6})
+ const out=await packScene(data,vertices,indices)
  writeFileSync(dir+'/kestrel.lh',out)
  writeFileSync(dir+'/encoded',manifest)
  console.log('Level ID',manifest,'·',Math.round((nVerts*STRIDE+nIndices*4)/1e5)/10,'MB raw ·',(out.length/1e6).toFixed(3),'MB on wire')

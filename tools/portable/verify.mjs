@@ -52,8 +52,14 @@ try{
   assert(modules.length>=2)
   const test=['film/briefing.vtt','site/kestrel.lh','site/corners.lh','surfaces/manifest.json',...modules]
   for(const name of test)await get(name,{method:'HEAD'})
-  const clip=await get('film/briefing.mp4',{headers:{range:'bytes=0-15'}},206)
-  assert.equal(Buffer.from(await clip.arrayBuffer()).toString('ascii',4,8),'ftyp')
+  const movies=['film/briefing.mp4']
+  if(!preview||existsSync(join(dist,'film/briefing-hd.mp4')))movies.push('film/briefing-hd.mp4')
+  for(const movie of movies){
+    const clip=await get(movie,{headers:{range:'bytes=0-15'}},206)
+    const size=lstatSync(join(dist,movie)).size
+    assert.equal(clip.headers.get('content-range'),'bytes 0-15/'+size)
+    assert.equal(Buffer.from(await clip.arrayBuffer()).toString('ascii',4,8),'ftyp')
+  }
   const radio=await get('api/radio',{headers:{'x-kestrel-radio':'kestrel.radio.1','x-kestrel-connect':'1'}})
   assert.deepEqual(await radio.json(),{online:false})
   let fetched=0

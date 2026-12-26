@@ -28,13 +28,23 @@ async function digest(file){
   return hash.digest('hex')
 }
 
-export async function finalFilm(folder){
-  for(const [name,master] of [
-    ['mp4','Cinema/work/conform/The Last Human.mp4'],['vtt','Cinema/src/dialogue.vtt']
+export async function finalFilm(folder,base='.'){
+  const conform=join(base,'Cinema/work/conform')
+  const proof=join(conform,'The Last Human HD.mp4.json')
+  assert(existsSync(proof),'Run the film conform and node tools/film-compatibility.mjs publish before packing.')
+  const pair=json(proof)
+  assert.equal(pair.frames,2160)
+  assert.deepEqual(pair.cuts,json(join(base,'Cinema/edit.json')).shots.map(s=>s.start))
+  assert.match(pair.audio,/^[a-f0-9]{64}$/)
+  for(const [name,master,stamp] of [
+    ['briefing.mp4',join(conform,'The Last Human.mp4'),'master'],
+    ['briefing-hd.mp4',join(conform,'The Last Human HD.mp4'),'hd'],
+    ['briefing.vtt',join(base,'Cinema/src/dialogue.vtt')]
   ]){
     assert(existsSync(master),'Finish and publish the opening film first, or pass --preview for a trial.')
     const intended=await digest(master)
-    for(const root of ['public',folder])assert.equal(await digest(join(root,'film','briefing.'+name)),intended,
+    if(stamp)assert.equal(pair[stamp],intended,'The compatibility copy belongs to a different print.')
+    for(const root of [join(base,'public'),folder])assert.equal(await digest(join(root,'film',name)),intended,
       'Stale opening. Publish the final cut and rebuild the client before packaging.')
   }
 }
@@ -148,6 +158,7 @@ export async function assemble(destination,preview=false){
       'instruments/atlas.mp4','instruments/eve.mp4','interface/kestrel.svg','interface/letters-human.webp',
       'interface/operator.webp','interface/plate.webp','interface/ada.webp','interface/atlas.webp','interface/eve.webp',
       'surfaces/manifest.json','materials/groundSlate.master.webp',...stamped])built(file)
+    if(!preview||existsSync('dist/film/briefing-hd.mp4'))built('film/briefing-hd.mp4')
     for(const id of plates){
       built('plates/'+id+'.webp')
       built('surfaces/'+id+'/base.webp')

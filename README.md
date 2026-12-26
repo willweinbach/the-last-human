@@ -56,12 +56,12 @@ The entire incident works locally with typed conversation and quick replies. **E
 
 ## Move the game to a second computer
 
-After publishing the film and rebuilding the game, run the following command on the production Mac. Use a new filename each time.
+After [publishing both sizes of the film](Cinema/README.md#finish-and-publish-locally) and rebuilding the game, run the following command on the production Mac. Use a new filename each time.
 
 ```sh
 sh tools/portable/archive.sh "The Last Human.zip"
 ```
 
-The [packager](tools/portable/build.mjs) checks the finished film, captions, mesh, lighting and texture manifest. It copies the browser game, minimal server, licenses and [play instructions](tools/portable/PLAY.txt) into a self-contained folder. The archive script extracts the ZIP, checks it against that folder and starts a local server with file access limited to the extracted copy. It verifies all 6,600 texture page addresses and tests seeking in the film before making the ZIP available. The archive contains no production credential or developer key lookup.
+The [packager](tools/portable/build.mjs) checks the 4K master, matching HD copy, captions, mesh, lighting and texture manifest. It copies the browser game, minimal server, licenses and [play instructions](tools/portable/PLAY.txt) into a self-contained folder. The archive script extracts the ZIP, checks it against that folder and starts a local server with file access limited to the extracted copy. It verifies all 6,600 texture page addresses and tests seeking in the film before making the ZIP available. The archive contains no production credential or developer key lookup.
 
 On the receiving computer, unpack the whole folder and use Node.js 24 or later. The play shortcuts launch the local dialogue version. No package installation is needed. For live voice, supply the receiving player's own server environment as described in the play instructions. For the separate editable film package, see [Move the editable production](Cinema/README.md#move-the-editable-production).

@@ -51,10 +51,11 @@ node src/conform.mjs ready
 node src/conform.mjs finish
 node src/conform.mjs verify
 node src/conform.mjs publish
+(cd .. && node tools/film-compatibility.mjs publish && node tools/film-compatibility.mjs verify)
 python -B src/edit_room.py
 ```
 
-The conform caches each cut and joins the compressed pictures before encoding audio once. There are exactly 2,000 samples per channel per frame. The web print uses H.264 High with BT.709 metadata, closed groups of pictures and 256 kb/s AAC. The optional `FORMAT=prores` finish makes a separate 10-bit 4:4:4 file with PCM audio. The publish step accepts only the complete H.264 cut and original mix. It replaces the movie and captions under `../public/film`. Rebuild the game from its root to include them. The edit assembler checks the sources, saves a new Blender timeline and opens it again to verify the cuts, paths, audio and subtitles.
+The conform caches each cut and joins the compressed pictures before encoding audio once. There are exactly 2,000 samples per channel per frame. The web print uses H.264 High with BT.709 metadata, closed groups of pictures and 256 kb/s AAC. The optional `FORMAT=prores` finish makes a separate 10-bit 4:4:4 file with PCM audio. The publish step accepts only the complete H.264 cut and original mix. It replaces the movie and captions under `../public/film`. The [compatibility export](../tools/film-compatibility.mjs) makes a separate 1920 × 1012 H.264 High Level 4.0 copy for browsers that cannot decode the first second of the DCI master. It preserves the cut points, copies the original AAC packets and checks timing and file hashes before packaging. Both versions share one caption track. Rebuild the game from its root to include them. The edit assembler checks the sources, saves a new Blender timeline and opens it again to verify the cuts, paths, audio and subtitles.
 
 ## Move the editable production
 

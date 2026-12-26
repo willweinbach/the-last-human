@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {assemble,checkSurfaces,sceneFiles,portableModules} from '../tools/portable/build.mjs'
+import {assemble,checkSurfaces,finalFilm,sceneFiles,portableModules} from '../tools/portable/build.mjs'
 
 function scratch(t){
   // On macOS /var is an alias for /private/var. Check the physical file path.
@@ -49,6 +49,28 @@ test('the portable radio includes its runtime imports and leaves the local crede
   assert.equal(check.status,0,check.stderr)
   assert.deepEqual([...portableModules].sort(),JSON.parse(check.stdout))
   assert(!portableModules.some(path=>path.includes('credential')||path.endsWith('/start.ts')))
+})
+
+test('packing refuses an HD print from a different cut and a stale alternate in the browser bundle',async t=>{
+  const root=scratch(t),folder=join(root,'dist'),conform=join(root,'Cinema/work/conform')
+  const digest=value=>createHash('sha256').update(value).digest('hex')
+  for(const dir of ['public/film','dist/film','Cinema/work/conform','Cinema/src'])mkdirSync(join(root,dir),{recursive:true})
+  const pair={frames:2160,cuts:[0,56],master:digest('master'),hd:digest('small'),audio:digest('sound')}
+  writeFileSync(join(conform,'The Last Human HD.mp4.json'),JSON.stringify(pair))
+  writeFileSync(join(root,'Cinema/edit.json'),JSON.stringify({shots:pair.cuts.map(start=>({start}))}))
+  for(const [name,content,file] of [
+    ['briefing.mp4','master','work/conform/The Last Human.mp4'],
+    ['briefing-hd.mp4','small','work/conform/The Last Human HD.mp4'],
+    ['briefing.vtt','text','src/dialogue.vtt']
+  ]){
+    writeFileSync(join(root,'Cinema',file),content)
+    for(const dir of ['public','dist'])writeFileSync(join(root,dir,'film',name),content)
+  }
+  await finalFilm(folder,root)
+  writeFileSync(join(folder,'film/briefing-hd.mp4'),'older')
+  await assert.rejects(finalFilm(folder,root),/Stale opening/)
+  writeFileSync(join(conform,'The Last Human.mp4'),'re-cut')
+  await assert.rejects(finalFilm(folder,root),/different print/)
 })
 
 test('a same-length 4K page swap cannot pass the original surface manifest',t=>{

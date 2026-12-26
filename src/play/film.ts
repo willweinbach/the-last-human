@@ -7,7 +7,9 @@ import type {Preferences} from './preferences.ts'
 export function filmMargin(width: number, height: number, videoWidth: number, videoHeight: number) {
   if (!videoWidth || !videoHeight) return 0
   const scale = Math.min(width / videoWidth, height / videoHeight)
-  const active = videoWidth === 4096 && videoHeight === 2160 ? 1844 : videoHeight
+  const active =
+    videoWidth === 4096 && videoHeight === 2160 ? 1844 :
+    videoWidth === 1920 && videoHeight === 1012 ? 864 : videoHeight
   return Math.max(0, (height - active * scale) / 2)
 }
 
@@ -29,6 +31,9 @@ export class Film {
   private source = this.media.querySelector('source')
   run = 0
   private active = false
+  private requested = false
+  private pastOpening = false
+  private hd?: 'queued' | 'started'
   private finish: (failed: boolean) => void
   constructor(done: (failed: boolean) => void) {
     // A failed source, the media element and play() can report the same failure.
@@ -38,11 +43,12 @@ export class Film {
       done(failed)
     }
     this.media.addEventListener('ended', () => this.finish(false))
-    this.media.addEventListener('error', () => this.finish(true))
-    this.source?.addEventListener('error', () => this.finish(true))
+    this.media.addEventListener('error', () => this.unavailable('media'))
+    this.source?.addEventListener('error', () => this.unavailable('source'))
     for (const event of ['pointermove', 'pointerdown', 'focusin'])
       this.root.addEventListener(event, () => this.reveal())
     this.media.addEventListener('timeupdate', () => {
+      if (this.media.currentTime >= 1) this.pastOpening = true
       if (!this.media.paused && performance.now() > this.revealUntil) this.root.classList.add('idle')
       const length = this.media.duration
       if (Number.isFinite(length) && length > 0) {
@@ -120,16 +126,48 @@ export class Film {
     this.assisted = pref.contrast || pref.captionSize > 1
     this.caption()
   }
+  private unavailable(from: 'source' | 'media' | 'promise') {
+    if (!this.active || this.hd === 'queued') return
+    const code = this.media.error?.code
+    if (this.hd === 'started') {
+      // The child <source> belongs only to the master. The direct HD src
+      // resets media.error, so ignore stale events for that first attempt.
+      if (from === 'source' || (from === 'media' && !code)) return
+      this.finish(true)
+      return
+    }
+    // Only retry an initial decode/unsupported-source error, before speech.
+    // A lone child source can fail without providing a MediaError.
+    const unsupported = code === 3 || code === 4 ||
+      (!code && (from === 'promise' || (from === 'source' && this.media.readyState === 0)))
+    if (!unsupported || this.pastOpening || this.media.currentTime >= 1 || this.printed ||
+        !this.source?.dataset.hd || !this.media.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"')) {
+      this.finish(true)
+      return
+    }
+    this.hd = 'queued'
+    if (this.requested) this.play()
+  }
   play() {
+    this.requested = true
     const run = ++this.run
+    if (this.hd === 'queued') {
+      this.hd = 'started'
+      this.media.src = this.source!.dataset.hd!
+      if (this.media.textTracks[0]) this.media.textTracks[0].mode = 'hidden'
+    }
     void this.media.play().catch(error => {
       if (run !== this.run || this.root.hidden || !this.active) return
-      if (error?.name === 'NotSupportedError') this.finish(true)
-      else this.transport()
+      if (error?.name === 'NotSupportedError') this.unavailable('promise')
+      else {
+        this.requested = false
+        this.transport()
+      }
     })
   }
   start() {
     this.active = true
+    this.pastOpening = false
     if (this.source && !this.source.isConnected) this.media.prepend(this.source)
     this.extra = undefined
     if (this.media.textTracks[0]) this.media.textTracks[0].mode = 'hidden'
@@ -139,6 +177,7 @@ export class Film {
     this.play()
   }
   pause() {
+    this.requested = false
     this.run++
     this.media.pause()
   }
@@ -148,6 +187,8 @@ export class Film {
     // texture streaming. Chromium may ignore preload="none" after play().
     this.pause()
     this.source?.remove()
+    if (this.hd === 'started') this.media.removeAttribute('src')
+    this.hd = undefined
     this.media.load()
     this.root.style.removeProperty('--bar')
     this.progress.value = 0

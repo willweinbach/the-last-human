@@ -151,10 +151,11 @@ export function library(b:Model,side:number){
  const stock=new Uint16Array(12).fill(north?0:300)
  const occupied=new Int16Array(42*54).fill(-1)
  b.part('vaults/'+id,()=>b.at([x,0,z],yaw,()=>{
-  // The rear pack is deeper but stops short of both end returns.
-  // Split it off so the exposed rear corners stay passable.
-  b.solid([0,1.28,.068],[W+.388,H,D+.114])
-  b.solid([0,1.28,-.701],[W,H,.173])
+  // Keep the end handles, front door pulls and rear service packs
+  // within their own spans so a walker can turn around each corner.
+  b.solid([0,1.28,0],[W+.388,H,D+.008])
+  b.solid([0,1.28,.694],[W,H,.144])
+  b.solid([0,1.28,-.701],[W-.13,H,.173])
   plinth(b,W,D,0,blue)
   // The lower rail sits in a rebate in the toe box. The brushed
   // door channel in front hides the moving rollers' lower studs.

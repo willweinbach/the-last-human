@@ -164,7 +164,10 @@ function cartWheel(b:Model,p:Vec,a:number){
 
 export function cart(b:Model){
  b.part('Plant / tools',()=>b.at([17.497,0,4.422],-.28,()=>{
-  b.solid([.049,.551,.03],[1.394,1.101,.773])
+  // The push handle and half-open drawer leave both corners free.
+  b.solid([0,.551,.0195],[1.21,1.101,.713])
+  b.solid([.656,.827,0],[.158,.064,.506])
+  b.solid([0,.702,.399],[1.02,.204,.18])
   b.box([0,.524,0],[1.129,.771,.596],gun,.018)
   b.box([0,.156,0],[1.174,.052,.619],M.patina,.008)
   b.box([0,.908,0],[1.19,.069,.663],M.wood,.008)

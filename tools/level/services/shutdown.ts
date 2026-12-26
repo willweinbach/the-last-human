@@ -224,7 +224,8 @@ function relay(b:Model,x:number){
  })
 }
 function enclosure(b:Model){
- b.solid([0,1.199,-.411],[2.028,2.398,1.082])
+ // Only the central rail projects beyond the side relay panels.
+ b.solid([0,1.199,-.461],[2.028,2.398,.982])
  b.box([0,1.204,-.545],[2.002,2.147,.785],navy,.021)
  b.box([0,.086,-.508],[2.028,.172,.815],gun,.012)
  b.box([0,2.296,-.495],[2.036,.058,.88],scarlet,.009)
@@ -271,7 +272,7 @@ function enclosure(b:Model){
   }
  }
  b.box([0,.14,.75],[1.334,.074,.05],gun,.009)
- b.solid([0,.202,.482],[1.425,.404,.798],'rail')
+ b.solid([0,.202,.427],[1.425,.404,.908],'rail')
  linkWindow(b)
  // A sealed extraction cassette and task light occupy the formed top of the frame.
  b.box([0,2.094,-.066],[1.219,.369,.092],gun,.013)

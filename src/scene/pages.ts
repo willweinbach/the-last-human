@@ -7,7 +7,7 @@ import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
 import {filtering,handle,required,type Quality,type GL} from './assets.ts'
-import {PagePlan,area,pageW,pageH,decodePage,urlFor,type Catalog} from './paging.ts'
+import {PagePlan,area,pageW,pageH,firstWalk,decodePage,urlFor,type Catalog} from './paging.ts'
 import {SURFACE_CAPACITY} from '../../shared/surface-id.ts'
 import stage from './site.vert?raw'
 import request from './request.frag?raw'
@@ -23,6 +23,8 @@ export class PagePool{
  demand:Target;read:WebGLBuffer;waiting:WebGLSync|null=null
  pending=new Set<number>();ready:Load[]=[]
  fault=new Set<number>()
+ private ahead:number[]=[]
+ private filling=new Set<number>()
  stream=new AbortController()
  observed=-Infinity
  last=new Float32Array(16)
@@ -109,14 +111,24 @@ export class PagePool{
   gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,this.bytes)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
   this.plan.observe(this.bytes)
+  // Start only on an idle first view, after gameplay has already loaded.
+  // Retain the complete on-demand path on mobile and constrained networks.
+  if(this.plan.probing===1&&this.size===1024&&!this.plan.order.length){
+   const link=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection
+   if(!link?.saveData&&!['slow-2g','2g','3g'].includes(link?.effectiveType??''))this.ahead=firstWalk(this.plan.catalog)
+  }
   for(let i=this.ready.length-1;i>=0;i--){
    const p=this.ready[i]
-   if(!this.plan.wanted.has(p.id)){
-    this.pending.delete(p.id);close(p);this.ready.splice(i,1)
+   if(!this.accepts(p.id)){
+    this.release(p.id);close(p);this.ready.splice(i,1)
    }
   }
   this.request()
  }
+ private accepts(id:number){
+  return this.plan.wanted.has(id)||(this.filling.has(id)&&this.plan.slots.length<this.plan.capacity)
+ }
+ private release(id:number){this.pending.delete(id);this.filling.delete(id)}
  private request(){
   if(this.stream.signal.aborted)return
   const cap=this.size>=768?6:3
@@ -126,23 +138,31 @@ export class PagePool{
    this.pending.add(key)
    void this.fetch(key)
   }
+  // Never enqueue background transfers ahead of an observed need.
+  if(this.plan.order.length)return
+  while(this.ahead.length&&this.pending.size<cap&&this.pending.size+this.plan.slots.length<this.plan.capacity){
+   const id=this.ahead.shift()!
+   if(this.plan.current.has(id)||this.pending.has(id)||this.fault.has(id))continue
+   this.pending.add(id);this.filling.add(id)
+   void this.fetch(id)
+  }
  }
  private async fetch(id:number){
   const {signal}=this.stream
   try{
-   const r=await fetch(urlFor(this.plan.catalog,id),{signal})
+   const r=await fetch(urlFor(this.plan.catalog,id),{signal,priority:this.filling.has(id)?'low':'auto'})
    if(!r.ok)throw Error('Page '+id+' is unavailable')
    const raw=await r.arrayBuffer()
    this.pulls++;this.transferred+=raw.byteLength
-   if(!this.plan.wanted.has(id)||signal.aborted)return
+   if(!this.accepts(id)||signal.aborted)return
    const page={id,...await decodePage(raw)}
-   if(!this.plan.wanted.has(id)||signal.aborted){close(page);return}
+   if(!this.accepts(id)||signal.aborted){close(page);return}
    this.ready.push(page)
   }catch{
-   if(!signal.aborted)this.fault.add(id)
+   if(!signal.aborted&&this.plan.wanted.has(id))this.fault.add(id)
   }finally{
    if(!this.ready.some(x=>x.id===id)){
-    this.pending.delete(id)
+    this.release(id)
     this.request()
    }
   }
@@ -170,11 +190,12 @@ export class PagePool{
   if(this.stream.signal.aborted)return
   this.collect()
   const now=performance.now()
+  if(this.filling.size)this.ready.sort((a,b)=>Number(this.plan.wanted.has(b.id))-Number(this.plan.wanted.has(a.id)))
   while(this.ready.length&&max-->0){
    const p=this.ready.shift()!
-   const slot=this.plan.slotFor(p.id,now)
+   const slot=this.plan.slotFor(p.id,now,this.filling.has(p.id))
    if(slot>=0)this.put(slot,p)
-   close(p);this.pending.delete(p.id);this.request()
+   close(p);this.release(p.id);this.request()
   }
   this.aging=this.plan.advance(now)
   if(this.plan.modified){

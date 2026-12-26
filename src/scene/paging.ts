@@ -52,6 +52,16 @@ export function urlFor(catalog:Catalog,id:number){
  if(!entry)throw Error('Unknown printed surface '+id)
  return '/surfaces/'+entry.name+'/'+id%area+'.bin?v='+entry.revision
 }
+// The first walk passes repeated door leaves and the enamel interlock.
+// These two portrait banks cost 3.14 MB together. Prefer center tiles
+// first, independent of which portal the player approaches.
+export function firstWalk(catalog:Catalog){
+ const faces=['steelDoor','hubEnamel'].map(name=>catalog.findIndex(entry=>entry?.name===name))
+ if(faces.some(id=>id<0))return []
+ const d=(i:number)=>Math.hypot((i%across+.5)/across-.5,(Math.floor(i/across)+.5)/down-.5)
+ const tiles=Array.from({length:area},(_,i)=>i).sort((a,b)=>d(a)-d(b))
+ return tiles.flatMap(i=>faces.map(id=>id*area+i))
+}
 export function emptyAddress(){return new Uint8Array(SURFACE_CAPACITY*area*2)}
 type Slot={id:number;load:number;seen:number;dye:number}
 export class PagePlan{
@@ -92,8 +102,11 @@ export class PagePlan{
  }
  /** Never evict a tile which is still visible in the active working set.
   * Leaving the previous view resident makes repeated head turns cheap. */
- slotFor(id:number,now:number){
-  if(this.current.has(id)||!this.wanted.has(id))return -1
+ slotFor(id:number,now:number,spare=false){
+  // A speculative page may only occupy an unused slot. Give it the
+  // oldest age until the camera really sees it.
+  const visible=this.wanted.has(id)
+  if(this.current.has(id)||(!visible&&(!spare||this.slots.length>=this.capacity)))return -1
   let at=this.slots.length
   if(at===this.capacity){
    let oldest=Infinity
@@ -107,7 +120,7 @@ export class PagePlan{
    this.current.delete(old)
    this.table[old*2]=this.table[old*2+1]=0
   }
-  this.slots[at]={id,load:now,seen:this.probing,dye:0}
+  this.slots[at]={id,load:now,seen:visible?this.probing:-1,dye:0}
   this.current.set(id,at)
   this.table[id*2]=at+1
   this.table[id*2+1]=0

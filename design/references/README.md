@@ -1,8 +1,8 @@
 # The Last Human · Object and material index
 
-**Assembly 26 · `7c626805004bb823`**
+**Assembly 27 · `c570fecea4877ebb`**
 
-Find an object below to see the real equipment that informed its shape, how the model fits together and which surfaces to inspect. The game and the interior film shots start with the same exported rooms. The exterior, opening title and agent portraits have separate construction records.
+Find an object below to see the real equipment that informed its shape, how the model fits together and which surfaces to inspect. The browser and the film share the room sources. The [camera record](../../Cinema/README.md) identifies the revisions used for the earlier shots. The exterior, opening title and agent portraits have separate construction records.
 
 ## Find the object
 
@@ -42,21 +42,21 @@ The [material index](../../tools/material-index.mjs) counts the triangles in the
 | Room | Triangles excluding backdrop | Sheets | Plates | Primaries | Distinct secondary images |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Intake | 934,454 | 72 | 33 | 105 | 17 |
-| North Hall | 2,945,106 | 74 | 70 | 144 | 18 |
-| Shift Office | 1,026,732 | 76 | 43 | 119 | 20 |
-| Operations | 1,129,324 | 72 | 32 | 104 | 17 |
-| Archive | 1,130,546 | 68 | 31 | 99 | 18 |
+| North Hall | 3,108,678 | 74 | 70 | 144 | 18 |
+| Shift Office | 1,040,284 | 76 | 43 | 119 | 20 |
+| Operations | 1,150,326 | 72 | 32 | 104 | 17 |
+| Archive | 1,154,874 | 68 | 31 | 99 | 18 |
 | Compute | 1,516,048 | 67 | 35 | 102 | 17 |
 | Plant | 1,352,622 | 64 | 32 | 96 | 15 |
-| **All rooms** | **10,034,832** | **122** | **139** | **261** | **23** |
+| **All rooms** | **10,257,286** | **122** | **139** | **261** | **23** |
 
-The assembled scene has 10,050,384 triangles, including 15,552 for the distant backdrop. For each of the 261 ordinary materials, the primary and secondary images have different file hashes. Nineteen secondary images also serve as primaries elsewhere. Four serve only as secondary images in this mesh — `fleetGrime`, `floorWear`, `grime` and `wokOil`.
+The assembled scene has 10,272,838 triangles, including 15,552 for the distant backdrop. For each of the 261 ordinary materials, the primary and secondary images have different file hashes. Nineteen secondary images also serve as primaries elsewhere. Four serve only as secondary images in this mesh — `fleetGrime`, `floorWear`, `grime` and `wokOil`.
 
 The six special layers handle equipment lettering, live instruments, working displays, rain on windows, the forest and agent portraits. The scene references **267 distinct source images** when rain and the forest are included. That total excludes the separately rendered operator, agent models, exterior film set and live display content.
 
 ## What the camera can show
 
-- **Physical construction.** The fitted North Hall layout contains 48 racks and eight end units. Its hardware check counts 6,350 modeled screw heads using `rackScrews` and 2,838 conical washers. Other fasteners use different construction.
+- **Physical construction.** The fitted North Hall layout contains 48 racks and eight end units. Its hardware check counts 6,350 modeled screw heads using `rackScrews` and 2,838 conical washers. The optical inserts carry 2,628 additional raised heads with photographed driver recesses, all on 1,314 flanges. Other fasteners use different construction.
 - **Desk details.** The Call 041 boards use opposite cuts of `officeCork`. Operations uses `dispatchCork`. The two drink mats use separate parts of `trivetGranules`. The winding image `oxideWind` maps to the exposed reel faces in Shift Office and Archive. The running strip uses `magneticOxide`.
 - **Archive labels.** The exported image coordinates encode 4,216 different intended serials. There are 4,214 formed from strips of label stock and two whole transit labels. This verifies the selection of characters. Readability still depends on the view. The barcode patterns are decorative.
 - **4K source files.** All 294 [registered PNGs](../native/verified.json) matched their recorded SHA-256 digests and dimensions. There are 239 at 3840 × 2160 and 55 at 2160 × 3840. This verifies the files against the register. Cropping reduces the pixels available to an individual part.

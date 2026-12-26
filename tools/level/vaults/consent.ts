@@ -2,7 +2,9 @@ import {type Vec} from '../../../shared/site.ts'
 import {type Model} from '../geometry.ts'
 import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
-import {O,X,Z,nY,TAU,basis,offset,two,sub,unit,bezier} from '../frame.ts'
+import {O,X,Z,nY,nZ,TAU,basis,offset,two,sub,unit,bezier} from '../frame.ts'
+import {circle,round,triangulate,press} from '../formed.ts'
+import {Vector2} from 'three'
 import {form,flex} from './fabrication.ts'
 import {domeScrew} from '../wayplates.ts'
 import * as I from '../instrument.ts'
@@ -15,16 +17,122 @@ const blueBiro=M.surface('#245cac',.377,.08,'abs')
 const stampRed=M.surface('#883227',.597,.02,'pigment')
 const ink='#283039'
 
+const origin=new Vector2()
+const punches=[-.125,-.044,.044,.125]
+const reach=.026,bore=.0038,collar=.00605,margin=.00675,steps=32
+const carrierTop=.000125,ledgerPunch=.134-reach
+const film=M.surface('#ddd7c2',.569,.022,'vinyl')
+
+// The punched stock is skewed slightly on the rings. Rotate its perimeter,
+// leaving the holes registered all the way down through the divider.
+function stack(b:Model,side:number){
+ for(let i=-1;i<6;i++){
+  const block=i<0,h=block?.011325:.00125,top=block?-.007675:carrierTop+(i-5)*.0013
+  const r=block?.0008:.00034,m=block?paperEdge:i===4?file:paper
+  const w=block?.235:.233,l=block?.32:.316,rim=round(0,0,w,l,3*r,2)
+  for(const p of rim){
+   if(!block)p.rotateAround(origin,.0049*Math.sin(1.7*i))
+   p.x+=side*.134
+   if(!block)p.y+=.0009*Math.cos(3*i)
+  }
+  const holes=punches.map(y=>circle(side*reach,y,bore,steps))
+  // Keep the metric U origin near the bores. At the far end of a sheet
+  // binary16 can merge adjacent 73 micron steps in the punch outline.
+  const face:M.Paint={...m,uv:[(side*ledgerPunch-w*.5+r)*m.repeat,-l*.5*m.repeat,(w-2*r)*m.repeat,(l-2*r)*m.repeat]}
+  press(b,rim,holes,top,h,face,paperEdge,r,0)
+  back(rim,holes,top-h,m)
+ }
+ // The lower stack has open slots for the return bends at the spine.
+ const bottom=round(.134,0,.235,.32,.0024,2)
+ const slots=punches.flatMap(y=>[
+  new Vector2(.0165,y-.004),new Vector2(.0305,y-.004),
+  new Vector2(.0305,y+.004),new Vector2(.0165,y+.004)
+ ])
+ bottom.splice(bottom.findIndex(p=>p.y<0),0,...slots.reverse())
+ if(side<0)for(const p of bottom.reverse())p.x=-p.x
+ press(b,bottom,[],-.01905,.01095,paperEdge,paperEdge,.00042)
+ back(bottom,[],-.03,paperEdge)
+
+ function back(rim:Vector2[],holes:Vector2[][],z:number,m:M.Paint){
+  const {s,style}=b.patchData(m),first=s.vertices,N=b.frame.axis(nZ)
+  const points=[...rim,...holes.flat()],faces=triangulate(rim,holes,.00025)
+  s.reserve(points.length,faces.length*3)
+  for(const p of points)s.put(b.frame.world([p.x,p.y,z]),N,(p.x-side*reach)*m.repeat,p.y*m.repeat,style)
+  for(const [a,c,d] of faces)s.tri(first+a,first+d,first+c)
+ }
+}
+
+// A die-cut vinyl film follows the actual page surface. Roll its two
+// cut edges over by 70 microns and map the finish along the section.
+function reinforcement(b:Model,cx:number,cy:number,height:(x:number,y:number)=>number){
+ const {s,style}=b.patchData(film)
+ const profile=[
+  [bore,0,-1,0],[bore,.00012,-1,.34],[bore+.00007,.00019,-.035,1],
+  [collar-.00007,.00019,.035,1],[collar,.00012,1,.34],[collar,0,1,0]
+ ]
+ s.reserve((steps+1)*profile.length,steps*6*(profile.length-1))
+ let run=0
+ for(const [k,[radius,z,n,t]] of profile.entries()){
+  if(k)run+=Math.hypot(radius-profile[k-1][0],z-profile[k-1][1])
+  for(let j=0;j<=steps;j++){
+   const f=TAU*j/steps,a=Math.cos(f),c=Math.sin(f)
+   const x=cx+a*radius,y=cy+c*radius,i=s.vertices
+   const dx=(height(x-.0001,y)-height(x+.0001,y))/.0002
+   const dy=(height(x,y-.0001)-height(x,y+.0001))/.0002
+   const N=b.frame.axis(unit([n*a+t*dx,n*c+t*dy,t]))
+   s.put(b.frame.world([x,y,height(x,y)+z]),N,(f*.0049+cy)*film.repeat,run*film.repeat,style)
+   if(j&&k)s.quad(i-steps-2,i-1,i,i-steps-1)
+  }
+ }
+}
+
+// Each wire leaves the spine under the pack and rises vertically through
+// the punched stock. The two swaged ends meet tangent at the crown.
+function wire(b:Model,y:number){
+ const n=20,z=.033,tip=.00047,gap=.00008
+ for(const side of sides){
+  const line:Vec[]=[[side*.011,y,-.0255]]
+  for(let j=0;j<=10;j++){
+   const a=j*Math.PI/20
+   line.push([side*(reach-.006+.006*Math.sin(a)),y,-.0195-.006*Math.cos(a)])
+  }
+  for(let j=0;j<32;j++){
+   const a=j*Math.PI/64
+   line.push([side*(tip+(reach-tip)*Math.cos(a)),y,.005+.028*Math.sin(a)])
+  }
+  line.push([side*.00112,y,z],[side*tip,y,z])
+  // Start on the horizontal tangent to register the facets with the lathe.
+  b.tube(line.reverse(),.00235,pin,n)
+  b.lathe([side*tip,y,z],[side*gap,y,z],[
+   [0,.00235],[.48,.00233],[.83,.00224],[1,.00208]
+  ],pin,n,false)
+ }
+ b.cylinder([-gap,y,z],[gap,y,z],.00208,coal,n,false)
+}
+
 // The record and release are separate sheets. A small lift near the
 // binding and curled free corners let the underlying stock show along
 // the edges. Both sides and all four cut edges share the same contour.
 function leaf(b:Model,release:boolean){
- const w=release?.171:.219,h=.304,x0=release?.006:0
+ const w=release?.171:.219,h=.304,x0=release?.006:ledgerPunch+margin-w/2
  const stock=release?M.photograph('consentForm','#fffdfa',.911,.01)
   :M.portion(M.photograph('vaultLedger','#fffbea',.893,.014),.007,.014,.986,.769)
  const {s,style:print}=b.patchData(stock),back=b.patchData(paper).style,cut=b.patchData(paperEdge).style
  const [u0,v0,du,dv]=stock.uv??[0,0,1,1]
  const nx=20,ny=24
+ const U=Array.from({length:nx+1},(_,i)=>i/nx),V=Array.from({length:ny+1},(_,j)=>j/ny)
+ const holes=new Map<number,number>()
+ if(!release){
+  // Register one grid cell per punch without stretching the ledger crop.
+  // The 6.75 mm margin clears both the sheet edge and the E in STATE.
+  U[nx-1]=1-2*margin/w
+  for(const y of punches){
+   const j=Math.floor((y/h+.5)*ny)
+   V[j]=.5+(y-margin)/h
+   V[j+1]=.5+(y+margin)/h
+   holes.set(j+1,y)
+  }
+ }
  const lift=(u:number,v:number)=>{
   const free=release?u:1-u
   const spine=(1-free)**9
@@ -34,15 +142,18 @@ function leaf(b:Model,release:boolean){
    .00018*(1+Math.sin(5*v+2*u))*free**3
  }
  const pos=(u:number,v:number,t:number)=>b.frame.world([x0+(u-.5)*w,(v-.5)*h,lift(u,v)+t*.00022])
+ const put=(u:number,v:number,t:number)=>{
+  const a=(lift(u-.001,v)-lift(u+.001,v))/(.002*w)
+  const c=(lift(u,v-.001)-lift(u,v+.001))/(.002*h)
+  const N=b.frame.axis(unit(t?[a,c,1]:[-a,-c,-1]))
+  s.put(pos(u,v,t),N,t?u0+u*du:u*w*paper.repeat,t?v0+(1-v)*dv:(1-v)*h*paper.repeat,t?print:back)
+ }
  s.reserve(2*(nx+1)*(ny+1)+8*(nx+ny),12*(nx*ny+nx+ny))
  for(const t of [1,0]){
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
-   const u=i/nx,v=j/ny,k=s.vertices
-   const a=(lift(u-.001,v)-lift(u+.001,v))/(.002*w)
-   const c=(lift(u,v-.001)-lift(u,v+.001))/(.002*h)
-   const N=b.frame.axis(unit(t?[a,c,1]:[-a,-c,-1]))
-   s.put(pos(u,v,t),N,t?u0+u*du:u*w*paper.repeat,t?v0+(1-v)*dv:(1-v)*h*paper.repeat,t?print:back)
-   if(i&&j){
+   const k=s.vertices
+   put(U[i],V[j],t)
+   if(i&&j&&!(i===nx&&holes.has(j))){
     if(t)s.quad(k-nx-2,k-nx-1,k,k-1)
     else s.quad(k-nx-1,k-nx-2,k-1,k)
    }
@@ -54,12 +165,31 @@ function leaf(b:Model,release:boolean){
   for(let i=0;i<n;i++){
    const k=s.vertices
    for(const [d,f] of [[0,0],[1,0],[1,1],[0,1]]){
-    const u=(i+d)/n
+    const u=(vertical?V:U)[i+d]
     s.put(vertical?pos(t,u,f):pos(u,t,f),N,u*4,f*.01,cut)
    }
    if(vertical===!!t)s.quad(k,k+1,k+2,k+3)
    else s.quad(k+1,k,k+3,k+2)
   }
+ }
+ const cx=ledgerPunch,toU=(x:number)=>.5+(x-x0)/w,toV=(y:number)=>.5+y/h
+ for(const cy of holes.values()){
+  const rim=round(cx,cy,2*margin,2*margin,0),inner=circle(cx,cy,bore,steps)
+  for(const t of [1,0]){
+   const ring=t?circle(cx,cy,collar,steps):inner
+   const faces=triangulate(rim,[ring]),first=s.vertices
+   s.reserve(rim.length+ring.length,faces.length*3)
+   for(const p of [...rim,...ring])put(toU(p.x),toV(p.y),t)
+   for(const [a,c,d] of faces)s.tri(first+a,first+(t?c:d),first+(t?d:c))
+  }
+  s.reserve(2*(steps+1),6*steps)
+  for(let j=0;j<=steps;j++){
+   const p=inner[j%steps],k=s.vertices
+   const N=b.frame.axis(unit([cx-p.x,cy-p.y,0]))
+   for(const t of [0,1])s.put(pos(toU(p.x),toV(p.y),t),N,j/steps*TAU*bore*paperEdge.repeat,t*.00022*paperEdge.repeat,cut)
+   if(j)s.quad(k-2,k-1,k+1,k)
+  }
+  reinforcement(b,cx,cy,(x,y)=>lift(toU(x),toV(y))+.00022)
  }
 }
 function binder(b:Model){
@@ -79,10 +209,7 @@ function binder(b:Model){
   for(const s of sides){
    const x=s*.134
    b.box([x,0,-.036],[.25,.371,.012],tobacco,.004)
-   b.box([x,0,-.019],[.235,.32,.023],paperEdge,.001)
-   for(let i=0;i<6;i++)b.at([x,.0009*Math.cos(3*i),-.007+i*.0013],0,()=>{
-    b.box(O,[.233,.316,.00125],i===4?file:paper,.0004)
-   },0,.0049*Math.sin(1.7*i))
+   stack(b,s)
    for(let j=0;j<5;j++){
     const y=.112-j*.055
     b.box([x+s*.129,y,-.0054*j],[.025,.046,.001],j===2?M.ochre:skin,.0004)
@@ -91,19 +218,10 @@ function binder(b:Model){
    b.at([x,0,.00021],0,()=>leaf(b,s>0))
    b.box([x,-.183,-.014],[.213,.009,.042],hide,.003)
   }
-  for(const y of [-.125,-.044,.044,.125]){
-   for(const s of sides){
-    const eyelet=M.surface('#ddd7c2',.569,.022,'vinyl')
-    b.cylinder([s*.026,y,.00009],[s*.026,y,.00141],.0072,eyelet,24)
-    b.disc([s*.026,y,.00153],Z,.0043,coal,20)
-   }
-   const line:Vec[]=[]
-   for(let k=0;k<=20;k++){
-    const f=(k/20)*Math.PI
-    line.push([.026*Math.cos(f),y,-.009+.042*Math.sin(f)])
-   }
-   b.tube(line,.0024,pin,8)
-   b.cylinder([0,y-.004,.032],[0,y+.004,.032],.0034,nickel,8)
+  for(const y of punches){
+   // The narrower consent insert rests clear of its punched carrier.
+   reinforcement(b,reach,y,()=>carrierTop)
+   wire(b,y)
   }
   b.box([0,-.205,-.026],[.582,.023,.093],M.darkSteel,.004)
   b.box([0,-.197,.013],[.594,.013,.028],pin,.003)

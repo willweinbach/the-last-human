@@ -1,10 +1,10 @@
 import type {Model} from '../geometry.ts'
-import type {Vec} from '../../../shared/site.ts'
+import {type Vec,seeded} from '../../../shared/site.ts'
 import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
-import {Y,O,TAU,bezier} from '../frame.ts'
+import {Y,Z,nY,O,TAU,bezier,offset,sub,unit,len} from '../frame.ts'
 import {domeScrew} from '../wayplates.ts'
-import {mould,seam,fabric,rolled,type Row} from './shape.ts'
+import {mould,seam,fabric,rolled,join,type Row} from './shape.ts'
 
 export const top=.764
 export const flax=M.surface('#c8c3af',.467,.09,'enamel')
@@ -17,7 +17,7 @@ export const tread=M.surface('#232929',.647,.03,'grip')
 export const drawerShell=M.surface('#a4a69b',.51,.16,'enamel')
 const walnut=M.surface('#e9d6c2',.362,.063,'beechDesk')
 
-/** Folded steel lift desk. The cable basket empties into a hollow leg
+/** Folded steel lift desk. The cable basket feeds an articulated guide
  * directly above the floor feed. Local Z spans -442 to +512 mm. */
 export function desk(b:Model,w:number,ops=false,cupboard=0,open=0){
  const z=.035,d=.954
@@ -32,7 +32,6 @@ export function desk(b:Model,w:number,ops=false,cupboard=0,open=0){
  }
  b.box([0,.682,-.112],[w-.136,.073,.077],frame,.005)
  b.box([0,.66,-.282],[w-.096,.122,.064],frame,.006)
- b.box([0,.58,-.352],[w-.205,.022,.172],M.zinc,.003)
  b.box([0,.618,-.425],[w-.208,.078,.022],frame,.003)
  b.face([0,.618,-.413],w-.256,.057,M.vent)
  const side=cupboard===1?-1:1
@@ -58,11 +57,42 @@ export function desk(b:Model,w:number,ops=false,cupboard=0,open=0){
  const x0=end-side*.193
  b.box([x0,.006,-.3],[.251,.011,.164],M.darkSteel,.003)
  b.top([x0,.012,-.3],.202,.128,M.vent)
- const route=bezier([x0,.012,-.303],[x0,.244,-.197],[x0,.419,-.381],[x0,.575,-.346],16)
+ // Leave a real slot in the zinc pan. A split liner protects the
+ // jackets on both lips and accepts the last hinge between its cheeks.
+ for(const s of [-1,1]){
+  const a=x0+s*.053,c=(w*.5-.1025)*s
+  b.box([(a+c)/2,.58,-.352],[Math.abs(c-a),.022,.172],M.zinc,.003)
+  b.box([x0,.58,s<0?-.403:-.296],[.106,.022,s<0?.07:.06],M.zinc,.002)
+  b.box([x0+s*.046,.582,-.346],[.014,.024,.04],M.loomTape)
+  b.box([x0,.5765,-.346+s*.017],[.078,.035,.01],M.rubber,.002)
+ }
+ // Each jacket climbs through a separate floor socket. Keep matching
+ // spline samples at the links, then turn on concentric quarter circles
+ // to stack the four feeds in the raceway without crossing them.
+ const route=join(
+  bezier([x0,.023,-.303],[x0,.097,-.303],[x0,.119,-.269],[x0,.19,-.269],5),
+  bezier([x0,.19,-.269],[x0,.302,-.269],[x0,.417,-.346],[x0,.559,-.346],11)
+ )
+ const bend=x0-side*.091,clip=bend-side*.464,bus=-x0*.72
+ b.box([bus,.635,-.346],[.079,.088,.053],M.abs,.004)
+ for(const s of [-1,1])b.box([clip,.632,-.346+s*.01],[.024,.082,.004],M.loomTape)
+ b.box([clip,.674,-.346],[.024,.004,.024],M.loomTape)
+ b.box([clip,.596,-.346],[.024,.01,.018],M.abs)
  for(let j=0;j<4;j++){
-  const shift=(j-1.5)*.018
-  const x=x0+shift
-  b.cable([...route.map(([u,v,w]):Vec=>[u+shift,v,w]),[x,.603,-.353],[0,.605+j*.01,-.369+j*.014],[-x*.72,.622,-.371+j*.014]],.0074,j===1?M.lanyard:j===2?M.loomTape:M.rubber,6,.022)
+  const r=.064+j*.018,x=bend+side*r,y=.609+j*.018
+  const turn=Array.from({length:8},(_,i):Vec=>{
+   const a=i*Math.PI/14
+   return [bend+side*r*Math.cos(a),.589+r*Math.sin(a),-.346]
+  })
+  const tail=bus+side*.043
+  b.lathe([bus+side*.039,y,-.346],[bus+side*.046,y,-.346],
+   [[0,.0088],[.74,.0087],[1,.00812],[1,.00654]],M.loomTape,8,false)
+  b.cable(join(
+   route.map(([,v,z]):Vec=>[x,v,z]),
+   [[x,.559,-.346],turn[0]],turn,
+   bezier(turn[7],[bend-side*.179,.589+r,-.346],[clip+side*.147,y,-.346],[clip,y,-.346],6),
+   bezier([clip,y,-.346],[clip-side*.22,y-.016,-.346],[tail+side*.22,y,-.346],[tail,y,-.346],5)
+  ),.0074,j===1?M.lanyard:j===2?M.loomTape:M.rubber,7)
   b.box([x,.019,-.303],[.017,.018,.022],M.iron,.003)
  }
  // The articulating carrier is built around the same spline as its cables.
@@ -78,21 +108,82 @@ export function desk(b:Model,w:number,ops=false,cupboard=0,open=0){
    }
   },Math.atan2(w-z,y-v))
  }
- b.box([x0,.566,-.346],[.109,.026,.057],M.loomTape,.004)
- for(let i=0;i<Math.ceil(w/1.2);i++){
-  const x=(i-(Math.ceil(w/1.2)-1)/2)*.7
+ const count=Math.ceil(w/1.2),width=Math.round(w*1000),random=seeded(width)
+ for(let i=0;i<count;i++){
+  const x=(i-(count-1)/2)*.7
   b.box([x,.62,-.235],[.582,.063,.069],M.abs,.005)
   b.face([x,.62,-.199],.551,.048,M.portion(M.PDU,.115,.072,.772,.038))
+  // The short leads plug into a junction box on the front lip. At
+  // alternate strips leave a service loop below a common entry plate.
+  const covered=(i+width)%2===0
+  const port=x+(random()-.5)*(covered?.022:.158),depth=-.296-random()*.017
+  if(covered){
+   b.box([port,.536,-.294],[.403,.066,.078],M.abs,.004)
+   b.box([port,.535,-.254],[.389,.052,.004],gunmetal,.0014)
+  }else{
+   b.box([port,.567,depth],[.102,.004,.033],gunmetal,.0013)
+  }
+  const normal=covered?Z:nY
+  for(const s of [-1,1]){
+   const head:Vec=covered?[port+s*.184,.535,-.252]:[port+s*.043,.565,depth]
+   b.lathe(offset(head,normal,-.0001),offset(head,normal,.0015),
+    [[0,.0038],[.63,.0038],[1,.00325],[1,.0016]],M.patina,8,false)
+   b.disc(offset(head,normal,.00132),normal,.00192,M.iron,6)
+  }
   for(let j=-1;j<=1;j++){
    const u=x+j*.157
    b.box([u,.619,-.198],[.058,.052,.011],M.iron,.004)
    b.box([u,.615,-.187],[.034,.042,.04],M.rubber,.005)
-   b.cylinder([u,.614,-.174],[u,.612,-.157],.0073,M.abs,8,false)
-   b.cable(bezier([u,.614,-.172],[u+.03,.599,-.046],[u+.093,.467,-.286],[u+.09,.601,-.361],9),.0047,M.conduit,6)
+   const front=random()<.34,slack=random()
+   const seat:Vec=covered?[port+j*.157,.527,-.252]:[port+j*.025,.565,depth]
+   powerLead(b,u,seat,covered?'short':front?'straight':'angled',slack)
   }
  }
  if(cupboard)pedestal(b,[(w/2-.451)*cupboard,0,.12],0,open,ops)
 }
+
+/** Matched mouldings at the plug and the compression seat. Leave an
+ * axial land at each end of the jacket before the first free bend. */
+function powerLead(b:Model,x:number,seat:Vec,plug:'short'|'straight'|'angled',slack:number){
+ const front=plug==='straight',short=plug==='short'
+ const [port,y,z]=seat
+ const low=(front?.511:.503)-slack*.037
+ const start:Vec=front?[x,.613,-.161]:[x,.583,-.183]
+ const tip:Vec=front?[x,.613,-.157]:[x,.579,-.183]
+ const outward=short?Z:nY
+ const throat=offset(seat,outward,short?.012:.007),end=offset(seat,outward,.001)
+ b.lathe(front?[x,.613,-.169]:[x,.596,-.183],start,
+  [[0,.0079],[.87,.00594],[1,.00543],[1,.00415]],M.abs,8,false)
+ b.lathe(offset(seat,outward,-.0004),offset(seat,outward,.005),
+  [[0,.0107],[.42,.0105],[.6,.0073],[1,.006],[1,.00415]],M.abs,9,false)
+ let cord:Vec[]
+ if(short){
+  cord=bezier(tip,[x,.55-.005*slack,-.183],[port,y,-.205],throat,9)
+ }else if(front){
+  const rise=(.613-low)/2,mid=low+rise,reach=.89*rise,k=.55228475
+  const dx=port-x,heel:Vec=[x+.35*dx,low,-.157],base:Vec=[port,low,z]
+  const dir=unit(sub(base,heel)),r=throat[1]-low,bend=offset(base,dir,-r)
+  // Let the unsupported return sag between the two bends. Continue
+  // both endpoint tangents into the adjoining turns.
+  const handle=len(sub(bend,heel))/3
+  const down=offset(dir,Y,-.23),up=offset(dir,Y,.23)
+  const bow:Vec=[x+.09*dx,mid,-.157+reach]
+  cord=join(
+   bezier(tip,[x,.613,-.157+k*reach],[x+.027*dx,mid+k*rise,bow[2]],bow,7),
+   bezier(bow,[x+.153*dx,mid-k*rise,bow[2]],offset(heel,down,-k*reach),heel,7),
+   bezier(heel,offset(heel,down,handle),offset(bend,up,-handle),bend,4),
+   bezier(bend,offset(bend,up,k*r),[port,throat[1]-k*r,z],throat,7)
+  )
+ }else{
+  const span=(t:number):Vec=>[x+t*(port-x),low,-.183+t*(z+.183)]
+  cord=join(
+   bezier(tip,[x,low+.3*(.579-low),-.183],span(.20),span(.514),10),
+   bezier(span(.514),span(.80),[port,low+.28*(throat[1]-low),z],throat,10)
+  )
+ }
+ b.cable([start,...cord,end],.0047,front?M.conduit:M.rubber,short?9:8)
+}
+
 /** Three-drawer pedestal. The shallow open drawer has a tray and runners.
  * The clearances allow a knee under the rail and a hand behind each pull. */
 export function pedestal(b:Model,p:Vec,yaw:number,open=0,ops=false){

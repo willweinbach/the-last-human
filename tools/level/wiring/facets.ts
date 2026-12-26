@@ -1,13 +1,13 @@
 /** Manufactured equipment within a 44.45 mm rail pitch. Socket positions
  * refer to the component scans, not the distorted overview of a full rack. */
 import type {Model} from '../geometry.ts'
-import type {Vec} from '../../../shared/site.ts'
+import {receiver} from './receivers.ts'
 import * as M from '../material.ts'
 import {Z,TAU,unit} from '../frame.ts'
 import {faceWidth,ears} from '../chassis/hardware.ts'
 import {elevated} from '../carriers.ts'
-import {hatch,plate,optic,busy,slow,U,brush,clamp} from './stock.ts'
-import {steel,shield,blockX,well,powerX,podY,jackGroup,inlet,rearChannel,type Board} from './terminals.ts'
+import {hatch,plate,busy,slow,U,brush,clamp} from './stock.ts'
+import {steel,shield,blockX,well,powerX,jackGroup,inlet,rearChannel,type Board} from './terminals.ts'
 
 const pale=M.surface('#bcbcb6',.42,.287,'fieldPlate')
 const dark=M.surface('#34363b',.412,.247,'fieldPlate')
@@ -20,8 +20,6 @@ const liner=M.surface('#14171c',.794,.016,'charcoal')
 const stripe=M.surface('#676767',.63,.01,'clothTape')
 const rearRows=[2,260,511,762,999,1226,1451]
 const netRows=[3,241,481,720,960,1198,1439]
-const adapters=[M.photograph('socketDetail','#e6e6e8',.451,.034),M.photograph('socketAqua','#bfc8cc',.455,.035)]
-const caps=[M.surface('#d3d3c8',.477,.022,'abs'),M.surface('#87ac98',.454,.012,'abs')]
 const cut=(m:M.Paint,x:number,y:number,w:number,h:number)=>M.portion(m,x/3840,y/2160,w/3840,h/2160)
 
 // A six-way cassette holds a single polishing family. Populate different
@@ -78,21 +76,7 @@ function duplex(b:Model,y:number,k:number,ports:Set<number>,silver:boolean){
  }
  for(let j=0;j<24;j++){
   if(closed.has(Math.floor(j/6)))continue
-  const x=well(j),pair=housing(j,y),base=adapters[pair]
-  const visible=(j+k)%3===2?.00019:0
-  const shell=optic[pair]
-  // Face, mounting ears and projecting flange share one registration.
-  elevated(b,[x,y,.0277],.0146,.026,.0021,shell,base)
-  elevated(b,[x,y,.0327],.01428,.01196,.005,shell,M.portion(base,.011,.252,.978,.46))
-  if(ports.has(j))continue
-  for(const side of [-1,1]){
-   const cx=x+.00338*side
-   const p:Vec=[cx,y+podY,.03268]
-   const q:Vec=[cx,y+podY,.03496+visible]
-   b.cylinder(p,q,.00281,caps[pair],12,false,.00266)
-   const u=side<0?.264:.727
-   b.disc(q,Z,.00266,M.portion(base,u-.181,.405,.362,.203),12)
-  }
+  receiver(b,well(j),y,housing(j,y),ports.has(j))
  }
 }
 

@@ -379,7 +379,10 @@ function unit(b:Model,kind:intake,i:number,edges:number[],north:boolean){
   b.box([0,2.287,.047],[w,.175,.123],base,.005)
   b.box([0,2.287,.108],[w-.04,.138,.019],oil,.004)
   b.face([0,2.287,.118],w-.055,.109,M.meshWire)
-  if(i%3===0&&c===1)I.meter(b,[0,2.288,.134],.215,i%2?5:12,1.15,false)
+  if(i%3===0&&c===1){
+   // The south GPU rack reports node load opposite the fleet matrix.
+   I.meter(b,[0,2.288,.134],.215,i===12?13:i%2?5:12,1.15,false)
+  }
   for(const t of sides){
    b.box([t*(w*.5-.061),2.287,.129],[.039,.109,.033],grip,.004)
    for(let j=0;j<3;j++)b.disc([t*(w*.5-.061),2.313-.026*j,.146],Z,.005,status[(i+j)%5],7)

@@ -61,10 +61,14 @@ function openBay(b:Model,y:number,d:number){
  b.box([.006,y-.032,d+.029],[.017,.011,.026],M.ochre,.002)
 }
 export function gpu(b:Model,rnd:Roll,n:number){
+ // The south cabinet beside the console carries its six fan trays above
+ // the vented stack. Red boots distinguish its left feed on dark leads.
+ const refit=n===12
+ const jacket=cords[n%3===0&&!refit?0:4]
  for(let row=0;row<9;row++){
   const y=base(row),open=n===3&&row===5
   const d=open?.098:.026
-  const mark=(row>5?1:0)^(n%2)
+  const mark=refit?Number(row<3):(row>5?1:0)^(n%2)
   chassis(b,y,d,spare[mark],open)
   for(const s of sides){
    const x=.222*s
@@ -94,9 +98,11 @@ export function gpu(b:Model,rnd:Roll,n:number){
    const x=.162*s,v=y-.096
    b.box([x,v,d+.012],[.047,.022,.024],slate)
    b.box([x,v,d+.027],[.021,.016,.018],rubber)
-   b.cylinder([x,v,d+.033],[x,v,d+.049],.009,grip,7,false,.006)
+   b.cylinder([x,v,d+.033],[x,v,d+.049],.009,refit&&s<0?red:grip,7,false,.006)
    b.box([s*.275,v+.006,.105],[.024,.019,.041],grip)
-   b.cable(flex([x,v,d+.047],[x,v-.005,d+.147],[s*.236,v-.012,d+.112],[s*.267,v+.006,.111]),.0058,cords[n%3?4:0],6)
+   // Dress the two facing banks with up to 12 mm more reach between fixed ends.
+   const reach=d+((n===6||refit)?.006*(1+Math.sin(row*2.2+s+n)):0)
+   b.cable(flex([x,v,d+.047],[x,v-.005,reach+.147],[s*.236,v-.012,reach+.112],[s*.267,v+.006,.111]),.0058,jacket,6)
   }
  }
 }

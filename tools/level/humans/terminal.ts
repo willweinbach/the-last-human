@@ -153,7 +153,7 @@ export function keyboard(b:Model,p:Vec,yaw=0,num=true,hero=true,consolePad=false
    }
    b.box([-.085,.072,0],[.014,.012,.009],keyboardSkin,.002)
   },-Math.PI/2+.075)
-  // The rear USB lead runs flat along the desktop before bending into the brush strip.
+  // The rear USB lead runs flat along the desktop before bending into the gland.
   if(consolePad){
    const finish=M.photograph('workPad','#f4f4f4',.706,.024)
    b.box([0,-.002,0],[.524,.004,.283],tread,.0016)
@@ -176,8 +176,22 @@ export function keyboard(b:Model,p:Vec,yaw=0,num=true,hero=true,consolePad=false
    gland(b,[-.412,-.004,-.186],.019,.0025)
    return
   }
-  b.cable(join(bezier([-.085,.019,-.074],[-.085,.006,-.159],[-.229,.004,-.111],[-.251,.004,-.191],8),bezier([-.251,.004,-.191],[-.263,.004,-.219],[-.242,.026,-.242],[-.244,-.012,-.249],7)),.0025,M.rubber,7)
-  grommet(b,[-.244,0,-.249],.019)
+  // A short flexible tail carries the USB jacket clear of the tilted
+  // case. Let the bend relax onto the worktop, then lift into a 21 mm
+  // quarter-turn so the cable enters the compression ring vertically.
+  const rest=-.134+.08*yaw
+  const tip:Vec=[-.085,.0184,-.091]
+  b.lathe([-.085,.0198,-.077],tip,
+   [[0,.00426],[.22,.00426],[.89,.00334],[1,.00313],[1,.00232]],M.abs,12,false)
+  b.cable(join(
+   [[-.085,.0187,-.088],tip],
+   bezier(tip,[-.085,.0154,-.121],[-.114,.0025,rest],[-.149,.0025,rest],11),
+   bezier([-.149,.0025,rest],[-.199,.0025,rest],[-.244,.0025,-.139],[-.244,.0025,-.17],13),
+   bezier([-.244,.0025,-.17],[-.244,.0025,-.195],[-.244,.027,-.203],[-.244,.027,-.228],10),
+   bezier([-.244,.027,-.228],[-.244,.027,-.2396],[-.244,.0176,-.249],[-.244,.006,-.249],9),
+   [[-.244,.006,-.249],[-.244,.001,-.249]]
+  ),.0025,M.rubber,16)
+  gland(b,[-.244,0,-.249],.019,.0025)
  })
 }
 /** The skirt uses the actual boundary of the heel and paddles. A

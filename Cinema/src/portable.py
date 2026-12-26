@@ -103,7 +103,7 @@ def package_name(src):
     if fr.parent==Path('output/imagegen') and src.suffix=='.png':
         return MEDIA/'Surfaces'/src.name
     if (fr.parent in (Path('.local/reels/assembly21'),Path('.local/reels/assembly23'),
-                      Path('.local/reels/assembly24')) and src.name in
+                      Path('.local/reels/assembly27')) and src.name in
             ('type.png','displays-0.png','displays-1.png')) or fr==Path('public/instruments/studio.webp'):
         return MEDIA/'Displays'/src.name
     if (len(fr.parts)==5 and fr.parts[:2]==('Cinema','work') and

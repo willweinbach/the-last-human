@@ -12,11 +12,13 @@ All dates are UTC. The name, premise and ten-minute constraint came from the pla
 
 ### Shared construction
 
-The browser and the film use the same interior mesh, scale, surface coordinates and actuator pivots. The [object index](../design/references/README.md) traces physical construction and image assignments by room. The revised set has no wayfinding signs. Readouts, printed evidence and markings on controls belong to the incident.
+The browser and Blender import the same family of interior meshes with matching scale, surface coordinates and actuator pivots. The first five interior shots to finish retain their original takes. The other interior shots use the latest assembly listed in the [camera record](../Cinema/README.md). The [object index](../design/references/README.md) traces physical construction and image assignments by room. The revised set has no wayfinding signs. Readouts, printed evidence and markings on controls belong to the incident.
 
-In assembly `7c626805004bb823`, the mesh contains 10,034,832 physical triangles and 15,552 backdrop triangles. The set has 117 moving parts, 422 collision volumes, seven connected rooms and 13 places to investigate. The revised rooms retain all collision volumes and actor assignments. They include 5,148 cable routes spanning 7,092 metres. Compared with the desk lamp revision, 29 groups of parts changed shape or surface data. A further 245 moved within the lightmap without changing their shape, material or texture placement.
+In assembly `c570fecea4877ebb`, the mesh contains 10,257,286 physical triangles and 15,552 backdrop triangles. The set has 117 moving parts, 422 collision volumes, seven connected rooms and 13 places to investigate. The revised rooms retain all collision volumes and actor assignments. They include 5,148 cable routes spanning 7,079 metres. Compared with the desk lamp revision, 44 groups of parts changed shape or surface data. A further 247 moved within the lightmap without changing their shape, material or texture placement.
 
 The inspection pass covers new microphone heads, floor dampers, hardware on the cutoff guard, cable tray bonds, driver tips, mugs, food wrappers, pens, tape rolls and a thermal printer. The signed paper advances 155 mm over seven runners. The gap between the underside of the paper and the runners is 0.01 mm.
+
+The four ring pairs in the Archive pass through punched stocks. The optical bank uses separate plug and fastener crowns, the two Compute banks differ in their cooling stacks, and 167 desk leads now have shaped returns or attached boots.
 
 The navigation rehearsal covered 1,352 walks and 1,352 runs against the exported geometry. Its 864 door scenarios and randomized movement stress case left no unresolved collisions at the playable eye height. C changes the player's pace while keeping the same eye height.
 

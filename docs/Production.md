@@ -40,3 +40,25 @@ node tools/compare-optics.mjs lenses-chromium
 ```
 
 The report is local to the workspace in `.local/inspection/comparison.html`. A static camera can wait for the highest detail to arrive. Use [the separate motion test](../tools/motion.mjs) to examine normal texture streaming, door transitions and frame times.
+
+### Walking and inspection
+
+The [field cameras](../tools/field.ts) cover the entrance, work area, closest approach and a surface detail in every room. The first three use the player’s standing height, collision map and 66° vertical field of view. The fourth is a free inspection camera with a longer lens. The [gallery](../tools/field-gallery.mjs) opens from disk and reads the original PNGs for full-size viewing. It checks every recorded pose, viewport, room, WebGL status and completed high-resolution page load. The contact sheet and navigation tiles are smaller copies.
+
+```sh
+ORIGIN=http://127.0.0.1:4177 WIDTH=3840 HEIGHT=2160 EXTRA='&poster&fourK=1' NATIVE=1 TAG=walkthrough node tools/scout.mjs field
+node tools/field-gallery.mjs walkthrough-chromium
+open .local/inspection/walkthrough-chromium/index.html
+```
+
+### Continuous gameplay recording
+
+After a build, the [recorder](../tools/gameplay/record.mjs) serves a temporary copy of the packaged game. In a fresh Chromium window it walks to the recorder using ordinary keyboard input and the directions on the HUD. It plays the evidence, sends a copy and asks Ada why June stayed on the line. The recorder taps only that page’s Web Audio mix. It leaves the microphone, desktop and system volume alone. By default the demonstration runs locally. Setting `LIVE=1` on the recording command uses the configured OpenAI account for text interpretation and voiced replies and can incur charges.
+
+```sh
+WIDTH=1920 HEIGHT=1080 node tools/gameplay/record.mjs shift
+FROM=hall TO=office RATE=30 ALIGN=35 node tools/gameplay/develop.mjs .local/gameplay/shift
+open .local/gameplay/shift/gameplay.mp4
+```
+
+The [exporter](../tools/gameplay/develop.mjs) orders the frames by browser presentation time. JPEGs can arrive late. It samples the most recent complete frame at each output time, preserving stalls. The audio offset is in milliseconds. Recheck it when changing capture devices. The timing report lists every chosen frame, the audio drift, gaps and the longest wait between source pictures. Measure frame rates separately without recording.

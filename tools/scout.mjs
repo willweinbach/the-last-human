@@ -3,6 +3,7 @@
  * ENGINE=webkit WIDTH=1920 HEIGHT=1080 BENCH=240 Q=high TAG=trial EXTRA='&pixel=1' 
  */
 import {chromium,webkit} from 'playwright'
+import {fieldViews} from './field.ts'
 import {interiors} from './film-lenses.ts'
 import {mkdirSync,writeFileSync,existsSync} from 'node:fs'
 import {rooms,locations,stations,approach,stationNames} from '../shared/site.ts'
@@ -50,9 +51,11 @@ for(const k of stationNames){
  plates[k+'-tight']=[a,p[1]+.059,d,...p,44]
 }
 const args=process.argv.slice(2)
+const field=args.some(k=>k==='field'||k.startsWith('field-'))?fieldViews(W,H):[]
+for(const view of field)plates[view.name]=view.camera
 const paired=args.some(k=>k==='interiors'||k.startsWith('film-'))?interiors(W,H):[]
 for(const cut of paired)plates[cut.name]=cut.camera
-const tests=args.length===0?['hall','rack','spawn']:args.flatMap(id=>id==='all'?Object.keys(plates):id==='stations'?stationNames:id==='interiors'?paired.map(x=>x.name):[id])
+const tests=args.length===0?['hall','rack','spawn']:args.flatMap(id=>id==='all'?Object.keys(plates):id==='field'?field.map(v=>v.name):id==='stations'?stationNames:id==='interiors'?paired.map(x=>x.name):[id])
 const opening=options.DOORS===undefined?null:Number(options.DOORS)
 const opened=options.ENDDOORS===undefined?opening:Number(options.ENDDOORS)
 for(const f of [opening,opened])if(f!==null&&!(f>=0&&f<=1))throw Error('Door positions must be fractions.')

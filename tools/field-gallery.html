@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>The Last Human · On the floor</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:Inter,-apple-system,system-ui,sans-serif;background:#0b0d0f;color:#eee;--accent:#edaa80;--sub:#a6afbb}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:12px;padding:16px 22px 19px}
+button,a{cursor:pointer;color:inherit;border:0;background:none;border-radius:2px;text-decoration:none}
+button{font:inherit}button:hover,a:hover{color:white;background:#1c2026}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header,.brand,nav,.meta,footer,.right,.caption{display:flex;align-items:center;gap:12px}
+header,footer,.caption{justify-content:space-between}
+header,footer,main,nav{min-width:0}
+.brand,.meta,.index,#render,nav,.key{font:500 11px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase}
+.brand{font-weight:700;letter-spacing:.165em}
+.logo{display:flex;gap:4px;height:20px;transform:skew(-13deg);padding:0 2px}
+.logo i{width:3px;background:var(--accent)}
+.logo i:nth-child(2){height:73%}
+.meta,#render,.index{color:var(--sub)}
+nav{gap:4px}
+nav button,nav a,.key{padding:.65em .92em;line-height:1;display:inline-grid;place-items:center;border:1px solid #343940}
+nav button:first-child{min-width:96px}
+main{position:relative;min-height:0;background:#060709;border:1px solid #20242a}
+#stage{width:100%;height:100%;cursor:zoom-in;position:relative;overflow:hidden}
+#view{width:100%;height:100%;display:block;object-fit:contain;-webkit-user-drag:none;user-select:none}
+#stage.native{overflow:auto;cursor:grab;scrollbar-width:thin}
+.native #view{object-fit:none;width:auto;height:auto;max-width:none;margin:auto}
+.native.grab{cursor:grabbing}
+footer{align-items:stretch}
+#selection{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:590px;width:51%}
+#selection button,.tile{padding:0;overflow:hidden;position:relative;display:block}
+#selection img,.tile img{width:100%;height:auto;display:block;opacity:.64}
+#selection button:hover img,.tile:hover img,[aria-current=true] img{opacity:1!important}
+[aria-current=true]::after{position:absolute;inset:0;content:'';border:2px solid var(--accent);pointer-events:none}
+#selection span{position:absolute;left:6px;bottom:4px;font:600 10px/1.6 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.04em;background:#121315de;padding:0 5px}
+#selection button[aria-current=true] span{background:var(--accent);color:#090909}
+.title{display:grid;align-content:center;gap:5px}
+h1,h2{font-weight:550;margin:0}
+h1{font-size:clamp(17px,1.8vw,25px);letter-spacing:-.028em}
+#place{color:var(--accent)}.key{font:normal 18px/1 -apple-system,sans-serif;padding:6px 12px}
+#rooms{position:absolute;inset:0;background:#0f1215;padding:2vw max(12px,4vw) 4vw;overflow:auto}
+#rooms[hidden]{display:none}
+#rooms h2{font-size:18px;margin:0 0 .6em}
+.wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:1.6em}
+@media(max-width:870px){
+body{gap:9px;padding:12px}.brand{letter-spacing:.06em}#render{display:none}
+footer{display:grid;grid-template-columns:1fr auto;gap:10px}
+.title{grid-column:1;grid-row:1}.right{grid-column:2;grid-row:1}#selection{grid-row:2;grid-column:1/3;width:100%;max-width:none}
+.meta{font-size:10px;gap:4px}.wall{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:550px){.brand{font-size:9px;gap:8px}.logo{display:none}#grid{padding:8px}nav button:first-child{min-width:0}
+nav{font-size:9px}.right{gap:5px}.key{padding:6px 9px}
+#selection span{font-size:8px;bottom:1px;left:1px}.index{font-size:10px}
+#source{padding:8px}}
+@media(max-height:570px){#selection{display:none}footer{display:flex}body{padding:8px;gap:6px}h1{font-size:15px}.title{gap:1px}.meta{font-size:9px}}
+</style>
+<header>
+ <div class="brand"><span aria-hidden="true" class="logo"><i></i><i></i><i></i></span>The Last Human</div>
+ <span id="render"></span>
+ <nav aria-label="Review tools">
+  <button id="grid" aria-controls="rooms" aria-expanded="false">All rooms</button>
+  <button id="zoom" aria-pressed="false" title="View at original size (Z)">1∶1</button>
+  <a id="source" target="_blank" rel="noopener" title="Open the original browser capture">PNG ↗</a>
+ </nav>
+</header>
+<main>
+ <div id="stage"><img id="view" draggable="false" alt=""></div>
+ <div id="rooms" hidden></div>
+</main>
+<footer>
+ <div class="title" aria-live="polite">
+  <div class="meta"><span id="place"></span><span id="format"></span></div>
+  <h1 id="label"></h1>
+ </div>
+ <div id="selection" role="group" aria-label="Viewing distances"></div>
+ <div class="right">
+  <span class="index" id="progress"></span>
+  <button class="key" id="previous" aria-label="Previous image">←</button>
+  <button class="key" id="next" aria-label="Next image">→</button>
+ </div>
+</footer>
+<script>
+const {engine,W,H,images}=/*PLATES*/null
+const el=id=>document.getElementById(id),stage=el('stage'),view=el('view'),rooms=el('rooms')
+const pad=n=>String(n).padStart(2,'0')
+const labels=['Wide','Medium','Near','Macro']
+el('render').textContent=engine+'  /  WebGL 2  /  '+W+' × '+H
+let index=0,native=false,drag
+function tile(i,local){
+ const b=document.createElement('button'),shot=images[i],img=document.createElement('img')
+ b.className='tile'
+ img.src=shot.thumb
+ img.alt=shot.subject
+ b.append(img)
+ b.title=shot.subject
+ if(local){const size=document.createElement('span');size.textContent=labels[i%4];b.append(size)}
+ b.dataset.index=String(i)
+ b.onclick=()=>select(i)
+ return b
+}
+for(let i=0;i<images.length;i+=4){
+ const h=document.createElement('h2'),row=document.createElement('div')
+ h.textContent=images[i].place
+ row.className='wall'
+ for(let j=0;j<4;++j)row.append(tile(i+j,false))
+ rooms.append(h,row)
+}
+function menu(open){
+ rooms.hidden=!open
+ el('grid').setAttribute('aria-expanded',String(open))
+ el('grid').textContent=open?'Back':'All rooms'
+ if(open)rooms.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})
+}
+function select(n){
+ index=(n+images.length)%images.length
+ zoom(false)
+ menu(false)
+ const s=images[index]
+ view.src=el('source').href=s.file
+ view.alt=s.subject
+ el('label').textContent=s.subject
+ el('place').textContent=s.place
+ el('format').textContent=' / '+(s.distance==='insert'?'Inspection lens':'Player view')
+ el('progress').textContent=pad(index+1)+' / '+images.length
+ const row=el('selection'),base=index-index%4,focus=row.contains(document.activeElement)
+ if(row.dataset.base!==String(base)){
+  row.replaceChildren(...[0,1,2,3].map(j=>tile(base+j,true)))
+  row.dataset.base=String(base)
+ }
+ for(const b of document.querySelectorAll('.tile'))b.setAttribute('aria-current',String(+b.dataset.index===index))
+ if(focus)row.querySelector('[aria-current=true]').focus({preventScroll:true})
+ history.replaceState(null,'','#'+s.name)
+}
+function zoom(on,event){
+ native=on
+ if(on)menu(false)
+ const {width:w,height:h,left,top}=stage.getBoundingClientRect()
+ const ratio=Math.min(w/W,h/H)
+ const x=event?event.clientX-left:w/2,y=event?event.clientY-top:h/2
+ stage.classList.toggle('native',on)
+ el('zoom').setAttribute('aria-pressed',String(on))
+ el('zoom').textContent=on?'Fit':'1∶1'
+ stage.scrollLeft=on?(x-w/2)/ratio+W/2-x:0
+ stage.scrollTop=on?(y-h/2)/ratio+H/2-y:0
+}
+stage.onpointerdown=e=>{
+ if(e.button!==0)return
+ drag={x:e.clientX,y:e.clientY,left:stage.scrollLeft,top:stage.scrollTop,moved:0}
+ if(native&&e.pointerType==='mouse'){stage.classList.add('grab');stage.setPointerCapture(e.pointerId)}
+}
+stage.onpointermove=e=>{
+ if(!drag)return
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+ drag.moved=Math.max(drag.moved,Math.hypot(dx,dy))
+ if(native&&e.pointerType==='mouse'){stage.scrollLeft=drag.left-dx;stage.scrollTop=drag.top-dy}
+}
+stage.onpointerup=e=>{
+ if(drag&&drag.moved<5)zoom(!native,e)
+ stage.onpointercancel()
+}
+stage.onpointercancel=()=>{drag=null;stage.classList.remove('grab')}
+el('zoom').onclick=()=>zoom(!native)
+el('grid').onclick=()=>menu(rooms.hidden)
+el('previous').onclick=()=>select(index-1)
+el('next').onclick=()=>select(index+1)
+document.onkeydown=e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return
+ const k=e.key
+ if(k==='Escape'){menu(false);zoom(false)}
+ else if(k==='ArrowRight')select(index+1)
+ else if(k==='ArrowLeft')select(index-1)
+ else if(k==='ArrowDown')select(index+4)
+ else if(k==='ArrowUp')select(index-4)
+ else if(k.toLowerCase()==='z')zoom(!native)
+ else if(k.toLowerCase()==='g')menu(rooms.hidden)
+ else return
+ e.preventDefault()
+}
+select(Math.max(0,images.findIndex(s=>s.name===location.hash.slice(1))))
+</script>
+</html>

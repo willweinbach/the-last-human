@@ -41,7 +41,7 @@
 #speech{bottom:calc(max(3dvh,env(safe-area-inset-bottom)) + 4.35rem);font-size:calc(1.17rem * var(--subtitle-size,1));line-height:1.39;width:max-content;max-width:min(68vw,43em);max-height:31dvh;overflow:hidden;padding:.48em .9em}
 #speech strong{color:var(--accent);font:600 .91em var(--display);letter-spacing:.045em;text-transform:uppercase;margin-right:.64em}
 #notice{top:calc(max(3dvh,env(safe-area-inset-top)) + .3rem);padding:.56rem 1rem;max-width:43vw;font-weight:500;font-size:.97rem}
-[data-menu] :is(#speech,#notice),[data-panel="map"] :is(#speech,#notice){display:none}
+[data-menu] :is(#speech,#notice){display:none}
 body:not([data-panel=""]) #hud :is(#guide,#prompt,#training,#pad,#actions,#dot,.room-bar,#channels){display:none}
 body:not([data-panel=""]) :is(#speech,#notice){left:var(--left);translate:none;max-width:42vw;text-align:left}
 body:not([data-panel=""]) #notice{top:calc(3dvh + 4rem)}
@@ -132,5 +132,63 @@ body:not([data-panel=""]) #speech{bottom:var(--bottom)}
     max-width:93vw;max-height:var(--speech-band);font-size:min(calc(1rem * var(--subtitle-size,1)),max(14px,4dvh));
     padding:.28em .7em;line-height:1.3
   }
-  body:not([data-panel=""]) #notice,body:not([data-panel=""]) #hud .timer{display:none}
+  body:not([data-panel=""],[data-panel="map"]) #notice,body:not([data-panel=""]) #hud .timer{display:none}
+}
+
+/* The radio keeps running over the map. Reserve room even while silent so
+   a reply, a clock warning or both can arrive without moving a control. */
+body[data-panel="map"] #game{
+  --plan-edge:calc(.3rem + max(.4rem,env(safe-area-inset-left),env(safe-area-inset-right)));
+  --plan-text:min(calc(1.12rem * var(--subtitle-size,1)),max(1rem,4dvh));
+  --plan-line:calc(3.45 * var(--plan-text));--plan-note:4.5rem;
+  --plan-band:max(var(--plan-line),var(--plan-note))
+}
+body[data-panel="map"] #drawer{
+  grid-template:minmax(0,1fr)/minmax(0,1fr);
+  padding-top:calc(env(safe-area-inset-top) + var(--plan-band));
+  padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)
+}
+.plan{height:100%;max-height:100%;max-width:100%}
+body[data-panel="map"] :is(#speech,#notice){
+  top:calc(env(safe-area-inset-top) + var(--plan-band) / 2);bottom:auto;left:50%;translate:-50% -50%;
+  max-width:min(43em,50vw - var(--plan-edge));text-align:left;line-height:1.28;padding:.28em .6em;
+  max-height:calc(var(--plan-band) - 2px);overflow:hidden
+}
+body[data-panel="map"] #speech{font-size:var(--plan-text)}
+body[data-panel="map"] #speech strong{display:inline-block}
+body[data-panel="map"] #notice{font-size:clamp(12px,2vw,.94rem)}
+@media(width < 315px),(480px <= width < 800px) and (aspect-ratio > 1/1){
+  body[data-panel="map"] #game{--plan-note:5.6rem}
+}
+@media(min-width:480px) and (aspect-ratio > 1/1){
+  body[data-panel="map"] #speech:has(+ #notice:not([hidden])){left:calc(50% - .2rem);translate:-100% -50%}
+  body[data-panel="map"] #speech:not([hidden]) + #notice{left:calc(50% + .2rem);translate:0 -50%}
+}
+@media(width < 480px),(max-aspect-ratio:1/1){
+  body[data-panel="map"] #game{--plan-band:calc(var(--plan-line) + var(--plan-note))}
+  body[data-panel="map"] :is(#speech,#notice){max-width:calc(100vw - 2 * var(--plan-edge));text-align:center}
+  body[data-panel="map"] #speech:has(+ #notice:not([hidden])){top:calc(env(safe-area-inset-top) + var(--plan-line) / 2);max-height:var(--plan-line)}
+  body[data-panel="map"] #speech:not([hidden]) + #notice{top:calc(env(safe-area-inset-top) + var(--plan-line) + var(--plan-note) / 2);max-height:var(--plan-note)}
+}
+@media(min-height:471px) and (max-width:680px),(min-height:471px) and (max-aspect-ratio:4/5){
+  .plan .map-grid{grid-template-rows:clamp(34dvh,100% - 8.5rem,46dvh) auto}
+}
+@media(max-height:410px){
+  /* Keep the two plan actions beside the clock on short displays. */
+  #drawer .plan{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto auto auto;align-items:center}
+  #drawer .plan>header{display:contents}
+  #drawer .plan>header .code{display:none}
+  #drawer .plan h2{padding-left:.8rem}
+  #drawer .plan .panel-time{grid-area:1/3}
+  #drawer .plan .close{grid-area:1/4;margin:0}
+  #drawer .plan>footer{grid-area:1/2;padding:.1rem .7rem;border:0}
+  #drawer .plan>.scroll{grid-area:2/1/3/-1;align-self:stretch;padding:.35rem .6rem max(.35rem,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+}
+@media(max-height:410px) and (max-width:430px){
+  #drawer .plan>header>div{display:none}
+  #drawer .plan>footer{grid-column:1/3;gap:.3rem;padding-inline:.2rem}
+  #drawer .plan .minor{font-size:.74rem;letter-spacing:.05em}
+}
+@media(max-height:300px){
+  #drawer .plan button:is(.close,.minor){height:32px;min-height:32px}
 }

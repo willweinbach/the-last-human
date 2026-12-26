@@ -41,6 +41,23 @@ export function captionPages(line: string, width: number, tag: number, measure: 
   return pages
 }
 
+// A single unspaced transcription or identifier can be wider than a
+// complete line. Break only those pages, without splitting a grapheme.
+function fitPlanPage(page: string, width: number, measure: Measure) {
+  if (!page.split(' ').some(word => measure(word) > width)) return page
+  const rows: string[] = []
+  let row = ''
+  for (const {segment} of new Intl.Segmenter().segment(page)) {
+    if (row && measure(row + segment) > width) {
+      rows.push(row.trim())
+      row = ''
+    }
+    row += segment
+  }
+  rows.push(row.trim())
+  return rows
+}
+
 export class CaptionFlow {
   private box: HTMLElement
   private context = document.createElement('canvas').getContext('2d')
@@ -76,10 +93,12 @@ export class CaptionFlow {
             : touch
               ? 0.59
               : 0.67
-      const available = Math.max(8 * em, Math.min(42 * em, innerWidth * area) - 2 * em)
+      const plan = panel === 'map' && parseFloat(style.maxWidth)
+      const available = Math.max(8 * em, (plan || Math.min(42 * em, innerWidth * area)) - 2 * em)
       if (ctx) ctx.font = `400 ${em}px Inter, sans-serif`
       const measure = (text: string) => ctx?.measureText(text).width ?? text.length * em * 0.55
       this.pages = captionPages(line, available, measure(name.toUpperCase()) + em, measure)
+      if (plan) this.pages = this.pages.flatMap(page => fitPlanPage(page, available, measure))
       // A panel, resize or text-size change reflows the current utterance.
       // The radio keeps playing, so keep the same position in the line.
       if (!this.previous || !line.startsWith(this.previous) || name !== this.speaker || t < this.started)
@@ -94,7 +113,8 @@ export class CaptionFlow {
     const offset = position ?? elapsed * line.length
     let sum = 0
     for (const page of this.pages) {
-      sum += page.length + 1
+      sum += page.length
+      if (panel !== 'map' || line[sum] === ' ') sum++
       if (offset < sum) return page
     }
     return this.pages.at(-1) ?? line

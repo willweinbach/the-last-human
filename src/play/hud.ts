@@ -139,6 +139,8 @@ export class Instruments {
     const pending = pendingInput(r)
     const captured = !!pending || (!!r.input && r.listening && !r.output)
     const words = captured ? r.input : r.output || sound
+    const plan = document.body.dataset.panel === 'map'
+    const monitoring = plan && !words && (r.listening || r.busy || r.speaking)
     const compactSignal =
       pending &&
       (innerWidth <= 940 ||
@@ -146,7 +148,7 @@ export class Instruments {
         document.documentElement.hasAttribute('data-pad') ||
         !!document.body.dataset.panel)
     const name = captured
-      ? compactSignal
+      ? plan || compactSignal
         ? 'You · ' + phase(r)
         : 'You'
       : r.output && r.from
@@ -160,7 +162,7 @@ export class Instruments {
       this.lastCaption = words
       text(this.alert, words && !(pending && inTalk) ? name + ' · ' + words : '')
     }
-    text($('strong', this.speech), name)
+    text($('strong', this.speech), monitoring ? phase(r) : name)
     const recording = !captured && !r.output ? position : undefined
     text($('span', this.speech), this.flow.current(name, words, s.t, captured, p.captionSize, recording))
     const color = r.from && r.output ? people[r.from].color : '#d8dfef'
@@ -169,9 +171,10 @@ export class Instruments {
       captured || p.muted || !p.audible || p.voice * p.master === 0 || !!r.notice || (!r.online && !!r.output)
     show(
       this.speech,
-      !!words &&
-        (p.captions || required) &&
-        (!inTalk || (!pending && (r.speaking || r.listening || !!sound || r.from !== s.active)))
+      monitoring ||
+        (!!words &&
+          (p.captions || required) &&
+          (!inTalk || (!pending && (r.speaking || r.listening || !!sound || r.from !== s.active))))
     )
   }
   reachable(s: Story, w: Walking, touch: boolean) {

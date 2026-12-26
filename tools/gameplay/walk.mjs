@@ -2,7 +2,7 @@
 // distance. No access to world coordinates or game internals.
 import assert from 'node:assert/strict'
 
-export async function approach(page,id,{station=id,report,sprint=true}={}){
+export async function approach(page,id,{station=id,report,sprint=true,lookCloser=false}={}){
  const element=selector=>page.locator(selector+':visible').first()
  const ticks=n=>page.evaluate(n=>new Promise(resolve=>{
   const tick=()=>--n>0?requestAnimationFrame(tick):resolve(true)
@@ -48,5 +48,23 @@ export async function approach(page,id,{station=id,report,sprint=true}={}){
   }
  }finally{await stop()}
  if(!arrived)throw Error('Could not reach '+id+' using the route. '+JSON.stringify(latest))
+ if(lookCloser){
+  // The route prompt appears at arm's reach from the aisle. Take one
+  // more step toward each instrument in the hearing run, using normal
+  // movement and look keys. Read the result before opening the drawer.
+  const step={
+   call:[['w',234],['ArrowDown',175]],
+   signature:[['w',274],['ArrowRight',328]],
+   vote:[['w',270],['ArrowRight',330],['ArrowUp',95]]
+  }[id]
+  assert(step,'No closer approach for '+id)
+  await page.waitForTimeout(310)
+  await Promise.all(step.map(async([k,ms])=>{
+   await key(k,true)
+   try{await page.waitForTimeout(ms)}finally{await key(k,false)}
+  }))
+  await page.waitForTimeout(320)
+  assert(await element('#prompt[data-id="'+id+'"]').count(),'Lost sight of '+id+' on the final step')
+ }
  return walk
 }

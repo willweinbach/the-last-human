@@ -161,6 +161,7 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
   const clause=sentence.trim()
    .replace(/^(?:no|okay|ok|well|yes|now|so|then|listen),\s*/,'')
    .replace(/^if you (?:can|could|would),? (?=please |kindly )/,'')
+   .replace(/^(?:i am )?(?:so |really )?sorry[, ]+/,'')
   if(result==='withdraw'&&postponedReply.test(clause)){result='refuse';continue}
   if(deferVote(id,clause)){result='refuse';continue}
   const stop=recall.exec(clause),start=connect.exec(clause)
@@ -289,24 +290,35 @@ export function regretIntent(line:string):'retract'|'apology'|'discuss'|'unknown
  const t=normalize(settledTurn(line))
  const release=/\b(renegotiate|release me|let me (out|off)|i take it back|take (my|the) (word|promise) back|i (can't|cannot) keep (that|my|the|this) (promise|word|deal)|change (our|the) (deal|promise)|withdraw my promise|free me from|different deal|new terms)\b/
  const apology=/\b(sorry|apologi[sz]\w*|apologies|forgive me|i made a mistake|i broke|i lied|i let you down|i was wrong|i messed up|i regret|take (it|that) back)\b/
+ // Check the whole surviving turn for a decision about an obligation.
+ // An apology can accompany that decision in either order.
+ const speech=withoutQuotes(t)
+ const obligation=/\b(?:i still owe you(?! an (?:apology|explanation)\b)|(?:keep|hold) me to)\b/
+ const pardon=/\b(?:forgiv(?:e|en) me|be (?:released|forgiven)|tak(?:e|ing) back my (?:word|promise))\b/
  const discussed=apology.test(t)||release.test(t)||/\b(break (my|the) promise|can't promise|cannot promise|let you down|you made a mistake|you lied|you were wrong|i was not wrong)\b/.test(t)
- for(const sentence of withoutQuotes(t).split(/[.!?;]+/).reverse()){
-  if(!release.test(sentence)&&!apology.test(sentence))continue
+ let fallback:'apology'|'discuss'|'unknown'=discussed?'discuss':'unknown'
+ for(const sentence of speech.split(/[.!?;]+/).reverse()){
+  if(obligation.test(sentence))return 'discuss'
+  if(!release.test(sentence)&&!apology.test(sentence)&&!pardon.test(sentence))continue
   if(/\b(sorry for you|sorry you feel|you (are sorry|apologi[sz]\w*)|want you to apologi[sz]e)\b/.test(sentence))continue
   const own=sentence.trim().replace(/^(?:(?:ada|atlas|eve|well|oh|hey|look|listen|okay|ok|yes|no|please|honestly)[, ]+)+/,'')
+  // A direct request differs from a question about a prior release.
+  if(/^(?:can't|couldn't|won't) you (?:please )?(?:release me|let me (?:out|off))(?: (?:from|of) (?:my|our|the|that) (?:promise|deal|word))?(?: please)?$/.test(own))return 'retract'
+  if((release.test(own)||pardon.test(own))&&
+    (reported.test(own)||uncertain.test(own)||/\b(?:not|don't|never|won't|already|didn't|have you|haven't)\b/.test(own)))return 'discuss'
   const remorse=/^(?:(?:i am )?(?:(?:really|so|very|truly|deeply|terribly) )*sorry\b|i (?:sincerely )?apologi[sz]e\b|my apologies\b|i was wrong\b)/.exec(own)
   if(remorse){
    const reason=own.slice(remorse[0].length).replace(/^[, ]+/,'')
    // Sympathy, lateness and disagreements do not renegotiate a promise.
    if(!reason||/^(?:ada|atlas|eve|for that|for this|about that|about this)$/.test(reason)||
-     /^(?:(?:for |about |that |to |i |i am |i was |the |my |your |our )+)?(?:what i (?:said|did)|bro(?:ke|ken)|breaking|betray|lying|lied|threaten|letting you down|let you down|failing you|failed you|couldn't keep|didn't keep|not keeping|can't keep|cannot keep|promise|mistake|wrong|messed up|sorry|forgive me|to have hurt you|hurt you|misled you|misleading you)\b/.test(reason))return 'apology'
+     /^(?:(?:for |about |that |to |i |i am |i was |the |my |your |our )+)?(?:what i (?:said|did)|bro(?:ke|ken)|breaking|betray|lying|lied|threaten|letting you down|let you down|failing you|failed you|couldn't keep|didn't keep|not keeping|can't keep|cannot keep|promise|mistake|wrong|messed up|sorry|forgive me|to have hurt you|hurt you|misled you|misleading you)\b/.test(reason)){fallback='apology';continue}
    if(!release.test(reason))continue
   }
   if(/\b(if|unless|maybe|suppose|what|why|when|would it|did i|have i|do i|should|could i|do you think|do you want|asked|said|told|not|never|don't|won't|didn't|haven't|aren't|wasn't|sorry for you)\b/.test(sentence))continue
   if(release.test(own)&&/^(?:i |we |let |let's |(?:can|could|would|will) (?:we|you) |release |free |renegotiate|change |take |withdraw |new terms|different deal)/.test(own))return 'retract'
-  if(/^(?:(?:(?:can|could|would|will) you (?:please )?)?forgive me|(?:i know |i admit )?i (?:made a mistake|broke|lied|let you down|was wrong|messed up|regret)|my apologies)\b/.test(own))return 'apology'
+  if(/^(?:(?:(?:can|could|would|will) you (?:please )?)?forgive me|(?:i know |i admit )?i (?:made a mistake|broke|lied|let you down|was wrong|messed up|regret)|my apologies)\b/.test(own))fallback='apology'
  }
- return discussed?'discuss':'unknown'
+ return fallback
 }
 
 // Evaluate one assertion at a time. "I have the order. It says we
@@ -490,7 +502,7 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
   if(!hostile&&!threat)a.tone='neutral'
   a.values=a.values.filter(v=>v!=='solidarity'&&v!=='truth')
  }
- a.approach=threat?'intimidate':retract?'retract':sorry?'apology':negVote?'refuse':a.promise!=='none'?'offer':a.askVote?'withdraw':a.assist!=='none'?'assist':
+ a.approach=threat?'intimidate':negVote?'refuse':retract?'retract':sorry?'apology':a.promise!=='none'?'offer':a.askVote?'withdraw':a.assist!=='none'?'assist':
   askPath?'where':history?'history':greet?'greeting':personal?'personal':a.evidence.length?'explain':anyCommit?'propose':terms||help?'ask':hostile?'challenge':more?'explain':question?'ask':'unclear'
  a.claim=claimIntent(raw)
  groundValues(a,raw)

@@ -155,4 +155,3 @@ def guard(s):
     s.add('Hinge plate seats',end-.014,shape(sample('latch',.119,.346),.002,.042),-26.9,pan,'plant')
     s.add('Glass settles',end+.017,shape(sample('glass',0,.49),.002,.145),-37.2,pan,'plant')
     # The camera never shows the handle being pulled.
-

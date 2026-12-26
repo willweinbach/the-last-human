@@ -1,0 +1,231 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
+import { newIncident } from '../shared/story/core.ts'
+import { execute, inspect } from '../shared/story/consoles.ts'
+import { Walking } from '../shared/walk.ts'
+import { Sound, levels, type SoundSettings } from '../src/audio/index.ts'
+import { offset, ceiling } from '../src/audio/mixer.ts'
+import { cuts } from '../src/audio/cuts.ts'
+
+test('Every bank is local, cuts are unique, padded and outside decoder lead-in',()=>{
+  const names=new Set<string>()
+  for(const [name,items] of Object.entries(cuts)){
+    const file=new URL('../public/audio/'+name+'.mp3',import.meta.url)
+    assert.ok(statSync(file).size>1024)
+    let end=.052
+    for(const [id,[start,duration]] of Object.entries(items)){
+      assert.ok(!names.has(id),'duplicate clip '+id)
+      assert.ok(start-end>.06)
+      assert.ok(duration>.05)
+      names.add(id)
+      end=start+duration
+    }
+  }
+  assert.ok(names.has('june')&&names.has('echo'))
+  for(let i=0;i<4;i++)assert.ok(names.has('tone'+i))
+})
+
+test('Bank alignment detects per-browser priming delay and tolerates a missing mark',()=>{
+  for(const sampleRate of [32000,44100,48000,96000]){
+    for(const padding of [0,576,1105]){
+      const input=new Float32Array(Math.round(.1*sampleRate))
+      assert.equal(offset(input,sampleRate),0)
+      input[Math.round(.04*sampleRate)+padding+4]=-.7
+      assert.ok(Math.abs(offset(input,sampleRate)-padding/sampleRate)<.00001)
+    }
+  }
+})
+
+test('Master is linear at routine levels, symmetric, monotonic and bounded under overload',()=>{
+  let last=0
+  for(let j=0;j<=4000;j++){
+    const value=j/1000,n=ceiling(value)
+    assert.ok(n>=last&&n<=.78)
+    assert.equal(Math.abs(ceiling(-value)),n)
+    if(value<.48)assert.equal(value,n)
+    last=n
+  }
+})
+
+test('Mix accepts a larger preferences object while excluding invalid levels and unrelated keys',()=>{
+  const before:SoundSettings={master:.85,music:.78,effects:1,voice:1,audible:true,muted:false}
+  const patch={master:NaN,music:-2,effects:2,voice:Infinity,audible:false,unrelated:true}
+  assert.deepEqual(levels(before,patch),{...before,music:0,effects:1,audible:false})
+  assert.deepEqual(levels(before,{muted:true}),{...before,muted:true})
+  assert.equal(before.music,.78)
+})
+
+test('Audio-free play drains motion, leaves story untouched and distinguishes deck loading from playback',async()=>{
+  const s=newIncident(41),w=new Walking([]),audio=new Sound(s,{muted:true})
+  await audio.enable()
+  audio.action('call',inspect(s,'call'))
+  assert.equal(audio.recording,undefined)
+  const action=execute(s,'call','play')
+  audio.action('call',action,'play')
+  assert.equal(audio.recording,'call')
+  w.cues.push({name:'open',id:'office'})
+  s.t=1
+  const snapshot=structuredClone(s)
+  audio.update(w)
+  assert.equal(w.cues.length,0)
+  assert.deepEqual(s,snapshot)
+  assert.match(audio.caption,/Should I stay on/)
+  audio.stopRecording()
+  assert.equal(audio.caption,'')
+  assert.equal(audio.recording,undefined)
+  audio.dispose()
+  audio.dispose()
+  audio.action('call',action,'play')
+  assert.equal(audio.recording,undefined)
+})
+
+test('Voice priority holds back evidence and resumes with the correct line after a long transmission',()=>{
+  const s=newIncident(41),w=new Walking([]),audio=new Sound(s)
+  audio.update(w,{speaking:true,listening:false})
+  audio.action('echo',inspect(s,'echo'))
+  s.t=4
+  audio.update(w,{speaking:true,listening:false})
+  assert.equal(audio.caption,'')
+  s.t=4.5
+  audio.update(w)
+  s.t=5
+  audio.update(w)
+  assert.match(audio.caption,/I remember the test/)
+  audio.update(w,{speaking:false,listening:true})
+  assert.equal(audio.caption,'')
+  s.t=6
+  audio.update(w)
+  s.t=6.3
+  audio.update(w)
+  assert.match(audio.caption,/I remember/)
+  s.t=14
+  audio.update(w)
+  assert.equal(audio.recording,undefined)
+  audio.dispose()
+})
+
+test('Ending cancels a playing excerpt even with no output device',()=>{
+  const s=newIncident(41),audio=new Sound(s)
+  audio.action('echo',inspect(s,'echo'))
+  s.t=1
+  s.ending='shutdown'
+  audio.update(new Walking([]))
+  assert.equal(audio.caption,'')
+  assert.equal(audio.recording,undefined)
+  audio.dispose()
+})
+
+
+test('The four-note cue stays interruptible and restarts as one sequence',()=>{
+  const story=newIncident(396), w=new Walking([]), sound=new Sound(story)
+  sound.action('echo',inspect(story,'echo'))
+  story.t=5.1
+  sound.update(w)
+  assert.equal(sound.recording,'echo')
+  const visible=story.case.echo.slice(0,2).map(n=>'0'+(n+1)).join(' · ')
+  assert.equal(sound.caption,visible)
+  story.t=5.2
+  sound.update(w,{listening:true,speaking:false})
+  assert.equal(sound.caption,'')
+  story.t=5.6
+  sound.update(w)
+  story.t=6.5
+  sound.update(w)
+  assert.equal(sound.caption,visible)
+  sound.stopRecording()
+  assert.equal(sound.recording,undefined)
+  assert.equal(sound.caption,'')
+})
+
+
+test('A text-only radio message keeps the caption lane until dismissed',()=>{
+  const story=newIncident(41),sound=new Sound(story), walk=new Walking([])
+  sound.action('call',inspect(story,'call'))
+  sound.action('call',execute(story,'call','play'),'play')
+  story.t=.5
+  sound.update(walk)
+  assert.ok(sound.caption)
+  for(story.t=1;story.t<12;story.t+=.05){
+    sound.update(walk,{listening:false,speaking:false,output:'Message'})
+    assert.equal(sound.caption,'')
+    assert.equal(sound.playing,false)
+    assert.equal(sound.recording,'call')
+  }
+  for(let i=0;i<10;i++){story.t+=.05;sound.update(walk)}
+  assert.match(sound.caption,/Should I stay on/)
+  sound.dispose()
+})
+
+
+test('June reel stays synchronized across start, game pause, radio interruption, replay and stop',()=>{
+  const s=newIncident(122),walk=new Walking([]),audio=new Sound(s)
+  const play=()=>audio.action('call',execute(s,'call','play'),'play')
+  const tick=(time:number,speaking=false)=>{
+    s.t=time
+    audio.update(walk,{speaking,listening:false})
+    return audio.tapeTime
+  }
+  assert.equal(audio.tapeTime,undefined)
+  audio.action('call',inspect(s,'call'))
+  assert.equal(audio.tapeTime,undefined)
+  play()
+  assert.equal(audio.tapeTime,0)
+  assert.equal(tick(.13),0)
+  assert.ok(Math.abs(tick(1.22)!-1)<.0001)
+  audio.pause(true)
+  assert.ok(Math.abs(audio.tapeTime!-1)<.0001)
+  audio.pause(false)
+  const held=tick(1.23,true)
+  assert.equal(tick(3.41,true),held)
+  assert.equal(tick(3.49),held)
+  assert.ok(Math.abs(tick(3.68)!-held!)<.0001)
+  assert.ok(Math.abs(tick(4.68)!-(held!+1))<.0001)
+  play()
+  assert.equal(audio.tapeTime,0)
+  assert.ok(Math.abs(tick(10.03)!-5.13)<.0001)
+  assert.equal(tick(10.04),undefined)
+  play()
+  audio.stopRecording()
+  assert.equal(audio.tapeTime,undefined)
+  audio.action('echo',inspect(s,'echo'))
+  assert.equal(tick(11.6),undefined)
+  audio.dispose()
+})
+
+
+test('A suspended browser never queues stale speech or switches the reel to the incident epoch',async()=>{
+  const {Playback}=await import('../src/audio/playback.ts')
+  const story=newIncident(1)
+  const player=new Playback(story)
+  const ctx={state:'suspended',currentTime:40}
+  const calls:{clip:string;skip?:number}[]=[]
+  const mock={
+    ctx,
+    get now(){return ctx.currentTime},
+    stop(){},
+    play(clip:string,_level:number,spec:{skip?:number}){calls.push({clip,skip:spec.skip})}
+  }
+  player.mix=mock as unknown as typeof player.mix
+  story.t=205
+  player.start('call',false)
+  story.t=206
+  player.update(false)
+  assert.equal(calls.length,0)
+  assert.ok(Math.abs(player.cursor-.78)<.0001)
+  ctx.state='running'
+  player.update(false)
+  assert.deepEqual(calls.filter(c=>c.clip==='june'),[{clip:'june',skip:player.cursor}])
+  ctx.currentTime+=.5
+  player.update(false)
+  const position=player.cursor
+  assert.ok(Math.abs(position-1.28)<.0001)
+  ctx.state='suspended'
+  story.t=210
+  player.update(false)
+  assert.equal(player.cursor,position)
+  ctx.state='running'
+  ctx.currentTime+=.04
+  player.update(false)
+  assert.ok(Math.abs(player.cursor-position-.04)<.0001)
+})

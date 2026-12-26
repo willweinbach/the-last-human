@@ -1,0 +1,172 @@
+import { clamp, type StationID } from '../../shared/site.ts'
+import type { Story, Act } from '../../shared/story/protocol.ts'
+import type { Entry } from '../../shared/level.ts'
+import type { Walking } from '../../shared/walk.ts'
+import { Mixer, seconds, type SoundSettings } from './mixer.ts'
+import { Facility } from './facility.ts'
+import { Cues, type RadioMeter, type UICue } from './cues.ts'
+import { Score } from './score.ts'
+import { Playback } from './playback.ts'
+
+export type { SoundSettings } from './mixer.ts'
+const silent:RadioMeter={speaking:false,listening:false}
+const defaults:SoundSettings={master:1,effects:1,music:.8,voice:1,audible:true,muted:false}
+
+export function levels(previous:SoundSettings,patch:Partial<SoundSettings>):SoundSettings {
+  const next={...previous}
+  for(const key of ['master','effects','music','voice'] as const){
+    const value=patch[key]
+    if(value!==undefined&&Number.isFinite(value))next[key]=clamp(value)
+  }
+  if(typeof patch.muted==='boolean')next.muted=patch.muted
+  if(typeof patch.audible==='boolean')next.audible=patch.audible
+  return next
+}
+
+/** One mix per playthrough. Creating this object does not open an audio device.
+ * Story and scene are observed only. The walking cue queue is consumed here. */
+export class Sound {
+  private s:Story
+  private opts:SoundSettings
+  private context?:AudioContext
+  private offline?:OfflineAudioContext
+  private ready?:Promise<void>
+  private mix?:Mixer
+  private cues?:Cues
+  private facility?:Facility
+  private score?:Score
+  private player:Playback
+  private actors:Entry[]=[]
+  private matrices?:readonly {elements:ArrayLike<number>}[]
+  private cursor:number
+  private paused=false
+  private disposed=false
+  private busy=false
+  private ended=false
+
+  constructor(story:Story,settings:Partial<SoundSettings>={},offline?:OfflineAudioContext) {
+    this.s=story
+    this.cursor=story.log.length
+    this.opts=levels(defaults,settings)
+    this.offline=offline
+    this.player=new Playback(story)
+  }
+
+  get caption(){return this.player.caption}
+  get recording(){return this.player.recording}
+  get playing(){return this.player.running}
+  /** Seconds on June's reel. Zero includes the deck engaging before speech. */
+  get tapeTime():number|undefined {
+    return this.player.recording==='call'?clamp(this.player.cursor,0,seconds('june')):undefined
+  }
+  stopRecording(){this.player.stop();this.mix?.stop('pattern')}
+
+  async enable():Promise<void>{
+    if(this.disposed)return
+    try {
+      if(!this.mix){
+        const ctx=this.offline??(this.context=new AudioContext({latencyHint:'interactive'}))
+        const mix=new Mixer(ctx)
+        this.mix=mix
+        this.player.mix=mix
+        this.facility=new Facility(mix,this.s.seed)
+        if(this.actors.length)this.facility.install(this.actors,this.matrices)
+        this.score=new Score(mix,this.s.seed)
+        this.cues=new Cues(mix,this.s.seed)
+        this.cues.hardware.install(this.actors)
+        mix.configure(this.opts,this.paused)
+        this.ready=mix.load()
+      }
+      if(this.context&&!this.paused&&this.context.state!=='running')
+        void this.context.resume().catch(()=>{})
+      await this.ready
+    } catch {
+      // Unsupported or refused audio output never prevents controls, puzzle
+      // state or the original training-line transcript from being available.
+    }
+  }
+
+  scene(actors:Entry[],matrices?:readonly {elements:ArrayLike<number>}[]){
+    if(this.disposed)return
+    this.actors=actors
+    this.matrices=matrices
+    this.facility?.install(actors,matrices)
+    this.cues?.hardware.install(actors)
+  }
+
+  settings(opts:Partial<SoundSettings>){
+    this.opts=levels(this.opts,opts)
+    this.mix?.configure(this.opts,this.paused)
+  }
+
+  pause(on:boolean){
+    if(this.disposed||this.paused===on)return
+    this.paused=on
+    this.mix?.configure(this.opts,on)
+    if(on)this.cues?.release(false)
+    const ctx=this.context
+    if(ctx&&ctx.state!=='closed')void (on?ctx.suspend():ctx.resume()).catch(()=>{})
+  }
+
+  action(id:StationID,act:Act,action?:string){
+    if(this.disposed||this.paused)return
+    if(act.success){
+      if(id==='call'&&action==='play')this.player.start('call',this.busy)
+      if(id==='echo'&&(!action||action==='play'))this.player.start('echo',this.busy)
+      if(id==='cradle'&&act.cue?.startsWith('tone-'))this.player.stop()
+    }
+    this.cues?.act(id,act,action)
+  }
+
+  hold(id?:StationID,action?:string,progress?:number){
+    if(this.disposed||this.paused)return
+    // Controls may deliver their final progress and cancellation callbacks
+    // after the story clock has already selected an outcome on this frame.
+    if(this.s.ending)this.cues?.release(false)
+    else if(!id||!action||!progress||!Number.isFinite(progress))this.cues?.release()
+    else this.cues?.hold(id,action,progress)
+  }
+
+  ui(name:UICue){
+    if(!this.paused&&!this.disposed)this.cues?.ui(name)
+  }
+
+  update(w:Walking,radio:RadioMeter=silent){
+    if(this.disposed||this.paused)return
+    // Radio captions outlive their audio, including in text-only mode.
+    // Leave the subtitle area free until it can show the recording again.
+    this.busy=radio.listening||radio.speaking||!!radio.output
+    const excerpt=this.player.recording
+    this.player.update(this.busy)
+    if(excerpt&&!this.player.recording&&!this.s.ending)this.score?.remembered(this.s,excerpt)
+    const m=this.mix,c=this.cues,f=this.facility,score=this.score,s=this.s
+    if(!m||!c||!f||!score){w.cues.length=0;return}
+    f.update(w,s)
+    if(m.buffers.has('touch')){
+      c.meter(s,radio)
+      for(;this.cursor<s.log.length;this.cursor++){
+        const b=s.log[this.cursor]
+        if(s.t-b.at>2)continue
+        c.event(b,s)
+        score.event(b,s)
+      }
+      if(s.ending&&!this.ended){
+        this.ended=true
+        c.finish(s)
+      }
+    }
+    score.update(s)
+    m.duck(radio.speaking,radio.listening,this.player.running&&this.opts.audible&&this.opts.voice>0,c.quietUntil>m.now,this.opts.effects>0&&c.clockUntil>m.now)
+  }
+
+  dispose(){
+    if(this.disposed)return
+    this.disposed=true
+    this.player.stop()
+    this.mix?.dispose()
+    this.actors=[]
+    this.matrices=undefined
+    if(this.context&&this.context.state!=='closed')void this.context.close().catch(()=>{})
+  }
+}
+

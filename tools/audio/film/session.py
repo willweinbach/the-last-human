@@ -216,4 +216,3 @@ class Session:
             self.print[:,c]=lo*(1-.19*fader)+(body-lo)*(1-.51*fader)+(x-body)*(1-.31*fader)
         if not np.all(np.isfinite(self.print)):raise ValueError('non-finite Foley sample')
         return self.print
-

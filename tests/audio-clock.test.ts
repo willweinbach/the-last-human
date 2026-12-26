@@ -1,0 +1,111 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { advance, transferRequest } from '../shared/story/clock.ts'
+import { changeVote, finish, newIncident, routePower } from '../shared/story/core.ts'
+import type { Beat, Story } from '../shared/story/protocol.ts'
+import { Cues } from '../src/audio/cues.ts'
+import type { Mixer, Spec, Clip } from '../src/audio/mixer.ts'
+
+// The offline browser suite exercises the actual amplitudes and motors.
+// Here the captured schedule can be compared with exact story times.
+function schedule(s:Story){
+  const plays:{clip:Clip,spec:Spec}[]=[]
+  const stops:string[]=[]
+  const voices:{clip:Clip,spec:Spec,stopping:boolean}[]=[]
+  const mix={
+    now:0,voices,
+    play(clip:Clip,_gain:number,spec:Spec={}){
+      plays.push({clip,spec})
+      voices.push({clip,spec,stopping:false})
+    },
+    stop(group:string){
+      stops.push(group)
+      for(const v of voices)if(v.spec.group===group)v.stopping=true
+    }
+  }
+  const cues=new Cues(mix as unknown as Mixer,s.seed)
+  function dispatch(list:Beat[]){for(const beat of list)cues.event(beat,s)}
+  return {cues,dispatch,plays,stops,voices}
+}
+
+test('The minute, half-minute and ten-second warnings each have their own handset cadence',()=>{
+  const s=newIncident(41)
+  for(const [target,count] of [[510,1],[540,2],[570,3],[590,4]]){
+    const from=s.log.length
+    advance(s,target-s.t)
+    const warning=s.log.slice(from).filter(e=>e.type==='clock'&&e.at===target)
+    assert.equal(warning.length,1)
+    const {dispatch,plays}=schedule(s)
+    dispatch(warning)
+    const tones=plays.filter(c=>c.clip.startsWith('tone'))
+    assert.equal(tones.length,count)
+    assert.ok(tones.every(c=>c.spec.bus==='radio'&&c.spec.group==='countdown'))
+    const delays=tones.map(c=>c.spec.delay!)
+    assert.ok(delays.every((d,i)=>d>0&&d<.6&&(i===0||d>delays[i-1])))
+  }
+})
+
+test('When a transfer and the clock coincide, its physical strike goes first',()=>{
+  const s=newIncident(41)
+  advance(s,518)
+  routePower(s,'idle')
+  assert.ok(transferRequest(s,'eve','cradle'))
+  const from=s.log.length
+  advance(s,22)
+  const beats=s.log.slice(from).filter(b=>b.at===540)
+  assert.deepEqual(beats.map(b=>b.signal),['minute','power'])
+  const {dispatch,plays}=schedule(s)
+  dispatch(beats)
+  const gear=plays.find(c=>c.clip==='gear')
+  assert.ok(gear?.spec.at)
+  assert.equal(gear.spec.delay??0,0)
+  assert.ok(plays.find(c=>c.spec.group==='countdown')!.spec.delay!>.29)
+})
+
+test('An overlapping clock stays out of both the restored memory and its answer',()=>{
+  const s=newIncident(41)
+  advance(s,570)
+  const warning=s.log.find(e=>e.type==='clock'&&e.at===570)!
+  for(const group of ['tape','pattern']){
+    const {dispatch,voices,plays}=schedule(s)
+    voices.push({clip:'tone1',spec:{group},stopping:false})
+    dispatch([warning])
+    assert.ok(plays.every(c=>!c.clip.startsWith('tone')))
+    assert.ok(plays.some(c=>c.spec.bus==='radio'))
+  }
+})
+
+test('A second withdrawal on a warning frame leaves both relay strikes and no clock',()=>{
+  const s=newIncident(41)
+  advance(s,539)
+  const from=s.log.length
+  advance(s,1)
+  changeVote(s,s.people.ada,'safe',true)
+  changeVote(s,s.people.atlas,'record',true)
+  finish(s,'isolated')
+  const {dispatch,plays,cues}=schedule(s)
+  dispatch(s.log.slice(from))
+  cues.finish(s)
+  assert.equal(plays.filter(c=>c.clip==='dog').length,2)
+  assert.equal(plays.filter(c=>c.spec.group==='countdown').length,0)
+  assert.equal(plays.filter(c=>c.clip==='breaker').length,0)
+})
+
+test('Deadline takes precedence over a pending transfer, and finish is idempotent',()=>{
+  const s=newIncident(41)
+  advance(s,578)
+  routePower(s,'idle')
+  assert.ok(transferRequest(s,'eve','cradle'))
+  const from=s.log.length
+  advance(s,22)
+  assert.equal(s.ending,'released')
+  assert.equal(s.feed,'idle')
+  const {dispatch,plays,cues,stops}=schedule(s)
+  dispatch(s.log.slice(from))
+  cues.finish(s)
+  cues.finish(s)
+  assert.ok(stops.includes('countdown'))
+  assert.equal(plays.filter(c=>c.clip==='dog'||c.clip==='breaker').length,0)
+  assert.equal(plays.filter(c=>c.clip==='gear').length,1)
+})
+

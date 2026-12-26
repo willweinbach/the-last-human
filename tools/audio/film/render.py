@@ -138,4 +138,3 @@ if __name__=='__main__':
     target.add_argument('--take',type=take_name,default='trial')
     args=parser.parse_args()
     print_mix(FILM/'work/sound' if args.print else WORK/'film'/args.take)
-

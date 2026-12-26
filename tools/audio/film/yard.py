@@ -80,4 +80,3 @@ def weather(s):
         for time in RNG.uniform(0,5,945):
             put(layer,time,drop(RNG.uniform(.69,1.45)),10**RNG.uniform(-1.2,0))
         s.add('Service road spray',start,shape(layer,.133,.125),-42.8,side*.57)
-

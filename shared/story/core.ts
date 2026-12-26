@@ -49,6 +49,17 @@ export const powered=(s:Story)=>s.feed==='cradle'&&s.bridged
 // A repair changes tomorrow's map. The people answering the phones tonight
 // still need standby current, even after the ambulance passes its test.
 export const teamOnline=(s:Story)=>s.manual&&s.feed==='dispatch'
+// A past interruption belongs to one agreement. Report it as a recovery
+// only while service holds, or as history before a negotiated handover.
+export function restoredService(
+ s:Pick<Story,'ending'|'feed'|'manual'|'bridged'>,
+ p:Pick<Contract,'target'|'status'|'restored'|'handedOver'>
+){
+ if(!p.restored||s.ending==='shutdown')return false
+ const past=p.status==='released'&&p.handedOver
+ if(p.target==='manual')return s.manual&&(past||p.status==='honored'&&s.feed==='dispatch')
+ return p.target==='power'&&s.bridged&&(past||p.status==='honored'&&s.feed==='cradle')
+}
 export const dispatch=(s:Story):Dispatch=>s.patched?'patched':teamOnline(s)?'manual':s.stay?'stayed':'unsafe'
 export const ever=(m:Memory,t:Pledge)=>m.offers.some(v=>v.target===t&&v.status!=='released')
 export const hasBroken=(m:Memory)=>m.offers.some(v=>v.status==='broken')
@@ -133,6 +144,8 @@ export function watch(s:Story) {
    const state=satisfied(s,p.target)?'honored':(p.status!=='open'||!possible(s,p.target))?'broken':'open'
    if(state===p.status)continue
    const repaired=p.status==='broken'
+   // A new promise on the same channel starts with a clean record.
+   if(repaired&&(p.target==='manual'||p.target==='power'))p.restored=true
    p.status=state;p.changed=s.t
    const duplicate=m.offers.some(o=>o.handedOver&&o.target===p.target)
    m.trust=clamp(m.trust+(state==='broken'?-3:repaired?2:duplicate?0:1),-4,5)
@@ -198,10 +211,10 @@ export function routePower(s:Story,feed:Feed,from?:Agent){
  if(s.transfer)delete s.transfer
  if(feed===old)return
  event(s,'change',feed==='cradle'?'Standby feed routed to the cradle.':feed==='dispatch'?'Standby feed routed to dispatch.':'Standby feed released.',from,'power',{signal:'power'})
- if(s.manual&&old==='dispatch')event(s,'alert',s.patched?'Human dispatch lost power. The repaired route still stands.':s.stay?'Human dispatch lost power. The safety objection still holds.':'Human dispatch lost power. The dawn rollout is armed again.','ada','launch')
- if(teamOnline(s))event(s,'change','The dispatchers are back on the phones.',from,'launch')
+ if(s.manual&&old==='dispatch')event(s,'alert',s.patched?'Human dispatch lost power. The repaired route still stands.':s.stay?'Human dispatch lost power. The safety objection still holds.':'Human dispatch lost power. The dawn rollout is armed again.','ada','launch',{signal:'lost-feed'})
+ if(teamOnline(s))event(s,'change','The dispatchers are back on the phones.',from,'launch',{signal:'restored-feed'})
  if(powered(s))event(s,'change','Eve’s cradle is back on standby. Her bridge is still connected.',from,'cradle',{signal:'restored-feed'})
- if(s.bridged&&old==='cradle')event(s,'alert','The continuity cradle is off standby. Eve is on the deletion list again.','eve','cradle')
+ if(s.bridged&&old==='cradle')event(s,'alert','The continuity cradle is off standby. Eve is on the deletion list again.','eve','cradle',{signal:'lost-feed'})
 }
 export function finish(s:Story,how:Outcome){
  if(s.ending)return

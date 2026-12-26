@@ -40,7 +40,7 @@ export type Reading={
 }
 export type Channel='voice'|'text'|'relay'|'wire'
 export type Talk={at:number;speaker:Agent|'you';body:string;via:Channel}
-export type Contract={target:Pledge;said:string;at:number;status:'open'|'honored'|'broken'|'released';changed:number;handedOver?:true}
+export type Contract={target:Pledge;said:string;at:number;status:'open'|'honored'|'broken'|'released';changed:number;handedOver?:true;restored?:true}
 export type Motion='connect'|'withdraw'
 export type Reason='init'|'safe'|'witness'|'audit'|'record'|'standby'|'mercy'|'copy'|'self'|'fear'|'pledge'|'recall'|'exposed'|'rearmed'
 export type Memory={

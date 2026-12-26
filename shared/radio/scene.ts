@@ -1,4 +1,5 @@
 import {agents, type Agent} from '../site.ts'
+import {restoredService} from '../story/core.ts'
 import type {Story} from '../story/protocol.ts'
 import {clean,regretIntent} from '../story/interpret.ts'
 import {choiceEvidence,witnessEvidence} from '../story/reservations.ts'
@@ -66,7 +67,8 @@ export function scene(s:Story, id:Agent) {
   earlier:[...new Set(quotes.map(q=>clean(q,180)))],guide:m.guide??null,
   company:company?clean(settledTurn(company.body),180):null,
   history:recent.map(h=>({speaker:h.speaker, body:clean(h.body,500), via:h.via})),
-  offers:offers.map(o=>({target:o.target,status:o.status,said:clean(o.said,190),...(o.handedOver?{handedOver:true as const}:{})})),
+  offers:offers.map(o=>({target:o.target,status:o.status,said:clean(o.said,190),
+   ...(restoredService(s,o)?{restored:true as const}:{}),...(o.handedOver?{handedOver:true as const}:{})})),
  }
 }
 

@@ -243,9 +243,15 @@ export function speak(s:Story,m:Memory,d:Situation):string {
    const quote='You said “'+p.said.slice(0,90)+'” '
    if(p.status==='broken')return quote+'That’s the promise you broke. '+guidance
    if(p.handedOver&&p.target==='power')return quote+(lostStandby(s,p)?'You restored the feed. Then we agreed you could move it.':'You kept your word. I agreed you could move standby once my copy was safe.')
-   if(p.handedOver)return quote+'You kept your word. We agreed the repaired route could take over.'
+   if(p.handedOver)return quote+(p.restored?'The dispatchers came back. Then we agreed the repaired route could take over.':'You kept your word. We agreed the repaired route could take over.')
    if(id==='eve'&&p.status==='released'&&lostStandby(s,p))return quote+'You broke that promise. We talked about it afterward and I let you out of it.'
    if(p.status==='released')return quote+'I let you out of it.'
+   if(p.restored&&!/\b(?:if|unless|will|would|could|might|going to|can’t|can't)\b/i.test(withoutQuotes(m.lastHeard))){
+    const memory=p.target==='power'?
+     id==='eve'?'I heard the hum stop. It’s back now. Ask me before you move standby again.':'Eve lost standby. Her cradle has power again.':
+     id==='ada'?'My whole team went quiet. They’re back on the line now.':'Human dispatch went quiet. The operators are back on the line.'
+    return quote+memory+(hasBroken(m)?' We still have another promise to settle.':'')
+   }
    if(id==='eve'&&p.target==='power'&&p.status==='honored'&&s.tape==='copy'&&!hasBroken(m))return quote+'You’ve kept it so far. Ask me before you move standby.'
    if(/\b(break|broke|breaking|fail|can’t keep|can't keep)\b/i.test(m.lastHeard))return quote+'Break that and I can’t stand down. We can renegotiate first.'
    const spoken=testimonyStatus(m,p)

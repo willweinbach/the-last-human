@@ -117,3 +117,34 @@ test('The next cradle response cancels the previous rejection before playing its
   assert.equal(voices.filter(v=>v.spec.group==='reject'&&!v.stopping).length,0)
   assert.deepEqual(voices.filter(v=>v.spec.group==='pattern'&&!v.stopping).map(v=>v.clip),['tone3'])
 })
+
+test('an interrupted service keeps its low alarm and the returning station answers after it',()=>{
+  const s=newIncident(41)
+  const move=(target:'dispatch'|'cradle'|'idle')=>{
+    const first=s.log.length
+    routePower(s,target,'atlas')
+    const {cues,dispatch,plays}=schedule(s)
+    cues.bearing=id=>id==='ada'?-.5:id==='eve'?.5:0
+    dispatch(s.log.slice(first))
+    return plays.filter(p=>p.clip==='tone0').map(p=>p.spec)
+      .sort((a,b)=>(a.delay??0)-(b.delay??0))
+  }
+  assert.deepEqual(move('dispatch'),[])
+  s.manual=true
+  const cut=move('idle')
+  assert.equal(cut.length,1)
+  assert.equal(cut[0].rate,.741)
+  assert.equal(cut[0].bus,'radio')
+  assert.deepEqual(move('cradle'),[])
+  s.bridged=true
+  for(const target of ['dispatch','cradle'] as const){
+    const tones=move(target)
+    assert.equal(tones.length,2)
+    assert.equal(tones[0].rate,.741)
+    assert.equal(tones[1].delay,.18)
+    assert(tones[1].rate!>tones[0].rate!)
+    assert.equal(tones[1].pan,target==='dispatch'?-.5:.5)
+    assert.equal(tones[0].pan,-tones[1].pan!)
+    assert.deepEqual(move(target),[])
+  }
+})

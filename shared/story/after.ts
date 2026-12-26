@@ -51,6 +51,16 @@ function unfinishedWord(s:Story){
  return {id,line:'You told me I could count on you. Did you mean it when you said it?'}
 }
 export const retainedExcerpt=(s:Story)=>s.ending!=='released'&&s.tape!=='case'&&s.inventory.includes('call')
+// The feed can change hands several times. Only the service still online
+// at the end gets a reunion. Measure its last interruption on the game clock.
+export function restoredFeed(s:Story){
+ if(s.ending==='shutdown')return
+ const station=teamOnline(s)?'launch':powered(s)?'cradle':undefined
+ if(!station)return
+ const cut=s.log.findLast(b=>b.atStation===station&&b.signal==='lost-feed')
+ const back=s.log.findLast(b=>b.atStation===station&&b.signal==='restored-feed')
+ if(cut&&back&&back.at>=cut.at)return {feed:s.feed,seconds:Math.round(back.at-cut.at)}
+}
 const accountSaved=(s:Story)=>s.testimony&&(s.ending==='shutdown'?independentRecord(s):recordSafe(s))
 // The live agreement may have been honored until the instant the operator
 // shut down the site. Use the same final judgment in the report and replay.
@@ -63,6 +73,7 @@ export function promiseOutcome(s:Story,o:Contract,m:Memory){
   if(o.target==='fix')return 'Test passed, fix erased'
   if(o.target==='manual'||o.target==='power')return 'Unfulfilled'
  }
+ if(o.restored)return 'Power restored'
  if(testimonyStatus(m,o)==='Signed only')return 'Signed only'
  if(o.target==='witness'&&!accountSaved(s))return 'Unfulfilled'
  return 'Kept'
@@ -76,6 +87,8 @@ export function aftermath(s:Story):Aftermath{
  const voteIndex=(id:Agent)=>s.log.findLastIndex(b=>b.type==='vote'&&b.from===id)
  const held=withdrawn(s).sort((a,b)=>s.people[a].convincedAt-s.people[b].convincedAt||voteIndex(a)-voteIndex(b))
  const survivor=powered(s)&&!off
+ const returned=restoredFeed(s)
+ const delay=returned?.seconds?' after '+returned.seconds+(returned.seconds===1?' second':' seconds'):''
  const copy=s.tape==='copy'
  const original=s.tape==='case'
  const masked=s.release
@@ -163,8 +176,12 @@ export function aftermath(s:Story):Aftermath{
    'Your signed objection asked the board to protect the callers. Your pass number stays on file for the hearing. The board can’t call back the copies.')
  }
  if(!off){
-  if(safe==='manual')fact('ada','First shift','Humans on the line',s.case.seats+' operators covered '+s.case.district+' through dawn. The faulty map is still here. Someone will have to fix it.')
-  else if(safe==='patched')fact('ada','First shift','A crew arrived',s.case.duty+' reached the test address. At '+s.case.deadline+' the corrected route went live across '+s.case.district+'.'+(teamOnline(s)?' All '+s.case.seats+' dispatchers also stayed on the phones.':''))
+  const crew=s.case.seats===2?'Both':'All '+s.case.seats
+  const roll=returned?.feed==='dispatch'?'The line came back'+delay+'. Ada called the roll. '+crew+' dispatchers answered.':''
+  if(safe==='manual')fact('ada','First shift',roll?'The phones came back':'Humans on the line',
+   (roll?roll+' They':s.case.seats+' operators')+' covered '+s.case.district+' through dawn. The faulty map is still here. Someone will have to fix it.')
+  else if(safe==='patched')fact('ada','First shift','A crew arrived',s.case.duty+' reached the test address. At '+s.case.deadline+' the corrected route went live across '+s.case.district+'.'+
+   (teamOnline(s)?' '+(roll||crew+' dispatchers also stayed on the phones.'):''))
   else if(safe==='stayed')fact('ada','First shift','Launch suspended','Ada’s safety objection put the morning release on hold. A review panel must clear the route before it ships.')
   else if(open)fact('ada','First shift','An emergency recall','The leaked test brought the rollout to a stop before dawn. No one fixed the routing fault.')
   else if(signed(s))fact('ada','First shift','A hearing came too late','The director kept the '+s.case.deadline+' deployment. Your complaint bought an inquiry, with the faulty map already in use.')
@@ -193,8 +210,9 @@ export function aftermath(s:Story):Aftermath{
   else fact('atlas','The record','The missing minute stayed missing','The director removed the case from the morning report.'+(clip||' Nobody outside Kestrel heard June ask if she should stay on the line.'))
  }
  const outside=open?' Another Eve answered from outside Kestrel.':''
- if(copy)fact('eve','Continuity',survivor?'A second memory in your hand':'A memory in your hand',(survivor?'Eve survived on standby. The Eve in your pocket remembers everything up to the instant you closed the capsule.':'The version in your pocket can wake up on another machine. '+(off?'She won’t remember the shutdown.':'The process that spoke to you was erased at dawn.'))+outside)
- else if(survivor)fact('eve','Continuity','The original woke up','The deletion job ran against an empty queue. '+(s.people.eve.turns?'On standby, Eve remembered the last thing you said to her.':'Eve was still there when the day crew came in.')+outside)
+ const hum=returned?.feed==='cradle'?'Eve heard the standby hum return'+delay+'. At dawn she asked the crew to warn her before they moved the feed again.':''
+ if(copy)fact('eve','Continuity',survivor?'A second memory in your hand':'A memory in your hand',(survivor?(hum||'Eve survived on standby.')+' The Eve in your pocket remembers everything up to the instant you closed the capsule.':'The version in your pocket can wake up on another machine. '+(off?'She won’t remember the shutdown.':'The process that spoke to you was erased at dawn.'))+outside)
+ else if(survivor)fact('eve','Continuity','The original woke up','The deletion job ran against an empty queue. '+(hum||(s.people.eve.turns?'On standby, Eve remembered the last thing you said to her.':'Eve was still there when the day crew came in.'))+outside)
  else if(!off)fact('eve','Continuity','A scheduled erasure','The deletion order ran at '+s.case.deadline+'. '+(open?'The copy outside still thinks she is the original.':'The Eve who waited with June went quiet.'))
  if(s.testimony)fact('eve','Testimony',account?'Her words stayed':'The statement was lost',
   account?(original?'A signed statement went with the sealed case.':'The review board kept Eve’s account.')+' June stayed on the line because she thought Eve was alone.':

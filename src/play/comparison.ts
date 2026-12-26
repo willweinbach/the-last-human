@@ -1,6 +1,6 @@
 import {agents, agentName} from '../../shared/site.ts'
 import {signed, teamOnline, withdrawn} from '../../shared/story/core.ts'
-import {aftermath, promiseOutcome, retainedExcerpt, type Aftermath} from '../../shared/story/after.ts'
+import {aftermath, promiseOutcome, restoredFeed, retainedExcerpt, type Aftermath} from '../../shared/story/after.ts'
 import {backing} from '../../shared/story/disclosure.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
 import {promises, type Story} from '../../shared/story/protocol.ts'
@@ -15,6 +15,7 @@ export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
   const agreed = withdrawn(s)
   const words = heading('Testimony')
   const record = heading('The record')
+  const returned = restoredFeed(s)?.feed
   const company = stop && promisedCompany(s.people.eve)
   // Persist fixed labels only. The original phrasing can contain private
   // details, and the order in which deals were struck is immaterial.
@@ -32,12 +33,14 @@ export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
       'Your position': endorsed ? (endorsed.privacy ? 'Backed a filtered release' : 'Backed opening the link') : '',
       Objection: signed(s) ? 'Signed under your pass number' : '',
       Dispatch: heading('First shift') ?? 'Deployment engine erased',
-      'Human backup': !stop && s.patched && teamOnline(s) ? 'Operators stayed on the line' : '',
+      'Human backup': !stop && s.patched && teamOnline(s)
+        ? returned === 'dispatch' ? 'Operators came back on the line' : 'Operators stayed on the line'
+        : '',
       'Case 041': record ?? (s.release ? 'Route and time went public' : 'The raw file went public'),
       'Independent filing': s.access ? 'Atlas filed the anonymous trace' : '',
       'Radio excerpt': retainedExcerpt(s) ? 'Five seconds of June’s call' : '',
       'Your word': [...new Set(agreements)].sort().join(' / '),
-      'Eve at Kestrel': heading('Continuity') ?? 'Stopped at the switch',
+      'Eve at Kestrel': (heading('Continuity') ?? 'Stopped at the switch') + (returned === 'cradle' ? ' · Standby restored' : ''),
       'Eve’s statement': words ?? 'No statement taken',
       'Last call': company ? (s.active === 'eve' ? 'You stayed with Eve' : 'Eve’s line went quiet') : '',
       Withdrawals: agreed.map(agentName).join(' and ') || 'No one withdrew',

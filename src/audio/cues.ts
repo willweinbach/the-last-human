@@ -224,6 +224,11 @@ export class Cues {
           m.play('gear',.52,{at:this.hardware.at('power','toggle')})
           if(s.feed!=='idle')m.play('dog',.42,{at:station(s.feed==='cradle'?'cradle':'launch'),delay:.279})
           if(id)m.play('lamp',.149,{pan,bus:'radio'})
+        }else if(b.signal==='restored-feed'){
+          // Key the return to the station being powered, even if another
+          // agent threw the switch. Leave the loss alarm room to sound.
+          const source=target==='launch'?'ada':'eve'
+          m.play('tone0',.081,{bus:'radio',pan:this.bearing(source),rate:identity[source],delay:.18})
         }
         break
       case 'evidence':
@@ -243,7 +248,7 @@ export class Cues {
         if(b.signal==='requested'){
           m.play('plug',.18,{bus:'radio',pan})
           m.play('latch',.31,{at})
-        }else if(!b.signal||b.signal==='claim')m.play('tone0',.095,{bus:'radio',rate:.741,pan})
+        }else if(!b.signal||b.signal==='claim'||b.signal==='lost-feed')m.play('tone0',.095,{bus:'radio',rate:.741,pan})
         break
       case 'clock': {
         if(s.ending||this.stopped)break

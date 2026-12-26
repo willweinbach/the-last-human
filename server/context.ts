@@ -1,6 +1,6 @@
 import {agents,locations,stationNames} from '../shared/site.ts'
 import {approaches, cares, files, pledges, LIMIT, type Story, type Reason} from '../shared/story/protocol.ts'
-import {newIncident} from '../shared/story/core.ts'
+import {newIncident,restoredService} from '../shared/story/core.ts'
 import {clean} from '../shared/story/interpret.ts'
 import {messages} from '../shared/story/conversation.ts'
 import type {Scene} from '../shared/radio/scene.ts'
@@ -65,13 +65,15 @@ export function parseScene(raw:unknown):Scene {
   }),
   offers:array(a.offers,10,v=>{
    const p=object(v)
+   if(p.restored!==undefined)check(p.restored===true)
    if(p.handedOver!==undefined)check(p.handedOver===true&&p.status==='released'&&(
     p.target==='manual'&&a.patched===true||
     p.target==='power'&&id==='eve'&&a.tape==='copy'&&a.bridged===true))
    return {target:choice(p.target,pledges),status:choice(p.status,['open','honored','broken','released']),said:words(p.said,190),
-    ...(p.handedOver?{handedOver:true as const}:{})}
+    ...(p.restored?{restored:true as const}:{}),...(p.handedOver?{handedOver:true as const}:{})}
   }),
  }
+ check(out.offers.every(p=>!p.restored||restoredService(out,p)))
  check(!out.witnesses.includes(id) && out.heard.every(file=>out.inventory.includes(file)))
  return out
 }

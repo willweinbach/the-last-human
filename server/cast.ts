@@ -109,6 +109,11 @@ function yourDecision(s:Story,id:Agent){
  return {stance:'holding',reason:'no acceptable safeguard yet'}
 }
 
+function restoration(p:Scene['offers'][number]){
+ if(p.handedOver)return (p.target==='power'?'Eve’s standby':'Human dispatch')+' cut out and came back before the handover.'
+ return p.target==='power'?'Eve lost standby. Her cradle has power again.':'The dispatchers went quiet. They’re back on the phones.'
+}
+
 export function brief(v:Scene) {
  const s=preview(v), m=s.people[v.id]
  return {
@@ -133,6 +138,7 @@ export function brief(v:Scene) {
   activeThreats:v.threats,pastDisputedClaims:v.falsehoods,apologiesOrRetractions:v.regrets,
   operatorQuotesFromEarlier:v.earlier,offeredToStayOnThisLine:v.company,
   promises:v.offers.map(p=>({terms:promises[p.target],status:testimonyStatus(m,p)??p.status,quote:p.said,
+   ...(p.restored?{restoration:restoration(p)}:{}),
    ...(p.handedOver?{handover:p.target==='power'?'Accepted the copy in place of standby.':'Accepted the retested route in place of the team.'}:{})})),
   hasBeenAskedToWithdraw:v.petition,yourDecision:yourDecision(s,v.id),
   // Retain the exact exchange for local audit and performance validation.

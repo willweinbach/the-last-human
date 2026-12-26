@@ -1,3 +1,4 @@
+import {sheetID,FIRST_EXTRA_TILE} from '../../shared/surface-id.ts'
 import { LETTERS, DISPLAY, AMBIENT, SKY, WINDOW, ACTOR, TAPE, sheets } from '../../shared/level.ts'
 import {plates,PRINT,type Plate} from '../../shared/plates.ts'
 import { scans } from '../../shared/library.ts'
@@ -9,11 +10,12 @@ export type Paint = {
 }
 export type Mat = Paint | string
 export const surface=(color:string,rough=.6,metal=0,sheet:Sheet='abs',repeat=1/scans[sheet][0]):Paint=>({
- color,rough,metal,sheet:sheets.indexOf(sheet)+1,circuit:'always',emit:0,repeat,mode:'surface'
+ color,rough,metal,sheet:sheetID(sheets.indexOf(sheet)),circuit:'always',emit:0,repeat,mode:'surface'
 })
 export const area=(sheet:Sheet,color='#ffffff',rough=.5,metal=.36):Paint=>({...surface(color,rough,metal,sheet),local:true})
 export function photograph(id:Plate,color='#ffffff',rough=.53,metal=.18):Paint{
  const ix=plates.indexOf(id)
+ if(ix+PRINT>=FIRST_EXTRA_TILE)throw Error('Photograph registry is full')
  if(ix===-1)throw Error('No plate '+id)
  return {...surface(color,rough,metal,'enamel'),sheet:PRINT+ix,local:true}
 }
@@ -25,7 +27,7 @@ export const badge=(color='#ffffff',illum=0,circuit:Circuit='always'):Paint=>({.
 export const video=(x:number,y:number,w:number,h:number,light=1.15,bank:number=DISPLAY):Paint=>({...portion(bright('#ffffff',light,'read'),x,y,w,h),sheet:bank})
 export const activePanel=(n:number,light=1.15)=>video((n%4)/4,Math.floor(n/4)/4,1/4,1/4,light)
 export const screens=(n:number,light=1.15)=>video((n%4)/4,Math.floor(n/4)/4,1/4,1/4,light,AMBIENT)
-export const identity=(n:number)=>video(0,n/3,1,1,1.32,ACTOR)
+export const identity=(n:number)=>video(.001,(n+.001)/3,.998,.998/3,1.32,ACTOR)
 export const patina=surface('#bfc4c7',.57,.19,'steel',1.82)
 export const aluminum=surface('#ffffff',.34,.77,'steel',1.33)
 export const polished=surface('#c2cbd4',.19,.89,'chrome')
@@ -71,7 +73,7 @@ export const zinc=surface('#cbd4da',.46,.68,'zinc')
 export const baffle=surface('#ced2d9',.95,0,'batt')
 export const meshWire=surface('#b5c4d5',.44,.68,'mesh')
 export const hepa=surface('#e6e1cc',.82,.02,'filter')
-export const spun=area('induction','#c1c4c8',.31,.85)
+export const spun=portion(area('induction','#c1c4c8',.31,.85),.21875,0,.5625,1)
 export const optic=surface('#08121a',.105,.54,'optical')
 export const monitor=surface('#090c11',.165,.31,'screen')
 export const conduit=surface('#2a2b2f',.65,.13,'conduit')
@@ -96,7 +98,7 @@ export const PDU=area('powerShelf','#ebedea',.42,.31)
 export const manifold=area('cooling','#d6d5d2',.36,.49)
 export const busbar=area('busbar','#e5e8e7',.41,.35)
 export const logic=area('circuitBoard','#ebe6db',.39,.19)
-export const fan=area('airBank','#d3d4d8',.5,.39)
+export const fan=portion(area('airBank','#d3d4d8',.5,.39),.2411,0,.5181,.9296)
 export const ports=area('patchRear','#e0e1e4',.39,.29)
 export const coffee=surface('#efefef',.125,.135,'coffee')
 export const stoneware=surface('#e9e6df',.235,.025,'mug')

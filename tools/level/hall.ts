@@ -1,4 +1,6 @@
-import {annunciator,direction,endcap} from './wayplates.ts'
+import {hub} from './hub.ts'
+import {repair} from './repair/index.ts'
+import {endcap} from './wayplates.ts'
 import {rooms,seeded,type Vec,type Room} from '../../shared/site.ts'
 import {Model} from './geometry.ts'
 import {X,Y,Z,nX,nY,nZ,TAU,O,mul,offset,fillet,bezier,catenary,deg} from './frame.ts'
@@ -6,10 +8,12 @@ import type {Circuit} from '../../shared/level.ts'
 import * as M from './material.ts'
 import * as K from './sitekit.ts'
 import {cords,rack,type Type} from './racks.ts'
-import {tray,pipe,vent,camera,exhaust} from './overhead.ts'
+import {tray,pipe,vent,camera,exhaust,lampFeed,transverse} from './overhead.ts'
 const wire=M.surface('#323640',.47,.47,'iron')
 export function backbone(b:Model) {
  b.room='spine'
+ repair(b)
+ hub(b)
  b.part('North  /  cable plant',()=>{
   for(const s of [-1,1]){
    tray(b,[s*2.04,3.002,0],26.17,.61,0,s===-1?0:1)
@@ -21,9 +25,8 @@ export function backbone(b:Model) {
     const z=-11.25+i*3.75
     const cool=i===1||i===4||i===6
     const y=3.14
-    for(const v of [-1,1])b.cylinder([s*.942,y,z+v*1.04],[s*.942,4.64,z+v*1.04],.009,M.patina,6)
+    lampFeed(b,s,z,y)
     K.strip(b,[s*.942,y,z],2.39,.128,cool?'#e6f4ff':'#bddbff',cool?51:34,'house',5.2,5.64)
-    b.cable([[s*.942,y+.045,z+.917],[s*.942,3.485,z+.917],[s*1.122,3.485,z+.917],[s*1.6,3.1,z+.92],[s*1.898,3.105,z+1.2]],.016,M.conduit,7,.06)
    }
    for(const [z,n,side] of [[-10.356,6,0],[0,14,1],[10.356,6,2]]){
     b.part('row '+s+'/'+side,()=>{
@@ -34,10 +37,10 @@ export function backbone(b:Model) {
       // Leave the operator panel bay at z 2.1 clear on both sides.
       if(side===1&&(j===9||j===10))continue
       const plan:Type[]=s<0
-       ? ['gpu','legacy','data','patch','gpu','liquid','data','switch','gpu','liquid','data','gpu','legacy','data','fiber','power','switch','data','patch','gpu','legacy','data','switch','gpu','fiber','legacy']
+       ? ['gpu','legacy','data','patch','gpu','liquid','data','switch','gpu','liquid','data','gpu','legacy','data','fiber','power','switch','data','patch','gpu','storage','data','switch','gpu','fiber','legacy']
        : ['patch','data','power','liquid','gpu','switch','fiber','legacy','data','legacy','patch','data','gpu','power','legacy','switch','legacy','fiber','data','liquid','patch','legacy','liquid','gpu','data','switch']
       const style=plan[a-1]
-      rack(b,[s*2.223,0,zz],-s*Math.PI/2,a,s===1?'B':'A',style,w)
+      b.part('rack/'+s+'/'+a,()=>rack(b,[s*2.223,0,zz],-s*Math.PI/2,a,s===1?'B':'A',style,w))
      }
      const extent=n*w/2
      for(const sign of [-1,1])if(side===1||sign===(side===0?1:-1)){
@@ -52,11 +55,9 @@ export function backbone(b:Model) {
    for(const s of [-1,1])pipe(b,[0,3.445,z+s*.393],.045,5.97,M.aluminum,Math.PI/2,false)
   }
   vent(b,[0,4.306,0],26.17,.566,.286)
-  for(const z of [-12,-8,-4,0,4,8,12])b.box([0,3.604,z],[5.72,.076,.098],M.zinc,.006)
+  for(const z of [-12,-8,-4,0,4,8,12])transverse(b,z)
   for(const sign of [-1,1]){
-   direction(b,7.847*sign)
    camera(b,[-1.33*sign,2.861,7.6*sign],'hall-'+sign,sign===1?.12:Math.PI+.15)
   }
-  annunciator(b,1.96)
  })
 }

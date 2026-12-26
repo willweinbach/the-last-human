@@ -1,3 +1,4 @@
+import {duplex} from './socket.ts'
 import {rooms,type Room,type Vec,type StationID} from '../../shared/site.ts'
 import type {Circuit} from '../../shared/level.ts'
 import {X,Y,Z,O,nX,nY,nZ,add,mul,offset,TAU,deg} from './frame.ts'
@@ -39,39 +40,12 @@ export function hazard(b:Model,p:Vec,width:number,h:number,light=false){
   b.plane([pos,y,z+.00045],[w*.43,0,0],[h*.5,h,0],light?M.ochre:M.caution)
  }
 }
-export function bar(b:Model,p:Vec,size:[number,number],face:Vec,col:string,power=120,mode:Circuit='house',emit=6,reach=7){
- const [w,h]=size
- const down=Math.abs(face[1])>.85
- const D=down?nZ:Y
- b.plane(p,mul(X,w),mul(D,down?-h:h),M.bright(col,emit,mode))
- if(power)b.light(offset(p,face,.026),face,col,power,[w,h],reach,mode)
-}
-export function strip(b:Model,p:Vec,len:number,w:number,col:string,power:number,mode:Circuit='house',emit=7,range=7){
- const [x,y,z]=p
- b.box([x,y+.047,z],[w+.072,.073,len+.11],M.patina,.011)
- b.box([x,y+.012,z],[w+.028,.036,len+.038],M.ebony,.007)
- b.box([x,y-.011,z],[w,.025,len],M.bright(col,emit,mode),.006)
- if(power)b.light([x,y-.052,z],nY,col,power,[w,len],range,mode,X)
- for(const i of [-1,1]){
-  b.box([x,y+.014,z+i*(len/2+.024)],[w+.056,.08,.046],M.zinc,.006)
-  b.near(10,()=>{for(const j of [-1,1])b.box([x+j*(w*.5+.016),y+.008,z+i*len*.37],[.021,.057,.065],M.aluminum,.002)})
- }
-}
-export function can(b:Model,p:Vec,r:number,col:string,power:number,circuit:Circuit='house',reach=6){
- const [x,y,z]=p
- b.cylinder([x,y-.02,z],[x,y+.072,z],r,M.graphite,18)
- b.disc([x,y-.021,z],nY,r*.86,M.bright(col,6,circuit),20)
- if(power)b.light([x,y-.04,z],nY,col,power,[r*1.78,r*1.78],reach,circuit,X)
-}
+// The same formed fittings serve the interactive and cinema models.
+export {bar,can} from './optics/cylinder.ts'
+export {strip} from './optics/linear.ts'
+export {beacon} from './optics/beacon.ts'
 export function outlet(b:Model,p:Vec,yaw=0){
- b.at(p,yaw,()=>{
-  b.box([0,0,0],[.224,.108,.036],M.putty,.009)
-  for(const i of [-1,1]){
-   b.cylinder([i*.049,0,.018],[i*.049,0,.022],.04,M.ivory,14)
-   for(const j of [-1,1])b.face([i*.049+.011*j,.003,.0224],.004,.014,M.obsidian)
-   b.disc([i*.049,-.012,.0224],Z,.004,M.obsidian,6)
-  }
- })
+ b.at(p,yaw,()=>duplex(b))
 }
 export function grille(b:Model,p:Vec,w:number,h:number,deep=false){
  const [x,y,z]=p
@@ -81,14 +55,4 @@ export function grille(b:Model,p:Vec,w:number,h:number,deep=false){
  b.near(deep?15:8,()=>{for(let i=0;i<n;i++){
   b.at([x,y-h*.5+(i+.5)*h/n,z+.024],0,()=>b.box(O,[w-.014,.012,.032],M.darkSteel),-.47)
  }})
-}
-export function beacon(b:Model,p:Vec,id:string,mode:Circuit='hazard',color='#ff112b',scale=1){
- const [x,y,z]=p,k=scale,r=.068*scale
- b.cylinder([x,y,z],[x,y+.05*k,z],r,M.ebony,16)
- b.cylinder([x,y+.045*k,z],[x,y+.161*k,z],r*.83,M.surface('#8d0515',.23,.1,'plexi'),20)
- b.act([x,y,z],{type:'beacon',id,rate:4.62},()=>{
-  b.box([x,y+.103*k,z+r*.83],[r*1.02,.096*k,.018*k],M.bright(color,8,mode),.006*k)
- })
- b.cylinder([x,y+.16*k,z],[x,y+.172*k,z],r*.8,M.seal,16)
- for(let i=0;i<4;i++)b.cylinder([x,y+.06*k+i*.029*k,z],[x,y+.064*k+i*.029*k,z],r*.86,M.seal,16,false)
 }

@@ -1,8 +1,9 @@
+import {SURFACE_CAPACITY,isSheet,encodedBus} from '../../shared/surface-id.ts'
 import { clamp, type Vec, type Room } from '../../shared/site.ts'
 import { circuits, STRIDE,LETTERS, type Batch,type Entry,type Solid,type Light,type Sign,type Component,type Circuit } from '../../shared/level.ts'
-import { area, badge, parseMat, colorInt, type Coating,type Mat,type Paint } from './material.ts'
+import { area, braid, badge, parseMat, colorInt, type Coating,type Mat,type Paint } from './material.ts'
 import { Frame, X,Y,Z,O,nX,nY,nZ,add,basis,cross,dot,len,mul,offset,sub,tri,two,unit,vFixed,TAU,fillet } from './frame.ts'
-export type Chart={v:number;p:Vec;u:Vec;t:Vec;density:number}
+export type Chart={v:number;p:Vec;u:Vec;t:Vec;density:number;patch?:Uint32Array}
 export type Stamp={v:number;sign:Sign;w:number;h:number}
 const round=Math.round,min=Math.min,max=Math.max
 const bytes=(x:number)=>round(clamp(x)*255)
@@ -14,7 +15,7 @@ const planes:[Vec,Vec,Vec,number,number,number][]=[
 ]
 // Corner bits used to stitch chamfers. Normals are weighted to the large faces.
 const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
-const bevelTriangles=(()=>{
+const bevel=(()=>{
  const ids:number[][]=Array.from({length:8},()=>[])
  const coords:Vec[]=[]
  for(const [n,u,v,a] of planes)for(const [x,y] of corners){
@@ -33,7 +34,21 @@ const bevelTriangles=(()=>{
    push(row[p],row[q],other[q]);push(other[q],other[p],row[p])
   }
  }
- return triangles
+ // Unfold each 45-degree bevel into the adjacent Z face, or the Y
+ // face along Z edges. Duplicate only the opposite bank of the edge.
+ // The original 24 vertices keep the original six faces entirely intact.
+ const wrap=(vertex:number,axis:number)=>vertex>=axis*8?vertex:vertex+(axis===2?24:40)
+ const rolled=triangles.map((v,i)=>{
+  const j=i-i%3
+  return wrap(v,Math.max(triangles[j],triangles[j+1],triangles[j+2])>>3)
+ })
+ const joints=[]
+ for(const row of ids)for(let target=1;target<3;target++)for(let axis=0;axis<target;axis++){
+  const src=row[axis],base=row[target],along=planes[base>>2][4]===axis?0:1
+  const sign=corners[base&3][along]*(along===1?-1:1)
+  joints.push({src,base,to:wrap(src,target),along,sign})
+ }
+ return {triangles,rolled,joints}
 })()
 const FloatBits=new Float32Array(1),IntBits=new Uint32Array(FloatBits.buffer)
 export function half(x:number){
@@ -43,14 +58,23 @@ export function half(x:number){
  if(e>=143)return sgn|31743
  return sgn|(((e-112)<<10)+((m+4096)>>>13))
 }
+function advanceHalf(u:number,d:number){
+ const e=u>>10&31,m=u&1023
+ const base=(u&32768?-1:1)*(e?(1024+m)*2**(e-25):m*2**-24)
+ const v=half(base+d)
+ if((v&32767)===0&&(u&32767)===0)return d<0?32769:1
+ // Round to at least one representable fraction, even on a thin return
+ // whose coating spans many metres.
+ return v!==u?v:u+((u&32768?-1:1)*Math.sign(d))
+}
 function normalByte(x:number){return round(clamp(x,-1,1)*127)}
-type Style={rgb:number;rough:number;metal:number;emit:number;sheet:number;signal:number}
+type Style={rgb:number;rough:number;metal:number;emit:number;sheet:number;signal:number;textureAspect?:number}
 const styles=new WeakMap<Paint,Style>()
 function style(m:Paint):Style{
  let s=styles.get(m)
  if(!s){
-  s={rgb:colorInt(m.color),rough:bytes(m.rough),metal:bytes(m.metal),sheet:m.sheet,emit:bytes(m.emit/16),signal:circuits.indexOf(m.circuit)}
-  if(!(s.sheet>=1&&s.sheet<256)||s.signal<0||!Number.isFinite(s.rgb))throw Error('Unmapped surface '+JSON.stringify(m))
+  s={rgb:colorInt(m.color),rough:bytes(m.rough),metal:bytes(m.metal),sheet:m.sheet,emit:bytes(m.emit/16),signal:circuits.indexOf(m.circuit),textureAspect:!m.local&&isSheet(m.sheet)?16/9:1}
+  if(!(s.sheet>=1&&s.sheet<SURFACE_CAPACITY)||s.signal<0||s.signal>=32||!Number.isFinite(s.rgb))throw Error('Unmapped surface '+JSON.stringify(m))
   styles.set(m,s)
  }
  return s
@@ -63,6 +87,14 @@ export class Segment {
  west:Vec=[Infinity,Infinity,Infinity];east:Vec=[-Infinity,-Infinity,-Infinity]
  room:Room; actor?:number;mode:Coating;distance:number
  charts:Chart[]=[];stamps:Stamp[]=[]
+ bevels:number[]=[]
+ finishBevels(){
+  if(!this.bevels.length)return
+  const words=new Uint32Array(this.buffer)
+  for(const start of this.bevels)for(const {src,to} of bevel.joints){
+   words[(start+to)*8+5]=words[(start+src)*8+5]
+  }
+ }
  constructor(room:Room,actor:number|undefined,mode:Coating,distance:number){
   this.room=room;this.actor=actor;this.mode=mode;this.distance=distance
  }
@@ -83,10 +115,10 @@ export class Segment {
    if(p[a]>this.east[a])this.east[a]=p[a]
   }
   d.setUint8(k+15,style.sheet)
-  d.setUint16(k+16,style.sheet>=LETTERS?round(clamp(u)*65535):half(u),true)
-  d.setUint16(k+18,style.sheet>=LETTERS?round(clamp(v)*65535):half(v),true)
+  d.setUint16(k+16,!isSheet(style.sheet)?round(clamp(u)*65535):half(u),true)
+  d.setUint16(k+18,!isSheet(style.sheet)?round(clamp(v)*65535):half(v*(style.textureAspect??1)),true)
   d.setUint8(k+24,style.rgb>>16);d.setUint8(k+25,style.rgb>>8);d.setUint8(k+26,style.rgb)
-  d.setUint8(k+27,style.rough);d.setUint8(k+28,style.metal);d.setUint8(k+29,style.emit);d.setUint8(k+30,style.signal);d.setUint8(k+31,255)
+  d.setUint8(k+27,style.rough);d.setUint8(k+28,style.metal);d.setUint8(k+29,style.emit);d.setUint8(k+30,encodedBus(style.sheet,style.signal));d.setUint8(k+31,255)
  }
  tri(a:number,b:number,c:number){
   const i=this.count;this.ids[i]=a;this.ids[i+1]=b;this.ids[i+2]=c;this.count+=3
@@ -110,6 +142,8 @@ export class Model{
   if(!s){s=new Segment(this.room,this.actorID,m.mode,this.distance);this.sections.set(key,s)}
   return s
  }
+ /** Reuse the binary layout, material and batching for individually formed parts. */
+ patchData(m:Paint){return {s:this.#segment(m),style:style(m)}}
  at(p:Vec,yaw:number,fn:()=>void,pitch=0,roll=0) {
   const prev=this.frame;this.frame=prev.next(p,yaw,pitch,roll);fn();this.frame=prev
  }
@@ -146,13 +180,27 @@ export class Model{
  #face(seg:Segment,p:Vec,U:Vec,T:Vec,n:Vec,w:number,h:number,m:Paint,sty:Style) {
   const first=seg.vertices
   const r=m.repeat,wt=w*r,ht=h*r
-  const su=dot(p,U)*r+.372,sv=-dot(p,T)*r+.628
-  const [u,v,du,dv]=m.uv??(m.local?[0,0,1,1]:[su-Math.floor(su)-wt*.5,sv-Math.floor(sv)-ht*.5,wt,ht])
+  const su=dot(p,U)*r+.372,sv=-dot(p,T)*r+.628,ratio=sty.textureAspect??1
+  const [u,v,du,dv]=m.uv??(m.local?[0,0,1,1]:[su-Math.floor(su)-wt*.5,sv-Math.floor(sv*ratio)/ratio-ht*.5,wt,ht])
   const i=mul(U,.5*w),j=mul(T,.5*h)
   seg.put(two(p,i,-1,j,-1),n,u,v+dv,sty)
   seg.put(two(p,i,1,j,-1),n,u+du,v+dv,sty)
   seg.put(two(p,i,1,j,1),n,u+du,v,sty)
   seg.put(two(p,i,-1,j,1),n,u,v,sty)
+  // Do not flatten a machined edge whose texture span is smaller than
+  // the half-float step at its current phase. Leave the other faces alone.
+  if(!m.local&&!m.uv&&isSheet(m.sheet)&&min(wt,ht*ratio)<.000977){
+   const d=seg.data,a=first*STRIDE+16,t=a+2
+   const u0=d.getUint16(a,true),v0=d.getUint16(t,true)
+   if(u0===d.getUint16(a+STRIDE,true)){
+    const u1=advanceHalf(u0,wt)
+    d.setUint16(a+STRIDE,u1,true);d.setUint16(a+2*STRIDE,u1,true)
+   }
+   if(v0===d.getUint16(t+3*STRIDE,true)){
+    const v1=advanceHalf(v0,-ht*ratio)
+    d.setUint16(t+2*STRIDE,v1,true);d.setUint16(t+3*STRIDE,v1,true)
+   }
+  }
   if(m.tile)for(let i=0;i<4;i++){
    // A physical gap on the film set. Store corner sign and micrometre scale
    // for the pixel coverage calculation in the real-time camera.
@@ -160,8 +208,14 @@ export class Model{
    seg.data.setUint8((first+i)*STRIDE+31,code)
   }
   seg.quad(first,first+1,first+2,first+3)
-  if(this.actorID===undefined&&this.quality>0&&m.mode==='surface'&&!m.emit&&min(w,h)>=.043&&w*h>.014&&this.distance===0)
-   seg.charts.push({v:first,p,u:mul(i,2),t:mul(j,2),density:this.quality})
+  // A moving door's corner points may be wholly hidden by its stiles.
+  // Give large panels the same spatially varying illumination as a static
+  // surface. Store the local occlusion on the leaf so it travels with it.
+  if(this.quality>0&&m.mode==='surface'&&!m.emit&&min(w,h)>=.036&&w*h>.008){
+   const motion=this.actorID===undefined?undefined:this.actors[this.actorID].spec.type
+   if(!motion||motion==='gate'||motion==='chair'||motion==='station'||motion==='shutter'||motion==='uplink')
+    seg.charts.push({v:first,p,u:mul(i,2),t:mul(j,2),density:this.quality})
+  }
   return first
  }
  plane(p:Vec,u:Vec,v:Vec,material:Mat){
@@ -187,15 +241,30 @@ export class Model{
   const m=parseMat(material),seg=this.#segment(m),sty=style(m)
   const c=this.frame.world(p)
   r=mask===63?min(r,min(...d)*.47):0
-  seg.reserve(24,132)
+  const wrap=r&&!m.local&&!m.uv&&isSheet(m.sheet)
+  seg.reserve(wrap?48:24,132)
   const first=seg.vertices
   for(let k=0;k<6;k++)if(mask&(1<<k)){
    const [n,u,v,a,b,f]=planes[k]
    const N=this.frame.axis(n),U=this.frame.axis(u),T=this.frame.axis(v)
    this.#face(seg,offset(c,N,d[a]*.5),U,T,N,d[b]-2*r,d[f]-2*r,m,sty)
   }
-  if(r)for(let i=0;i<bevelTriangles.length;i+=3)
-   seg.tri(first+bevelTriangles[i],first+bevelTriangles[i+1],first+bevelTriangles[i+2])
+  if(!r)return
+  if(wrap){
+   const words=new Uint32Array(seg.buffer)
+   const du=r*Math.SQRT2*m.repeat,dv=du*(sty.textureAspect??1)
+   seg.bevels.push(first)
+   for(const {src,base,to,along,sign} of bevel.joints){
+    const a=first+src,b=first+base,c=first+to
+    words.copyWithin(c*8,a*8,a*8+8)
+    words[c*8+4]=words[b*8+4]
+    const p=c*STRIDE+16+along*2
+    seg.data.setUint16(p,advanceHalf(seg.data.getUint16(p,true),sign*(along?dv:du)),true)
+   }
+   seg.vertices+=24
+  }
+  const joins=wrap?bevel.rolled:bevel.triangles
+  for(let i=0;i<joins.length;i+=3)seg.tri(first+joins[i],first+joins[i+1],first+joins[i+2])
  }
  block(p:Vec,d:Vec,m:Mat,r=0,kind?:Solid['kind']){
   this.box(p,d,m,r);this.solid(p,d,kind)
@@ -221,16 +290,60 @@ export class Model{
   if(L<MIN_F||profile.length<2||n<3)throw Error('Bad cylinder')
   const [u,v]=basis(N)
   seg.reserve((n+1)*profile.length,n*6*(profile.length-1))
+  // Radial shoulders can have negligible axial travel. Use the actual
+  // meridian length for metric coatings, keeping authored face crops fixed.
+  let meridian=0,lo=profile[0][1],hi=lo
+  for(const [,r] of profile){lo=min(lo,r);hi=max(hi,r)}
+  const width=m.local?1:TAU*(lo===hi?lo:lo>0?Math.sqrt(lo*hi):hi*.5)*m.repeat
   for(const [k,[t,r]] of profile.entries()){
    const center=offset(p,N,t*L),[x0,r0]=profile[max(0,k-1)],[x1,r1]=profile[min(k+1,profile.length-1)]
+   if(k)meridian+=Math.hypot((t-x0)*L,r-r0)
+   const along=m.local?1-t:1-meridian*m.repeat
    const du=(r1-r0)/max(.000001,(x1-x0)*L),first=seg.vertices
    for(let i=0;i<=n;i++){
     const theta=i*TAU/n,D=two(O,u,Math.cos(theta),v,Math.sin(theta))
-    seg.put(offset(center,D,r),unit(offset(D,N,-du)),i/n*(m.local?1:TAU*profile[0][1]*m.repeat),1-t*(m.local?1:L*m.repeat),sty)
+    seg.put(offset(center,D,r),unit(offset(D,N,-du)),i/n*width,along,sty)
    }
    if(k)for(let i=0;i<n;i++)seg.quad(first+i-n-1,first+i-n,first+i+1,first+i)
   }
   if(caps){this.disc(a,mul(axis,-1),profile[0][1],m,n);this.disc(b,axis,profile.at(-1)![1],m,n)}
+ }
+ /** Punched sheet steel. Real openings with a burnished lip and a cut wall.
+  * There are no alpha cards or clip textures over the hole fields. */
+ punched(p:Vec,cols:number,rows:number,pitch:number,radius:number,depth:number,material:Mat,edge:Mat,segments=12){
+  if(radius<=0||radius>=pitch*.488||depth<.0002||segments%4!==0||segments<8)throw Error('Check punched sheet stock dimensions')
+  const m=parseMat(material),e=parseMat(edge),seg=this.#segment(m)
+  if(e.mode!==m.mode||m.local||e.local)throw Error('Punched steel needs two tiling finishes')
+  const face=style(m),bore=style(e)
+  const N=this.frame.axis(Z),U=this.frame.axis(X),V=this.frame.axis(Y)
+  const width=cols*pitch,height=rows*pitch,lip=Math.min(.00069,depth*.2,radius*.094)
+  const origin=this.frame.world(p)
+  const ring=Array.from({length:segments},(_,j)=>{
+   const a=j/segments*TAU+Math.PI/4,x=Math.cos(a),y=Math.sin(a)
+   const bearing=two(O,U,x,V,y)
+   return {x,y,bearing,square:pitch*.5/Math.max(Math.abs(x),Math.abs(y)),rim:unit(offset(N,bearing,-.32)),inner:unit(two(O,N,.082,bearing,-1))}
+  })
+  seg.reserve(rows*cols*segments*4,rows*cols*segments*12)
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+   const x=(c+.5)*pitch-width*.5,y=(r+.5)*pitch-height*.5
+   const center=two(origin,U,x,V,y)
+   const a=seg.vertices
+   for(const pt of ring){
+    const {square,bearing,inner}=pt
+    const corner=offset(center,bearing,square),rim=offset(center,bearing,radius+lip)
+    const low=two(center,bearing,radius,N,-depth)
+    const u=x+.372+.05*p[0],v=-y+.628-.07*p[1]
+    seg.put(corner,N,(u+pt.x*square)*m.repeat,(v-pt.y*square)*m.repeat,face)
+    seg.put(rim,pt.rim,(u+pt.x*(radius+lip))*m.repeat,(v-pt.y*(radius+lip))*m.repeat,face)
+    seg.put(rim,unit(offset(inner,N,.51)),(u+pt.x*radius)*e.repeat,(v-pt.y*radius)*e.repeat,bore)
+    seg.put(low,inner,(u+pt.x*(radius-depth))*e.repeat,(v-pt.y*(radius-depth))*e.repeat,bore)
+   }
+   for(let j=0;j<segments;j++){
+    const u=a+4*j,v=a+4*((j+1)%segments)
+    seg.quad(u,v,v+1,u+1)
+    seg.quad(u+2,v+2,v+3,u+3)
+   }
+  }
  }
  /** Measured installation record for individually routed physical cables. */
  cable(input:Vec[],radius:number,material:Mat,n=7,rounding=0,caps=false){
@@ -246,6 +359,14 @@ export class Model{
   const points=(rounding?fillet(input,rounding):input).map(p=>this.frame.world(p))
   const axis=unit(sub(points[1],points[0]))
   let [u,v]=basis(axis),arc=0
+  // A woven grounding sleeve meets its own pattern at the join. Choose
+  // a whole number of repeats around it, preferring the long grain along
+  // the cable. Leave very small conductors at their physical pitch.
+  const woven=m.sheet===braid.sheet&&!m.local&&!m.uv
+  const around=TAU*radius*m.repeat,aspect=sty.textureAspect??1
+  const across=Math.round(around*aspect)/aspect
+  const longitudinal=woven&&Math.abs(across-around)<=.2*around
+  const fitted=woven&&Math.abs(Math.round(around)-around)<=.2*around
   seg.reserve((n+1)*points.length,n*6*(points.length-1))
   for(const [k,p] of points.entries()){
    const prev=points[max(k-1,0)],next=points[min(k+1,points.length-1)]
@@ -255,7 +376,9 @@ export class Model{
    const first=seg.vertices
    for(let i=0;i<=n;i++){
     const theta=i*TAU/n,N=two(O,u,Math.cos(theta),v,Math.sin(theta))
-    seg.put(offset(p,N,radius),N,theta*radius*m.repeat,arc*m.repeat,sty)
+    const span=fitted?i/n*Math.round(around):theta*radius*m.repeat
+    const run=arc*m.repeat
+    seg.put(offset(p,N,radius),N,longitudinal?-run:span,longitudinal?i/n*across:run,sty)
    }
    if(k)for(let i=0;i<n;i++)seg.quad(first+i-n-1,first+i-n,first+i+1,first+i)
   }
@@ -276,7 +399,11 @@ export class Model{
     const N=unit(this.frame.axis([x/r[0],y/r[1],z/r[2]]))
     seg.put(this.frame.world(pos),N,i/n*(m.local?1:TAU*r[0]*m.repeat),1-j/h*(m.local?1:Math.PI*r[1]*m.repeat),sty)
    }
-   if(j)for(let i=0;i<n;i++)seg.quad(first+i-n-1,first+i-n,first+i+1,first+i)
+   if(j)for(let i=0;i<n;i++){
+    // Meridians meet at the poles. Their other triangle has zero area.
+    if(j>1)seg.tri(first+i-n-1,first+i-n,first+i+1)
+    if(j<h)seg.tri(first+i+1,first+i,first+i-n-1)
+   }
   }
  }
 }

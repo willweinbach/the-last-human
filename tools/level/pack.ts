@@ -1,3 +1,4 @@
+import {planarFaces,projectLight} from './patch-light.ts'
 import {createCanvas,GlobalFonts,type SKRSContext2D} from '@napi-rs/canvas'
 import {writeFileSync,mkdirSync} from 'node:fs'
 import sharp from 'sharp'
@@ -33,7 +34,17 @@ function uv(s:Segment,v:number,offset:number,l:number,t:number,w:number,h:number
 type ChartPack=Rect&{source:Segment;item:Chart;turn:boolean}
 export function lightAtlas(model:Model,edge:number,desired:number,maxHeight:number,dir:string) {
  const packs:ChartPack[]=[]
- for(const source of model.sections.values())for(const item of source.charts)packs.push({source,item,x:0,y:0,w:0,h:0,turn:false})
+ let extra=0
+ for(const source of model.sections.values()){
+  for(const item of source.charts)packs.push({source,item,x:0,y:0,w:0,h:0,turn:false})
+  const spec=source.actor===undefined?null:model.actors[source.actor].spec
+  if(spec&&(spec.type==='fan'||spec.type==='droid'||spec.type==='camera'||spec.type==='beacon'))continue
+  for(const item of planarFaces(source)){
+   packs.push({source,item,x:0,y:0,w:0,h:0,turn:false})
+   extra++
+  }
+ }
+ console.log('Connected cut and moulded light surfaces',extra)
  let pitch=desired,used=0
  do {
   for(const b of packs){
@@ -52,11 +63,13 @@ export function lightAtlas(model:Model,edge:number,desired:number,maxHeight:numb
  for(const [i,b] of packs.entries()){
   const {source,item,x,y,w,h,turn}=b
   const N=unit(cross(item.u,item.t))
-  uv(source,item.v,20,(x+1.5)/edge,(y+1.5)/height,(w-3)/edge,(h-3)/height,turn)
+  if(item.patch)projectLight(source,item,(x+1.5)/edge,(y+1.5)/height,(w-3)/edge,(h-3)/height,turn)
+  else uv(source,item.v,20,(x+1.5)/edge,(y+1.5)/height,(w-3)/edge,(h-3)/height,turn)
   chart.set([x,y,w,h,...item.p,turn?1:0,...item.u,0,...item.t,0,...N,0],i*20)
   net+=w*h
  }
  console.log('Lightmaps',packs.length,'charts,',pitch,'texels/m,',edge,'x',height,'fill',Math.round(net*100/(height*edge))+'%')
+ for(const s of model.sections.values())s.finishBevels()
  writeFileSync(dir+'/charts.bin',chart)
  return {lightWidth:edge,lightHeight:height,pitch}
 }
@@ -147,5 +160,5 @@ export async function labels(model:Model,edge:number,dir:string){
  }
  const png=canvas.toBuffer('image/png')
  writeFileSync(dir+'/type.png',png)
- await sharp(png).webp({lossless:true,effort:5}).toFile('public/site/lettering.webp')
+ await sharp(png).webp({lossless:true,effort:5}).toFile(dir+'/lettering.webp')
 }

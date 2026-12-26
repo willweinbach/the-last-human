@@ -22,7 +22,7 @@ function duration(min:number,sec:number) {
 // The game displays both a countdown and times of day. Give the actor
 // distinct readings without changing the numbers in the log or on screen.
 export function diction(line:string) {
- const countdown=line.replace(/\b(\d{2}):(\d{2})(?= until the link\b)/g,(_,m,s)=>duration(Number(m),Number(s)))
+ const countdown=line.replace(/\b(\d{2}):(\d{2})(?= (?:until the link|left)\b)/g,(_,m,s)=>duration(Number(m),Number(s)))
  return rollout(countdown)
   .replace(/\bK07\s*\/\s*(\d{3})\b/g,(_,n)=>'K zero seven, '+digits(n))
   .replace(/\b041\b/g,'zero four one')

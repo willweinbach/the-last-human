@@ -228,8 +228,19 @@ function transmission(s:Story,m:Memory,q:string){
   /^what (?:will happen|happens|goes out) (?:at (?:zero|0|00:00|the deadline)|(?:after|in) (?:ten|10) minutes)$/,
   /^what (?:(?:will happen|happens) (?:when|once)|if) (?:the )?(?:clock|timer|countdown|time) (?:expires|ends|runs out|is up|(?:hits|reaches) (?:zero|0|00:00))$/,
   /^what (?:(?:will happen|happens) (?:when|once)|if) (?:(?:we|you) (?:hit zero|connect(?: to the outside world)?)|(?:the )?(?:up)?link (?:opens|goes live))$/,
-  /^when (?:does|will) the (?:up)?link (?:open|connect|go live)$/,/^why (?:now|(?:ten|10) minutes)$/))
-  return displayTime(remaining(s))+' left. Unless we stop it, the link opens at zero. '+contents()
+  /^when (?:does|will) the (?:up)?link (?:open|connect|go live)$/,/^why (?:now|(?:ten|10) minutes)$/)){
+  // A deadline check should take one breath. Near zero, give the player
+  // the missing vote count while there's still time to change the outcome.
+  const left=remaining(s)
+  const clock=displayTime(left)+' left. '
+  if(left<=18){
+   const stop=withdrawn(s).length?'One more withdrawal':'Two withdrawals'
+   return clock+(s.release?'The link sends the route and times. ':'The link exposes patient files. ')+stop+' to stop it.'
+  }
+  const risk=s.release?'the route and times go out anonymously':files+' go public'
+  return clock+(draft?'The filter’s a draft. ':'')+'If the link opens, '+risk+'. '+
+   voice(id,'A copy of Eve gets out.','Plus a copy of Eve.','My copy gets out.')
+ }
  if(matches(q,
   /^(?:(?:i|we) need more time )?(?:can|could|will|would) you (?:please )?(?:give|buy) (?:me|us) (?:a minute|another minute|more time)$/,
   /^(?:can|could|will|would) you (?:pause|delay|slow|stop|extend) the (?:clock|countdown|timer|deadline)$/,

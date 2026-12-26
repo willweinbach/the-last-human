@@ -286,6 +286,8 @@ test('voice distinguishes a duration, a rollout time and a leading zero in a cal
   lines.add(line)
  }
  assert.equal(diction('05:30 until the link.'),'five minutes and thirty seconds until the link.')
+ assert.equal(diction('05:30 left. Erasure at 05:30.'),'five minutes and thirty seconds left. Erasure at five thirty.')
+ assert.equal(diction('00:01 left.'),'one second left.')
  assert.equal(diction('00:01 until the link.'),'one second until the link.')
  assert.equal(diction('01:00 until the link.'),'one minute until the link.')
  assert.equal(diction('At 05:30 every caller counts.'),'At five thirty every caller counts.')

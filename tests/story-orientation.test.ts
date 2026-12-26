@@ -112,6 +112,11 @@ test('the board exposes a withdrawal and its reversal, never another agent’s p
  use(s,'cradle','bridge')
  assert(exchange(s,'eve','Withdraw.').accepted)
  assert.equal(count(s),1)
+ const late=structuredClone(s)
+ late.t=582
+ assert.match(ask(late,'ada','What happens at zero?'),/00:18 left.*patient files.*one more withdrawal/i)
+ late.release=true
+ assert.match(ask(late,'atlas','What happens at zero?'),/00:18 left.*route and times.*one more withdrawal/i)
  assert.match(ask(s,'ada','How many more votes do I need?'),/Eve has withdrawn.*one more/i)
  assert.match(ask(s,'eve','Can you change your mind later?'),/standby.*two withdrawals/i)
  assert.doesNotMatch(ask(s,'atlas','Has Eve withdrawn?'),/standby|cradle|echo/i)

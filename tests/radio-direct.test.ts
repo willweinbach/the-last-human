@@ -46,7 +46,7 @@ test('instrument questions keep their real answers and do not charge a second re
   const s=newIncident(41),before=structuredClone(s)
   for(const line of [
    'How many more votes do I need?','Do we need all three votes?', 'Who has withdrawn?',
-   'What happens at zero?', 'What are you sending?', 'What is on the uplink?',
+   'What happens at zero?', 'What happens at 0?', 'What happens at 00:00?', 'What are you sending?', 'What is on the uplink?',
    'What is in the public file?', 'Will the filter protect the original?',
    'How does the capsule work?', 'How do I stop the uplink?', 'Does everyone have to withdraw?',
    'What is the deadline?', 'What does the kill switch do?', 'Can Eve and Dispatch share standby?',
@@ -55,12 +55,27 @@ test('instrument questions keep their real answers and do not charge a second re
   for(const line of [
    'Do you think my vote matters?', 'Are you afraid of the kill switch?', 'How do you feel about the upload?',
    'If you’re going to do it, will you stay with me?', 'Would you withdraw if I moved the power?',
-   'What happens at zero? I don’t know if I can do this.', 'Say “Will the upload include names?”',
+   'What happens at zero? I don’t know if I can do this.', 'What happens at 0? Please stay with me.', 'Say “Will the upload include names?”',
    'I will turn on the cradle.', 'The route feels like a lie.', 'Open the door and move standby.'
   ])assert(!onInstruments(s,id,line,localReading(s,id,line)),id+' '+line)
   if(id==='eve')assert(onInstruments(s,id,'Do you remember June?',localReading(s,id,'Do you remember June?')))
   assert.deepEqual(s,before)
  }
+})
+
+test('a deadline check gives the actual risk and near zero the outstanding vote count',()=>{
+ const s=newIncident(41)
+ const hear=()=>playTurn(structuredClone(s),'eve','What happens at 0?','voice').response
+ assert.match(hear(),/10:00 left.*patient files go public.*my copy/i)
+ assert(hear().split(/\s+/).length<=18)
+ s.audit=anonymousMask
+ assert.match(hear(),/draft.*patient files go public/)
+ s.release=true
+ assert.match(hear(),/route and times.*anonymously.*my copy/i)
+ s.t=582
+ assert.match(hear(),/00:18 left.*route and times.*two withdrawals/i)
+ s.release=false
+ assert.match(hear(),/patient files.*two withdrawals/i)
 })
 
 test('a draft is never confused with a privacy filter or a sealed master',()=>{

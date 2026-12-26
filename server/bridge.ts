@@ -5,7 +5,7 @@ import {Live,SpeechStart,type LiveHooks,type Performance} from './live.ts'
 import {readLine} from './reading.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {LIMIT} from '../shared/story/protocol.ts'
-import {directRequest} from './direct.ts'
+import {directRequest,onInstruments} from './direct.ts'
 import {keepLocal} from '../shared/radio/turn.ts'
 import {localReading,sharedFiles} from '../shared/story/interpret.ts'
 
@@ -156,8 +156,9 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   try {
    // The simulation owns the distinction between discussing a promise
    // and taking it back. The actor can perform the resulting answer directly.
-   const local=localReading(preview(session.scene),session.scene.id,line)
-   const window=keepLocal(line,local)||directRequest(session.scene.id,line,local)?0:
+   const current=preview(session.scene),id=session.scene.id
+   const local=localReading(current,id,line)
+   const window=keepLocal(line,local)||directRequest(id,line,local)||onInstruments(current,id,line,local)?0:
     readingWindow(session.scene.t,session.type==='voice'?performance.now()-released:0)
    if(window){
     // After a voluntary release the settled transcript is safe for a local

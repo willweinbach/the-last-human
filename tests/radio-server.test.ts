@@ -139,7 +139,9 @@ test('only game commands reach the backend and exhausted budgets stay exhausted 
  }
  assert.deepEqual([reads,live],[0,0])
  const a=await connection(g.url)
- a.send({type:'text',words:'Do you remember June?',scene:v,audible:false})
+ // A personal question still reaches the interpreter. Literal questions
+ // about which memories survive are answered by the continuity state.
+ a.send({type:'text',words:'How did you feel listening to June?',scene:v,audible:false})
  await a.ended
  assert.deepEqual([reads,live],[1,0])
  assert.deepEqual(a.frames.map(x=>typeof x==='object'?x.type:'audio'),['result','done'])
@@ -438,4 +440,28 @@ test('spoken and typed literal requests skip interpretation and still perform th
   assert.equal(sent[2],4800)
   assert.deepEqual(sent[3],{type:'done'})
  }
+})
+
+test('instrument readback skips interpretation and reads the changed clock at commit',async t=>{
+ const line='What is the deadline?',model=fake(line)
+ let reads=0
+ model.read=async()=>{reads++;throw Error('unnecessary reading')}
+ const g=await createGame({port:0,model})
+ t.after(g.close)
+ const c=await connection(g.url)
+ const s=preview(v)
+ c.ws.on('message',(raw,binary)=>{
+  if(binary||JSON.parse(raw.toString()).type!=='result')return
+  s.t=98
+  playTurn(s,v.id,line,'voice')
+  c.send({type:'perform',scene:scene(s,v.id)})
+ })
+ c.send({type:'voice',scene:v,audible:true})
+ c.ws.send(signal())
+ s.t=97
+ c.send({type:'release',scene:scene(s,v.id)})
+ await c.ended
+ assert.equal(reads,0)
+ assert.deepEqual(c.frames.slice(-4),[{type:'result',words:line},{type:'output',words:s.people.eve.lastSaid},4800,{type:'done'}])
+ assert.match(s.people.eve.lastSaid,/08:22/)
 })

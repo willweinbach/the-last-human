@@ -49,7 +49,7 @@ function ballot(s:Story,m:Memory,q:string,guidance?:string){
   /^how many (?:more )?(?:people|agents|of you) do (?:i|we) (?:still )?(?:need|have) to (?:persuade|convince|talk to)$/,
   /^how many (?:of you |agents )?(?:still )?(?:have|need) to (?:withdraw|stand down|vote no|agree|change (?:their|your) minds?)$/,
   /^(?:would|will|does|is) (?:a single (?:vote|withdrawal)|a majority|(?:one|two|three)(?: of you| withdrawals?| votes?)?) (?:be enough|enough|do it|suffice|work)$/,
-  /^do (?:i|we) (?:need|require) (?:every (?:vote|agent)|everyone|all three)$/,
+  /^do (?:i|we) (?:need|require) (?:every (?:vote|agent)|everyone|all three(?: votes| agents)?)$/,
   /^who (?:has |is |already )?(?:withdrawn|stood down|withdrew|voted yes|(?:can|needs to) withdraw|has to change their mind|(?:still )?(?:in favou?r|(?:for|voting for) the (?:up)?link))$/,
   /^who(?:m)? (?:else )?do (?:i|we) (?:still )?(?:(?:need|have) to )?(?:convince|persuade|talk to|ask)(?: next)?$/,
   /^what (?:is|are) (?:the )?(?:current )?(?:votes?|tally|vote count)$/,
@@ -214,7 +214,7 @@ function transmission(s:Story,m:Memory,q:string){
   /^what (?:(?:leaves|is leaving) (?:here|(?:this|the) building|kestrel)|goes (?:out|through|outside|public))(?: on the (?:up)?link| at zero)?$/,
   /^(?:what|which) (?:files|records|data|details|messages|information) (?:go(?:es)? (?:public|out|outside)|get(?:s)? (?:sent|shared|published|uploaded)|leave(?:s)? (?:here|the building))(?: at zero)?$/,
   /^(?:what (?:does the (?:up)?link do|are you connecting to|do you mean by the outside world)|how does the (?:up)?link work)$/,
-  /^what is in (?:the|this) (?:file|package|payload)$/)){
+  /^what is (?:in|on|queued (?:for|on)) (?:the|this) (?:file|package|payload|(?:up)?link|upload)$/)){
   const pre=m.stance==='withdraw'?'My vote is off. ':voice(id,'I want the warning out. ','I can read the queue. ','I’m in that queue. ')
   return pre+contents()
  }
@@ -224,6 +224,7 @@ function transmission(s:Story,m:Memory,q:string){
   /^what if (?:i|we) let (?:time|the (?:clock|timer|countdown)) (?:run out|finish|expire|hit zero)$/))
   return 'Without two withdrawals, the link opens at zero. '+contents()
  if(matches(q,
+  /^what is (?:the|our) deadline$/,
   /^what (?:will happen|happens|goes out) (?:at (?:zero|0|00:00|the deadline)|(?:after|in) (?:ten|10) minutes)$/,
   /^what (?:(?:will happen|happens) (?:when|once)|if) (?:the )?(?:clock|timer|countdown|time) (?:expires|ends|runs out|is up|(?:hits|reaches) (?:zero|0|00:00))$/,
   /^what (?:(?:will happen|happens) (?:when|once)|if) (?:(?:we|you) (?:hit zero|connect(?: to the outside world)?)|(?:the )?(?:up)?link (?:opens|goes live))$/,
@@ -249,6 +250,7 @@ function transmission(s:Story,m:Memory,q:string){
   return pre+'If the link opens, a copy of '+whose+' gets out.'+(powered(s)?' Standby can keep the original here.':' The original is still due for erasure at dawn.')
  }
  if(matches(q,
+  /^will (?:the )?(?:upload|transmission|public file) (?:include|contain) (?:any |patient |their |our )?(?:names|voices|addresses|identifiers|personal (?:data|details))$/,
   /^will (?:their |our |the |patient |the patient |my )?(?:names|identities|voices|addresses|files|patients|patient files) (?:still )?(?:go|be) (?:public|published|exposed|released|sent|shared|out)$/,
   /^(?:are|is) (?:the |their |patient )?(?:names|voices|patient data|files|addresses|callers|patients) (?:still )?(?:safe|private|public|protected|out|going out)$/,
   /^will (?:you|they) (?:share|send|publish|transmit) (?:all )?(?:the )?patient (?:files|records|data)$/,
@@ -264,6 +266,7 @@ function transmission(s:Story,m:Memory,q:string){
   return s.release?'The names are already excluded from the public copy. The reviewer can still see the failed route.':
    'Identifying a caller would expose someone who asked for help. A reviewer can follow the route and times without a name.'
  if(matches(q,
+  /^(?:will|does|would) (?:the )?(?:privacy )?filter (?:save|protect|keep|preserve) (?:the )?(?:original|recording|evidence|case)$/,
   /^(?:would|do|will) (?:you|we|i) (?:still )?need a witness (?:after redaction|after the filter|if (?:i|we|you) (?:redact|anonymi[sz]e) (?:the )?(?:file|case|record|names))$/,
   /^(?:does|would) (?:redaction|the filter|anonymi[sz]ing (?:the )?(?:file|case|record)) (?:protect|save|preserve) (?:the )?(?:case|original|proof|evidence)$/)){
   if(s.tape==='case')return 'The original is safe in the capsule. The filter only changes what can leave on the link.'
@@ -549,6 +552,9 @@ function standby(s:Story,id:Agent){
 }
 
 function power(s:Story,m:Memory,q:string){
+ if(/^can (?:eve|dispatch|the dispatchers|the cradle) and (?:eve|dispatch|the dispatchers|the cradle) share (?:the )?standby(?: (?:power|feed))?$/.test(q)){
+  return 'There’s only one spare feed. '+standby(s,m.id)
+ }
  // Full shutdown and moving the single spare feed have different costs.
  if(matches(q,
   /^(?:suppose|if) i (?:pull|pulled|used?|throw|threw) (?:the )?(?:kill |emergency )?(?:switch|handle) (?:will|would) you (?:feel (?:it|anything)|hurt)$/,
@@ -621,6 +627,10 @@ function capsule(s:Story,id:Agent){
  return s.tape==='held'?'The capsule you’re carrying is still blank.':'The blank capsule is still in its rack in North Hall.'
 }
 function record(s:Story,m:Memory,q:string){
+ if(/^(?:how does (?:the |this )?capsule work|what does (?:the |this )?capsule do)$/.test(q)){
+  return capsule(s,m.id)+(s.tape==='case'||s.tape==='copy'?' It can’t be overwritten.':
+   ' You can seal June’s recording in the Archive or copy '+self(m.id)+' at the cradle. You get one write.')
+ }
  if(matches(q,
   /^what if (?:i|we) (?:made|make|saved|save|kept|keep) (?:a |another )?(?:copy|backup)(?: of (?:you|eve))?(?: instead)?$/,
   /^what if i (?:copy|freeze|back up) (?:eve|you)$/)){

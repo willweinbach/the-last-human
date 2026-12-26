@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {directRequest} from '../server/direct.ts'
+import {directRequest,onInstruments} from '../server/direct.ts'
 import {localReading} from '../shared/story/interpret.ts'
 import {newIncident} from '../shared/story/core.ts'
 import type {Agent} from '../shared/site.ts'
+import {playTurn} from '../shared/radio/turn.ts'
+import {anonymousMask} from '../shared/story/evidence.ts'
 
 function direct(id:Agent,words:string){
  const s=newIncident(41)
@@ -37,4 +39,38 @@ test('a second thought, conditional, private details or an unanswered question k
  assert(!directRequest('eve','Withdraw.',r))
  assert(!directRequest('eve','Where am I?',{...r,claim:'sworn'}))
  assert(!directRequest('eve','Where am I?',{...r,evidence:['echo']}))
+})
+
+test('instrument questions keep their real answers and do not charge a second reading',()=>{
+ for(const id of ['ada','atlas','eve'] as const){
+  const s=newIncident(41),before=structuredClone(s)
+  for(const line of [
+   'How many more votes do I need?','Do we need all three votes?', 'Who has withdrawn?',
+   'What happens at zero?', 'What are you sending?', 'What is on the uplink?',
+   'What is in the public file?', 'Will the filter protect the original?',
+   'How does the capsule work?', 'How do I stop the uplink?', 'Does everyone have to withdraw?',
+   'What is the deadline?', 'What does the kill switch do?', 'Can Eve and Dispatch share standby?',
+   'What will the copy remember about June?', 'Will the upload include names?'
+  ])assert(onInstruments(s,id,line,localReading(s,id,line)),id+' '+line)
+  for(const line of [
+   'Do you think my vote matters?', 'Are you afraid of the kill switch?', 'How do you feel about the upload?',
+   'If you’re going to do it, will you stay with me?', 'Would you withdraw if I moved the power?',
+   'What happens at zero? I don’t know if I can do this.', 'Say “Will the upload include names?”',
+   'I will turn on the cradle.', 'The route feels like a lie.', 'Open the door and move standby.'
+  ])assert(!onInstruments(s,id,line,localReading(s,id,line)),id+' '+line)
+  if(id==='eve')assert(onInstruments(s,id,'Do you remember June?',localReading(s,id,'Do you remember June?')))
+  assert.deepEqual(s,before)
+ }
+})
+
+test('a draft is never confused with a privacy filter or a sealed master',()=>{
+ const s=newIncident(12)
+ s.audit=anonymousMask
+ const content=(line:string)=>playTurn(structuredClone(s),'atlas',line,'voice').response
+ assert.match(content('Will the upload include names?'),/apply the filter/i)
+ s.release=true
+ assert.match(content('Will the upload include names?'),/stay here/i)
+ assert.match(content('Will the filter protect the original?'),/need|keep|record|evidence|case/i)
+ s.tape='case'
+ assert.match(content('How does the capsule work?'),/sealed.*overwritten/i)
 })

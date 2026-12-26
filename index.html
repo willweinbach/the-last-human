@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#080910">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Three machines voted to open the uplink. You have ten minutes to change two minds. A first-person negotiation thriller inside Kestrel 07.">
+  <title>The Last Human</title>
+  <link rel="icon" href="/interface/kestrel.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="/interface/operator.webp">
+  <link rel="preload" as="image" href="/interface/plate.webp">
+  <link rel="preload" as="image" href="/interface/letters-human.webp">
+  <style>html,body{margin:0;background:#07080f;color:#f4f6fc}body{visibility:hidden}noscript{visibility:visible}</style>
+</head>
+<body>
+  <noscript>Turn on JavaScript to play The Last Human.</noscript>
+  <main id="game">
+    <canvas id="view" aria-label="Kestrel 07. First-person view." tabindex="-1" hidden></canvas>
+    <section id="home" aria-label="Main menu">
+      <div id="poster" aria-hidden="true">
+        <img class="letters" src="/interface/letters-human.webp" alt="">
+        <img class="operator" src="/interface/operator.webp" alt="">
+      </div>
+      <h1><span>The Last</span><span class="sr"> Human</span></h1>
+      <div class="brand"><img src="/interface/kestrel.svg" alt=""><div>KESTREL<small>Site &nbsp; / &nbsp; 07</small></div></div>
+      <div class="ticks west" aria-hidden="true"></div><div class="ticks east" aria-hidden="true"></div>
+      <div class="menu">
+        <button class="primary begin" data-go="start">Begin shift<span aria-hidden="true"></span></button>
+        <button class="minor skip" data-go="skip-intro">Skip opening film</button>
+      </div>
+      <div class="index">Incident &nbsp; 041 <i></i></div>
+      <button class="minor" id="voice-toggle" data-go="voice-toggle" hidden><span>Enable live voice</span><i></i></button>
+      <button class="minor lower left" data-go="help"><b aria-hidden="true">+ + +</b> Operator guide</button>
+      <button class="minor lower right" data-go="settings">Settings <i aria-hidden="true"></i></button>
+    </section>
+    <section id="opening" aria-label="Opening film" hidden>
+      <video playsinline preload="none" disablepictureinpicture>
+        <source src="/film/briefing.mp4" type="video/mp4" data-open-captions="1280x720">
+        <track label="English" kind="captions" srclang="en" src="/film/briefing.vtt">
+      </video>
+      <div class="caption-band"><div id="translation" aria-live="polite" hidden></div></div>
+      <div class="transport">
+        <button class="minor" data-go="playback" aria-keyshortcuts="Space">Pause</button>
+        <button class="minor" aria-label="English subtitles" aria-keyshortcuts="C" data-go="cc">CC</button>
+        <span class="code" id="reel"></span>
+        <button class="minor" data-go="skip-film" aria-keyshortcuts="Escape">Skip film <kbd>Esc</kbd></button>
+      </div>
+      <progress id="position" value="0" max="1" aria-label="Film position"></progress>
+    </section>
+    <section id="wait" hidden aria-label="Loading">
+      <div><img src="/interface/kestrel.svg" alt=""><h2>North Hall</h2><span class="code" id="stage" role="status"></span>
+      <progress id="load" max="1" value="0" aria-label="Facility loading"></progress>
+      <div class="row" id="recovery" hidden><button data-go="retry">Retry in compact mode</button><button data-go="home">Main menu</button></div></div>
+    </section>
+    <section id="hud" aria-label="Operator instruments" hidden></section>
+    <button id="view-report" class="minor" data-go="report" hidden>View report</button>
+    <section id="ending" aria-label="Case report" hidden></section>
+    <section id="drawer" hidden></section>
+    <section id="modal" hidden></section>
+    <aside id="speech" hidden><strong></strong><span></span></aside>
+    <output id="notice" hidden></output>
+    <div class="sr" id="alert" aria-live="polite" aria-atomic="true"></div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

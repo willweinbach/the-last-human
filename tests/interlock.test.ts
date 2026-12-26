@@ -23,9 +23,9 @@ function study(){
  const walking=new Walking([])
  const rig=new Rig(level)
  let tick=0
- const frame=(lowMotion=false)=>{
+ const frame=(lowMotion=false,station?:StationID,writing=0)=>{
   tick++
-  rig.frame({story,walking,time:tick/120,dt:1/120,frame:walking.pose(),lowMotion})
+  rig.frame({story,walking,time:tick/120,dt:1/120,frame:walking.pose(),lowMotion,station,writing})
  }
  const slot=(id:StationID)=>b.actors.findIndex(({spec})=>spec.type==='station'&&spec.id===id&&spec.part==='cassette')
  const state=()=>['tape','recorder','cradle'].filter(id=>!rig.hidden[slot(id as StationID)])
@@ -41,9 +41,11 @@ function study(){
 }
 
 test('both handed receivers clear the entire cartridge before it turns',()=>{
- for(const [id,seated] of [['tape','rack'],['recorder','case'],['cradle','copy']] as const){
+ for(const id of ['tape','recorder','cradle'] as const){
   const {rig,story,frame,slot,stock}=study()
-  story.tape=seated;frame()
+  const insert=()=>frame(false,id,.8)
+  const seated=id==='tape'?'rack':'held'
+  story.tape=seated;insert()
   const box=stock(id),k=slot(id),sign=Math.sign(stations[id].yaw)
   assert.ok(!box.isEmpty())
   const contact=()=>{const p=box.clone().applyMatrix4(rig.transforms[k])
@@ -69,23 +71,51 @@ test('both handed receivers clear the entire cartridge before it turns',()=>{
   assert.ok(previous>initial+.115)
   assert.ok(rig.hidden[k])
   story.tape=seated
-  for(let n=0;n<60;n++){frame();if(!rig.hidden[k])contact()}
+  for(let n=0;n<60;n++){insert();if(!rig.hidden[k])contact()}
   assert.equal(contact(),initial)
  }
 })
-test('picking up one physical medium excludes the other outcome, including resumed and reduced-motion play',()=>{
- for(const [id,seated] of [['recorder','case'],['cradle','copy']] as const){
-  const {state,frame,story}=study()
+test('one capsule seats while writing, waits through tap confirmation, then ejects into the operator’s care',()=>{
+ for(const [id,written] of [['recorder','case'],['cradle','copy']] as const){
+  const {state,frame,story,rig,slot}=study(),k=slot(id)
   frame();assert.deepEqual(state(),['tape'])
   story.tape='held';frame();assert.deepEqual(state(),['tape'])
   for(let j=0;j<44;j++)frame()
   assert.deepEqual(state(),[])
-  story.tape=seated;frame();assert.deepEqual(state(),[id])
-  for(let j=0;j<120;j++)frame()
-  assert.deepEqual(state(),[id])
-  const saved=study();saved.story.tape=seated;saved.frame()
-  assert.deepEqual(saved.state(),[id])
+  for(let j=1;j<=180;j++)frame(false,id,j/180)
+  for(let j=0;j<240;j++)frame(false,id,1)
+  assert.deepEqual(state(),[id]);assert.equal(rig.travel[k],0)
+  story.tape=written
+  for(let j=0;j<14;j++)frame()
+  assert.equal(rig.travel[k],0)
+  for(let j=0;j<22;j++)frame()
+  assert.ok(rig.travel[k]>0&&rig.travel[k]<1)
+  for(let j=0;j<60;j++)frame(false,id,1)
+  assert.deepEqual(state(),[])
+  const saved=study();saved.story.tape=written;saved.frame()
+  assert.deepEqual(saved.state(),[])
+ }
+})
+test('short holds reverse, skipped holds complete and reduced motion skips both strokes',()=>{
+ for(const [id,written] of [['recorder','case'],['cradle','copy']] as const){
+  const {state,frame,story,rig,slot}=study(),k=slot(id)
+  story.tape='held';frame()
+  for(let j=1;j<=16;j++)frame(false,id,j/180)
+  const depth=rig.travel[k]
+  assert.ok(depth>0&&depth<1)
+  frame()
+  assert.ok(rig.travel[k]>depth)
+  for(let j=0;j<60;j++)frame()
+  assert.deepEqual(state(),[]);assert.equal(story.tape,'held')
+  story.tape=written
+  for(let j=0;j<55;j++)frame()
+  assert.deepEqual(state(),[id]);assert.equal(rig.travel[k],0)
+  for(let j=0;j<70;j++)frame()
+  assert.deepEqual(state(),[])
   const low=study();low.frame(true);low.story.tape='held';low.frame(true)
+  assert.deepEqual(low.state(),[])
+  low.frame(true,id,.1);assert.deepEqual(low.state(),[id])
+  low.story.tape=written;low.frame(true)
   assert.deepEqual(low.state(),[])
  }
 })

@@ -1,0 +1,92 @@
+import {clamp} from '../../shared/site.ts'
+
+type Measure = (words: string) => number
+
+/** Group speech into two-line phrases. A name always consumes space on the
+ * first line. Use a real font measurement when available. */
+export function captionPages(line: string, width: number, tag: number, measure: Measure) {
+  const words = line.trim().split(/\s+/).filter(Boolean)
+  const pages: string[] = []
+  let from = 0
+  while (from < words.length) {
+    let row = 0,
+      lineText = '',
+      end = from,
+      pause = 0,
+      sentence = 0
+    for (; end < words.length; end++) {
+      const word = words[end],
+        add = lineText ? lineText + ' ' + word : word
+      if (measure(add) > width - (row ? 0 : tag)) {
+        if (row) break
+        row = 1
+        lineText = word
+      } else lineText = add
+      if (/[.?!…][”'"]?$/.test(word)) sentence = end + 1
+      if (/[,—][”'"]?$/.test(word)) pause = end + 1
+    }
+    if (end < words.length) {
+      if (sentence - from >= (end - from) * 0.45) end = sentence
+      else if (pause - from >= (end - from) * 0.64) end = pause
+    }
+    pages.push(words.slice(from, end).join(' '))
+    from = end
+  }
+  return pages
+}
+
+export class CaptionFlow {
+  private box: HTMLElement
+  private context = document.createElement('canvas').getContext('2d')
+  private previous = ''
+  private layout = ''
+  private pages: string[] = []
+  private started = 0
+  constructor(el: HTMLElement) {
+    this.box = el
+  }
+  current(name: string, line: string, t: number, live: boolean, size: number) {
+    if (!line) {
+      this.previous = ''
+      return ''
+    }
+    const panel = document.body.dataset.panel
+    const touch = document.documentElement.hasAttribute('data-touch')
+    const layout = `${name}-${innerWidth}-${innerHeight}-${panel}-${size}-${touch}`
+    if (this.previous !== line || this.layout !== layout) {
+      const ctx = this.context
+      const style = getComputedStyle(this.box)
+      const em = parseFloat(style.fontSize) || 16
+      const small = innerWidth <= (panel ? 680 : 540) || innerWidth / innerHeight <= 0.8
+      const area = panel
+        ? small
+          ? 0.9
+          : 0.41
+        : touch && innerHeight <= 500
+          ? 0.55
+          : small
+            ? 0.91
+            : touch
+              ? 0.59
+              : 0.67
+      const available = Math.max(8 * em, Math.min(42 * em, innerWidth * area) - 2 * em)
+      if (ctx) ctx.font = `400 ${em}px Inter, sans-serif`
+      const measure = (text: string) => ctx?.measureText(text).width ?? text.length * em * 0.55
+      this.pages = captionPages(line, available, measure(name.toUpperCase()) + em, measure)
+      if (!this.previous || !line.startsWith(this.previous) || this.layout !== layout || t < this.started)
+        this.started = t
+      this.previous = line
+      this.layout = layout
+    }
+    if (live) return this.pages.at(-1) ?? line
+    const duration = clamp(1.04 + line.length * 0.046, 2.85, 10.1)
+    const elapsed = clamp((t - this.started) / duration)
+    const offset = elapsed * line.length
+    let sum = 0
+    for (const page of this.pages) {
+      sum += page.length + 1
+      if (offset < sum) return page
+    }
+    return this.pages.at(-1) ?? line
+  }
+}

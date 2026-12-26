@@ -7,7 +7,7 @@ import {angle,basis,Walking,type Pose} from '../../shared/walk.ts'
 export type Direction={p:Vec;color:Vec}
 export interface Shot {
  frame:Pose;story:Story;walking:Walking;time:number;dt:number
- torch?:boolean; path?:Point[];guide?:Direction; focus?:StationID; hold?:number; station?:StationID
+ torch?:boolean; path?:Point[];guide?:Direction; focus?:StationID; hold?:number; writing?:number; station?:StationID
  dialogue?:Agent;strength?:number;endTime?:number;fov?:number;intro?:number;lowMotion?:boolean;tapeTime?:number
 }
 const A=new Matrix4(),B=new Matrix4()
@@ -20,7 +20,10 @@ export class Rig{
  transforms:Matrix4[]
  engaged=new Map<number,number>()
  notes=0;press=-1;pulseAt=-1e6
- cartridges=new Set<number>()
+ private tape?:Story['tape']
+ private receiver?:StationID
+ private stroke=1
+ private dwell=0
  hidden:boolean[]
  bounds:Box3[]
  sky:Box3[]=[]
@@ -54,7 +57,29 @@ export class Rig{
    }
   }
  }
+ // One cartridge across all three sockets. A successful write returns it
+ // to the operator, including when the commit happened between two frames.
+ private cartridge({story:s,station,writing=0,dt,lowMotion}:Shot){
+  const written=s.tape==='case'?'recorder':s.tape==='copy'?'cradle':undefined
+  if(!written||lowMotion)this.dwell=0
+  else if(this.tape==='held')this.dwell=.2
+  const arming=s.tape==='held'&&!s.ending&&writing>0&&(station==='recorder'||station==='cradle')
+  const target=s.tape==='rack'?'tape':this.dwell>0?written:arming?station:undefined
+  if(!this.tape||s.tape==='rack'||lowMotion){
+   this.receiver=target
+   this.stroke=target?0:1
+  }else{
+   // Finish clearing the previous guide before entering any other one.
+   this.receiver??=target
+   const goal=!target||target!==this.receiver?1:arming?1-clamp(writing/.28):0
+   this.stroke+=clamp(goal-this.stroke,-dt*2.53,dt*3.12)
+   if(this.stroke>=1)this.receiver=undefined
+   if(this.stroke===0)this.dwell=Math.max(0,this.dwell-dt)
+  }
+  this.tape=s.tape
+ }
  frame(shot:Shot){
+  this.cartridge(shot)
   const {frame,story:s,time:t,dt,walking:w,lowMotion}=shot
   const last=shot.endTime??0
   this.end=last
@@ -97,16 +122,9 @@ export class Rig{
     case 'station':{
      const id=spec.id,active=shot.station===id
      if(spec.part==='cassette'){
-      const out=id==='tape'?s.tape!=='rack':id==='recorder'?s.tape!=='case':s.tape!=='copy'
-      // The cartridge first clears the contacts along its slide, then turns
-      // toward the operator. The other writers remain empty until a choice.
-      // Resume and reduced motion go directly to the physical resting state.
-      if(!this.cartridges.has(j)||lowMotion){
-       this.cartridges.add(j);this.travel[j]=+out
-      }
-      const speed=out?3.12:2.53
-      const u=this.travel[j]+=clamp(+out-this.travel[j],-dt*speed,dt*speed)
-      this.hidden[j]=u>=1
+      const k=this.travel[j]=id===this.receiver?this.stroke:1
+      const u=id==='tape'?k:k*k*(3-2*k)
+      this.hidden[j]=k>=1
       if(u>0&&u<1){
        const slide=u*u*(3-2*u)
        const turn=clamp((u-.384)/.616)

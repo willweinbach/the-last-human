@@ -1,0 +1,56 @@
+import {agents, agentName, isAgent, type Agent, type StationID} from '../../shared/site.ts'
+import {execute} from '../../shared/story/consoles.ts'
+import {transmit} from '../../shared/story/conversation.ts'
+import {count, dispatch, powered, recordSafe, tune} from '../../shared/story/core.ts'
+import {anonymousMask, routesFor} from '../../shared/story/evidence.ts'
+import {isFile, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
+
+export function pendingVote(s: Story, id: Agent) {
+  const m = s.people[id]
+  return !s.ending && m.petition && m.stance === 'connect'
+}
+
+// Use the story's own vote and recall rules. A preview must never alter a
+// promise, advance a conversation, or tell the player if a puzzle is correct.
+function preview(s: Story, condition: string, apply: (after: Story) => void) {
+  const pending = agents.filter(id => pendingVote(s, id))
+  if (!pending.length || count(s) + pending.length < 2) return
+  const after = structuredClone(s)
+  apply(after)
+  if (after.ending !== 'isolated') return
+  const names = pending.filter(id => after.people[id].stance === 'withdraw').map(agentName)
+  if (!names.length) return
+  const stake =
+    dispatch(after) === 'unsafe'
+      ? ' The failed route is still due to ship.'
+      : !recordSafe(after)
+        ? ' The case still needs protection.'
+        : !powered(after) && after.tape !== 'copy'
+          ? ' Eve is still scheduled for erasure.'
+          : ''
+  return `${names.join(' and ')} may withdraw ${condition}, ending the shift.${stake} Ask ${names.length > 1 ? 'them' : names[0]} to wait in Quick replies.`
+}
+
+export function relayWarning(s: Story, to: Agent, item: FileID | Agent) {
+  return preview(s, 'when you send this', after => {
+    tune(after, to)
+    transmit(after, to, item)
+  })
+}
+
+export function voteWarning(s: Story, station: StationID, choice: Choice) {
+  const action = choice.id
+  if (choice.disabled || choice.group || action.startsWith('radio-') || action === 'play' || action === 'pull')
+    return
+  if (isFile(station) && action.startsWith('send-')) {
+    const to = action.slice(5)
+    if (isAgent(to)) return relayWarning(s, to, station)
+    return
+  }
+  return preview(s, action === 'test' ? 'if the test passes' : 'if this succeeds', after => {
+    if (action === 'test') after.trial = routesFor(after).map(q => q.valid)
+    if (action === 'filter') after.audit = anonymousMask
+    if (action === 'copy') after.sequence = [...after.case.echo]
+    execute(after, station, action, choice.hold)
+  })
+}

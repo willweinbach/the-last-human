@@ -6,6 +6,7 @@ import {spawn, execFileSync} from 'node:child_process'
 import {readFile, writeFile, stat, rename} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 import assert from 'node:assert/strict'
+import {trackParts} from './capture.mjs'
 
 const quantile = (list, q) => list.slice().sort((a, b) => a - b)[Math.floor((list.length - 1) * q)]
 const markTime = (record, name) => {
@@ -31,11 +32,12 @@ export function presentationOrder(arrivals) {
 export async function develop(directory, {rate = 30, from, to, align = 0, threads = 3, crf = 15} = {}) {
   const dir = resolve(directory)
   const record = JSON.parse(await readFile(join(dir, 'take.json'), 'utf8'))
+  assert(!record.aborted, 'Interrupted take. Original media retained for inspection.')
   const {viewport, tracks, errors} = record
   const {width, height} = viewport
   assert(Number.isFinite(align) && Math.abs(align) <= 100)
   assert([24, 25, 30, 48, 50, 60].includes(rate))
-  assert.equal(errors.length, 0)
+  assert.equal(errors.length, 0, errors.join('\n'))
   // Chromium JPEG encoding can complete out of order. Keep the immutable
   // arrival log, and cut only by the compositor's own presentation clock.
   const {frames,inversions} = presentationOrder(record.frames)
@@ -49,24 +51,32 @@ export async function develop(directory, {rate = 30, from, to, align = 0, thread
   const args = ['-y','-loglevel','error','-threads','2','-f','image2pipe','-c:v','mjpeg','-framerate',String(rate),'-i','pipe:0']
   const filters = [], audio = []
   for (const [i, channel] of tracks.entries()) {
-    if (!channel.samples) continue
     const file = join(dir, 'channel-' + i + '.s16le')
     assert.equal((await stat(file)).size, channel.samples * 4)
-    const offsets = channel.anchors.filter(([, t]) => t >= start && t <= stop).map(([n,t]) => t - n * 1000 / channel.rate)
-    if (!offsets.length && channel.anchors.at(-1)?.[1] < start) continue
-    assert(offsets.length >= 2, 'The audio clock did not stabilize')
-    const base = quantile(offsets, .5)
-    const time = base + 1000 * channel.start / channel.rate + align
-    const drift = quantile(offsets.map(x => Math.abs(base - x)), .95)
-    assert(drift < 35, 'Clock discontinuity. Review the source recording')
-    const lost = channel.gaps.filter(([n])=>base+n*1000/channel.rate>=start && base+n*1000/channel.rate<stop)
-    const delay = Math.max(0, Math.round((time - start)*48))
-    const trim = Math.max(0, Math.round((start - time)*channel.rate/1000))
-    if (delay >= samples || trim >= channel.samples) continue
-    args.push('-f','s16le','-ar',String(channel.rate),'-ac','2','-i',file)
-    const k = audio.length
-    filters.push('['+(k+1)+':a]atrim=start_sample='+trim+',asetpts=PTS-STARTPTS,aresample=48000,adelay='+delay+'S:all=1,apad,atrim=end_sample='+samples+'[t'+k+']')
-    audio.push({index:i, trim, delay, drift, lost})
+    for (const part of trackParts(channel)) {
+      if (!part.samples) continue
+      const inside = part.anchors.filter(([, t]) => t >= start && t <= stop)
+      const anchors = inside.length >= 2 ? inside : part.anchors
+      assert(anchors.length >= 2, 'The audio clock did not stabilize on track ' + i)
+      const offsets = anchors.map(([n,t]) => t - n * 1000 / channel.rate)
+      const base = quantile(offsets, .5)
+      const time = base + 1000 * part.start / channel.rate + align
+      const delay = Math.max(0, Math.round((time - start)*48))
+      const trim = Math.max(0, Math.round((start - time)*channel.rate/1000))
+      // Check the gap before the following run, even if the requested
+      // cut lies entirely inside that gap and neither run would be mixed.
+      const lost = channel.gaps.filter(([n,len]) => (!channel.spans || n+len === part.start) &&
+        base+(n+len)*1000/channel.rate+align > start && base+n*1000/channel.rate+align < stop)
+      if (channel.spans) assert(!lost.length, 'Unexplained missing audio on track ' + i)
+      if (delay >= samples || trim >= part.samples) continue
+      const drift = quantile(offsets.map(x => Math.abs(base - x)), .95)
+      assert(drift < 35, 'Clock discontinuity. Review the source recording')
+      args.push('-f','s16le','-ar',String(channel.rate),'-ac','2','-i',file)
+      const k = audio.length
+      const cut = 'atrim=start_sample=' + (part.offset + trim) + ':end_sample=' + (part.offset + part.samples)
+      filters.push('['+(k+1)+':a]'+cut+',asetpts=PTS-STARTPTS,aresample=48000,adelay='+delay+'S:all=1,apad,atrim=end_sample='+samples+'[t'+k+']')
+      audio.push({index:i, trim:part.offset + trim, delay, drift, lost})
+    }
   }
   assert(audio.length > 0)
   filters.push(audio.map((_,i)=>'[t'+i+']').join('')+'amix=inputs='+audio.length+':normalize=0:duration=longest[a]')

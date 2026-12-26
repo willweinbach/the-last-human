@@ -50,11 +50,16 @@ export async function installOperator(page,url){
    safe:()=>navigator.mediaDevices===synthetic,
    ready:i=>opened===i+1&&played===i&&track?.readyState==='live',
    stopped:i=>played===i+1&&track?.readyState==='ended',
-   play:i=>new Promise((done,fail)=>{
-    if(!window.__caller.ready(i))return fail(Error('Test line is not ready'))
-    source.onended=()=>{played++;done()}
-    source.start()
-   })
+   async play(i){
+    // A fresh caller context can begin before the recorder sees its first
+    // stable audio quantum. Only gate this synthetic demonstration source.
+    await window.__programme?.waitForTap(context)
+    if(!window.__caller.ready(i))throw Error('Test line is not ready')
+    return new Promise(done=>{
+     source.onended=()=>{played++;done()}
+     source.start()
+    })
+   }
   }
  },{origin,clips:await sources()})
 }

@@ -63,7 +63,7 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
  await mkdir(cache,{recursive:true})
  await mkdir(dir)
  const release=await artSlot('playback-'+tag)
- let server,browser
+ let server,browser,take,recording=false
  const report={width,height,live,fourK,tag,scenario,route:[],marks:[],errors:[],packets:0}
  try{
   server=await staging(live)
@@ -72,7 +72,7 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
    '--disable-background-timer-throttling','--disable-renderer-backgrounding'
   ]})
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,permissions:[]})
-  const take=await capture(page,server.url,dir,quality)
+  take=await capture(page,server.url,dir,quality)
   if(spoken)await installOperator(page,server.url)
   const visible=selector=>page.locator(selector+':visible').first()
   const go=key=>visible('[data-go="'+key+'"]').click()
@@ -105,6 +105,7 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   await visible('#hud').waitFor({timeout:90000})
   await wait(670)
   await take.start()
+  recording=true
   await wait(350)
   await mark('hall')
   report.canvas=await visible('canvas').evaluate(el=>[el.width,el.height])
@@ -140,6 +141,7 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
    await mark('office')
   }
   await wait(1000)
+  recording=false
   const result=await take.stop()
   report.frames=result.frames.length
   report.sound=result.tracks.map(t=>({samples:t.samples,rate:t.rate,gaps:t.gaps.length}))
@@ -147,6 +149,16 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   else assert.equal(report.packets,0)
   assert.deepEqual(report.errors,[])
   return report
+ }catch(error){
+  // Flush an interrupted walk while its page still exists. A failure in
+  // stop() itself must never trigger a second attempt or mask the cause.
+  if(recording){
+   report.aborted=true
+   report.failure=error instanceof Error?error.message.split('\n')[0]:'Capture interrupted'
+   try{await take.stop({aborted:true})}
+   catch{report.errors.push('Incomplete media after interruption')}
+  }
+  throw error
  }finally{
   await browser?.close()
   await server?.close()

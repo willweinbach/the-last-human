@@ -105,7 +105,8 @@ def session(name):
  s.cycles.denoising_use_gpu=os.getenv('GPU_DENOISE')=='1'
  s.cycles.diffuse_bounces=int(os.getenv('DIFFUSE','2'))
  s.cycles.glossy_bounces=int(os.getenv('GLOSS','3'))
- s.cycles.max_bounces=int(os.getenv('DEPTH','6'))
+ s.cycles.max_bounces=int(os.getenv('DEPTH','8' if name=='breaker' else '6'))
+ s.cycles.transmission_bounces=int(os.getenv('TRANSMISSION','8')) if name=='breaker' else 5
  s.cycles.use_animated_seed=False
  s.camera.data.clip_start=.006
  if not os.getenv('FULL'):

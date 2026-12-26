@@ -69,6 +69,10 @@ def present(s, i):
 def options(s):
     k=kind(s)
     settings={**COMMON, **DEFAULT[k]}
+    # Looking through two edges of the raised guard and the enclosure
+    # requires up to six clear interfaces before the metal support.
+    if s['name']=='breaker':
+        settings.update(DEPTH='8', TRANSMISSION='8')
     for key in settings:
         settings[key]=os.getenv(s['name'].upper()+'_'+key,os.getenv(k.upper()+'_'+key,settings[key]))
     if not 512<=int(settings['SPP'])<=2048 or not 0<float(settings['NOISE'])<.25:

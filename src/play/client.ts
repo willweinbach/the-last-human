@@ -7,7 +7,6 @@ import {agents, agentName, people, isAgent, type Agent, type StationID} from '..
 import {Walking} from '../../shared/walk.ts'
 import {newIncident, moveRoom, displayTime, remaining, stanceName} from '../../shared/story/core.ts'
 import {shiftResult, type ShiftRecord} from './comparison.ts'
-import {advance} from '../../shared/story/clock.ts'
 import {buttons, inspect, execute} from '../../shared/story/consoles.ts'
 import {isFile, type FileID, type Story, type Act} from '../../shared/story/protocol.ts'
 import {Radio, Sound, configure} from './services.ts'
@@ -1039,7 +1038,7 @@ export class Client {
       return
     }
     if (this.status === 'play') {
-      advance(this.s, delta)
+      this.radio.advanceClock(delta)
       const move = this.controls.step(dt)
       this.w.step(dt, move, this.s.gates)
       moveRoom(this.s, this.w.room)

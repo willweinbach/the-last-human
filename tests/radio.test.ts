@@ -7,7 +7,13 @@ import {execute,inspect} from '../shared/story/consoles.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {agents} from '../shared/site.ts'
 
-test('a submitted last vote survives a stalled connection and can finish the incident only once',async t=>{
+for(const [condition,frames] of Object.entries({
+ 'already within the fallback window': [],
+ 'steady 60 Hz':Array(241).fill(1/60),
+ 'a single last frame': [4.02],
+ 'a stall across both deadlines':[...Array(198).fill(1/60),.71],
+ 'an exact checkpoint':[3.35,.65]
+}))test('a submitted last vote counts exactly once after '+condition,async t=>{
  let requests=0,cancelled=false
  t.mock.method(globalThis,'fetch',(_url:string,options:RequestInit)=>{
   if(++requests===1)return Promise.resolve(Response.json({online:true}))
@@ -35,9 +41,13 @@ test('a submitted last vote survives a stalled connection and can finish the inc
  assert(r.send('Withdraw, please.'))
  assert(r.state.busy)
  assert.equal(s.ending,undefined)
- s.t=599.5
- r.update()
+ if(!frames.length){s.t=599.5;r.update()}
+ for(const dt of frames){
+  r.advanceClock(dt)
+  r.update()
+ }
  assert.equal(s.ending,'isolated')
+ assert.equal(s.t,frames.length?599.35:599.5)
  assert(cancelled)
  await Promise.resolve()
  r.update()

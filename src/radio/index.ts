@@ -4,11 +4,13 @@ import {initialLine,transmit} from '../../shared/story/conversation.ts'
 import {clean} from '../../shared/story/interpret.ts'
 import {LIMIT,type Beat,type FileID,type Story} from '../../shared/story/protocol.ts'
 import {scene} from '../../shared/radio/scene.ts'
+import {advance} from '../../shared/story/clock.ts'
 import {playTurn} from '../../shared/radio/turn.ts'
 import {holdSeconds,maxLine,type Fault,type RadioState,type Result,type ServerMessage} from '../../shared/radio/wire.ts'
 import {Headset,level,type Capture} from './audio.ts'
 import {available,Link} from './network.ts'
 
+const localDeadline = LIMIT - .65
 export type {RadioState} from '../../shared/radio/wire.ts'
 export type RadioOptions={
  online?:boolean
@@ -408,6 +410,26 @@ export class Radio {
   if(e.signal==='filtered')return this.s.release
   return true
  }
+ // A frame can straddle both the end of the network grace period and the
+ // transmission. Process an already submitted turn at its own time. Never
+ // advance an agent decision or grant time beyond the ten-minute boundary.
+ advanceClock(seconds:number) {
+  if(!Number.isFinite(seconds)||seconds<=0||this.s.ending)return
+  const end=Math.min(LIMIT,this.s.t+seconds)
+  if(this.current&&this.active&&end>=localDeadline){
+   if(this.s.t<localDeadline)advance(this.s,localDeadline-this.s.t)
+   this.finalizeTurn()
+   advance(this.s,end-this.s.t)
+  }else advance(this.s,seconds)
+ }
+ private finalizeTurn(){
+  const sent=this.current
+  // Partial microphone captions never populate words.
+  if(this.active&&this.s.t>=localDeadline&&sent?.words&&sent.kind!=='cue'&&!sent.held&&!sent.received){
+   this.apply(sent)
+   this.finish(sent)
+  }
+ }
  update() {
   if(this.disposed)return
   if(!this.receiving){
@@ -416,14 +438,8 @@ export class Radio {
    return
   }
   const now=performance.now()
-  // Preserve an already submitted line through the deadline. Partial
-  // microphone captions never populate words or authorize a commitment.
-  const sent=this.current
-  if(sent?.words&&sent.kind!=='cue'&&!sent.held&&!sent.received&&LIMIT-this.s.t<.65){
-   this.apply(sent)
-   this.finish(sent)
-   if(!this.active)return
-  }
+  this.finalizeTurn()
+  if(!this.receiving)return
   if(this.airing&&!this.stillTrue(this.airing))this.interrupt()
   if(this.current?.done&&!this.headset.playing)this.finish(this.current)
   if(this.state.speaking&&now-this.lastLevel>=30) {

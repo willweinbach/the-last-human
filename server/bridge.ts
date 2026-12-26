@@ -158,7 +158,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
    // and taking it back. The actor can perform the resulting answer directly.
    const current=preview(session.scene),id=session.scene.id
    const local=localReading(current,id,line)
-   const window=keepLocal(line,local)||directRequest(id,line,local)||onInstruments(current,id,line,local)?0:
+   const window=keepLocal(line,local,undefined,id)||directRequest(id,line,local)||onInstruments(current,id,line,local)?0:
     readingWindow(session.scene.t,session.type==='voice'?performance.now()-released:0)
    if(window){
     // After a voluntary release the settled transcript is safe for a local

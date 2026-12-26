@@ -1,6 +1,7 @@
 import {agents, type Agent} from '../site.ts'
 import type {Story} from '../story/protocol.ts'
 import {clean,regretIntent} from '../story/interpret.ts'
+import {choiceEvidence} from '../story/reservations.ts'
 import {introduction,promisedCompany} from '../story/memory.ts'
 import {settledTurn,withoutQuotes} from '../story/repairs.ts'
 
@@ -9,15 +10,22 @@ import {settledTurn,withoutQuotes} from '../story/repairs.ts'
 export function scene(s:Story, id:Agent) {
  const m = s.people[id]
  const history = m.history.filter(h => h.speaker === id || h.speaker === 'you')
- const recent = history.slice(-12)
- // Keep one early exchange alive even after a long negotiation.
- if (history.length > 12) {
-  const first = history.slice(0,-12).findIndex(h => h.speaker === 'you')
-  if (first >= 0) recent.unshift(...history.slice(first,Math.min(first+2,history.length-12)))
+ // Keep the first exchange and Eve’s most recent choice, including the
+ // question behind a short yes or no. Stay within the same 14-turn frame.
+ const keep=new Set<typeof history[number]>()
+ if(history.length>12){
+  const first=history.slice(0,-12).findIndex(h=>h.speaker==='you')
+  if(first>=0)for(const h of history.slice(first,first+2))keep.add(h)
+  if(id==='eve'){
+   const index=choiceEvidence({...m,history})?.index
+   if(index!==undefined)for(const h of history.slice(Math.max(0,index-1),index+1))keep.add(h)
+  }
  }
+ for(let i=history.length-1;i>=0&&keep.size<14;i--)keep.add(history[i])
+ const recent=history.filter(h=>keep.has(h))
  // Retain a few older first-person facts without making up a biography.
  // They are operator quotes, never promoted to verified instrument readings.
- const earlier=history.slice(0,-12).filter(h=>h.speaker==='you'&&h.via!=='relay'&&!recent.includes(h))
+ const earlier=history.filter(h=>h.speaker==='you'&&h.via!=='relay'&&!recent.includes(h))
  const operatorName=introduction(m)??null
  const identity=operatorName?earlier.findLast(h=>introduction({...m,history:[h]})===operatorName):undefined
  // Reported speech and questions like "Do you think I lied?" should not
@@ -31,8 +39,19 @@ export function scene(s:Story, id:Agent) {
   statements.findLast(h=>admission.test(h.own)&&!h.own.includes('?')&&regretIntent(h.own)!=='discuss')?.line
  ].filter((h):h is string=>Boolean(h))
  const company=promisedCompany(m)
- const pending = m.offers.filter(o=>o.status!=='released')
- const released = m.offers.filter(o=>o.status==='released').slice(-2)
+ // A mutually agreed handover still counts as work done, even after
+ // releasing other promises. Each service earns credit at most once.
+ const retired=m.offers.filter(o=>o.status==='released').reverse()
+ const keepReleased=new Set<typeof retired[number]>()
+ for(const target of ['manual','power']){
+  const handover=retired.find(o=>o.target===target&&o.handedOver)
+  if(handover)keepReleased.add(handover)
+ }
+ for(const o of retired){
+  if(keepReleased.size===2)break
+  keepReleased.add(o)
+ }
+ const offers=m.offers.filter(o=>o.status!=='released'||keepReleased.has(o))
  return {
   id, seed:s.seed, t:s.t, room:s.room, operatorName,
   feed:s.feed, tape:s.tape, manual:s.manual, patched:s.patched, stay:s.stay, release:s.release, access:s.access,
@@ -46,7 +65,7 @@ export function scene(s:Story, id:Agent) {
   earlier:[...new Set(quotes.map(q=>clean(q,180)))],guide:m.guide??null,
   company:company?clean(settledTurn(company.body),180):null,
   history:recent.map(h=>({speaker:h.speaker, body:clean(h.body,500), via:h.via})),
-  offers:pending.concat(released).sort((a,b)=>a.at-b.at).map(o=>({target:o.target,status:o.status,said:clean(o.said,190),...(o.handedOver?{handedOver:true as const}:{})})),
+  offers:offers.map(o=>({target:o.target,status:o.status,said:clean(o.said,190),...(o.handedOver?{handedOver:true as const}:{})})),
  }
 }
 

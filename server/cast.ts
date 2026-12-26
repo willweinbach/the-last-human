@@ -1,9 +1,11 @@
 import {agentName, people, rooms, stationNames, stations, type Agent, type Room} from '../shared/site.ts'
 import {settledTurn} from '../shared/story/repairs.ts'
-import {dispatch, displayTime, motive, powered, remaining, signed} from '../shared/story/core.ts'
+import {dispatch, displayTime, kept, motive, powered, recordSafe, remaining, signed} from '../shared/story/core.ts'
 import {defect,documentFor} from '../shared/story/evidence.ts'
 import {messages} from '../shared/story/conversation.ts'
-import {LIMIT,promises} from '../shared/story/protocol.ts'
+import {LIMIT,promises,type Story} from '../shared/story/protocol.ts'
+import {accepts,willingToSpeak} from '../shared/story/judgment.ts'
+import {reservation} from '../shared/story/reservations.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {preview} from './context.ts'
 
@@ -63,6 +65,8 @@ export function direction(v:Scene) {
   mood='You are taking a real risk for this person. Quiet conviction, with a trace of doubt at the end.'
  }else if(v.id==='eve'&&v.company){
   mood='The person on this channel offered to stay. Let that change the way you address them. Keep it small.'
+ }else if(v.petition&&!v.withdrawn.includes(v.id)&&yourDecision(preview(v),v.id).reason==='needs evidence'){
+  mood='They asked you to stand down. You still need an answer. Let them hear that you could be persuaded.'
  }else if(v.trust<0)mood='Guarded, weighing each word.'
  else if(v.trust>=3)mood='You almost trust this person. Let that show in the warmth of one word.'
  else if(v.room===people[v.id].room)mood='The operator has come to your station. Speak close, directly to them.'
@@ -84,6 +88,25 @@ export function actor(v:Scene, capturing:boolean) {
 
 export function portrait(id:Agent) {
  return 'You are '+agentName(id)+', the '+people[id].tag.toLowerCase()+' system at Kestrel 07. '+roles[id]
+}
+
+function yourDecision(s:Story,id:Agent){
+ const m=s.people[id]
+ if(m.stance==='withdraw')return {stance:'withdrawn',reason:m.reason}
+ const ready=accepts(s,{...m,petition:true})
+ if(ready)return {stance:'ready if asked',reason:ready}
+ const broken=m.offers.find(p=>p.status==='broken')
+ if(broken)return {stance:'holding',reason:'broken agreement',terms:promises[broken.target]}
+ if(m.trust<0&&!m.heard.length&&!kept(m))return {stance:'holding',reason:'no trusted evidence'}
+ // The pickup location is public. Learning which files the operator
+ // carries or who has privately agreed to testify requires a relay.
+ const inventory=m.heard.slice()
+ if(signed(s)&&!inventory.includes('signature'))inventory.push('signature')
+ const ask=reservation({...s,inventory},m)
+ if(ask)return {stance:'holding',reason:'needs evidence',question:ask.detail}
+ if(id==='eve'&&s.testimony&&recordSafe(s)&&!willingToSpeak(m))
+  return {stance:'holding',reason:'agreeing to a statement did not give away my vote'}
+ return {stance:'holding',reason:'no acceptable safeguard yet'}
 }
 
 export function brief(v:Scene) {
@@ -109,8 +132,9 @@ export function brief(v:Scene) {
   yourShortcut:v.open?'open':'closed',yourGuidance:v.guide?stations[v.guide].label:undefined,
   activeThreats:v.threats,pastDisputedClaims:v.falsehoods,apologiesOrRetractions:v.regrets,
   operatorQuotesFromEarlier:v.earlier,offeredToStayOnThisLine:v.company,
-  promises:v.offers.map(p=>({terms:promises[p.target],status:p.status,quote:p.said})),
-  hasBeenAskedToWithdraw:v.petition,
+  promises:v.offers.map(p=>({terms:promises[p.target],status:p.status,quote:p.said,
+   ...(p.handedOver?{handover:p.target==='power'?'Accepted the copy in place of standby.':'Accepted the retested route in place of the team.'}:{})})),
+  hasBeenAskedToWithdraw:v.petition,yourDecision:yourDecision(s,v.id),
   // Retain the exact exchange for local audit and performance validation.
   // In the actor's memory only the surviving words count as a statement.
   transcript:v.history.map(h=>h.speaker==='you'?

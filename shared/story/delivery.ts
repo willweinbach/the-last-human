@@ -1,6 +1,7 @@
 import {agentName,type Agent} from '../site.ts'
 import {destinationIn,referencedFiles,regardIntent} from './interpret.ts'
 import {withoutQuotes} from './repairs.ts'
+import {asksForTerms} from './reservations.ts'
 import {currentLocation,directions} from './directions.ts'
 import {agreementQuestion} from './followup.ts'
 import {lostStandby,aftermath,actionReply,caseCustody,reviewStatus} from './aftermath.ts'
@@ -292,6 +293,7 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   return evidenceReply[id][shown.at(-1)!]
  }
  if(r.evidence.length&&m.heard.includes(r.evidence[0]))return 'I already have '+fileNames[r.evidence[0]]+'. '+guidance
+ if(aim.request&&asksForTerms(m.lastHeard,m.id))return guidance
  if(r.approach==='apology')return 'Thank you for saying that. '+guidance
  if(r.approach==='retract')return 'I don’t have an open promise from you. What would you change?'
  if(r.approach==='refuse')return 'My vote is '+(m.stance==='withdraw'?'off the board.':'still for the link.')+' Do you know what will go through?'

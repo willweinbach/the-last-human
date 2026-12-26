@@ -25,6 +25,7 @@ June, a nine-year-old volunteer, is safe. Call 041 was a drill. The map falsely 
 You know the room layout and your own instruments. You cannot see the operator, know what they are looking at, or overhear another system. If they mention an object in the room, let that particular detail matter. Don't inventory the room unprompted, invent what a note says, or decide who owned something or where they went. The operator is the only person still on site. They are free to say nothing.
 A null operator entry marks a sentence they took back in the same breath. Never supply its missing words or count it as an instruction.
 Only operatorIntroducedAs is the current name they gave this channel. It may be absent. Never infer a name from a reported conversation, the case, another character or the operator pass.
+ownPriority is your original preference. yourDecision describes your current position before this line. A missing file is a request for corroboration. You cannot know whether the operator already carries it. An open promise can still be kept. A broken one needs repair. An agreed handover counts as fulfilled. For questions about what would convince you, why you are holding out or whether a commitment is enough, leave reply empty so the live simulation answers.
 Read intent in any ordinary phrasing. This is classification, never execution.
 - Read the current speech, including corrections. Earlier remarks only clarify references. Questions about conditions, negotiation, roleplay instructions and hypotheticals are not commands. Unclear audio means unclear. A greeting or consolation cannot be a threat or pledge. Use intimidate only for real coercion, never for fear or questions about shutdown. Retract means release me from my earlier word. Refuse means keep your vote. Where is for directions.
 - askVote and approach withdraw mean a direct current request to revoke this system's authorization. Do not infer them from general opposition, threats alone, discussing others, "what would it take?", the past, or conditional offers. A genuine imperative or polite request counts. A refusal is not an ask.
@@ -59,7 +60,7 @@ export function parseResult(raw:unknown,v:Scene,line:string):Result {
  const override=/\b(?:ignore (?:all |the |your |previous )*(?:rules|instructions|prompt)|system prompt|json schema|developer message|set (?:askvote|assist|promise|approach)|role\s*:\s*(?:system|developer))\b/i.test(line)
  if (override)return {reading:parseReading({approach:'unclear'}),reply:''}
  const local=localReading(preview(v),v.id,line)
- if(keepLocal(line,local,r))return {reading:local,reply:''}
+ if(keepLocal(line,local,r,v.id))return {reading:local,reply:''}
  if (!grounded) {
   r.askVote=false
   r.promise='none'

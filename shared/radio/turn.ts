@@ -1,4 +1,5 @@
 import type {Agent} from '../site.ts'
+import {asksForTerms} from '../story/reservations.ts'
 import {controlQuestion} from '../story/control-question.ts'
 import {exchange,remember} from '../story/conversation.ts'
 import {clean,localReading,parseReading,regretIntent,threatIntent} from '../story/interpret.ts'
@@ -13,8 +14,8 @@ import type {Result} from './wire.ts'
 // "What if I broke my word?" and "I broke my word" may have opposite
 // consequences. Keep the story's own reading and the matching answer
 // together for discussions, apologies, retractions and spoken corrections.
-export function keepLocal(line:string,reading:Reading,guess?:Reading) {
- if(controlQuestion(line))return true
+export function keepLocal(line:string,reading:Reading,guess?:Reading,id?:Agent) {
+ if(controlQuestion(line)||asksForTerms(line,id))return true
  // A model's guess about an ambiguous switch must not turn a question
  // about a different control into advice to shut the facility down.
  if(reading.topic==='switch'&&(reading.approach==='ask'||reading.approach==='where')&&
@@ -113,7 +114,7 @@ function personal(s:Story,id:Agent,reading:Reading,line:string) {
 export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?:Result,availableAtSend?:readonly FileID[]) {
  const m=s.people[id],at=m.history.length,prev=m.stance,old=m.lastHeard
  const local=result&&localReading(s,id,line)
- const interpreted=result&&local&&!asksAboutMemory(line,id)&&!keepLocal(line,local,result.reading)&&!actionReply(s,m,line,local)?result:undefined
+ const interpreted=result&&local&&!asksAboutMemory(line,id)&&!keepLocal(line,local,result.reading,id)&&!actionReply(s,m,line,local)?result:undefined
  const reaction=exchange(s,id,line,'voice',interpreted?parseReading(interpreted.reading):undefined,undefined,availableAtSend)
  if (!reaction.response)return reaction
  if (m.history[at]?.speaker==='you')m.history[at].via=via

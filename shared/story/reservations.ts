@@ -1,22 +1,36 @@
-import {agents,agentName} from '../site.ts'
+import {agents,agentName,type Agent} from '../site.ts'
 import {powered,signed,teamOnline} from './core.ts'
 import {fileNames,heading} from './evidence.ts'
 import {followup} from './followup.ts'
 import {regardIntent} from './interpret.ts'
+import {settledTurn,withoutQuotes} from './repairs.ts'
 import type {FileID,Memory,Pledge,Story,Task} from './protocol.ts'
 
 // A later refusal can undo a concession. Company alone never grants it.
-export function respectedChoice(m:Memory){
+export function choiceEvidence(m:Memory){
  for(let i=m.history.length-1;i>=0;i--){
   const turn=m.history[i]
   if(turn.speaker!=='you'||turn.via==='relay')continue
   const answer=followup(m,turn.body,i)
   // An answer to “Will you stay?” says nothing about Eve’s right to decide.
   if(answer?.kind==='company')continue
-  if(answer?.kind==='consent')return answer.yes
+  if(answer?.kind==='consent')return {index:i,yes:answer.yes}
   const intent=regardIntent(turn.body)
-  if(intent)return intent==='care'
+  if(intent)return {index:i,yes:intent==='care'}
  }
+}
+
+export const respectedChoice=(m:Memory)=>choiceEvidence(m)?.yes
+
+// A complete question about the current terms needs the live judgment,
+// even if a conversational reading treats it as a personal question.
+export function asksForTerms(line:string,id?:Agent){
+ const words=withoutQuotes(settledTurn(line)).toLowerCase().replaceAll('’',"'")
+  .trim().replace(/^(ada|atlas|eve)[, ]+/,(full,name)=>name===id?'':full).replace(/[!?.]+$/,'')
+ return /^what (?:else )?do you (?:still )?need(?: from me)?(?: to withdraw(?: your vote)?)?$/.test(words)||
+  /^what (?:would|will|could) (?:convince you|persuade you|change your mind|it take)(?: to withdraw)?$/.test(words)||
+  /^why (?:are you (?:holding out|still waiting)|(?:isn't|is not|wasn't|was not) (?:that|this|it) enough|won't you (?:withdraw|stand down))$/.test(words)||
+  /^(?:what|which) (?:other )?(?:proof|file|evidence) (?:do you (?:still )?need|would convince you)$/.test(words)
 }
 
 // Equipment can make an alternative possible. Only this listener’s receipts,

@@ -85,6 +85,7 @@ function grille(b:Model,width:number,y:number,z:number,n:number){
 }
 export function distributionDoor(b:Model,x:number,y:number,z:number,a:number,i:number,cap:number){
  b.at([x,y,z],0,()=>{
+  b.solid([0,0,.033],[a+.064,1.196,.067])
   b.box([0,0,.009],[a+.064,1.196,.021],M.darkSteel,.004)
   b.box([0,0,.022],[a+.048,1.179,.014],flange,.002)
   b.box([0,0,.029],[a+.013,1.151,.011],soft,.0025)
@@ -112,6 +113,7 @@ export function distributionDoor(b:Model,x:number,y:number,z:number,a:number,i:n
 export function riser(b:Model,x:number,z:number,base:number,cap:number,variant:number){
  const half=(cap-base)/2
  b.at([x,base,z],0,()=>{
+  b.solid([0,half,.049],[.509,2*half,.104])
   b.box([0,half,.009],[.509,2*half,.023],M.darkSteel,.004)
   b.box([0,half,.026],[.479,2*half-.022,.016],M.zinc,.003)
   b.face([0,half,.0344],.468,2*half-.029,M.photograph('riserBack','#c8ccd1',.498,.618))

@@ -36,7 +36,9 @@ export function core(b:Model,w:Wall,height:number){
   if(!edge)return []
   return [{side:w.axis==='x'?-edge:edge,width:travel(g.width)+.057,h:opening(id)}]
  })
- b.solid([0,height*.5,0],[width,frameHeight,.186])
+ // Include the lower skirting in the floor-level footprint.
+ // The 110 mm half-depth clears the channel returns at wide viewing angles.
+ b.solid([0,height*.5,0],[width,frameHeight,.22])
  let A=-width/2,B=width/2
  for(const a of corners){
   const x=a.side*(width-a.width)/2,s=a.h+crown

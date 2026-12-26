@@ -14,7 +14,9 @@ export function rack(b:Model,p:Vec,yaw:number,n:number,code:string,style:Type='d
  const w=width-.007,d=1.095
  const front=d/2,back=b.room!=='spine'
  b.at(p,yaw,()=>{
-  b.solid([0,H/2,0],[width,H,d+.11])
+  // Cables and couplers sit forward of the frame, in the walking aisle.
+  const reach=style==='switch'||style==='fiber'?.166:style==='patch'||style==='liquid'?.12:.052
+  b.solid([0,H/2,reach*.5],[width,H,d+.11+reach])
   const {coat,variant}=cabinet(b,n,code,style,w,d)
   b.at([0,0,front],0,()=>{
    const covered=['power','gpu','storage','data'].includes(style)&&n%3===2

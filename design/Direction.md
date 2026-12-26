@@ -20,7 +20,7 @@ The emergency kill switch is a third party to every conversation. It always work
 
 - Hear a real voice early. Respond while walking. See a change in the environment in the same exchange. Acknowledge what the player actually said. Give a physical lead without revealing a solution.
 - Start the clock on control. Keep the opening skippable and the goal accessible after skipping. Never make a player read a manual to find the radio, understand the vote or move.
-- Make every wing legible at a distance by materials, sound, topology, signage and practical lighting. Use symbols and names as well as color. Let routes loop. Give players a fast way back to the trunk.
+- Give each wing distinctive materials, sound, geometry and practical lighting. Keep walls, doors, racks and overhead spaces free of signs. Make directions available on the handheld map and over the radio. Keep the return walk short.
 - Each system gets an offer it can make, a boundary it can defend, evidence that changes its beliefs and something it can do for the player. A threat may obtain compliance but changes who trusts you. A kind phrase alone cannot solve a safety problem. A machine should be able to surprise you while remaining consistent.
 - Show how communication changes the world. A camera tracks the speaker, an actuator starts, a bank of compute spins down, an aisle opens, a route illuminates. Changes must have mechanical value. Reflect agent actions on physical monitors before relying on HUD copy.
 - Preserve consequences across channel changes. Use the same facts for voice, typed input, the accessible local mode, world and epilogue. Surface diverging ideas gracefully. Allow the player to clarify intent or repair a broken promise. Never interpret chatter as permission to destroy anything.
@@ -32,7 +32,7 @@ The emergency kill switch is a third party to every conversation. It always work
 
 Field photography, 02:16, a remote industrial campus during rain. Exposed cable trays, acoustic insulation, replaceable filters and tool marks. Overhead practical work light, hard-to-reach darks, soft bounce near pale surfaces. Cold light bleeds through wired glass. A human chair still swivels. One unfinished meal makes an evacuation tangible. An ordinary, unmistakeable red handle. No fantasy holograms in the building. Agent signatures appear in emissive screens, status lamps and speech.
 
-Use an eye-height camera with a real lens, inertial starts and stops, optional sway, and solid contact against surfaces. Static surfaces need variation at millimetres, centimetres and metres, ambient occlusion, correct scale and reflectance. Give focus objects a physical mechanism and inspect details from arm's reach. The building must read without HUD.
+Use an eye-height camera with a real lens, inertial starts and stops, optional sway, and solid contact against surfaces. Static surfaces need variation at millimetres, centimetres and metres, ambient occlusion, correct scale and reflectance. Build a physical mechanism for each interactive object. Inspect its construction from arm’s reach and across the room. Use deep focus throughout play and every shot of the opening. Keep the same geometry active at every distance. The building must read without HUD.
 
 ## Evaluation
 

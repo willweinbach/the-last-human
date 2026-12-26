@@ -4,7 +4,7 @@ import {mkdirSync,copyFileSync,existsSync} from 'node:fs'
 import sharp from 'sharp'
 const folder=process.argv[2]||'02',tag=process.argv[3]||'signoff'
 const root='.local/reviews/'+folder
-const gl='.local/scout/'+tag+'-chromium',cy='Cinema/work/compare/'+tag
+const gl='.local/scout/'+tag+'-chromium',cy='Cinema/work/compare/'+(process.env.SETNAME||tag)
 mkdirSync(root,{recursive:true})
 function keeper(src,name){
  if(existsSync(src))copyFileSync(src,root+'/'+name+'.png')

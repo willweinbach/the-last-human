@@ -90,7 +90,7 @@ export function endcap(b:Model,sign:number,k:number,facing:number){
  const index=sign<0?(k===1?(facing>0?0:2):k===0?4:6):(k===1?(facing>0?1:3):k===0?5:7)
  const edge=-sign*facing
  // The player shoulder must clear the inspection guard and exposed plug boots.
- b.solid([0,1.158,.075],[1.065,2.24,.15])
+ b.solid([0,1.158,.115],[1.065,2.24,.23])
  const w=1.004,h=1.567,center=1.474
  const skin=index%3===0?M.photograph('baySkin','#cccccc',.438,.4):M.photograph('bayPerforated','#e7e7e7',.504,.484)
  // Leave 1.2 mm at the neighbouring heads. A pair of compressed

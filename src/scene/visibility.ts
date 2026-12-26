@@ -1,0 +1,251 @@
+/**
+ * Conservative visibility for the facility's original index stream.
+ * A stopped camera and a moving one use identical bounds. No distance,
+ * projected-size or frame-history decisions are made here.
+ */
+import {Box3,Matrix4,Vector3,type Frustum} from 'three'
+import {LETTERS,type Batch} from '../../shared/level.ts'
+import {surfaceID} from '../../shared/surface-id.ts'
+import type {Room} from '../../shared/site.ts'
+import type {Bundle,GL} from './assets.ts'
+import {identity,type Rig} from './set.ts'
+
+type Mesh=Pick<Bundle,'level'|'vertices'|'indices'>
+type Bind=(room:Room,pose:Matrix4)=>void
+type Panel={
+ axis:number; normal:number; plane:number
+ left:number;right:number;bottom:number;top:number
+}
+type Piece={box:Box3;first:number;count:number}
+type Group={data:Batch;box:Box3;parts:Piece[];panels:Panel[];pose:Matrix4;visible:boolean}
+const kinds={surface:0,glass:1,decal:2,void:3}
+const block=704*3 // index count, always a whole number of triangles
+const pad=.0025 // includes the 2 mm floor joint correction in site.vert
+const mirrorCut=.024 // matches site.frag
+
+// Meshopt may cyclically rotate the indices of each triangle. Accept only
+// complete, coherently wound pairs sharing the diagonal of an actual panel.
+function ordered(ix:Uint32Array,i:number,a:number,b:number,c:number){
+ const d=ix[i],e=ix[i+1],f=ix[i+2]
+ return d===a&&e===b&&f===c||d===b&&e===c&&f===a||d===c&&e===a&&f===b
+}
+function solid(u:Uint8Array,i:number){
+ return u[i+31]>=8&&surfaceID(u[i+15],u[i+30])!==LETTERS
+}
+function scanPanels({indices:ix,vertices:u,level}:Mesh,p:Float32Array,b:Batch){
+ const panels:Panel[]=[]
+ const stride=level.stride>>2,end=b.first+b.count-5
+ for(let j=b.first;j<end;j+=3){
+  const v=Math.min(ix[j],ix[j+1],ix[j+2])
+  if(!ordered(ix,j,v,v+1,v+2)||!ordered(ix,j+3,v,v+2,v+3))continue
+  j+=3
+  const A=v*stride,B=A+stride,C=B+stride,D=C+stride
+  const dx=p[C]-p[A],dy=p[C+1]-p[A+1],dz=p[C+2]-p[A+2]
+  // Small or diagonal pieces are still drawn. They are simply not trusted
+  // as blockers of things behind them.
+  if(Math.abs(dx*dy)+Math.abs(dy*dz)+Math.abs(dx*dz)<.94)continue
+  if(!solid(u,4*A)||!solid(u,4*B)||!solid(u,4*C)||!solid(u,4*D))continue
+  const axis=dx===0?0:dy===0?1:dz===0?2:-1
+  if(axis<0)continue
+  const plane=p[A+axis]
+  if(p[B+axis]!==plane||p[D+axis]!==plane)continue
+  const s=(axis+1)%3,t=(axis+2)%3
+  const x=p[A+s],y=p[A+t],r=p[C+s],h=p[C+t]
+  const winding=(p[D+s]===x&&p[B+t]===y&&p[B+s]===r&&p[D+t]===h)?1:
+   (p[B+s]===x&&p[D+t]===y&&p[D+s]===r&&p[B+t]===h)?-1:0
+  if(winding===0||Math.abs(x-r)<.23||Math.abs(y-h)<.23)continue
+  panels.push({axis,plane,normal:Math.sign(winding*(r-x)*(h-y)),
+   left:Math.min(x,r),right:Math.max(x,r),bottom:Math.min(y,h),top:Math.max(y,h)})
+ }
+ return panels
+}
+// Retain original winding, ordering and material alignment. No second GPU
+// index buffer is needed and neighbouring visible pieces can be rejoined.
+function split({indices:ix,level}:Mesh,p:Float32Array,b:Batch){
+ const parts:Piece[]=[]
+ const stride=level.stride>>2,end=b.first+b.count
+ for(let first=b.first;first<end;first+=block){
+  const next=Math.min(end,first+block)
+  let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity
+  for(let j=first;j<next;j++){
+   const i=ix[j]*stride,a=p[i],c=p[i+1],d=p[i+2]
+   if(a<x)x=a
+   if(c<y)y=c
+   if(d<z)z=d
+   if(a>X)X=a
+   if(c>Y)Y=c
+   if(d>Z)Z=d
+  }
+  const box=new Box3(new Vector3(x,y,z),new Vector3(X,Y,Z)).expandByScalar(pad)
+  parts.push({box,first,count:next-first})
+ }
+ return parts
+}
+
+// Each world axis has two depth grids. Projecting centres and edges onto
+// the axis perpendicular to a panel keeps its projected bounds rectangular.
+// A grid cell is valid only if a single opaque rectangle covers all of it.
+const width=160,area=width*width,half=.5*width,scale=half/1.75
+class Blockers {
+ private eye=[0,0,0]
+ private depth=new Float32Array(6*area)
+ private near=0
+ private mirror=false
+ begin(clip:Matrix4,eye:Vector3,mirror:boolean,f:Frustum){
+  const m=clip.elements,o=this.eye
+  this.mirror=mirror
+  o[0]=eye.x;o[1]=mirror?-eye.y:eye.y;o[2]=eye.z
+  // A blocker closer than the most distant near-plane corner might be
+  // clipped away. For the symmetric perspective camera these two row
+  // lengths are the inverses of tan(horizontal/2) and tan(vertical/2).
+  const tanX=1/Math.hypot(m[0],m[4],m[8])
+  const tanY=1/Math.hypot(m[1],m[5],m[9])
+  const plane=f.planes[5],n=plane.normal
+  const d=Math.abs(n.x*o[0]+n.y*o[1]+n.z*o[2]+plane.constant)
+  this.near=d*Math.hypot(1,tanX,tanY)+.014
+  this.depth.fill(Infinity)
+ }
+ add(panels:Panel[]){
+  const o=this.eye,grid=this.depth
+  for(const p of panels){
+   const a=p.axis,d=(o[a]-p.plane)*p.normal
+   if(d<this.near)continue
+   const u=o[(a+1)%3],v=o[(a+2)%3],k=scale/d
+   // Give away an edge and a depth margin for raster precision. The
+   // reflection pass discards everything below the floor at the shader.
+   const margin=.0015+d*.001
+   let x=p.left,y=p.bottom
+   if(this.mirror){
+    if(a===0)x=Math.max(mirrorCut,x)
+    else if(a===2)y=Math.max(mirrorCut,y)
+    else if(p.plane<=mirrorCut+.001)continue
+   }
+   const x0=Math.max(0,Math.ceil((x+margin-u)*k+half))
+   const x1=Math.min(width,Math.floor((p.right-margin-u)*k+half))
+   if(x1<=x0)continue
+   const y0=Math.max(0,Math.ceil((y+margin-v)*k+half))
+   const y1=Math.min(width,Math.floor((p.top-margin-v)*k+half))
+   if(y1<=y0)continue
+   const base=(2*a+(p.normal>0?0:1))*area
+   const z=d+margin*2
+   for(let r=y0;r<y1;r++){
+    const row=base+r*width
+    for(let i=row+x0;i<row+x1;i++)if(grid[i]>z)grid[i]=z
+   }
+  }
+ }
+ private covered(axis:number,z:number,Z:number,x:number,X:number,y:number,Y:number){
+  // A box straddling the eye has no finite projection on this pair of
+  // grids. The sign of each extremum chooses the nearer or farther edge.
+  let near:number,far:number,side:number
+  if(z>0){near=z;far=Z;side=1}
+  else if(Z<0){near=-Z;far=-z;side=0}
+  else return false
+  if(near<this.near)return false
+  const x0=Math.floor(half+x*scale/(x>0?far:near)),x1=Math.floor(half+X*scale/(X>0?near:far))
+  if(x0<0||x1>=width)return false
+  const y0=Math.floor(half+y*scale/(y>0?far:near)),y1=Math.floor(half+Y*scale/(Y>0?near:far))
+  if(y0<0||y1>=width)return false
+  const grid=this.depth,base=(2*axis+side)*area
+  for(let r=y0;r<=y1;r++){
+   const row=base+r*width
+   for(let i=row+x0;i<=row+x1;i++)if(grid[i]>=near)return false
+  }
+  return true
+ }
+ hidden({min:l,max:h}:Box3){
+  const o=this.eye,x=l.x-o[0],X=h.x-o[0],y=l.y-o[1],Y=h.y-o[1],z=l.z-o[2],Z=h.z-o[2]
+  return this.covered(0,x,X,y,Y,z,Z)||this.covered(2,z,Z,x,X,y,Y)||this.covered(1,y,Y,z,Z,x,X)
+ }
+}
+
+export class Visibility {
+ private gl:GL
+ private multi:WEBGL_multi_draw|null
+ private groups:Group[][]=[[],[],[],[]]
+ private blockers=new Blockers()
+ private counts:Int32Array
+ private offsets:Int32Array
+ private frustum!:Frustum
+ private mirror=false
+ private actorBox=new Box3()
+ private ranges=0
+ private end=0
+ draws=0
+ triangles=0
+ submissions=0
+ constructor(gl:GL,b:Mesh){
+  this.gl=gl
+  this.multi=gl.getExtension('WEBGL_multi_draw')
+  let total=0
+  const p=new Float32Array(b.vertices.buffer,b.vertices.byteOffset,b.vertices.byteLength>>2)
+  for(const data of b.level.batches){
+   const kind=kinds[data.mode],opaque=kind===0&&data.actor===undefined
+   const parts=opaque&&data.count>block?split(b,p,data):[]
+   const panels=opaque?scanPanels(b,p,data):[]
+   const box=new Box3(new Vector3(...data.bounds[0]),new Vector3(...data.bounds[1])).expandByScalar(pad)
+   this.groups[kind].push({data,box,panels,parts,pose:identity,visible:false})
+   total+=parts.length||1
+  }
+  this.offsets=new Int32Array(total)
+  this.counts=new Int32Array(total)
+ }
+ begin(rig:Rig,frustum:Frustum,clip:Matrix4,eye:Vector3,mirror:boolean){
+  this.draws=this.triangles=this.submissions=0
+  this.frustum=frustum;this.mirror=mirror
+  this.blockers.begin(clip,eye,mirror,frustum)
+  for(const groups of this.groups)for(const g of groups){
+   g.visible=false
+   const b=g.data,i=b.actor
+   const actor=i===undefined?undefined:rig.level.actors[i]
+   if(actor?.spec.type==='gate'){
+    if(!rig.bridge.has(actor.spec.id))continue
+   }else if(!rig.rooms.has(b.room))continue
+   if(i!==undefined&&rig.hidden[i])continue
+   g.pose=i===undefined?identity:rig.transforms[i]
+   const box=i===undefined?g.box:this.actorBox.copy(g.box).applyMatrix4(g.pose)
+   if((mirror&&box.max.y<mirrorCut)||!frustum.intersectsBox(box))continue
+   if(g.panels.length)this.blockers.add(g.panels)
+   g.visible=true
+  }
+ }
+ private queue({first,count}:Piece|Batch){
+  if(this.ranges&&first===this.end)this.counts[this.ranges-1]+=count
+  else{
+   this.offsets[this.ranges]=first*4
+   this.counts[this.ranges++]=count
+  }
+  this.end=first+count
+  this.triangles+=count/3
+ }
+ private flush(group:Group,bind:Bind){
+  const {gl,multi,counts,offsets,ranges}=this
+  if(!ranges)return
+  bind(group.data.room,group.pose)
+  if(ranges>1&&multi){
+   multi.multiDrawElementsWEBGL(gl.TRIANGLES,counts,0,gl.UNSIGNED_INT,offsets,0,ranges)
+   this.draws++
+  }else{
+   for(let j=0;j<ranges;j++)gl.drawElements(gl.TRIANGLES,counts[j],gl.UNSIGNED_INT,offsets[j])
+   this.draws+=ranges
+  }
+  this.submissions+=ranges
+  this.ranges=0
+ }
+ draw(kind:number,bind:Bind){
+  let previous:Group|undefined
+  for(const g of this.groups[kind]){
+   if(!g.visible)continue
+   const b=g.data
+   if(previous&&(previous.pose!==g.pose||previous.data.room!==b.room))this.flush(previous,bind)
+   previous=g
+   if(g.parts.length){
+    for(const part of g.parts){
+     if((this.mirror&&part.box.max.y<mirrorCut)||!this.frustum.intersectsBox(part.box)||this.blockers.hidden(part.box))continue
+     this.queue(part)
+    }
+   }else if(kind||b.actor!==undefined||!this.blockers.hidden(g.box))this.queue(b)
+  }
+  if(previous)this.flush(previous,bind)
+ }
+}

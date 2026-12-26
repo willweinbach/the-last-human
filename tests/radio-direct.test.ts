@@ -6,6 +6,9 @@ import {newIncident} from '../shared/story/core.ts'
 import type {Agent} from '../shared/site.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 import {anonymousMask} from '../shared/story/evidence.ts'
+import {execute} from '../shared/story/consoles.ts'
+import {scene} from '../shared/radio/scene.ts'
+import {parseScene,preview} from '../server/context.ts'
 
 function direct(id:Agent,words:string){
  const s=newIncident(41)
@@ -88,4 +91,19 @@ test('a draft is never confused with a privacy filter or a sealed master',()=>{
  assert.match(content('Will the filter protect the original?'),/need|keep|record|evidence|case/i)
  s.tape='case'
  assert.match(content('How does the capsule work?'),/sealed.*overwritten/i)
+})
+
+test('a short follow-up gets a direct answer only on the channel that requested the file',()=>{
+ const s=newIncident(2)
+ execute(s,'tape','collect')
+ execute(s,'recorder','write',2)
+ playTurn(s,'atlas','Withdraw, please.','voice')
+ for(const id of ['atlas','ada','eve'] as const){
+  const view=preview(parseScene(scene(s,id)))
+  for(const line of ['Where?', 'How?', 'Why do you need that?', 'How do I send it?']){
+   assert.equal(onInstruments(view,id,line,localReading(view,id,line)),id==='atlas',id+' '+line)
+  }
+ }
+ assert.match(playTurn(s,'atlas','Where?','voice').response,/open binder/i)
+ assert.match(playTurn(s,'atlas','How?','voice').response,/send me the consent form/i)
 })

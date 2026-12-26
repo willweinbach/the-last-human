@@ -1,0 +1,96 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {playTurn} from '../shared/radio/turn.ts'
+import {clarification} from '../shared/story/clarification.ts'
+import {execute,inspect} from '../shared/story/consoles.ts'
+import {initialLine,transmit} from '../shared/story/conversation.ts'
+import {moveRoom,newIncident,radioBeat,tune} from '../shared/story/core.ts'
+import {parseReading} from '../shared/story/interpret.ts'
+import type {Agent} from '../shared/site.ts'
+
+const stale={reading:parseReading({approach:'withdraw',askVote:true,assist:'redact',promise:'privacy',evidence:['consent']}),reply:'I have your permission.'}
+function seal(seed:number){
+ const s=newIncident(seed)
+ assert(execute(s,'tape','collect').success)
+ assert(execute(s,'recorder','write',2).success)
+ tune(s,'atlas')
+ assert(!playTurn(s,'atlas','Withdraw, please.','text').accepted)
+ return s
+}
+
+test('the consent request follows the operator to the vault and into the private radio',()=>{
+ for(const via of ['text','voice'] as const){
+  const s=seal(2),m=s.people.atlas
+  function ask(line:string,expect:RegExp){
+   const before=structuredClone(s)
+   const r=playTurn(s,'atlas',line,via,via==='voice'?stale:undefined)
+   assert.equal(r.reading.approach,'status')
+   assert.match(r.response,expect)
+   assert.deepEqual(r.effects,[])
+   const previous=before.people.atlas
+   previous.turns++
+   previous.lastHeard=line
+   previous.lastSaid=previous.lastReaction=r.response
+   previous.history.push({at:s.t,speaker:'you',via,body:line},{at:s.t,speaker:'atlas',via,body:r.response})
+   assert.deepEqual(s,before)
+  }
+  ask('Why do you need that?',/permission to hear/i)
+  ask('Where is it?',/Archive Vault.*open binder/i)
+  moveRoom(s,'archive')
+  ask('How do I send it?',/You’re in.*inspect.*send me the consent form from Files/i)
+  inspect(s,'consent')
+  ask('I already did that.',/hasn’t reached me.*Files.*this channel.*consent form/i)
+  assert(m.petition&&m.stance==='connect'&&!m.heard.length)
+  assert(transmit(s,'atlas','consent')?.accepted)
+  assert.deepEqual(m.heard,['consent'])
+  assert.equal(clarification(s,m,'Where is it?'),undefined)
+ }
+})
+
+test('the alternative retains its own location without choosing it for the player',()=>{
+ const s=seal(1)
+ const ask=(line:string)=>playTurn(s,'atlas',line,'text').response
+ assert.match(ask('Where can I find that?'),/printer/)
+ assert.match(ask('What about the other one?'),/sign at Intake.*name.*hearing/i)
+ assert.match(ask('Where’s that?'),/Intake.*signature pad/i)
+ assert.deepEqual(s.inventory,[])
+ assert(!s.people.atlas.guide&&s.people.atlas.stance==='connect')
+ assert(execute(s,'signature','sign',2).success)
+ assert.equal(s.people.atlas.stance,'withdraw')
+})
+
+test('a first-contact objection can be clarified on its own channel, never through a quote or unrelated reply',()=>{
+ const s=newIncident(5)
+ execute(s,'power','cradle',2)
+ execute(s,'cradle','bridge')
+ const id='eve',m=s.people[id]
+ const ask=(line:string)=>playTurn(s,id,line,'text').response
+ assert.equal(clarification(s,m,'Why?'),undefined)
+ tune(s,id)
+ radioBeat(s,id,initialLine(s,id),undefined,'contact')
+ assert.equal(clarification(s,s.people.ada,'Where is it?'),undefined)
+ for(const line of ['Ada, where is it?', '“Where is it?”', 'How do I send it? Wait.', 'Why? Can I have your signed statement?', 'Where is the switch?'])
+  assert.equal(clarification(s,m,line),undefined,line)
+ assert.match(ask('Eve, why?'),/staying on the line/)
+ assert.match(ask('Is there another way?'),/continuity test/)
+ assert.match(ask('How do I get there?'),/Compute Hall.*note taped/i)
+ radioBeat(s,id,'Are you still there?')
+ assert.equal(clarification(s,m,'Where is it?'),undefined)
+ assert(!m.petition&&m.stance==='connect')
+})
+
+test('Ada distinguishes the old route log from June’s call and sends nothing on a claim of completion',()=>{
+ const s=newIncident(0)
+ inspect(s,'routes')
+ for(const [i,key] of s.case.patch.entries())execute(s,'launch','path-'+i+'-'+key)
+ assert(execute(s,'launch','test').success)
+ const id:Agent='ada'
+ tune(s,id)
+ const ask=(line:string)=>playTurn(s,id,line,'text').response
+ assert.match(ask('Withdraw.'),/June’s call/)
+ assert.match(ask('How can I help you?'),/two reels.*Call 041/i)
+ assert.match(ask('What else can I do?'),/old route log/)
+ assert.match(ask('I already did that.'),/hasn’t reached me.*Files.*route log/)
+ assert.deepEqual(s.people.ada.heard,[])
+ assert(transmit(s,id,'routes')?.accepted)
+})

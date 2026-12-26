@@ -4,6 +4,7 @@ import {landmarkRequest} from '../shared/story/landmarks.ts'
 import {destinationIn} from '../shared/story/interpret.ts'
 import {asksAboutMemory,orientation} from '../shared/story/questions.ts'
 import {actionReply} from '../shared/story/aftermath.ts'
+import {clarification} from '../shared/story/clarification.ts'
 
 const station=/^(?:the )?(?:shift office|operations|dispatch|archive|vault|compute|intake|plant|north hall|control panel|call (?:041|0 4 1)|recorder|case recorder|cradle|capsule|blank|consent register|standby|power|feed|kill switch|lever|echo|earlier build|order|directive|affidavit|route log|failed route|ada|atlas|eve|you)$/
 const guidance=/^(?:(?:guide|route|lead|take|direct) me|show me the (?:way|route|path)|light (?:up )?(?:my|the) (?:way|path)|directions)(?: to (.+))?$/
@@ -17,7 +18,7 @@ const instrument=/\b(?:votes?|withdraw(?:als?|n)?|voting|tally|(?:up)?link|trans
 export function onInstruments(s:Story,id:Agent,line:string,r:Reading){
  const m=s.people[id]
  // playTurn already discards any interpretation of these exact lines.
- if(asksAboutMemory(line,id)||actionReply(s,m,line,r))return true
+ if(asksAboutMemory(line,id)||actionReply(s,m,line,r)||clarification(s,m,line))return true
  if(r.plan||r.tone==='hostile'||!instrument.test(line))return false
  if(/\b(?:feel|scared|afraid|love|hate|regret|forgive|trust|believe|wish|hurt|want|would you|what if)\b/i.test(line))return false
  // No private reply or offer is predicted here. orientation rejects

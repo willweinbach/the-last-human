@@ -22,6 +22,8 @@ This is how the opening earns its place. After seeing the film, a player should 
 
 Each has more than one reason to reconsider. A case selects a starting priority for each agent, a particular route fault, a crew, a continuity sequence and other facts. During play, each agent remembers their own channel, the evidence they have received, prior help, threats and promises. They can volunteer assistance, request the reserve supply, withdraw or restore an authorization. The operator can hear an objection, ask the agent to wait and try a different solution.
 
+Seal the original and ask Atlas to withdraw. On one shift, having the original is enough. On another, Atlas asks what the families allowed anyone to share. June’s guardian can answer that question. On a third shift, Atlas wants to know who cut a minute from the record. The same consent form leaves that question open. A signed order, a witness or the operator’s own name on the complaint can carry more weight. The [decision rules](../shared/story/reservations.ts) also account for a promise kept, a repair someone can verify and how the operator has treated Eve.
+
 The player can also be persuaded. “I support opening the link, but only with the callers protected” records a position. It leaves the actual vote circuits and transmission file alone. The game still gives the operator time to reconsider, lose their nerve or follow through.
 
 ## Where a sentence has a physical cost
@@ -40,19 +42,22 @@ The choice to stay has no score, vote bonus or equipment reward. Making it usefu
 
 1. **Hear the whole line.** An interruption, quotation or possibility can sound like an order. “Withdraw. Wait.” needs to leave the speaker a way back. Text, voice and quick replies converge on the same [turn handler](../shared/radio/turn.ts).
 2. **Keep the channels private.** An agent can know what happened at the breaker without knowing what the player told another agent in confidence. A signature, a selected file or a signed statement can cross that boundary.
-3. **Make an agreement inspectable.** The radio’s Record tab lists commitments. A threatened breach can be anticipated at a switch. After a route repair the player can go back to Ada, ask to stand the team down and wait for her answer. Only then can the operator move the feed without breaking that agreement.
+3. **Make an agreement inspectable.** The radio’s Record tab lists commitments. A threatened breach can be anticipated at a switch. After a route repair the player can go back to Ada, ask to stand the team down and wait for her answer. A player who has kept Eve awake and saved her copy can ask her to give up the feed. Eve explains what the original will lose and asks the operator to confirm. The power stays on until somebody moves the switch.
 4. **Let the agent change their mind.** [Judgment](../shared/story/judgment.ts) checks actual alternatives, prior conversations and the state of each promise. The board follows those decisions. Two withdrawals end the incident, so the cost of a pending second vote must be apparent before the player commits.
 5. **Show the morning.** [Aftermath](../shared/story/after.ts) evaluates the actual state of the dispatch system, the record, the packet and the people. Replay compares consequences in memory. An identical title can sit above two very different mornings.
 
-## Three pairs to play
+## Four pairs to play
 
 | Start both runs the same way | Change one thing | Look for |
 | --- | --- | --- |
 | On case 41, agree to public disclosure on condition of privacy. Edit the public file to leave only the route and time. | Apply the filter on one run. Leave it as a draft on the other. Keep the register private so Atlas cannot intervene independently. | Compare the exposed patient count, the last warning and the account of your intent. |
 | Promise Ada a human team, connect it and repair the route. | Ask her to release you from that agreement before moving the feed in one run. Move it without asking in the other. | The physical repair stands both times. What does Ada remember about you? |
+| Promise Eve standby, bridge the cradle and make a copy in the capsule. | Move the feed straight to Dispatch in one run. In the other, ask Eve to renegotiate, wait for her question and confirm before moving it. | The operator carries the same copy. Compare the entry under **Your word** and listen for whom Eve means by “I.” |
 | Tell Eve you’ll keep her company, then reach the guarded switch. | Change the radio channel on one run. Leave Eve’s channel open on the other. | Listen through the shutdown. Compare the account of the last call. |
 
 **Replay case** keeps the seed. **New case** changes Ada’s opening assignment and the failure behind June’s wait. The player can still enter a known number in Settings. Voice performances can vary.
+
+An open request to withdraw stays with the listener. In case 41, if Eve is waiting for evidence that the operator will listen, even “What do you want for yourself?” can change her vote. Quick replies flag that risk. Use “Wait for my signal” before continuing if there’s still work to do. The [last-vote tests](../tests/play-final-warning.test.ts) exercise both choices.
 
 ## Design reading and playtesting
 

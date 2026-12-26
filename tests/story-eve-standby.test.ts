@@ -19,8 +19,8 @@ const negotiate='Can we renegotiate our deal?'
 const change='You said making a copy might be enough. Can I change our agreement?'
 const stale={reading:parseReading({approach:'withdraw',askVote:true,promise:'copy'}),reply:'I could consider that.'}
 
-function shift(){
- const s=newIncident(41),m=s.people.eve
+function shift(seed=41){
+ const s=newIncident(seed),m=s.people.eve
  function at(id:StationID,...actions:string[]){
   advance(s,3)
   moveRoom(s,stations[id].room)
@@ -48,6 +48,32 @@ function shift(){
  }
  return {s,m,at,say,copy,awake}
 }
+
+test('after a breach Eve can release the promise but still need to know when her own time runs out',()=>{
+ for(const voice of [false,true]){
+  const {s,m,say,at,copy,awake}=shift(4)
+  say(promise)
+  awake()
+  at('echo')
+  transmit(s,'eve','echo')
+  say(vote)
+  assert.equal(m.stance,'withdraw')
+  copy()
+  at('power','dispatch')
+  at('launch','operator')
+  assert.equal(m.stance,'connect')
+  assert.equal(m.offers[0].status,'broken')
+  const reply=say('Could you let me out of the standby promise?',voice)
+  assert.match(reply,/let that promise go.*deletion order/i)
+  assert.equal(m.offers[0].status,'released')
+  assert(!m.offers[0].handedOver)
+  assert(m.petition&&m.stance==='connect'&&teamOnline(s)&&!powered(s))
+  at('order')
+  assert(transmit(s,'eve','order')?.accepted)
+  assert.equal(m.reason,'copy')
+  assert(teamOnline(s)&&!powered(s))
+ }
+})
 
 test('Eve can accept a copy before the feed moves, without choosing a switch or a vote for the operator',()=>{
  for(const line of [instead,negotiate,change,'Can we trade standby for a copy?','Can you release me since I made a copy?','I saved a copy, can we renegotiate?']){

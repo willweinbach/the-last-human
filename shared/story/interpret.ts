@@ -1,3 +1,4 @@
+import {normalizeCaseNumber} from './case-number.ts'
 import type {Agent,StationID} from '../site.ts'
 import {controlQuestion} from './control-question.ts'
 import {disclosureIntent} from './disclosure.ts'
@@ -32,7 +33,7 @@ const destinations:readonly (readonly [RegExp,StationID])[]=[
  [/\b(kill|shutdown|shut down|emergency (switch|handle|controls)|lever)\b/,'kill'],
  [/\b(consent|register|waiver|families)\b/,'consent'],
  [/\b(order|memo|director|directive)\b/,'order'],
- [/\b(0 ?4 ?1|call|missing minute|recording|shift office|handset|telephone|phone|landline|june'?s tape)\b/,'call'],
+ [/\b(041|call|missing minute|recording|shift office|handset|telephone|phone|landline|june'?s tape)\b/,'call'],
  [/\b(echo|earlier build|previous (version|eve|build)|notes|melody|sequence|continuity test)\b/,'echo'],
  [/\b(affidavit|sign|signature|testify|intake|sworn|signing)\b/,'signature'],
  [/\b(route (log|test|validation)|failed (map|route)|validation|defect)\b/,'routes'],
@@ -45,11 +46,11 @@ const destinations:readonly (readonly [RegExp,StationID])[]=[
  [/\b(board|panel|votes?|north hall|uplink)\b/,'vote']
 ]
 export function destinationIn(line:string,speaker?:Agent){
- const words=line.trim().toLowerCase().replace(/^(?:(?:hello|hey|please|ok|okay)[, ]+)?(?:ada|atlas|eve)[,.:!?\s]+(?=[a-z])/,'')
+ const words=normalizeCaseNumber(line).trim().toLowerCase().replace(/^(?:(?:hello|hey|please|ok|okay)[, ]+)?(?:ada|atlas|eve)[,.:!?\s]+(?=[a-z])/,'')
  if(speaker&&/\b(?:where (?:are you|can i find you)|(?:take me|guide me|show me the way|lead me) to you)(?: (?:located|now|right now|please))?[\s,.!?]*$/.test(words))return speaker==='ada'?'launch':speaker==='atlas'?'recorder':'cradle'
  return destinations.find(([r])=>r.test(words))?.[1]
 }
-const normalize=(line:string)=>clean(line).toLowerCase().replace(/[’‘]/g,"'").replace(/[-_]/g,' ').replace(/\bi'll\b/g,'i will').replace(/\bi'm\b/g,'i am')
+const normalize=(line:string)=>normalizeCaseNumber(clean(line)).toLowerCase().replace(/[’‘]/g,"'").replace(/[-_]/g,' ').replace(/\bi'll\b/g,'i will').replace(/\bi'm\b/g,'i am')
 
 // Resolve the direction of the verb independently of the request frame.
 // "Don't disconnect" and "don't connect" have opposite effects.
@@ -221,6 +222,8 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
   const before=clause.slice(0,verb.index).replace(/[,:\s]+/g,' ').trim()
   const after=clause.slice(verb.index+verb[0].length).trim()
   if(otherVoteSubject(verb[0],after))continue
+  // “Here’s the recording. Don’t send it.” refers to the attachment.
+  if(/^(?:send|transmit)$/.test(verb[0])&&/^(?:it\b|$)/.test(after)&&mentionedFiles(withoutQuotes(normalize(line))).length)continue
   if(verb[0]==='take back'&&!/^(?:the |your )?(?:vote|authorization|approval)\b/.test(after))continue
   if(reported.test(before)||/\b(?:when|before|after|until|once) (?:you|we|i)\b/.test(before))continue
   if(/^(?:who|how|why|when|what|which|did|should|is|are|have|had|do you|could i|can i|may i)\b/.test(before)&&!/^can i ask you to\b/.test(before))continue
@@ -503,7 +506,7 @@ export function regardIntent(line:string):'deny'|'care'|undefined{
 // object, and a passing reference cannot add another attachment.
 const objects:readonly (readonly [FileID,RegExp])[]=[
  ['order',/^(?:(?:the |this |that |a )?(?:(?:signed |director's |internal |deletion |wipe |night )*(?:order|memo|directive)))\b/],
- ['call',/^(?:the |this |that |a )?(?:june's )?(?:(?:original |uncut |drill |emergency )?(?:call(?: (?:log|tape|recording|0 ?4 ?1))?|recording|missing minute|last minute|0 ?4 ?1))\b/],
+ ['call',/^(?:the |this |that |a )?(?:june's )?(?:(?:original |uncut |drill |emergency )?(?:(?:call |case )?041 recording|call(?: (?:log|tape|recording|041))?|recording|missing minute|last minute|041))\b/],
  ['routes',/^(?:the |this |that |a )?(?:failed |night |independent )?(?:route (?:test|log|record|data|validation)|validation log|fault log|dispatch log)\b/],
  ['consent',/^(?:the |this |that |a )?(?:families' |guardian's )?(?:consent(?: (?:form|register|agreement))?|waiver|permission (?:form|slip))\b/],
  ['echo',/^(?:the |this |that |an? )?(?:earlier build|previous (?:eve|version|build)|echo|memory test|trial 06|continuity test|other eve|old copy)\b/],
@@ -513,7 +516,9 @@ const sharing=/^(?:(?:please )?(?:read|listen to|look at|take a look at|review|c
 // Unlike sharedFiles, a reference is independent of possession and intent.
 // It can be used to answer "have you read it?" but never to attach it.
 export function referencedFiles(line:string):FileID[]{
- const text=withoutQuotes(normalize(settledTurn(line)))
+ return mentionedFiles(withoutQuotes(normalize(settledTurn(line))))
+}
+function mentionedFiles(text:string){
  const mentioned=new Set<FileID>()
  for(const match of text.matchAll(/\b[a-z0-9]/g)){
   const rest=text.slice(match.index)
@@ -530,22 +535,38 @@ export function referencedFiles(line:string):FileID[]{
 export function sharedFiles(s:Story,id:Agent,line:string):FileID[]{
  const granted=new Set<FileID>()
  const text=withoutQuotes(normalize(settledTurn(line)))
- for(const part of text.split(/[.!?;]+|,? +and +(?=(?:please )?(?:read|listen to|look at|review|check|play|open) )/)){
-  let clause=part.trim().replace(/^(?:hey |okay |ok )?/,'').replace(/^please, +/,'please ')
+ // An unretracted “don’t send it” in the same transmission cancels
+ // permission. A named hold can spare another, independently sent file.
+ const held=new Set<FileID>()
+ for(const [,target] of text.matchAll(/\b(?:don'?t|do not|not|won't|never|stop|refuse to) (?:want (?:you )?to |ever |please )?(?:send(?:ing)?|shar(?:e|ing)|attach(?:ing)?|forward(?:ing)?|transmit(?:ting)?|play(?:ing)?|read(?:ing)?|listen(?:ing)? to|show(?:ing)?)\b([^.!?;]*)/g)){
+  const names=mentionedFiles(target)
+  if(!names.length&&/^(?:$|(?:it|them|this|that|these|those|either|both|anything|(?:the |any )?(?:files?|evidence))\b)/.test(target.trim()))return []
+  for(const file of names)held.add(file)
+ }
+ // Keep question marks and conditions until the whole sentence has been
+ // checked. Splitting “What if I … and read 041?” first invents an order.
+ const requests=(text.match(/[^.!?;]+[.!?;]*/g)??[]).filter((sentence,i,all)=>
+  !/\?|\b(?:if|unless|maybe|whether|before|after|when|once|until|later|tomorrow|not (?:now|yet)|hold off)\b/.test(sentence)&&
+  !/^\s*(?:but )?(?:(?:only )?(?:if|unless|until|when|once|after)|not (?:until|unless|yet|now)|hold off)\b/.test(all[i+1]??''))
+ for(const part of requests){
+  let clause=part.replace(/[.!?;]+$/,'').trim().replace(/^(?:hey |okay |ok )?/,'').replace(/^please, +/,'please ')
   const target=/^(ada|eve|atlas)[, ]+/.exec(clause)
   if(target&&target[1]!==id)continue
   clause=clause.slice(target?.[0].length??0).replace(/^here, +/,'').split(/,? +(instead of|rather than) +/)[0]
   const share=sharing.exec(clause)
-  if(!share||/\b(if|unless|maybe|whether|instead of|before|after|later|tomorrow)\b/.test(clause))continue
+  if(!share)continue
   const destination=/\b(?:to|for|with) (ada|eve|atlas|me|them|him|her|the board)\b/.exec(clause)
   if(destination&&destination[1]!==id)continue
-  for(const item of clause.slice(share[0].length).split(/,? +and +|, +/)){
+  // Resolve the speaker and addressee before expanding a list. “Atlas,
+  // read the order and play 041” grants neither item to another channel.
+  const list=clause.slice(share[0].length).replace(/,? +and +(?:please )?(?:read|listen to|look at|review|check|play|open) +/g,' and ')
+  for(const item of list.split(/,? +and +|, +/)){
    for(const [file,pattern] of objects){
     const match=pattern.exec(item)
     if(!match)continue
     const suffix=item.slice(match[0].length).trim()
     if(suffix&&!/^(?:(?:(?:with|for|to) (?:you|ada|eve|atlas)|now|please|right now|again|first|closely|carefully|yourself|aloud|too|as well) *)+$/.test(suffix))continue
-    if(s.inventory.includes(file))granted.add(file)
+    if(!held.has(file)&&s.inventory.includes(file))granted.add(file)
    }
   }
  }
@@ -651,7 +672,7 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
  const more=q(/\b(again|explain|meaning|tell me more|what do you mean|say that|about that|go on|last thing|why|really|then what)\b/)
  const a:Reading={...empty,values:[],evidence:[]}
  if(!t)return {...a,approach:'unclear'}
- const vote=voteIntent(id,raw)
+ const vote=voteIntent(id,line)
  const negVote=vote==='refuse'
  const terms=q(/\b(what (will|would|do|does|could|can)|why (won't|would|should)|how do (we|i)|how (could|can) (we|i)|need (me|us) to|in exchange for|if i|conditions?|going to take|convince you|mind made up|would it take|could persuade|what if|which)\b/)
  const threat=threatIntent(raw)==='threat'

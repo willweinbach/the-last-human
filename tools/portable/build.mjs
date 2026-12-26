@@ -118,7 +118,7 @@ const modules={
   server:'bridge cast context diction direct game http intent live reading',
   shared:'site startup-image',
   'shared/radio':'turn wire',
-  'shared/story':'aftermath bargain clarification control-question conversation core delivery directions disclosure evidence followup interpret judgment landmarks memory protocol questions repairs reservations',
+  'shared/story':'aftermath bargain case-number clarification control-question conversation core delivery directions disclosure evidence followup interpret judgment landmarks memory protocol questions repairs reservations',
 }
 export const portableModules=Object.freeze(Object.entries(modules).flatMap(([dir,list])=>list.split(' ').map(id=>dir+'/'+id+'.ts')))
 const notices=['three','meshoptimizer','ws','vite','rolldown','@fontsource-variable/inter','@fontsource-variable/archivo',

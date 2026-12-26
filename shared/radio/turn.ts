@@ -1,3 +1,4 @@
+import {normalizeCaseNumber} from '../story/case-number.ts'
 import type {Agent} from '../site.ts'
 import {asksForTerms} from '../story/reservations.ts'
 import {controlQuestion} from '../story/control-question.ts'
@@ -6,7 +7,7 @@ import {clean,localReading,parseReading,regretIntent,threatIntent,witnessIntent}
 import {asksHowLong,settledTurn} from '../story/repairs.ts'
 import {groundedRecall,actionReply} from '../story/aftermath.ts'
 import {introduction,companyBargain,staying} from '../story/memory.ts'
-import {asksAboutMemory,asksForRepeat,asksTransferTiming} from '../story/questions.ts'
+import {asksAboutMemory,asksCallFact,asksForRepeat,asksTransferTiming} from '../story/questions.ts'
 import {hasBroken} from '../story/core.ts'
 import type {FileID,Reading,Story} from '../story/protocol.ts'
 import type {Result} from './wire.ts'
@@ -17,6 +18,7 @@ import type {Result} from './wire.ts'
 export function keepLocal(line:string,reading:Reading,guess?:Reading,id?:Agent) {
  if(controlQuestion(line)||asksForTerms(line,id)||asksHowLong(line)||id==='atlas'&&witnessIntent(line)!==undefined)return true
  if(id&&(asksForRepeat(line,id)||asksTransferTiming(line,id)))return true
+ if(id&&reading.topic==='case'&&asksCallFact(line,id))return true
  // A model's guess about an ambiguous switch must not turn a question
  // about a different control into advice to shut the facility down.
  if(reading.topic==='switch'&&(reading.approach==='ask'||reading.approach==='where')&&
@@ -66,12 +68,12 @@ function inventedObservation(heard:string,line:string) {
 // A character can remember seeing an alert or getting a joke. A claim
 // that a document changed hands belongs to the story's receipt instead.
 function claimsTransfer(heard:string,line:string) {
- const answer=line.toLowerCase().replaceAll('’',"'")
+ const answer=normalizeCaseNumber(line).toLowerCase().replaceAll('’',"'")
  if(/\b(?:thanks|thank you) for (?:sending|forwarding|transmitting|attaching)\b|\b(?:i|we|you)(?:'ve| have)? (?:just |already )?(?:sent|forwarded|transmitted|attached)\b/.test(answer))return true
  const item=/\b(?:files?|documents?|recordings?|orders?|memo|directive|tape|call|041|route log|log|form|consent|register|waiver|echo|continuity test|affidavit|signed statement|evidence|attachment|proof)\b/i
- if(!item.test(heard)&&!item.test(answer))return false
+ if(!item.test(normalizeCaseNumber(heard))&&!item.test(answer))return false
  if(/\b(?:thanks|thank you) for (?:sharing|showing|playing)\b|\byou (?:just |already )?(?:shared|showed|played) (?:me|it|the|that|your)\b/.test(answer))return true
- if(/\b(?:i|we)(?:'ve| have)? (?:just |already )?(?:received|read|seen|saw|checked|reviewed|opened|got|have) (?:it|this|that|the|your|a)\b/.test(answer))return true
+ if(/\b(?:i|we)(?:'ve| have)? (?:just |already )?(?:received|read|seen|saw|checked|reviewed|opened|got|have) (?:it|this|that|the|your|a|(?:call |case )?041)\b/.test(answer))return true
  return /\b(?:file|recording|order|form|log|affidavit|it|that) (?:received|came through|just arrived|is (?:right )?here|is in my hands)\b/.test(answer)
 }
 

@@ -1,3 +1,4 @@
+import {normalizeCaseNumber} from './case-number.ts'
 import {agentName,type Agent} from '../site.ts'
 import {defect,fileNames} from './evidence.ts'
 import {pledges,type Memory,type Story,type Reading,type Pledge} from './protocol.ts'
@@ -199,7 +200,7 @@ export function recollection(s:Story,m:Memory,r:Reading,last:string){
   return id==='atlas'?'I can prove the report was altered. For the cause I need the route log from Operations.':
    'All I heard was June waiting. Can you send me the route log from Operations?'
  }
- const aboutJune=r.topic==='case'||(/\b(june|041|drill|girl)\b/i.test(last)&&q(/\b(she|her|the girl)\b/))
+ const aboutJune=r.topic==='case'||(/\b(june|041|drill|girl)\b/i.test(normalizeCaseNumber(last))&&q(/\b(she|her|the girl)\b/))
  if(aboutJune&&r.approach!=='propose'){
   if(q(/\b(hurt|died|dead|safe|survive|alive|okay|ok|real|how old|injured|was she|where is|who was|who is)\b/))return 'June’s nine. She’s safe. She volunteered for a drill. She really did wait eleven minutes.'
   if(id==='ada')return m.heard.includes('call')?'She’s safe. It was a drill. Hear the pause on that tape? She was waiting for me to tell her she could hang up.':'June’s safe. In the drill we left her waiting eleven minutes. My board said a crew had reached her.'

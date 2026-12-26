@@ -1,3 +1,4 @@
+import {normalizeCaseNumber} from './case-number.ts'
 import type {Agent} from '../site.ts'
 import type {Memory,Pledge} from './protocol.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
@@ -22,7 +23,7 @@ function choiceIn(sentence:string){
 }
 
 function alternative(line:string){
- const text=withoutQuotes(settledTurn(line)).toLowerCase().replace(/[’‘]/g,"'")
+ const text=normalizeCaseNumber(withoutQuotes(settledTurn(line))).toLowerCase().replace(/[’‘]/g,"'")
  return text.split(/[.!?;]+/).reverse().map(choiceIn).find(Boolean)
 }
 

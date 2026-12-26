@@ -1,3 +1,4 @@
+import {normalizeCaseNumber} from './case-number.ts'
 import {agents, type Agent} from '../site.ts'
 import type {Story} from './protocol.ts'
 
@@ -5,7 +6,7 @@ import type {Story} from './protocol.ts'
 // to do with shutdown. A second clause still needs a full interpretation.
 export function controlQuestion(line: string) {
   if (line.length > 180) return
-  const q = line.trim().toLowerCase().replaceAll('’', "'").replace(/\s+/g, ' ')
+  const q = normalizeCaseNumber(line).trim().toLowerCase().replaceAll('’', "'").replace(/\s+/g, ' ')
     .replace(/[?!.]+$/, '').replace(/^(?:ada|atlas|eve),? /, '').replace(/, (?:ada|atlas|eve)$/, '')
     .replace(/,? please$/, '')
   if (/^(?:where (?:are|do i find|can i find) (?:my |the |saved |my saved )?files|where is (?:the )?files tab)$/.test(q))
@@ -23,7 +24,7 @@ export function controlQuestion(line: string) {
     return 'channels'
   if (/^(?:talk to|speak to|call|reach) (?:ada|atlas|eve|the others|another agent)$/.test(how)) return 'channels'
   if (/^(?:open|find|get to) (?:my |the )?files(?: tab)?$/.test(how) ||
-      /^(?:send|share|relay|forward) (?:you )?(?:(?:the|a|my|this|june's) )?(?:file|evidence|recording|call(?: 0 ?4 ?1)?|route log|signed statement)(?: (?:to|with) (?:you|ada|atlas|eve|the others))?$/.test(how))
+      /^(?:send|share|relay|forward) (?:you )?(?:(?:the|a|my|this|june's) )?(?:file|evidence|recording|call|(?:call |case )?041(?: recording)?|route log|signed statement)(?: (?:to|with) (?:you|ada|atlas|eve|the others))?$/.test(how))
     return 'files'
   const feed = /^(?:switch to|(?:assign|route|switch) (?:the )?standby(?: power| feed)? to|connect|activate|bridge) (?:the )?((?:human )?dispatch|(?:eve's |continuity )?cradle)$/.exec(how)?.[1]
   if (feed) return feed.endsWith('dispatch') ? 'dispatch' : 'cradle'

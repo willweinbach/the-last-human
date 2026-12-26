@@ -1,3 +1,4 @@
+import {normalizeCaseNumber} from './case-number.ts'
 import {agentName,agents,isAgent,people,type Agent} from '../site.ts'
 import {proposal} from './bargain.ts'
 import {caseCustody} from './aftermath.ts'
@@ -14,7 +15,7 @@ const voice=(id:Agent,ada:string,atlas:string,eve:string)=>id==='ada'?ada:id==='
 const self=(id:Agent)=>id==='eve'?'me':'Eve'
 
 function question(words:string,id:Agent){
- const q=words.toLowerCase().replace(/[’‘]/g,"'").replace(/[?!.…]+$/,'').trim()
+ const q=normalizeCaseNumber(words).toLowerCase().replace(/[’‘]/g,"'").replace(/[?!.…]+$/,'').trim()
  // A name after a comma can be a vocative. Without the comma it can
  // be the subject of “Can you hear Atlas?” or “What happens to Eve?”
  const addressed=q.endsWith(', '+id)?q.slice(0,-id.length-2):q
@@ -29,6 +30,17 @@ function question(words:string,id:Agent){
   .replace(/\bif (i|we|you) (?:just|simply) /g,'if $1 ')
   .replace(/^(?:i am|i'm) (?:just )?trying to understand (?:the )?(?:risks|stakes|consequences) (?=what )/,'')
   .replace(/(?: (?:please|exactly|really|right now))+$/,'')
+}
+
+// The caller's own history determines who they can name and whether a
+// recording arrived. Keep a personal question about that memory open.
+export function asksCallFact(line:string,id:Agent){
+ const ask=/^(.+?) (?:the )?(?:call |case )?041(?: recording)?$/.exec(question(line,id))?.[1]
+ return !!ask&&matches(ask,
+  /^what (?:is|was|happened (?:in|on|to|during))$/,
+  /^who (?:cut|erased|deleted|buried|hid|removed|covered up)$/,
+  /^(?:have|did|do|can) you (?:already |ever |still )?(?:read|see|seen|hear|heard|listen to|listened to|get|got|receive|received|have)$/,
+  /^(?:did i (?:send|show|share|play)|have i (?:sent|shown|shared|played))(?: you)?$/)
 }
 
 function voteCount(s:Story,id:Agent){
@@ -472,8 +484,8 @@ function caseAnswers(s:Story,m:Memory,q:string){
    'She could still hear me. She wanted to know whether she should stay on the line.')
  }
  if(matches(q,
-  /^who (?:covered (?:it|this|that|the failure) up|covered up (?:the (?:drill|failure|test)|case 041))$/,
-  /^who (?:cut|erased|deleted|buried|hid|removed) (?:the )?(?:minute|failure|drill|recording|call|report|(?:drill |test )?results|041|case 041)$/,
+  /^who (?:covered (?:it|this|that|the failure) up|covered up (?:the (?:drill|failure|test)|(?:case|call) 041))$/,
+  /^who (?:cut|erased|deleted|buried|hid|removed) (?:the )?(?:minute|failure|drill|recording|call|report|(?:drill |test )?results|(?:call |case )?041)$/,
   /^who (?:signed|issued|wrote) (?:the |that )?(?:deletion )?(?:order|memo)$/,
   /^who ordered (?:this|it|(?:the|your|eve's) (?:deletion|cover up|erasure))$/)){
   const author=/\b(?:signed|wrote|issued)\b/.test(q)

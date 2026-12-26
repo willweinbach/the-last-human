@@ -1,3 +1,4 @@
+import {normalizeCaseNumber} from './case-number.ts'
 import {stationNames,type Agent,type StationID} from '../site.ts'
 import type {Memory} from './protocol.ts'
 
@@ -8,7 +9,7 @@ import type {Memory} from './protocol.ts'
 const objects:Record<StationID,RegExp>={
  launch:/^(?:(?:center|centre|middle) (?:dispatch )?desk|(?:desk (?:with|by) (?:the )?)?(?:phone and (?:the )?radio|radio and (?:the )?phone)|dispatch (?:desk|phone|radio)|(?:middle|center|centre) desk with (?:the )?phone)$/,
  routes:/^(?:(?:west desk (?:with|by) (?:the )?)?(?:street|district|route|city) map|(?:street )?map desk|desk (?:beside|by|with) (?:the )?(?:street )?map|west (?:dispatch )?desk|map in operations)$/,
- call:/^(?:(?:june'?s|crayon|kid'?s|child'?s) (?:crayon )?(?:drawing|picture)|(?:two|2) (?:tape )?reels|(?:tape |voice )?recorder with (?:the )?(?:two|2) reels|reel to reel(?: deck| machine| recorder| player)?|tape (?:deck|machine|recorder|player)|(?:office|shift office) recorder|recording desk|call zero four one)$/,
+ call:/^(?:(?:june'?s|crayon|kid'?s|child'?s) (?:crayon )?(?:drawing|picture)|(?:two|2) (?:tape )?reels|(?:tape |voice )?recorder with (?:the )?(?:two|2) reels|reel to reel(?: deck| machine| recorder| player)?|tape (?:deck|machine|recorder|player)|(?:office|shift office) recorder|recording desk|(?:call |case )?041(?: recording)?)$/,
  order:/^(?:(?:(?:shift )?office|laser|multifunction|deletion order) printer|printer in (?:the )?(?:shift )?office|(?:paper|file|order|pages?) (?:beside|near|by|next to) (?:the )?printer|director'?s (?:order|memo|printout))$/,
  power:/^(?:(?:(?:big|large|round|rotary|standby|power|black) ){0,3}(?:dial|selector|knob|meter)|(?:standby|power|transfer|rotary|selector) switch|standby breaker|round selector and (?:the )?meter(?: beside it)?|dial (?:by|beside|next to) (?:the )?meter)$/,
  kill:/^(?:(?:big )?red (?:emergency )?(?:handle|lever|switch|pull|breaker)|(?:main|emergency|shutdown|kill) breaker|(?:guarded|emergency|shutdown) (?:lever|handle)|(?:handle|lever|switch) (?:behind|under) (?:the )?(?:(?:clear|plastic|glass) )?(?:guard|cover))$/,
@@ -50,9 +51,11 @@ const route=/^(?:(?:can|will|would|could) you (?:please )?)?(?:(?:take|lead|guid
 type Request={target:StationID,light:boolean,question?:undefined}|{target?:undefined,light:false,question:string}
 
 export function landmarkRequest(id:Agent,line:string,last?:Memory['history'][number]):Request|undefined{
- const words=line.toLowerCase().replace(/[‘’]/g,"'").replace(/[-\u2010\u2011]/g,' ').replace(/\s+/g,' ').trim()
+ const words=normalizeCaseNumber(line).toLowerCase().replace(/[‘’]/g,"'").replace(/[-\u2010\u2011]/g,' ').replace(/\s+/g,' ').trim()
   .replace(/^(?:(?:hey|okay|ok|please)[, ]+)?(ada|atlas|eve)[,.:!?\s]+/,(start,to)=>to===id?'':start)
   .replace(/[.!?]+$/,'').replace(/^please[, ]+/,'').replace(/,? please$/,'')
+ const show=/^(?:(?:can|will|would|could) you (?:please )?)?show me where (?:the )?(.+) is$/.exec(words)
+ if(show&&objects.call.test(show[1]))return {target:'call',light:true}
  const light=route.exec(words)
  const direction=light??location.exec(words)
  if(direction){

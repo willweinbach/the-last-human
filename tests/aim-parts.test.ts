@@ -108,6 +108,30 @@ test('from the end of the desk, the lamp hides the centre while the lower drawin
   }
 })
 
+test('the rolled lamp rim covers the drawing only while it lies across the line of sight', () => {
+  const s = newIncident(41),
+    w = new Walking([])
+  const centre: Vec = [-0.8, 1.167, -0.11]
+  // Moving back a centimetre at the end of the desk or sideways by
+  // five millimetres beside the shade clears the same point on the page.
+  const views: [Point, Point][] = [
+    [
+      [-1.845, 1.39],
+      [-1.845, 1.4]
+    ],
+    [
+      [-1.57, 1.17],
+      [-1.565, 1.17]
+    ]
+  ]
+  for (const [hidden, visible] of views) {
+    for (const touch of [false, true]) {
+      assert.equal(pick(w, s, aim(w, 'call', centre, hidden), touch), undefined)
+      assert.equal(pick(w, s, aim(w, 'call', centre, visible), touch), 'call')
+    }
+  }
+})
+
 test('a windscreen or the side of the archive window can mask part of an instrument', () => {
   const s = newIncident(41),
     w = new Walking([])

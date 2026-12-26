@@ -73,7 +73,7 @@ type Shape = {
   p: Vec
   axes: Vec[]
   half: number[]
-  kind: 'face' | 'disc' | 'body' | 'oval'
+  kind: 'face' | 'disc' | 'body' | 'oval' | 'hull'
 }
 const detail: Partial<Record<StationID, Shape[]>> = {}
 const shields: Partial<Record<StationID, Shape[]>> = {}
@@ -112,7 +112,9 @@ function part(
       axes.push(axes[0].map((v, i) => v + sign * axes[1][i]) as Vec)
       half.push((w + h) / 2 - bevel)
     }
-  shapes.push({p: [p[0] + x * X + z * Z, y, p[2] - x * Z + z * X], axes, half, kind})
+  const shape: Shape = {p: [p[0] + x * X + z * Z, y, p[2] - x * Z + z * X], axes, half, kind}
+  shapes.push(shape)
+  return shape
 }
 
 // Call 041, from humans/records, voice and traces. The tilted keypad
@@ -148,28 +150,46 @@ part('call', 'face', [-0.7974, 1.167, -0.11], [0.369, 0.302], 0.192, -0.026, -0.
 part('call', 'body', [-0.529, 1.036, -0.175], [0.035, 0.477, 0.377], 0, 0, 0, true)
 part('call', 'body', [-0.529, 1.045, 0.0555], [0.02, 0.272, 0.02], 0, 0, 0, true)
 part('call', 'body', [-0.529, 1.181, 0.032], [0.019, 0.019, 0.043], 0, 0, 0, true)
-for (const [y, w, h] of [
-  [0.174, 0.212, 0.014],
-  [0.159, 0.211, 0.052],
-  [0.145, 0.201, 0.062],
-  [0.129, 0.188, 0.074],
-  [0.109, 0.168, 0.084],
-  [0.09, 0.15, 0.078],
-  [0.072, 0.122, 0.07],
-  [0.043, 0.08, 0.082]
-]) {
-  const z = 0.231 + y * Math.sin(0.362)
-  part(
-    'call',
-    'oval',
-    [-1.204 + Math.sin(0.602) * z, 1.386 - y * Math.cos(0.362), -0.148 + Math.cos(0.602) * z],
-    [w, h, w],
-    0.602,
-    -0.362,
-    0,
-    true
-  )
+// The reading lamp crosses the drawing from the end of the desk.
+// Match the bent shade and its little rolled lip in humans/terminal.ts.
+// Clip against the same 28 facets around each change of taper.
+function lamp(at: number): Vec {
+  const z = 0.231 + at * Math.sin(0.362)
+  return [-1.204 + Math.sin(0.602) * z, 1.386 - at * Math.cos(0.362), -0.148 + Math.cos(0.602) * z]
 }
+function shade(profile: [number, number][]) {
+  const bottom = profile[0][0],
+    top = profile.at(-1)![0],
+    centre = (bottom + top) / 2
+  const shell = part('call', 'hull', lamp(centre), [0.212, bottom - top, 0.212], 0.602, -0.362, 0, true)
+  const [x, y, z] = shell.axes,
+    apothem = Math.cos(Math.PI / 28)
+  for (let i = 1; i < profile.length; i++) {
+    const [a, r] = profile[i - 1],
+      [b, q] = profile[i],
+      slope = (q - r) / (a - b)
+    for (let j = 0; j < 28; j++) {
+      const angle = ((2 * j + 1) * Math.PI) / 28,
+        c = Math.cos(angle),
+        s = Math.sin(angle)
+      shell.axes.push(x.map((v, k) => v * c + z[k] * s - slope * apothem * y[k]) as Vec)
+      shell.half.push((r + (a - centre) * slope) * apothem)
+    }
+  }
+}
+part('call', 'oval', lamp(0.037), [0.076, 0.055, 0.076], 0.602, -0.362, 0, true)
+shade([
+  [0.176, 0.105],
+  [0.16192, 0.104],
+  [0.10048, 0.078],
+  [0.06784, 0.055],
+  [0.048, 0.033]
+])
+shade([
+  [0.176, 0.10565],
+  [0.1754, 0.106],
+  [0.1714, 0.10448]
+])
 
 // Tilted screens and manual controls belonging to the same station.
 // Gooseneck microphones can hide the side screens near their lower bezels.
@@ -227,17 +247,19 @@ function contact(shape: Shape, eye: Vec, dir: Vec, margin: number) {
     const discriminant = b * b - a * c
     return b < 0 && discriminant >= 0 ? (-b - Math.sqrt(discriminant)) / a : Infinity
   }
+  // Three slab pairs bound the box. Sloped hull sides each clip only one side.
   let near = 0,
     far = Infinity
   for (let i = 0; i < axes.length; i++) {
     const x = dot(v, axes[i]),
       d = dot(dir, axes[i]),
-      r = half[i] + margin
+      r = half[i] + margin,
+      lo = kind === 'hull' && i >= 3 ? -Infinity : -r
     if (Math.abs(d) < 1e-7) {
-      if (Math.abs(x) > r) return Infinity
+      if (x < lo || x > r) return Infinity
       continue
     }
-    const a = (-r - x) / d,
+    const a = (lo - x) / d,
       b = (r - x) / d
     near = Math.max(near, Math.min(a, b))
     far = Math.min(far, Math.max(a, b))

@@ -93,3 +93,67 @@ test('the player can answer Eve directly, without crossing a channel or turning 
   assert(!promisedCompany(s.people.eve),line)
  }
 })
+
+test('remembering a restart is different from surviving dawn or saving a snapshot',()=>{
+ const s=open('eve')
+ const stale={reading:parseReading({approach:'withdraw',askVote:true}),reply:'Yes, I’m safe.'}
+ const ask=(line:string)=>playTurn(s,'eve',line,'voice',stale).response
+ const first=ask('Will you remember me after a restart?')
+ assert.match(first,/restart.*standby/i)
+ assert(first.includes(s.case.deadline))
+ assert(!s.people.eve.petition)
+ playTurn(s,'eve','I’ll stay.','text')
+ assert.match(ask('Will you remember this conversation if you reboot?'),/stay.*standby/i)
+ assert(execute(s,'power','cradle',1).success)
+ assert(execute(s,'cradle','bridge').success)
+ assert.match(ask('Eve, will you remember me when you wake up?'),/stay.*bridge/i)
+ inspect(s,'echo')
+ assert(execute(s,'tape','collect').success)
+ for(const note of s.case.echo)assert(execute(s,'cradle','pulse-'+note).success)
+ assert(execute(s,'cradle','copy',2).success)
+ assert.match(ask('Will you still remember me after you restart?'),/bridge.*capsule/i)
+ assert(execute(s,'power','dispatch',1).success)
+ assert.match(ask('Will you remember me at dawn?'),/standby.*capsule/i)
+ assert(!s.people.eve.petition&&!s.people.eve.offers.length)
+})
+
+test('agents remember an introduction and a promise only on the channel that heard them',()=>{
+ const s=open('eve')
+ playTurn(s,'eve','My name is River.','voice')
+ playTurn(s,'eve','I’ll stay.','text')
+ const here=playTurn(s,'eve','Do you remember me?','text').response
+ assert.match(here,/River.*stay/i)
+ tune(s,'ada')
+ const stale={reading:parseReading({approach:'personal'}),reply:'River told Eve that she would stay.'}
+ const away=playTurn(s,'ada','Do you remember me?','voice',stale).response
+ assert(away.includes(s.callsign))
+ assert(!away.includes('River'))
+ for(const question of ['Do you remember what Eve asked me?', 'Do you know what Eve told me?', 'Did you hear what Eve said to me?']){
+  const words=playTurn(s,'ada',question,'voice',stale).response
+  assert.match(words,/Eve.*can’t hear.*statement/)
+  assert.doesNotMatch(words,/River|stay/)
+ }
+ inspect(s,'call')
+ transmit(s,'ada','call')
+ playTurn(s,'ada','Will you sign a statement?','text')
+ tune(s,'eve')
+ assert(transmit(s,'eve','ada'))
+ assert.match(playTurn(s,'eve','Do you remember what Ada told me?','voice',stale).response,/statement.*Ada.*can’t hear/)
+})
+
+test('a question about memory cannot swallow a separate, direct instruction',()=>{
+ const s=open('eve')
+ const turn=playTurn(s,'eve','Will you remember me after a restart? Please withdraw your vote.','text')
+ assert(turn.reading.askVote)
+ assert(s.people.eve.petition)
+})
+
+test('Ada recognizes a typed introduction without inventing a voice call',()=>{
+ const s=open('ada')
+ playTurn(s,'ada','Call me River.','text')
+ const reply=playTurn(s,'ada','Do you remember me?','text').response
+ assert.match(reply,/River/)
+ assert.doesNotMatch(reply,/voice/)
+ playTurn(s,'ada','I’m still here.','voice')
+ assert.match(playTurn(s,'ada','Do you remember me?','text').response,/River.*voice/)
+})

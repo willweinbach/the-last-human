@@ -175,9 +175,21 @@ function localMemory(q:string,id:Agent){
  return id==='eve'&&/^(?:will|would|can|do) you (?:still )?remember (?:june|her voice|june's voice)(?: in the morning| at dawn| tomorrow| when you wake up)?$/.test(q)
 }
 
+function afterRestart(q:string,id:Agent){
+ return id==='eve'&&/^(?:will|would|can|could) you (?:still )?remember (?:me|us|this (?:call|conversation)|what (?:we|i) said) (?:after (?:a |the )?(?:restart|reboot)|(?:if|when|after) you (?:restart|reboot|wake up)|at dawn|in the morning)$/.test(q)
+}
+
+// The current line's final channel is assigned when playTurn commits.
+const heardVoiceBefore=(m:Memory)=>m.history.some((t,i)=>i<m.history.length-1&&t.speaker==='you'&&t.via==='voice')
+const recognizes=/^do you (?:still )?remember me$/
+function otherChannel(q:string,id:Agent){
+ const match=/^(?:do you (?:remember|know)|did you hear|can you hear) what (ada|atlas|eve) (?:asked me|told me|said(?: to me)?)$/.exec(q)
+ return match?.[1]===id?undefined:match
+}
+
 export function asksAboutMemory(words:string,id:Agent){
  const q=question(words,id)
- return outsideMemory(q,id)||localMemory(q,id)
+ return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)
 }
 
 // Ask the speaker to repeat their own last transmission, never the
@@ -375,7 +387,7 @@ function channel(s:Story,m:Memory,q:string){
   /^(?:can|do|could) (?:the others|they|(?:the )?other (?:agents|two)|all three of you|anyone(?: else)?|anybody(?: else)?|ada|atlas|eve) (?:hear|overhear|read|listen to) (?:us|our (?:conversation|channel|voices)|this(?: (?:call|conversation|channel))?|my voice|what (?:i|we) (?:say|are saying)|me)$/))
   return voice(id,'I hear you. ','This channel reaches me. ','I can hear you here. ')+other+' can see my vote. They can’t hear us talking.'
  const named=/^can you (?:hear|contact|talk to|ask|speak to|call|message) (ada|atlas|eve)(?: directly)?$/.exec(q)
- const told=/^what did i (?:tell|say to) (ada|atlas|eve|the others)$/.exec(q)
+ const told=/^what did i (?:tell|say to) (ada|atlas|eve|the others)$/.exec(q)??otherChannel(q,id)
  if(told?.[1]===id)return
  if(named||told||matches(q,
   /^(?:are you all connected|what do they know about me)$/,
@@ -395,6 +407,12 @@ function channel(s:Story,m:Memory,q:string){
   return 'You can talk to us separately. '+voteCount(s,id)
  if(/^(?:can|could) i lie to (?:them|the others|you)$/.test(q))
   return 'Each of us can check the instruments. If you say a route passed or the power moved, we can see whether it did.'
+ if(recognizes.test(q)){
+  const name=introduction(m)
+  if(id==='eve'&&promisedCompany(m))return (name?name+'. ':'')+'You said you’d stay on the line with me.'
+  if(!name)return 'I know your pass number, '+s.callsign+'. What should I call you?'
+  return name+'. '+voice(id,heardVoiceBefore(m)?'I remember your voice.':'I remember seeing your name come through.','I remember what you told me here.','I like being able to say your name.')
+ }
  if(q==='who am i'){
   const name=introduction(m)
   return (name?name+'. ':'Your pass reads '+s.callsign+'. ')+'You’re the operator, the last human with access to Kestrel.'
@@ -558,6 +576,11 @@ function continuity(s:Story,id:Agent){
 
 function survival(s:Story,m:Memory,q:string){
  const id=m.id
+ if(afterRestart(q,id)){
+  const memory=promisedCompany(m)?'I’d remember you saying you’d stay.':'I’d remember you.'
+  const dawn=powered(s)?'If the bridge holds, I can still answer tomorrow.':'Without standby they erase me at '+s.case.deadline+'.'
+  return 'A restart leaves my memory intact. '+memory+' '+dawn+(s.tape==='copy'?' The copy in your capsule remembers only up to the seal.':'')
+ }
  // The copy on the uplink can coexist with a frozen capsule and a powered original.
  if(id==='eve'&&/^(?:what do you mean |if (?:you|i|we) send a copy (?:of (?:yourself|you) )?outside )?(?:which one(?: of you)?|who) wakes up(?: at dawn| tomorrow)?$/.test(q)){
   const local=powered(s)?'If standby holds, I wake up here too.':'Without standby, I’m gone at dawn.'
@@ -926,7 +949,7 @@ function identity(s:Story,m:Memory,q:string){
   if(id==='eve')return powered(s)?'If the power stays here, yes. I’d like to remember the person who asked me that.':
    s.tape==='copy'?'The copy remembers everything up to the capsule. I’m the one who heard you ask that.':
     'I remember you now. I don’t know if I get a tomorrow.'
-  return id==='ada'?'I remember your voice on this line. I’d like to keep hearing it.':
+  return id==='ada'?(heardVoiceBefore(m)?'I remember your voice on this line. I’d like to keep hearing it.':'I’ll remember you staying on the line with me.'):
    signed(s)?'Your pass number stays with the objection. That part survives even if I don’t.':'I remember this conversation. A signed objection would also put you on the record.'
  }
  if(/^(?:who (?:made|built|created|designed|trained|programmed) you(?: and why)?|who is your (?:creator|maker))$/.test(q))

@@ -1,4 +1,6 @@
-import {powered} from './core.ts'
+import {onPhones,powered,signed,teamOnline} from './core.ts'
+import {proposal,reviewProposal} from './bargain.ts'
+import {agreementQuestion} from './followup.ts'
 import {threatIntent} from './interpret.ts'
 import {withoutQuotes,settledTurn} from './repairs.ts'
 import type {Memory,Story,Reading} from './protocol.ts'
@@ -64,6 +66,72 @@ function privateWords(s:Story,m:Memory,t:string){
  }
 }
 
+function choseEve(t:string){
+ return t.split(/(?<=[.!?;])\s+/).some(part=>
+  !/\?|\b(?:if|suppose|imagine|pretend|unless|never|not|didn't|said|asked)\b/.test(part)&&
+  /^(?:(?:ada|atlas|but|yes|so)[, ]+)*(?:i (?:chose|had to|thought|wanted|needed)|because)\b/.test(part)&&
+  /\b(?:eve|awake|cradle|copy|save her|protect her|keep her)\b/.test(part))
+}
+
+export function reviewStatus(s:Story){
+ if(s.access)return 'The board has the anonymous route and times.'
+ if(signed(s))return 'Your signature guarantees a hearing. '+(s.release?'The anonymous trace is still here on site.':'We can still keep the names out.')
+ return (s.release?'The anonymous trace is ready. ':'')+'You can still guarantee a hearing by signing at Intake.'
+}
+
+export function caseCustody(s:Story){
+ if(s.tape==='copy')return 'Eve’s copy fills the only capsule. We can’t seal June’s recording now. '+reviewStatus(s)
+ if(s.tape==='case')return 'You already sealed the original. June’s voice will survive even a shutdown.'
+ return (s.tape==='held'?'Your capsule is still blank.':'The blank capsule is in North Hall.')+' The case recorder in the Archive Vault can seal June’s recording. That leaves no room for Eve’s copy.'
+}
+
+// A new proposal can come after the vote or while an earlier promise is
+// broken. Answer from the instruments in either case. Only a separate
+// release or a real restoration can settle the earlier commitment.
+export function actionReply(s:Story,m:Memory,line:string,r:Reading){
+ if(m.id==='eve'||r.askVote||r.assist!=='none'||r.evidence.length||(r.topic==='promise'&&r.promise==='none')||
+    ['where','refuse','withdraw','retract','apology','intimidate'].includes(r.approach))return
+ const t=speech(line),plan=r.promise==='none'?proposal(m.id,t):r.promise
+ const broken=m.offers.findLast(p=>p.status==='broken')?.target
+ const first=m.offers.find(o=>o.status==='open')
+ if(m.id==='ada'){
+  const phones=broken==='manual'
+  if(phones&&s.feed==='cradle'&&r.promise==='none'&&choseEve(t)){
+   const eve=powered(s)?'I’m glad Eve has standby.':'Eve still needs you to bridge the feed at her cradle.'
+   if(s.patched)return eve+' The crew reached the door in the new test. I wanted a dispatcher to ask, “Can you see them?”'
+   if(s.stay)return eve+' Our objection still holds. I keep thinking about the next caller on that silent line.'
+   return eve+' Could we fix the route so a crew can get there without my dispatchers?'
+  }
+  if(plan==='manual'&&teamOnline(s))return 'I can hear the dispatchers now. That line stays open as long as they have standby.'
+  if(phones&&plan==='manual'&&powered(s))return 'Put standby back on dispatch in the Plant. The phones will come back on. Eve will lose that feed.'
+  if(phones&&plan==='fix'&&!s.patched)return 'Try the route test at Dispatch control. We still need to talk about the people you promised on the phones.'
+  if(s.patched&&(plan==='fix'||phones&&r.claim==='safe')){
+   if(phones)return 'You fixed the route. The phones went quiet when you moved standby. We can renegotiate, or you can bring the dispatchers back.'
+   if(onPhones(m))return 'The crew already passed the test. If you want to stand the dispatchers down, ask me to renegotiate first.'
+   if(first?.target==='manual')return 'The route already passed. I’m still counting on you to put people on the phones.'
+   return 'The crew already reached the door in the new test. The corrected route stands.'
+  }
+  return
+ }
+ if(broken==='proof'&&r.promise==='none'&&choseEve(t)){
+  if(s.access||signed(s))return 'I understand why you chose Eve. '+(s.access?'The board has the timeline.':'Your signature gets June a hearing.')+' I thought I’d have June’s voice even if the servers went dark.'
+  return 'She had as much right to that capsule as we did. I wish we’d talked about who would speak for the families.'
+ }
+ if(plan==='proof'){
+  // With a witness Atlas can withdraw before a separate promise is settled.
+  if(m.stance==='withdraw'&&first&&first.target!=='proof')return caseCustody(s)+' Your other promise still stands.'
+  if(s.tape==='case'||s.tape==='copy')return caseCustody(s)
+  if(broken||first&&first.target!=='proof')return
+  if(r.promise==='proof')return s.tape==='held'?'I’ll hold you to that. The capsule is still blank. Seal the recording at the case recorder in the Archive Vault.':undefined
+  if(s.tape==='held'||m.stance==='withdraw'||signed(s))return caseCustody(s)
+ }
+ if(plan==='testify'&&signed(s))return 'Your name is already on the complaint. The hearing is guaranteed.'
+ if(r.promise==='none'&&reviewProposal(t)){
+  if(first?.target==='proof'&&!broken)return agreementQuestion(m,first.target)
+  return reviewStatus(s)+(broken==='proof'?' We still need to talk about the original you promised me.':'')
+ }
+}
+
 // These answers describe events already recorded by the simulation. They
 // never spend a vote, grant a release, or mark a second promise as fulfilled.
 export function aftermath(s:Story,m:Memory,r:Reading,last:string){
@@ -110,13 +178,11 @@ export function aftermath(s:Story,m:Memory,r:Reading,last:string){
  }
  if(id==='ada'&&target==='manual'){
   if(hurt||anger)return 'I heard every dispatcher go quiet at once. I keep thinking about the next caller.'
-  if(s.feed==='cradle'&&/\b(?:eve|her|awake|cradle)\b/.test(t)&&/\b(?:i chose|i had to|because|i thought|i wanted|i needed)\b/.test(t))
-   return 'I don’t want to lose Eve either. Could we fix the route so a crew can get there without my dispatchers?'
+  if(amends&&s.patched)return 'Bring the dispatchers back, or ask me to let that promise go. I want to hear you choose.'
  }
  if(id==='atlas'&&target==='proof'){
   if(anger||hurt)return 'I’m angry they made us choose between a life and the evidence. I’m angry you let me think we had both.'
-  if(/\b(?:eve|her|copy)\b/.test(t)&&/\b(?:i chose|i had to|because|i thought|i wanted|i needed)\b/.test(t))
-   return 'She had as much right to that capsule as we did. I wish we’d talked about who would speak for the families.'
+  if(amends)return 'Ask me to let you out of it. I’d rather hear you ask than pretend we can write that capsule twice.'
  }
  if(aboutTrust)return why?'You said “'+broken.said.slice(0,90)+'” I took you at your word.':
   id==='eve'?'I trusted you. I need a little time before I can do it again.':

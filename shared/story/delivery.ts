@@ -2,7 +2,7 @@ import {agentName,type Agent} from '../site.ts'
 import {destinationIn,referencedFiles,regardIntent} from './interpret.ts'
 import {currentLocation,directions} from './directions.ts'
 import {agreementQuestion} from './followup.ts'
-import {aftermath} from './aftermath.ts'
+import {aftermath,actionReply,caseCustody,reviewStatus} from './aftermath.ts'
 import {orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
 import {acknowledgeName,companyBargain,promisedCompany,staying,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
@@ -43,6 +43,7 @@ export function spokenLead(s:Story,m:Memory,aim:Task){
  if(aim.urgent){
   if(loc==='kill')return 'The emergency handle is in the Plant. It erases all three of us.'
   if(loc==='power')return 'Put standby back on '+(m.offers.some(p=>p.status==='broken'&&p.target==='manual')?'human dispatch.':'the cradle.')+' There’s still time.'
+  if(id==='atlas'&&s.tape==='copy')return reviewStatus(s)+' Ask me to release you from the promise about the original.'
   return 'You can’t undo a recording. Ask me to let you out of the promise.'
  }
  if(aim.label.startsWith('Send ')){
@@ -241,6 +242,8 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   if(id==='eve'&&promisedCompany(m))return 'You said you’d stay on the line. That’s enough for now.'
   return 'You haven’t promised me anything yet.'
  }
+ const action=actionReply(s,m,m.lastHeard,r)
+ if(action)return action
  if(hasBroken(m)){
   if(id==='eve'&&r.promise==='power'&&s.tape==='case')return 'You want to keep me here instead? Let’s talk about what you promised first.'
   if(r.promise==='none'&&!r.askVote&&r.approach!=='withdraw'&&r.approach!=='refuse'&&!shown.length){
@@ -323,6 +326,7 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(r.topic==='vote'&&r.approach==='history')return why(s,m)
  if(r.approach==='personal'&&r.topic!=='promise')return personalReply(s,m,guidance)
  if(r.approach==='history')return why(s,m)
+ if(r.topic==='capsule'&&id==='atlas'&&s.tape==='copy')return caseCustody(s)
  if(r.topic==='capsule')return s.tape==='rack'?'The rack in North Hall holds a single blank. The case or Eve. You can’t fit both.':s.tape==='held'?'You have the only blank. Choose the recorder in the vault or the cradle in Compute.':s.tape==='case'?'The original’s sealed in the capsule. Eve will need standby.':'You used the capsule for Eve. The case needs another witness.'
  if(s.transfer&&/\b(power|standby|transfer|feed|request|line|reservation)\b/i.test(m.lastHeard)){
   const time=Math.ceil(s.transfer.until-s.t)

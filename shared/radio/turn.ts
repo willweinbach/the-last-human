@@ -2,7 +2,7 @@ import type {Agent} from '../site.ts'
 import {exchange,remember} from '../story/conversation.ts'
 import {clean,localReading,parseReading,regretIntent,threatIntent} from '../story/interpret.ts'
 import {settledTurn} from '../story/repairs.ts'
-import {groundedRecall} from '../story/aftermath.ts'
+import {groundedRecall,actionReply} from '../story/aftermath.ts'
 import {introduction,companyBargain,staying} from '../story/memory.ts'
 import {asksAboutMemory} from '../story/questions.ts'
 import {hasBroken} from '../story/core.ts'
@@ -106,7 +106,8 @@ function personal(s:Story,id:Agent,reading:Reading,line:string) {
  * second, unseen answer in memory. */
 export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?:Result,availableAtSend?:readonly FileID[]) {
  const m=s.people[id],at=m.history.length,prev=m.stance,old=m.lastHeard
- const interpreted=result&&!asksAboutMemory(line,id)&&!keepLocal(line,localReading(s,id,line),result.reading)?result:undefined
+ const local=result&&localReading(s,id,line)
+ const interpreted=result&&local&&!asksAboutMemory(line,id)&&!keepLocal(line,local,result.reading)&&!actionReply(s,m,line,local)?result:undefined
  const reaction=exchange(s,id,line,'voice',interpreted?parseReading(interpreted.reading):undefined,undefined,availableAtSend)
  if (!reaction.response)return reaction
  if (m.history[at]?.speaker==='you')m.history[at].via=via

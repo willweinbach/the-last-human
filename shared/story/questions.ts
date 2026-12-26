@@ -1,5 +1,6 @@
 import {agentName,agents,isAgent,people,type Agent} from '../site.ts'
 import {proposal} from './bargain.ts'
+import {caseCustody} from './aftermath.ts'
 import {dispatch,displayTime,teamOnline,independentRecord,motive,possible,powered,recordSafe,remaining,signed,withdrawn} from './core.ts'
 import {anonymousMask} from './evidence.ts'
 import {introduction,promisedCompany} from './memory.ts'
@@ -498,6 +499,7 @@ function survival(s:Story,m:Memory,q:string){
  const id=m.id
  if(matches(q,
   /^(?:did i save|can (?:we|i) (?:still )?save|have i saved) (?:you|eve)(?: yet)?$/,
+  /^(?:can|could) (?:we|i) (?:still )?save (?:the )?original eve(?: instead)?$/,
   /^are you (?:safe|alive) now$/,
   /^how (?:can|do) (?:i|we) (?:save|keep) (?:you|eve)(?: alive| awake)?$/,
   /^(?:will|would) you (?:still )?(?:be erased|die|survive|wake up|be deleted)(?: at dawn| tomorrow)?$/)){
@@ -662,11 +664,18 @@ function record(s:Story,m:Memory,q:string){
   /^is (?:the )?(?:capsule|tape) (?:blank|empty|full|sealed)$/))return capsule(s,m.id)
  if(s.tape==='copy'&&q==='can the original be saved')
   return (powered(s)?'The original Eve is on standby. ':'Standby can keep the original Eve awake. ')+'The capsule is full. The raw recording can’t survive a shutdown.'
+ if(m.id==='atlas'&&/^(?:would you (?:rather (?:have|keep|save)|prefer)|do you (?:still )?(?:want|prefer)) (?:the )?(?:original|(?:original )?recording)(?: instead)?$/.test(q)){
+  if(m.priority===0)return 'Yes. If they deny she ever called, I want someone to hear how long she waited.'
+  if(m.priority===1)return 'I’d take the route and times. Those families trusted us with their voices.'
+  return signed(s)?'I’d take a witness who can answer questions. You put your name on the complaint.':'I’d rather have a witness who can answer questions at the hearing.'
+ }
+ if(m.id==='atlas'&&/^what (?:can|could|should|do) (?:we|i) do (?:about|with) (?:the )?(?:original|recording|evidence)$/.test(q))return caseCustody(s)
  if(matches(q,
   /^how (?:do|can) (?:we|i) (?:keep|save|protect|preserve) (?:the )?(?:proof|evidence|original|recording)$/,
   /^can (?:the )?(?:original|recording|evidence) be (?:saved|preserved|protected)$/,
   /^is (?:the )?(?:proof|original|evidence|record|recording) (?:safe|protected|preserved|secure)$/,
   /^where is (?:the )?(?:proof|evidence|original)$/)){
+  if(m.id==='atlas'&&/^how /.test(q)&&(s.tape==='copy'||recordSafe(s)))return caseCustody(s)
   if(s.tape==='case')return 'The original is safe in your capsule. It even survives the emergency switch.'
   if(s.access)return 'An independent reviewer has the anonymous trace. The raw recording is still here on site.'
   if(recordSafe(s))return 'Your objection and the anonymous file can go to review. The original recording is still here on site.'

@@ -21,9 +21,20 @@ function choiceIn(sentence:string){
  return action
 }
 
-export function proposal(id:Agent,line:string):Pledge|undefined {
+function alternative(line:string){
  const text=withoutQuotes(settledTurn(line)).toLowerCase().replace(/[’‘]/g,"'")
- const choice=text.split(/[.!?;]+/).reverse().map(choiceIn).find(Boolean)
+ return text.split(/[.!?;]+/).reverse().map(choiceIn).find(Boolean)
+}
+
+// Asking for a review doesn't commit the operator to signing or editing the file.
+export function reviewProposal(line:string){
+ const action=alternative(line)
+ return !!action&&/^(?:(?:arrange|seek|request|get|try|have) )?(?:an? |the )?(?:independent|anonymous|outside|external) review$/.test(action)
+}
+
+export function proposal(id:Agent,line:string):Pledge|undefined {
+ const action=alternative(line)
+ const choice=id==='atlas'?action?.replace(/^still /,''):action
  if(!choice)return
  // Prefer the action over stray nouns. The same verb may point to a
  // different recipient, e.g. sealing the original vs copying Eve.
@@ -44,6 +55,7 @@ export function proposal(id:Agent,line:string):Pledge|undefined {
   if(repair.test(choice)&&(!object||route.test(object)||/^(?:it|this|that|again)$/.test(object))||
      /^(?:(?:run|ran|try|do|did) )?(?:the |another |a )?(?:test|repair|patch|new route|validation)$/.test(choice))return 'fix'
  }else if(id==='atlas'){
+  if(/\boriginal (?:eve|you|memory|mind)\b|\b(?:eve's|her) original\b/.test(choice))return
   if((save.test(choice)||/^(?:seal\w*|protect\w*|copy|copied)\b/.test(choice))&&
      (original.test(choice)||/\bcapsule\b/.test(choice)&&!/\b(?:eve|her|yourself|memory)\b/.test(choice))||
      /^(?:a |the )?(?:sealed )?(?:capsule|original|raw evidence)$/.test(choice))return 'proof'

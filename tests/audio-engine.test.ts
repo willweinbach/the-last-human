@@ -229,3 +229,53 @@ test('A suspended browser never queues stale speech or switches the reel to the 
   player.update(false)
   assert.ok(Math.abs(player.cursor-position-.04)<.0001)
 })
+
+test('Outgoing words pause both recordings until the subtitle area is free',()=>{
+  const walk=new Walking([])
+  for(const id of ['call','echo'] as const)for(const phase of ['thinking','delivered'] as const){
+    const s=newIncident(396),sound=new Sound(s,{muted:true})
+    sound.action(id,inspect(s,id))
+    if(id==='call')sound.action(id,execute(s,id,'play'),'play')
+    s.t=id==='call'?3.84:5.18
+    sound.update(walk)
+    assert.ok(sound.caption)
+    const pending={busy:true,phase,listening:false,speaking:false,input:'Can you hear me?'}
+    for(let i=0;i<50;i++){
+      s.t+=.1
+      sound.update(walk,pending)
+      assert.equal(sound.recording,id)
+      assert.equal(sound.playing,false)
+      assert.equal(sound.caption,'')
+    }
+    s.t+=.3
+    sound.update(walk)
+    assert.ok(sound.playing)
+    if(id==='call')assert.ok(sound.captionPosition!>sound.caption.indexOf('I can'))
+    else{
+      s.t+=1.86
+      sound.update(walk)
+      assert.equal(sound.caption,'02 · 01 · 03 · 04')
+    }
+    sound.dispose()
+  }
+})
+
+test('Eve can repeat a consonant without rewinding a caption page',()=>{
+  const s=newIncident(41),sound=new Sound(s),walk=new Walking([])
+  const play=()=>sound.action('echo',inspect(s,'echo'))
+  play()
+  s.t=2.05
+  sound.update(walk)
+  const split=sound.caption.indexOf('I don’t')
+  assert.ok(split>0&&sound.captionPosition!>=split)
+  sound.update(walk,{listening:true,speaking:false})
+  assert.equal(sound.captionPosition,undefined)
+  s.t+=1
+  sound.update(walk)
+  assert.ok(sound.captionPosition!>=split)
+  play()
+  s.t+=.42
+  sound.update(walk)
+  assert.ok(sound.captionPosition!<split)
+  sound.dispose()
+})

@@ -19,6 +19,7 @@ export class Playback {
   last=0
   running=false
   private audioClock=false
+  private spoken=0
   resumeAfter=0
   startedAt=0
   line=''
@@ -26,6 +27,20 @@ export class Playback {
 
   get now(){return this.audioClock&&this.mix?this.mix.now:this.story.t}
   get clip(){return this.recording==='call'?'june':'echo'}
+  /** Page by the evidence playhead, even across a radio interruption.
+   * The two sentence pickups in witness.mp3 are at 3.5 and 1.9 seconds.
+   * Bring each phrase up just before its voice crosses the long silence. */
+  get captionPosition(){
+    const {clip,recording,caption}=this
+    if(!recording||!caption)return
+    const cursor=Math.max(this.cursor,this.spoken),duration=seconds(clip)
+    if(cursor>=duration)return caption.length // the four accumulating tones
+    const pickup=recording==='call'?3.35:1.76
+    const next=caption.search(/[?!.] /)+2
+    if(next<2||pickup>=duration)return caption.length*cursor/duration
+    return cursor<pickup?next*cursor/pickup:
+      next+(caption.length-next)*(cursor-pickup)/(duration-pickup)
+  }
 
   start(id:Recording,busy:boolean){
     this.stop()
@@ -43,6 +58,7 @@ export class Playback {
     this.recording=undefined
     this.running=false
     this.audioClock=false
+    this.spoken=0
     this.resumeAfter=0
   }
 
@@ -67,6 +83,8 @@ export class Playback {
         mix?.stop('tape',.052)
         this.cursor+=Math.max(0,now-this.last)
         this.running=false
+        // Replaying Eve's last consonant need not flash the previous subtitle.
+        this.spoken=Math.max(this.spoken,this.cursor)
         if(id==='echo'){
           if(this.cursor>=length)this.cursor=length // repeat all four as a unit
           else this.cursor=Math.max(0,this.cursor-.21)

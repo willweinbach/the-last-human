@@ -7,6 +7,7 @@ import { Facility } from './facility.ts'
 import { Cues, type RadioMeter, type UICue } from './cues.ts'
 import { Score } from './score.ts'
 import { Playback } from './playback.ts'
+import { pendingInput, type RadioState } from '../../shared/radio/wire.ts'
 
 export type { SoundSettings } from './mixer.ts'
 const silent:RadioMeter={speaking:false,listening:false}
@@ -54,6 +55,7 @@ export class Sound {
 
   get caption(){return this.player.caption}
   get recording(){return this.player.recording}
+  get captionPosition(){return this.player.captionPosition}
   get playing(){return this.player.running}
   /** Seconds on June's reel. Zero includes the deck engaging before speech. */
   get tapeTime():number|undefined {
@@ -131,11 +133,11 @@ export class Sound {
     if(!this.paused&&!this.disposed)this.cues?.ui(name)
   }
 
-  update(w:Walking,radio:RadioMeter=silent){
+  update(w:Walking,radio:RadioMeter & Partial<RadioState>=silent){
     if(this.disposed||this.paused)return
     // Radio captions outlive their audio, including in text-only mode.
     // Leave the subtitle area free until it can show the recording again.
-    this.busy=radio.listening||radio.speaking||!!radio.output
+    this.busy=radio.listening||radio.speaking||!!radio.output||!!pendingInput(radio)
     const excerpt=this.player.recording
     this.player.update(this.busy)
     if(excerpt&&!this.player.recording&&!this.s.ending)this.score?.remembered(this.s,excerpt)

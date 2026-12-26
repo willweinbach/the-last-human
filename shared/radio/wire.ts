@@ -37,3 +37,11 @@ export interface RadioState {
  notice:string
  level:number
 }
+
+/** Use the operator’s latest transcription until the speaker takes over.
+ * The actor’s approved answer in history is not a playback transcript. */
+export function pendingInput(r: Partial<RadioState>) {
+  return r.busy && !r.listening && !r.speaking && !r.output && (r.phase === 'thinking' || r.phase === 'delivered')
+    ? r.input ?? ''
+    : ''
+}

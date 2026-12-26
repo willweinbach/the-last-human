@@ -1076,7 +1076,8 @@ export class Client {
           this.sound.caption,
           this.pref,
           this.panel === 'radio' && this.radioTab === 'talk',
-          this.sound.recording
+          this.sound.recording,
+          this.sound.captionPosition
         )
       }
     } else if (this.status === 'outro') {

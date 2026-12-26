@@ -52,7 +52,7 @@ export class CaptionFlow {
   constructor(el: HTMLElement) {
     this.box = el
   }
-  current(name: string, line: string, t: number, live: boolean, size: number) {
+  current(name: string, line: string, t: number, live: boolean, size: number, position?: number) {
     if (!line) {
       this.previous = ''
       return ''
@@ -91,7 +91,7 @@ export class CaptionFlow {
     if (live) return this.pages.at(-1) ?? line
     const duration = clamp(1.04 + line.length * 0.046, 2.85, 10.1)
     const elapsed = clamp((t - this.started) / duration)
-    const offset = elapsed * line.length
+    const offset = position ?? elapsed * line.length
     let sum = 0
     for (const page of this.pages) {
       sum += page.length + 1

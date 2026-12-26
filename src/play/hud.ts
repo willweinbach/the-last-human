@@ -4,7 +4,7 @@ import {agents, people, agentName, stations, rooms, type StationID} from '../../
 import {count, carried, displayTime, remaining} from '../../shared/story/core.ts'
 import {type Story, type Beat} from '../../shared/story/protocol.ts'
 import type {Navigation} from './navigation.ts'
-import type {RadioState} from '../radio/index.ts'
+import {pendingInput, type RadioState} from '../../shared/radio/wire.ts'
 import type {Preferences} from './preferences.ts'
 import type {Walking} from '../../shared/walk.ts'
 import {$, key, show, text, channel, tint} from './view.ts'
@@ -133,7 +133,7 @@ export class Instruments {
   events(s: Story) {
     while (this.pointer < s.log.length) this.event(s, s.log[this.pointer++])
   }
-  captions(s: Story, r: RadioState, sound: string, p: Preferences, inTalk: boolean, source?: string) {
+  captions(s: Story, r: RadioState, sound: string, p: Preferences, inTalk: boolean, source?: string, position?: number) {
     if (r.notice && r.notice !== this.voiceNotice) this.toast(s, r.notice, 6)
     this.voiceNotice = r.notice
     const pending = pendingInput(r)
@@ -161,7 +161,8 @@ export class Instruments {
       text(this.alert, words && !(pending && inTalk) ? name + ' · ' + words : '')
     }
     text($('strong', this.speech), name)
-    text($('span', this.speech), this.flow.current(name, words, s.t, captured, p.captionSize))
+    const recording = !captured && !r.output ? position : undefined
+    text($('span', this.speech), this.flow.current(name, words, s.t, captured, p.captionSize, recording))
     const color = r.from && r.output ? people[r.from].color : '#d8dfef'
     this.speech.style.setProperty('--accent', color)
     const required =
@@ -233,13 +234,7 @@ export class Instruments {
     text(this.signal, phase(r))
   }
 }
-/** Use the operator’s latest transcription until the speaker takes over.
- * The actor’s approved answer in history is not a playback transcript. */
-export function pendingInput(r: RadioState) {
-  return r.busy && !r.listening && !r.speaking && !r.output && (r.phase === 'thinking' || r.phase === 'delivered')
-    ? r.input
-    : ''
-}
+export {pendingInput}
 
 export function channelCue(s: Story, r: RadioState) {
   if (r.notice) return r.notice

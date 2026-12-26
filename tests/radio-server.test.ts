@@ -28,11 +28,11 @@ function signal(){
  for(let n=0;n<3000;n++)pcm.writeInt16LE(Math.round(2800*Math.sin(n*.12)),2*n)
  return pcm
 }
-const fake=():Backend=>({
+const fake=(words='Please guide me.'):Backend=>({
  read:async(view,line)=>({reading:localReading(preview(view),view.id,line),reply:''}),
  live:(_scene,_capturing,h)=>({
   append:()=>h.input('Please guide'),
-  release:()=>h.final('Please guide me.'),
+  release:()=>h.final(words),
   say:words=>{h.output(words);h.audio(Buffer.alloc(4800));h.end()},
   close:()=>{}
  })
@@ -147,7 +147,8 @@ test('only game commands reach the backend and exhausted budgets stay exhausted 
 })
 
 test('voice sends only PCM, resolves a complete transmission and uses the latest physical state',async t=>{
- const model=fake()
+ const line='Please guide me, one step at a time.'
+ const model=fake(line)
  const read=model.read
  let observed=''
  model.read=async(snapshot,...params)=>{
@@ -162,13 +163,13 @@ test('voice sends only PCM, resolves a complete transmission and uses the latest
  const changed=preview(v)
  changed.feed='cradle';changed.bridged=true;changed.t=4;changed.room='compute'
  send({type:'release',scene:scene(changed,v.id)})
- playTurn(changed,v.id,'Please guide me.','voice')
+ playTurn(changed,v.id,line,'voice')
  ws.on('message',(raw,binary)=>{
   if(!binary&&JSON.parse(raw.toString()).type==='result')send({type:'perform',scene:scene(changed,v.id)})
  })
  await ended
  assert.deepEqual(frames.map(x=>typeof x==='number'?x:x.type),['input','recognized','result','output',4800,'done'])
- assert.deepEqual(frames[1],{type:'recognized',words:'Please guide me.'})
+ assert.deepEqual(frames[1],{type:'recognized',words:line})
  assert.equal(observed,'compute/cradle')
  const out=frames[3] as {words:string}
  assert.match(out.words,/earlier|compute|echo/i)
@@ -242,7 +243,8 @@ test('taking back an instruction does not buy a second interpretation or send th
 
 test('a last-second voice instruction gets an immediate local reading instead of awaiting the model',async t=>{
  let calls=0
- const model=fake()
+ const words='Please guide me. Can I trust the other build?'
+ const model=fake(words)
  model.read=async()=>{calls++;throw new Error('No classification expected')}
  const g=await createGame({port:0,model})
  t.after(g.close)
@@ -252,7 +254,7 @@ test('a last-second voice instruction gets an immediate local reading instead of
  c.send({type:'release',scene:{...v,t:598.1}})
  await c.ended
  assert.equal(calls,0)
- assert.deepEqual(c.frames.slice(-2),[{type:'result',words:'Please guide me.'},{type:'done'}])
+ assert.deepEqual(c.frames.slice(-2),[{type:'result',words},{type:'done'}])
 })
 
 test('both master texture and nested surface paths are available without exposing the authoring tree',()=>{
@@ -337,7 +339,7 @@ test('a barge-in cancels classification and releases the turn even when its back
  const g=await createGame({port:0,model})
  t.after(g.close)
  const a=await connection(g.url)
- a.send({type:'text',words:'Withdraw your vote.',scene:v,audible:true})
+ a.send({type:'text',words:'Withdraw your vote to protect the families.',scene:v,audible:true})
  await begun
  a.ws.close()
  await Promise.all([a.ended,aborted])
@@ -405,4 +407,35 @@ test('silent holds, button taps and a single click do not start a paid model',as
   assert.deepEqual(c.frames,[{type:'error',reason:'silent'}])
  }
  assert.equal(opened,0)
+})
+
+test('spoken and typed literal requests skip interpretation and still perform the live response',async t=>{
+ const line='Where am I?'
+ const model=fake(line)
+ let called=0
+ model.read=async()=>{called++;throw new Error('Unexpected interpreter')}
+ const g=await createGame({port:0,model})
+ t.after(g.close)
+ for(const mode of ['voice','text'] as const){
+  const c=await connection(g.url)
+  const s=preview(v)
+  c.ws.on('message',(raw,binary)=>{
+   if(binary||JSON.parse(raw.toString()).type!=='result')return
+   playTurn(s,v.id,line,mode)
+   c.send({type:'perform',scene:scene(s,v.id)})
+  })
+  if(mode==='voice'){
+   c.send({type:mode,scene:v,audible:true})
+   c.ws.send(signal())
+   c.send({type:'release',scene:v})
+  }else c.send({type:mode,scene:v,words:line,audible:true})
+  await c.ended
+  assert.equal(called,0)
+  const sent=c.frames.slice(-4)
+  assert.deepEqual(sent[0],{type:'result',words:line})
+  assert.deepEqual(sent[1],{type:'output',words:s.people.eve.lastSaid})
+  assert.match(s.people.eve.lastSaid,/hall/i)
+  assert.equal(sent[2],4800)
+  assert.deepEqual(sent[3],{type:'done'})
+ }
 })

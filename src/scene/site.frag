@@ -186,7 +186,6 @@ void main(){
  const int AMBIENT=114;
  const int WINDOW=115;
  const int SKY=116;
- if(uPass==1&&wp.y<.024)discard;
  vec3 sight=uEye-wp;
  float dist=max(.003,length(sight));
  vec3 view=sight/dist;
@@ -262,7 +261,7 @@ void main(){
   n=surfaceNormal((nativeRelief.rg-vec2(128./255.))*.73,n,tex);
  }else if(layer==LETTERS){
   vec4 plate=texture(uText,tex);
-  if(plate.a<.04)discard;
+  if(plate.a<.04){frag=vec4(0.);return;} // decals have no depth writes
   alpha=plate.a;
   float dots=texture(uBase,vec3(wp.xy*2.+wp.zz,uExtra.x)).r;
   base*=plate.rgb*(.934+.09*dots);

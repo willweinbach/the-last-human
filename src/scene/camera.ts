@@ -23,6 +23,7 @@ type Options={scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:bo
 export class Camera {
  canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
  rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
+ private reflectedClip=new Matrix4()
  clusters:WebGLTexture[];geo:ReturnType<typeof geometry>;pack:WebGLTexture
  camera=new PerspectiveCamera(69,1,.041,94)
  clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
@@ -173,7 +174,21 @@ export class Camera {
   gl.frontFace(mirror?gl.CW:gl.CCW)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   p.xy('uScreen',target.w,target.h)
-  p.matrix('uClip',clip);p.xyz('uEye',eye.x,mirror?-eye.y:eye.y,eye.z)
+  let projection=clip
+  if(mirror){
+   // Make the floor the reflected camera's near plane. Projected XY is
+   // unchanged. The original clip is kept for conservative CPU culling.
+   // In view space every visible elevation above the reflected eye is <=
+   // w * (up.z + abs(up.x)*tan(horizontal/2) + abs(up.y)*tan(vertical/2)).
+   const up=camera.matrixWorld.elements,ty=Math.tan(camera.fov*Math.PI/360)
+   const scale=1.99/Math.max(.03,up[9]+ty*(Math.abs(up[5])+Math.abs(up[1])*camera.aspect))
+   projection=this.reflectedClip.copy(clip)
+   const m=projection.elements
+   // z + w = scale * (world.y - .024). Clip before rasterization to allow
+   // the tile renderer to reject hidden pixels ahead of texture filtering.
+   m[2]=-m[3];m[6]=scale-m[7];m[10]=-m[11];m[14]=-.024*scale-m[15]
+  }
+  p.matrix('uClip',projection);p.xyz('uEye',eye.x,mirror?-eye.y:eye.y,eye.z)
   p.i('uPass',+mirror);p.i('uLimit',this.options.detail);p.i('uFloor',+floor)
   test.setFromProjectionMatrix(clip)
   rig.visibility(shot,test)

@@ -180,6 +180,33 @@ export function asksAboutMemory(words:string,id:Agent){
  return outsideMemory(q,id)||localMemory(q,id)
 }
 
+// Ask the speaker to repeat their own last transmission, never the
+// operator's instruction. Neither the command nor its effects run again.
+export function asksForRepeat(line:string,id:Agent){
+ const words=line.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/[.!?…]+$/,'')
+  .replace(/^(ada|atlas|eve)[, ]+/,(all,name)=>id===name?'':all)
+  .replace(/^(?:sorry|please)[, ]+/,'').replace(/,? please$/,'').replace(/\s+/g,' ')
+ return /^(?:(?:could|can|would|will) you (?:please )?)?(?:say (?:it |that )?again|repeat(?: (?:that|it|your last (?:message|transmission)))?)$/.test(words)||
+  /^(?:come again|what did you (?:just )?say|i (?:missed|didn't catch|couldn't hear) (?:that|what you said))$/.test(words)
+}
+
+export function repeatReply(s:Story,m:Memory,line:string){
+ if(!asksForRepeat(line,m.id))return
+ const last=m.history.at(-1)
+ if(last?.speaker!==m.id)return voice(m.id,'Ada here. Do you read me?','Atlas here. Can you hear me?','I’m here. It’s Eve.')
+ const words=last.body
+ if(/^\d\d:\d\d left\b/.test(words))return transmission(s,m,words.includes('pause the clock')?'can you pause the clock':'what happens at zero')
+ if(/^\d\d:\d\d until the link\b/.test(words))
+  return displayTime(remaining(s))+' until the link. '+(withdrawn(s).length?'One more withdrawal.':'Two of us have to stand down.')
+ if(/(?:feed switches in \d|\d seconds? (?:until the feed switches|to cancel))/.test(words))return standby(s,m.id)
+ // Repeating an expired question must not create a fresh opportunity to
+ // accept it. Remember the earlier words as a quotation after a change.
+ if(words.startsWith('I said earlier, “'))return words
+ if(s.log.some(b=>b.at>last.at&&['action','change','vote','pledge','stance'].includes(b.type)))
+  return 'I said earlier, “'+words+'”'
+ return words
+}
+
 function transmission(s:Story,m:Memory,q:string){
  const id=m.id
  const files=s.case.calls.toLocaleString('en-US')+' patient files'

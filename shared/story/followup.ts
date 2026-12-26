@@ -30,7 +30,7 @@ export function agreementQuestion(m:Memory,p:Pledge){
 const plain=(text:string)=>text.toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?;…]+/g,' ').replace(/\s+/g,' ').trim()
 export function followup(m:Memory,line:string,index=m.history.length):Followup|undefined{
  const previous=m.history[index-1]
- if(!previous||previous.speaker!==m.id)return
+ if(!previous||previous.speaker!==m.id||previous.body.startsWith('I said earlier, “'))return
  const q=plain(previous.body),a=plain(line)
  if(!a||a.length>85)return
  if(m.id==='eve'&&asksStandby(previous.body)&&!/[?]/.test(line)){

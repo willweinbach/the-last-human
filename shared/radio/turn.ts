@@ -6,7 +6,7 @@ import {clean,localReading,parseReading,regretIntent,threatIntent,witnessIntent}
 import {asksHowLong,settledTurn} from '../story/repairs.ts'
 import {groundedRecall,actionReply} from '../story/aftermath.ts'
 import {introduction,companyBargain,staying} from '../story/memory.ts'
-import {asksAboutMemory} from '../story/questions.ts'
+import {asksAboutMemory,asksForRepeat} from '../story/questions.ts'
 import {hasBroken} from '../story/core.ts'
 import type {FileID,Reading,Story} from '../story/protocol.ts'
 import type {Result} from './wire.ts'
@@ -16,6 +16,7 @@ import type {Result} from './wire.ts'
 // together for discussions, apologies, retractions and spoken corrections.
 export function keepLocal(line:string,reading:Reading,guess?:Reading,id?:Agent) {
  if(controlQuestion(line)||asksForTerms(line,id)||asksHowLong(line)||id==='atlas'&&witnessIntent(line)!==undefined)return true
+ if(id&&asksForRepeat(line,id))return true
  // A model's guess about an ambiguous switch must not turn a question
  // about a different control into advice to shut the facility down.
  if(reading.topic==='switch'&&(reading.approach==='ask'||reading.approach==='where')&&

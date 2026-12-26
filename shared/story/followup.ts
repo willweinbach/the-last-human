@@ -7,6 +7,7 @@ import {pledges,type Memory,type Story,type Pledge} from './protocol.ts'
 type Followup={
  kind:'company'|'capsule'|'choice'|'memory'|'empty'|'names'|'filter'|'order'|'witness'|'repair'|'ready'|'consent'|'release'|'handover'|'return'|'accountable'|'signature'
  uncertainty?:boolean
+ resume?:boolean
  yes:boolean
  preference?:Pledge
  target?:Pledge
@@ -42,7 +43,7 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
   if(/^(?:a |the |make a |save a )?(?:copy|backup|capsule|copy of you)(?: please)?$/.test(answer))return {kind:'choice',yes:true,preference:'copy'}
   if(/^(?:keep (?:you|her) (?:here|awake|alive)|here|standby(?: power)?|the original|the feed)(?: please)?$/.test(answer))return {kind:'choice',yes:true,preference:'power'}
  }
- if(m.id==='atlas'&&/leave the public file alone|wait for you to ask/.test(q)&&/^(?:yes )?(?:go ahead|please do|you can now|do it now)$/.test(a))return {kind:'filter',yes:true,preference:'privacy'}
+ if(m.id==='atlas'&&!line.includes('?')&&/leave the public file alone|wait for you to ask/.test(q)&&/^(?:yes )?(?:go ahead|please do|you can now|do it now)$/.test(a))return {kind:'filter',yes:true,preference:'privacy',resume:true}
  // Atlas has asked for a volunteer, not authority to sign a form.
  if(m.id==='atlas'&&q.includes('looking for someone willing to sign')&&!line.includes('?')){
   if(/^(?:yes |okay )?(?:i will|i can|i'll sign(?: it| that)?|i can sign(?: it| that)?|i'm willing|i volunteer|me)$/.test(a))
@@ -126,6 +127,10 @@ export function answerFollowup(s:Story,r:Followup){
   case 'names':return 'Then leave the route and the time. The consent register in the vault tells us why those two matter.'
   case 'filter':
    if(s.release)return 'The public file already leaves out the names, voices and addresses.'
+   if(r.resume)return s.people.atlas.heard.includes('consent')?
+    'I can review it again. If you need it done now, ask me to redact the names.':
+    'I can review it again. Send me the consent register first.'
+   if(r.yes&&s.people.atlas.filterPaused)return 'Route and time. I’ll leave the public file alone until you ask me to redact the names.'
    return r.yes?'Time and route, then. Ask me to redact the names, or set those two fields at the recorder.':'I’ll leave the public file alone. If you change your mind, tell me to redact the names.'
   case 'order':return r.yes?'Choose the deletion order in Files and send it to me. I’ll wait.':'Take your time with the order. It stays on your radio until you send it.'
   case 'witness':return r.yes?'Then they’ll hear who objected. We still have to decide how much of the call they hear.':'It’s hard to see your name on it. The signature is already on file.'

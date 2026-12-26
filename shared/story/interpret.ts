@@ -148,7 +148,10 @@ export function waitsOnVote(s:Story,id:Agent,line:string){
  const pause=/^(?:not yet|never ?mind|cancel that|wait for (?:me|my (?:word|signal))|hold on|hold off|stop|wait|i(?:'ve| have)? changed my mind)(?: please)?$/.test(words)||
   /^(?:wait|stop|hold on) i(?:'ve| have| am)? (?:changed my mind|not ready|need to (?:save|talk to|help|check on) (?:the )?(?:others|other two)(?: before you (?:withdraw|disconnect|stand down))?)$/.test(words)
  const later=postponedReply.test(words)&&/ (?:now|yet|sec|second|moment|bit|while|minute)(?: first| please)?$/.test(words)
- return (pause||later)&&voteIntent(id,m.lastHeard)==='withdraw'
+ if(!(pause||later)||voteIntent(id,m.lastHeard)!=='withdraw')return false
+ // A wait qualified by a file edit, or replaced by one in the same
+ // transmission, is not an elliptical answer about a pending ballot.
+ return id!=='atlas'||(!pauseFilter(line)&&requestedHelp(id,normalize(settledTurn(line)),false)!=='redact')
 }
 
 /** The last clear instruction wins. A question about a previous vote
@@ -256,16 +259,26 @@ function cancelsRequest(request:string){
  return /^leave (?:the |that |my )?(line|standby|power|feed) (?:alone|free|where it is)\b/.test(request)
 }
 
+function helpRequest(id:Agent,sentence:string){
+ const line=sentence.trim().replace(/[,\s]+/g,' ').replace(/^(?:hey|okay|ok|now) /,'')
+ const target=/^(?:please )?(ada|eve|atlas) /.exec(line)
+ if(target&&target[1]!==id)return ''
+ return line.slice(target?.[0].length??0).replace(/^(?:please |kindly )?(?:(?:can|could|will|would) you |i (?:need|want|am asking) you to )?(?:(?:please|kindly|just|now|go ahead and) )*/,'')
+}
+const publicFields=/\b(?:names|file|records?|public copy|identit(?:y|ies)|details|data|audio|voices|addresses|it|them)\b/
+function filterTarget(request:string){
+ if(/^(?:redact|filter|anonymi[sz]e|mask|strip|remove|hide|cut|take out)\b/.test(request))
+  return publicFields.exec(request)
+ return /^apply (?:the )?privacy filter\b/.exec(request)
+}
+
 // Keep the request and its object together. A trusted system may claim
 // standby or release a public file immediately on hearing the command.
 function requestedHelp(id:Agent,t:string,pending:boolean):Reading['assist']{
  const sentences=t.replace(/["“][^"”]*["”]/g,' ').split(/[.!?;]+/)
  for(const sentence of sentences.reverse()){
   if(/\b(if|unless|suppose|maybe|instead|without)\b/.test(sentence))continue
-  const line=sentence.trim().replace(/[,\s]+/g,' ').replace(/^(?:hey|okay|ok|now) /,'')
-  const target=/^(?:please )?(ada|eve|atlas) /.exec(line)
-  if(target&&target[1]!==id)continue
-  const request=line.slice(target?.[0].length??0).replace(/^(?:please |kindly )?(?:(?:can|could|will|would) you |i (?:need|want|am asking) you to )?(?:(?:please|kindly|just|now|go ahead and) )*/,'')
+  const request=helpRequest(id,sentence)
   if(pending&&cancelsRequest(request))return 'stop'
   if(/^(?:(?:open|unlock|unlatch|release|unseal)\b.{0,28}\b(?:hatch|door|doors|passage|gate|access|shortcut)\b|(?:let me|give me access) (?:in|through)\b|give me access\b|(?:access|shortcut|door|hatch|gate) please$)/.test(request))return 'access'
   if(/^(?:go on (?:the )?record|put (?:it|this) on (?:the )?record|be (?:my|the|a) witness|(?:can i |could i |may i )?(?:give|have|get|send|write|sign|share|leave|record|pass along|relay|let me have) (?:me )?(?:(?:a|your|the) )?(?:signed )?(?:statement|testimony|word|message|account)|message for|tell (?:ada|atlas|eve)|what should i tell|pass (?:it|that) on|let me quote|corroborate|vouch for|testify|witness statement|can i quote)\b/.test(request))return 'witness'
@@ -273,17 +286,61 @@ function requestedHelp(id:Agent,t:string,pending:boolean):Reading['assist']{
      /^show me where /.test(request)&&destinationIn(request,id))return 'guide'
   if(/^(?:guide me|lead me|take me|direct me|route me|point me|light (?:up )?(?:the |my )?(?:way|path|route)|show me (?:the |a )?(?:way|route|path)|turn on (?:the )?lights|mark (?:the )?(?:way|route|path)|(?:i am )?lost|directions)\b/.test(request))return 'guide'
   if(/^(?:route|switch|move|give|reserve|request|take|divert|send|transfer|draw|claim|ask for|secure|grab|use)\b.{0,35}\b(?:power|standby|feed|current)\b/.test(request))return id==='ada'||/\b(dispatch|human)\b/.test(request)?'manual':'power'
-  if(id==='atlas'&&/^(?:redact|filter|anonymi[sz]e|mask|strip|remove|hide|cut|take out)\b/.test(request)&&/\b(names|file|records?|public copy|identit(?:y|ies)|details|data|audio|voices|addresses|it|them)\b/.test(request))return 'redact'
+  if(id==='atlas'&&filterTarget(request))return 'redact'
  }
  return 'none'
 }
 
+// A conditional edit cannot be scheduled by listening in on another
+// channel. Hold Atlas's own initiative until the operator asks again.
+function editDelay(t:string){
+ const words=t.replace(/^(?:(?:but|except|just|please|actually|do it|do that) )+/,'')
+ if(/^(?:if|when|as soon as) you (?:can|have (?:time|a chance))\b/.test(words))return false
+ if(/^wait (?:for|until) .+ (?:before (?:you )?|to )(?:withdraw|vote|disconnect|stand down|revoke|change your vote)\b/.test(words))return false
+ if(/^(?:(?:before (?:that|you do)|first) let me |(?:let me|i (?:still )?(?:need|have|want) to) .+ first$)/.test(words))return true
+ return postponedReply.test(words)||
+  /^(?:later|hold off|after \w+ing|(?:not |only )?(?:if|when|once|after|until|as soon as) (?:i|we|you|ada|eve|my|our|the))\b/.test(words)||
+  /^(?:(?:don't|do not) (?:do (?:it|that)|act|start) (?:until|yet|now)|in (?:a few|two|three|four|five|ten|\d+) (?:minutes?|seconds?))\b/.test(words)
+}
+function waitToEdit(part:string,t:string){
+ const line=part.trim().replace(/^(?:(?:atlas|please|hey)[, ]+)+/,'')
+ const first=/^(?:(?:only )?(?:if|when|once|after) (?:i|we)|(?:first )?let me) (?:talk|speak|give|say|ask|confirm|approve|call|signal|tell)\b[^,]*, *(?:then )?(.+)$/.exec(line)
+ const before=/^before you ([^,]+), *(?:let me|i (?:need|want|have) to)\b/.exec(line)
+ if(first&&filterTarget(helpRequest('atlas',first[1]))||before&&filterTarget(before[1]))return true
+ if(/\b(?:if|unless)\b/.test(t))return false
+ if(/^leave (?:the )?(?:names|public file|public copy|file|record|voices) (?:alone|in|untouched)\b/.test(t))return true
+ const wait=/^(?:wait|hold off|stop) (?:(?:until|for) .{1,75} (?:before (?:you )?|to )|on |before (?:you )?|to )?(.+)$/.exec(t)
+ const negative=/^(?:do not|don't|never|i (?:don't|do not) want you to) (.+)$/.exec(t)
+ const action=(wait?.[1]??negative?.[1]??'').split(/\b(?:until|when|once|after|before)\b/)[0]
+ if(!action||/\b(?:your|the) (?:power|feed|vote|order|channel|capsule)\b/.test(action))return false
+ return /^(?:redact|filter|anonymi[sz])\w*\b|^apply(?:ing)? (?:the )?(?:privacy )?filter\b/.test(action)||
+  /^(?:mask|strip|edit|remov|withhold|cut|chang|touch|hide|take out)\w*\b/.test(action)&&(publicFields.test(action)||/\banything\b/.test(action))
+}
 export function pauseFilter(line:string){
- const speech=withoutQuotes(normalize(settledTurn(line)))
- for(const part of speech.split(/[.!?;]+/).reverse()){
-  const t=part.trim().replace(/^(?:(?:please|atlas|hey|okay|just)[, ]+)+/,'')
-  if(requestedHelp('atlas',t,false)==='redact')return false
-  if(/^(?:(?:do not|don't|never|please don't|i (?:don't|do not) want you to) (?:redact|filter|mask|strip|edit|remove|withhold|cut|change|touch|anonymi[sz]e)|(?:wait|hold off|stop) (?:on |before )?(?:redact|filter|mask|strip|edit|remov|withhold|cut|chang|touch|anonymi[sz])\w*|leave (?:the )?(?:names|public file|public copy|file|record|voices) (?:alone|in|untouched))\b/.test(t)&&!/\b(if|unless|the (?:power|feed|vote|order|channel|capsule))\b/.test(t))return true
+ const settled=settledTurn(line)
+ const speech=withoutQuotes(normalize(settled))
+ const parts=/[.!?;…–—]+/
+ // “Redact the file. Actually, wait for me.” The surviving wait can
+ // still name its object by reference, but never reinstates the edit.
+ if(settled&&settled!==line&&editDelay(helpRequest('atlas',speech.replace(/[.!?;]+$/,'')))){
+  const prior=withoutQuotes(normalize(line.slice(0,-settled.length)))
+   .replace(/\b(?:actually|no|i mean|i meant|on second thought)[.,!?;…–— ]*$/,'')
+  const last=prior.split(parts).findLast(t=>t.trim())
+  if(last&&filterTarget(helpRequest('atlas',last)))return true
+ }
+ let next=''
+ for(const part of speech.split(parts).reverse()){
+  const t=helpRequest('atlas',part)
+  const command=t.replace(/^(?:only |i would like you to |i'd like you to )/,'')
+  const field=filterTarget(command)??/^(?:redact|anonymi[sz]e|apply the filter)\b/.exec(command)
+  if(field){
+   const after=command.slice(field.index+field[0].length).trim()
+    .replace(/^(?:out |(?:and )?(?:voices|names|addresses) |(?:from|in|on) (?:the )?(?:public )?(?:file|record|copy) )+/,'')
+   if(editDelay(after)||editDelay(next))return true
+   if(requestedHelp('atlas',part,false)==='redact')return false
+  }
+  if(waitToEdit(part,t))return true
+  next=t
  }
  return false
 }
@@ -495,6 +552,7 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
  const counteroffer=proposal(id,t)
  const anyCommit=counteroffer||q(/^(?:we can|we could|here'?s my|i propose|let's|i could|how about|i can|in return|i suggest|will you accept|you could)\b/)
  if(!counteroffer)a.assist=requestedHelp(id,t,s.transfer?.from===id)
+ if(a.assist==='redact'&&pauseFilter(raw))a.assist='none'
  if(negVote&&a.assist==='stop'&&!/\b(?:standby|power|feed|transfer)\b/.test(t))a.assist='none'
  a.askVote=vote==='withdraw'
  const greet=q(/^(hi|hello|hey|ok|okay|yo|check|testing|radio check|anyone|can you hear|is (that|this) you|ada|atlas|eve|are you there|good (morning|evening)|come in)\b/)&&t.length<30&&!help&&!personal&&!a.askVote

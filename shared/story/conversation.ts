@@ -3,7 +3,7 @@ import {type Story,type FileID,type Reading,type Reaction,type Memory,type Chann
 import {fileNames} from './evidence.ts'
 import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
 import {consider,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
-import {bring,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,pledge,release,routePower,onPhones,handOver,teamOnline,signed} from './core.ts'
+import {bring,count,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,pledge,release,routePower,onPhones,handOver,teamOnline,signed} from './core.ts'
 import {speak,spokenLead} from './delivery.ts'
 import {landmarkRequest} from './landmarks.ts'
 import {directions} from './directions.ts'
@@ -134,7 +134,11 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const exploring=reading&&via!=='relay'&&(reading.plan||reading.askVote||reading.assist!=='none'||reading.promise!=='none'||
   ['withdraw','refuse','offer','assist','retract','intimidate','propose'].includes(reading.approach))&&exploringOptions(text)
  const place=via==='relay'||position||short||defer?undefined:landmarkRequest(id,instruction,m.history.at(-1))
- const r=reading&&!place&&!position&&!short&&!defer&&!exploring&&instruction===text?parseReading(reading):localReading(s,id,text)
+ const pause=id==='atlas'&&via!=='relay'&&pauseFilter(text)
+ // A stale interpretation cannot lift a hold, or swallow a new direct instruction.
+ const localFilter=reading&&id==='atlas'&&via!=='relay'&&m.filterPaused?localReading(s,id,text):undefined
+ const guardFilter=pause||localFilter&&(localFilter.assist==='redact'||reading?.assist==='redact')
+ const r=reading&&!place&&!position&&!short&&!defer&&!guardFilter&&!exploring&&instruction===text?parseReading(reading):localFilter??localReading(s,id,text)
  if(s.ending||!text)return {response:'',effects:[],reading:r,accepted:false,lead:lead(s,id)}
  if(position){
   m.turns++
@@ -146,7 +150,9 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:disclosureLead(s)??lead(s,id)}
  }
  if((!instruction&&!defer)||short){
-  if(short?.kind==='filter')m.filterPaused=!short.yes
+  // Agreeing on which fields belong in the public copy does not by
+  // itself lift a previous instruction to leave the file alone.
+  if(short?.kind==='filter'&&(!short.yes||short.resume))m.filterPaused=!short.yes
   m.turns++
   m.lastHeard=text
   m.history.push({at:s.t,speaker:'you',body:text,via})
@@ -204,7 +210,6 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  // Document eligibility is fixed at send, even for fallback, a restart
  // inside a transmission, or a later pickup while the radio is busy.
  if(availableAtSend)r.evidence=r.evidence.filter(file=>availableAtSend.includes(file))
- const pause=id==='atlas'&&via!=='relay'&&pauseFilter(text)
  if(pause){
   m.filterPaused=true
   if(r.assist==='redact')r.assist='none'
@@ -219,7 +224,13 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  m.history.push({at:s.t,speaker:'you',body:text,via})
  let shown:FileID[]=[]
  let message='',repaired=false
- if(pause)message=s.release?'The filter is active. Names, voices and addresses stay here. I’ll leave the file as it is.':'I’ll leave the public file alone. Ask me to redact the names when you’re ready.'
+ if(pause){
+  message=s.release?'The filter is active. Names, voices and addresses stay here. I’ll leave the file as it is.':
+   'I’ll leave the public file alone. Ask me to redact the names when you’re ready.'
+  if(!s.release&&m.petition&&m.stance==='connect'&&count(s)===1)
+   message+=' You already asked me to withdraw. If I do, the link is cancelled.'
+ }
+ const filterReply=message
  let conflict=''
  for(const file of r.evidence){
   if(bring(s,m,file))shown.push(file)
@@ -288,7 +299,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const changed=was!==m.stance
  const details={r,conflict,shown,message,repaired,repeated,was,changed,last,priorMoves,aim}
  const response=speak(s,m,details)
- if(m.offers.some(p=>p.status==='open'&&response===agreementQuestion(m,p.target)))r.approach='status'
+ if((pause&&response===filterReply)||m.offers.some(p=>p.status==='open'&&response===agreementQuestion(m,p.target)))r.approach='status'
  m.lastReaction=response
  if(via!=='voice')remember(s,id,response,via)
  return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:aim}

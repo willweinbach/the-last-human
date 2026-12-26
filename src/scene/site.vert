@@ -64,6 +64,10 @@ void main(){
 #else
  N=mat3(uWorld)*normal;
 #endif
+ // On ordinary stock the two tile channels are free. A negative x
+ // marks unwrapped endpoints. Carry the squared length before interpolation
+ // so a rolled edge can detect different planes without another varying.
+ if(code>=8)tileSide=vec2(lightUV.x>0.?0.:-1.,-dot(N,N));
  int bus=int(surface.b*255.+.5);
  layer=int(index+.5)|((bus&224)<<3);
  mat=texelFetch(uStock,ivec2(layer,0),0);

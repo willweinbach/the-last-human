@@ -376,6 +376,7 @@ void main(){
  vec3 view=sight/dist;
  vec3 n0=normalize(N)*(gl_FrontFacing?1.:-1.);
  vec3 n=n0;
+ float pigment=0.;
  vec3 base=tint.rgb;
 #ifdef PACKED_SCENE
  float metal=pointMetal.w;
@@ -400,6 +401,12 @@ void main(){
  vec2 pix=irradianceCoord*vec2(textureSize(uIrradiance,0));
  vec2 deriv=fwidth(pix);
  float weighted=step(.01,pix.x)*(1.-smoothstep(1.75,4.2,max(deriv.x,deriv.y)));
+ // E[|N|²] - |E[N]|² vanishes on one plane. Across a bevel it is
+ // the sum of squared normal differences times the two corner weights.
+ // Never mix unrelated atlas addresses. Tile UVs are nonnegative, and
+ // moving contact strips still override transport below.
+ float bend=-tileSide.y-dot(N,N);
+ weighted*=step(0.,tileSide.x)*(1.-step(.00001,bend));
  vec4 transport=mix(corner,ir,weighted);
  if(tileSide.x>1.5){
   transport=ir;
@@ -419,6 +426,10 @@ void main(){
   vec3 scan=texture(uBase,key).rgb;
   vec3 detail=texture(uDetail,key).rgb;
   closeView(tex,false,scan,detail);
+  // Source chroma belongs to the measured sheet. Neutral scans, fitted
+  // artwork, emissive displays and printed labels have no such correction.
+  float span=max(scan.r,max(scan.g,scan.b))-min(scan.r,min(scan.g,scan.b));
+  pigment=smoothstep(.30,.45,span);
   scan*=abs(mat.y);
   // The deposition image affects specular spread independently of relief.
   vec3 film=texture(uDetail,vec3(deposit,floor(mat.z))).rgb;
@@ -492,7 +503,9 @@ void main(){
   // The angular field stays fixed under a change of lens or resolution.
   vec2 uv=vec2(tex.x,clamp(tex.y,.012,.988));
   float mu=abs(uGrid.y)<.1?abs(view.x):abs(view.z);
-  float cone=.0064*inversesqrt(max(.39,mu));
+  // Around three source texels at normal incidence. Preserve the tree
+  // line between traces of rain, including through the side windows.
+  float cone=.0012*inversesqrt(max(.39,mu));
   // Panorama uses .974 across pi/2 horizontally and 1.1 per radian
   // vertically. Preserve any larger native pixel footprint.
   vec2 dims=vec2(textureSize(uSky,0));
@@ -633,6 +646,22 @@ void main(){
  vec3 R=reflect(-view,n);
  vec3 diffuse=dye*(1.-.71*metal);
  vec3 color=diffuse*flux*uGainLight*uDim*(1.-F);
+ // The film's contrast look separates strongly colored midtones more
+ // than the real-time view curve. Approximate the extra contrast in
+ // the diffuse return, before adding reflections and emitted light.
+ if(pigment>0.&&uKind==0&&metal<.25&&light<.001){
+  float lo=min(color.r,min(color.g,color.b)),hi=max(color.r,max(color.g,color.b));
+  float purity=(hi-lo)/(hi+lo+.0001);
+  float energy=dot(color,vec3(.2126,.7152,.0722));
+  float mid=smoothstep(.04,.11,energy)*(1.-smoothstep(.30,.60,energy));
+  float gain=.20*pigment*mid*smoothstep(.70,.85,purity)*(1.-smoothstep(.08,.25,metal));
+  // Expand about neutral in a square-root encoding. Bound the gain so
+  // even the weakest channel keeps at least a fifth of its amplitude.
+  vec3 body=sqrt(max(color,vec3(0.)));
+  float y=dot(body,vec3(.2126,.7152,.0722)),floorValue=min(body.r,min(body.g,body.b));
+  body+=(body-y)*min(gain,.80*floorValue/max(.0001,y-floorValue));
+  color=body*body;
+ }
  color+=F0*(flux*.132+vec3(.014,.018,.024))*uDim;
  if(uPass==0&&light<1.1&&rough<.94&&uSpecular>.0&&(wp.y>.018||n0.y<.9||uFloor==0)){
   vec3 sampleScene=offScreen(wp,R,rough);
@@ -658,7 +687,14 @@ void main(){
   // only the filtered fixture image in the half-resolution floor pass.
   if(uPass==1){
    float overhead=step(2.25,wp.y)*smoothstep(.16,.66,-n0.y)*smoothstep(1.7,3.8,light);
-   modulate*=1.+overhead*5.6;
+   if(wp.y>5.7&&overhead>.5){
+    // Five pole luminaires, one downward prism each. The corresponding
+    // area lights sit outside the interior lighting grid. For their
+    // planar reflection use the fixture power over pi times its aperture.
+    // Leave the primary view, interior fixtures and diffuse bake alone.
+    float watts=tint.r>tint.b?559.:357.;
+    modulate*=watts/(3.14159265*.537*.326*8.13);
+   }else modulate*=1.+overhead*5.6;
   }
   color+=dye*light*modulate;
  }

@@ -110,7 +110,12 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false) {
  // the WebGL 2 minimum uniform block size (16 KiB for 512 fixtures).
  if(d.lamps.length>512)throw Error('Lighting bank exceeds 512 emitters')
  const light=new Float32Array(512*8),axes=new Float32Array(512*8)
+ // The #9ac5f6 window cards illuminate the diffuse bake. As in the
+ // Cycles set (Cinema/src/walk.py), they are invisible to glossy rays.
+ // Preserve the original ranking so no previously excluded lamp enters.
+ const diffuseOnly=new Uint8Array(d.lamps.length)
  for(const [i,l]of d.lamps.entries()){
+  if(l.circuit==='always'&&Math.abs(l.color[0]-.329729)<.0002&&Math.abs(l.color[2]-.9239933)<.0002)diffuseOnly[i]=1
   const V=new Vector3(...l.n).cross(new Vector3(...l.u)).toArray()
   light.set([...l.p,l.range,...l.color.map(c=>c*l.watts),circuits.indexOf(l.circuit)],i*8)
   axes.set([...l.u,l.size[0]*.5,...V,l.size[1]*.5],i*8)
@@ -140,7 +145,7 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false) {
   return b
  }
  // Culling always uses the physical axes, prior to the shader-only encoding.
- const grid=packets(keys,light,axes)
+ const grid=packets(keys,light,axes,diffuseOnly)
  if(packed)for(let i=0;i<d.lamps.length;i++){
   const j=i*8,c=light[j+7]
   // The sign marks the brighter bounce group. Zero has standard fill.

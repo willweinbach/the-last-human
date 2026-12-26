@@ -1,9 +1,9 @@
 /** Subdivide the existing 2 m lookup cells without adding or reordering
- * fixtures. A light absent here already fails shadeLamp before emission.
+ * fixtures. Omit diffuse-only sources and lights outside their range or emitting half-space.
  * Keep edge cells unculled, since the shader clamps exterior geometry.
  * Every surviving lookup packs all three quality budgets into one texel.
  */
-export function packets(keys:Uint16Array,light:Float32Array,axes:Float32Array){
+export function packets(keys:Uint16Array,light:Float32Array,axes:Float32Array,diffuseOnly?:Uint8Array){
  const width=24*4,ny=4*4,nz=25*4
  const data=new Uint32Array(width*ny*nz*4)
  const planes=new Float64Array(512*4)
@@ -24,6 +24,7 @@ export function packets(keys:Uint16Array,light:Float32Array,axes:Float32Array){
   for(let k=0;k<12;k++){
    const id=keys[row+k]
    if(id===65535)break
+   if(diffuseOnly?.[id])continue
    if(!edge){
     const l=8*id
     const dx=light[l]-X,dy=light[l+1]-Y,dz=light[l+2]-Z

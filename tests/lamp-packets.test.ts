@@ -14,8 +14,8 @@ function fixture(){
  function assign([x,y,z]:Cell,ids:number[]){
   keys.set(ids,12*((x>>2)+24*((y>>2)+4*(z>>2))))
  }
- function read(){
-  const {width,height,data}=packets(keys,light,axes)
+ function read(diffuseOnly?:Uint8Array){
+  const {width,height,data}=packets(keys,light,axes,diffuseOnly)
   assert.equal(width,96)
   assert.equal(height,1600)
   return ([x,y,z]:Cell,limit=3)=>{
@@ -67,4 +67,15 @@ test('each outer face retains the complete list for geometry outside the lookup 
  const read=bank.read()
  for(const p of faces)assert.deepEqual(read(p),[390])
  assert.deepEqual(read(center),[])
+})
+
+test('window cards stay out of reflections without promoting a lower-ranked light',()=>{
+ const bank=fixture()
+ const ids=[5,7,8,22,26,28,47,48,310,402,0,511]
+ for(const id of ids)bank.down(id)
+ bank.assign(center,ids)
+ const cards=new Uint8Array(512)
+ for(const i of [0,2,5,9,11])cards[ids[i]]=1
+ const read=bank.read(cards)
+ for(const n of [1,2,3])assert.deepEqual(read(center,n),ids.slice(0,n*4).filter(id=>!cards[id]))
 })

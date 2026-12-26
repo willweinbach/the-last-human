@@ -4,7 +4,7 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {MeshoptEncoder} from 'meshoptimizer'
 import {readScene,unpackBody} from '../src/scene/stream.ts'
 import {packScene} from '../tools/level/pack-scene.ts'
-import {LEVEL_VERSION,LEVEL_BLOCKS,STRIDE,VERTICES_PER_BLOCK,INDICES_PER_BLOCK,type LevelIndex} from '../shared/level.ts'
+import {LEVEL_VERSION,LEVEL_PLANES,STRIDE,VERTICES_PER_BLOCK,INDICES_PER_BLOCK,type LevelIndex} from '../shared/level.ts'
 
 function fragmented(bytes:Uint8Array,step=8191){
  let cursor=0
@@ -35,7 +35,7 @@ test('blocked scene matches the legacy GPU order across complete and partial blo
  const f=fixture(VERTICES_PER_BLOCK+23,INDICES_PER_BLOCK+99)
  const compressed=await packScene(f.level,f.vertices,f.indices)
  const raw=gunzipSync(compressed)
- assert.equal(raw.readUInt32LE(),LEVEL_BLOCKS)
+ assert.equal(raw.readUInt32LE(),LEVEL_PLANES)
  const prior=await readScene(fragmented(legacy(f)))
  const next=await readScene(fragmented(compressed))
  assert.deepEqual(next,prior)

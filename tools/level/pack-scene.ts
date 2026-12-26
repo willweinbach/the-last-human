@@ -1,6 +1,7 @@
 import {gzipSync} from 'node:zlib'
 import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
-import {LEVEL_BLOCKS,VERTICES_PER_BLOCK,INDICES_PER_BLOCK,STRIDE,type LevelIndex} from '../../shared/level.ts'
+import {packPlanes} from '../../shared/vertex-planes.ts'
+import {LEVEL_PLANES,VERTICES_PER_BLOCK,INDICES_PER_BLOCK,STRIDE,type LevelIndex} from '../../shared/level.ts'
 
 /**
  * Keep the scene in one HTTP response. Each substream is independently
@@ -25,9 +26,9 @@ export async function packScene(level:LevelIndex,vertices:Uint8Array,indices:Uin
   }
   return length
  }
- header.writeUInt32LE(LEVEL_BLOCKS,0)
+ header.writeUInt32LE(LEVEL_PLANES,0)
  header.writeUInt32LE(meta.length,4)
- header.writeUInt32LE(encode(vertices,STRIDE,VERTICES_PER_BLOCK,MeshoptEncoder.encodeVertexBuffer),8)
+ header.writeUInt32LE(encode(vertices,STRIDE,VERTICES_PER_BLOCK,packPlanes),8)
  // LH70 encoded the triangle list in one call. Its encoder may cyclically
  // rotate vertices, which can change flat per-face emission. Preserve that
  // exact GPU order offline. Encoding independent triangle lists instead

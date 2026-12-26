@@ -1,5 +1,6 @@
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
-import {LEVEL_VERSION,LEVEL_BLOCKS,VERTICES_PER_BLOCK,INDICES_PER_BLOCK,STRIDE,type LevelIndex} from '../../shared/level.ts'
+import {unpackPlanes} from '../../shared/vertex-planes.ts'
+import {LEVEL_VERSION,LEVEL_BLOCKS,LEVEL_PLANES,VERTICES_PER_BLOCK,INDICES_PER_BLOCK,STRIDE,type LevelIndex} from '../../shared/level.ts'
 
 /** Hosts may deliver a .lh file as raw gzip bytes or already decompressed.
  * Inspect only the first two bytes, even if split across network chunks.
@@ -54,7 +55,7 @@ export async function readScene(response:Response){
  try{
   const head=await take(16),format=word(head)
   const legacy=format===0x3037484c
-  if(!legacy&&format!==LEVEL_BLOCKS)throw Error('Unknown building package')
+  if(!legacy&&format!==LEVEL_BLOCKS&&format!==LEVEL_PLANES)throw Error('Unknown building package')
   const header=word(head,4),v=word(head,8),i=word(head,12)
   if(header===0||header>16*1024*1024)throw Error('Invalid building header')
   const level:LevelIndex=JSON.parse(new TextDecoder().decode(await take(header)))
@@ -76,7 +77,7 @@ export async function readScene(response:Response){
    if(budget!==0)throw Error('Unexpected building block')
   }
   const vertices=new Uint8Array(nVerts*STRIDE)
-  await decode(vertices,STRIDE,VERTICES_PER_BLOCK,v,MeshoptDecoder.decodeVertexBuffer)
+  await decode(vertices,STRIDE,VERTICES_PER_BLOCK,v,format===LEVEL_PLANES?unpackPlanes:MeshoptDecoder.decodeVertexBuffer)
   const indices=new Uint32Array(nIndices)
   await decode(new Uint8Array(indices.buffer),4,INDICES_PER_BLOCK,i,legacy?MeshoptDecoder.decodeIndexBuffer:MeshoptDecoder.decodeIndexSequence)
   // Wait for the gzip trailer, including its checksum. Extra bytes and

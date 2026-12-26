@@ -1,7 +1,7 @@
 import {agents, type Agent} from '../site.ts'
 import type {Story} from '../story/protocol.ts'
 import {clean,regretIntent} from '../story/interpret.ts'
-import {choiceEvidence} from '../story/reservations.ts'
+import {choiceEvidence,witnessEvidence} from '../story/reservations.ts'
 import {introduction,promisedCompany} from '../story/memory.ts'
 import {settledTurn,withoutQuotes} from '../story/repairs.ts'
 
@@ -10,14 +10,15 @@ import {settledTurn,withoutQuotes} from '../story/repairs.ts'
 export function scene(s:Story, id:Agent) {
  const m = s.people[id]
  const history = m.history.filter(h => h.speaker === id || h.speaker === 'you')
- // Keep the first exchange and Eve’s most recent choice, including the
+ // Keep the first exchange and the latest decision, including the
  // question behind a short yes or no. Stay within the same 14-turn frame.
  const keep=new Set<typeof history[number]>()
  if(history.length>12){
   const first=history.slice(0,-12).findIndex(h=>h.speaker==='you')
   if(first>=0)for(const h of history.slice(first,first+2))keep.add(h)
-  if(id==='eve'){
-   const index=choiceEvidence({...m,history})?.index
+  if(id==='eve'||id==='atlas'){
+   const evidence=id==='eve'?choiceEvidence:witnessEvidence
+   const index=evidence({...m,history})?.index
    if(index!==undefined)for(const h of history.slice(Math.max(0,index-1),index+1))keep.add(h)
   }
  }

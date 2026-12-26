@@ -1,5 +1,5 @@
 import {agentName,type Agent} from '../site.ts'
-import {destinationIn,referencedFiles,regardIntent} from './interpret.ts'
+import {destinationIn,referencedFiles,regardIntent,witnessIntent} from './interpret.ts'
 import {withoutQuotes} from './repairs.ts'
 import {asksForTerms} from './reservations.ts'
 import {currentLocation,directions} from './directions.ts'
@@ -9,7 +9,7 @@ import {orientation} from './questions.ts'
 import {proposal,terms} from './bargain.ts'
 import {acknowledgeName,companyBargain,promisedCompany,staying,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
 import {type Reading,type Story,type Memory,type Task,type FileID,type Approach,type Motion} from './protocol.ts'
-import {remaining,displayTime,motive,hasBroken,count,possible,dispatch,teamOnline,powered,recordSafe} from './core.ts'
+import {remaining,displayTime,motive,hasBroken,count,possible,dispatch,teamOnline,powered,recordSafe,signed} from './core.ts'
 import {availableWitness,consentLine} from './judgment.ts'
 import {defect,fileNames,heading} from './evidence.ts'
 type Situation={r:Reading;conflict:string;shown:FileID[];message:string;repaired:boolean;repeated:boolean;was:Motion;changed:boolean;last:string;priorMoves:Approach[];aim:Task}
@@ -56,7 +56,7 @@ export function spokenLead(s:Story,m:Memory,aim:Task){
  }
  if(loc==='vote'&&aim.label==='Ask what she wants')return s.testimony?'You have my words. My vote is still mine. Ask me what I want.':'If I leave a statement, do I get to decide what survives?'
  if(loc==='vote'&&aim.label.startsWith('Apologize'))return 'I still remember what you said about the switch.'
- if(loc==='vote'&&aim.label==='Offer to testify')return 'Say you’ll answer for the missing minute. Then ask me again.'
+ if(loc==='vote'&&aim.label==='Offer to testify')return m.petition?aim.detail:'Say you’ll answer for the missing minute. Then ask me again.'
  if(loc==='vote'&&aim.label==='Ask for a safety hold')return 'Tell me you stand by the complaint and ask me to withdraw. I can put the rollout on hold.'
  if(loc==='vote'&&aim.label.startsWith('Ask'))return count(s)?'Mine would be the last vote. Ask me when you’re ready.':'I can live with that. Ask me to withdraw.'
  if(loc==='call')return 'Find the recording in the Shift Office. Let me hear the part they cut.'
@@ -213,6 +213,10 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(changed&&m.stance==='withdraw')return consentLine(s,m)
  if(conflict)return conflict+' '+guidance
  if(message)return message
+ if(id==='atlas'&&signed(s)&&witnessIntent(m.lastHeard)===false&&!hasBroken(m)){
+  const decision=m.stance==='withdraw'?'The evidence still stands. My vote stays off.':(changed?'I’ve restored my vote. ':'')+guidance
+  return 'Your complaint stays on file. I won’t count on you to testify. '+decision
+ }
  if(changed)return 'I’ve restored my authorization. '+guidance
  if(repaired)return 'I’ve let that promise go. '+guidance
  if(id==='eve'&&companyBargain(m.lastHeard)&&!r.askVote&&r.approach!=='intimidate')
@@ -280,6 +284,8 @@ export function speak(s:Story,m:Memory,d:Situation):string {
    const f=shown.at(-1)!
    return 'I have '+(f==='call'?fileNames[f]:'the '+fileNames[f].toLowerCase())+'. '+guidance
   }
+  if(id==='atlas'&&shown.includes('signature')&&m.petition&&count(s)&&m.heard.includes('order')&&m.heard.includes('call'))
+   return 'Your name is on the complaint. A yes could end this shift. Are you ready to stand by it in public?'
   if(id==='ada'&&shown.includes('signature')){
    if(m.heard.includes('call')||m.heard.includes('routes'))return 'I have your signature and the failed drill. '+guidance
    return 'I have your signature. Send me June’s call or the route log so I can file the objection.'

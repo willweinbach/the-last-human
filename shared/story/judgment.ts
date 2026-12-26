@@ -9,7 +9,7 @@ import {fileNames,heading} from './evidence.ts'
 import {disclosureLead} from './disclosure.ts'
 import {preferred,proposal} from './bargain.ts'
 import {holdIntent} from './interpret.ts'
-import {reservation,respectedChoice} from './reservations.ts'
+import {reservation,respectedChoice,witnessEvidence} from './reservations.ts'
 export const proofHeard=(m:Memory,...ids:FileID[])=>ids.some(f=>m.heard.includes(f))
 export const availableWitness=(s:Story,id:Agent)=>agents.find(a=>a!==id&&s.people[a].message)
 export const hasCause=(m:Memory)=>m.concerns.some(v=>v==='safety'||v==='accountability')
@@ -66,7 +66,7 @@ export function accepts(s:Story,m:Memory):Reason|undefined {
   case 'atlas':{
    if(s.tape==='case'&&!reservation(s,m))return 'record'
    if(s.release&&(signed(s)||s.access)&&(m.priority!==0||proofHeard(m,'order','consent','signature')||kept(m)))return 'audit'
-   if(signed(s)&&proofHeard(m,'order')&&proofHeard(m,'call')&&m.concerns.includes('accountability')&&support(m)>=4)return 'witness'
+   if(signed(s)&&proofHeard(m,'order')&&proofHeard(m,'call')&&support(m)>=4&&witnessEvidence(m)?.yes)return 'witness'
    break
   }
   case 'eve':{
@@ -238,7 +238,11 @@ export function lead(s:Story,id:Agent):Task {
    return task('recorder','Seal the original','Write the capsule at Case recorder. It can never be reused.')
   }
   if(!signed(s)&&want==='testify')return task('signature','Become the witness','Sign the sworn statement at Intake.')
-  if(signed(s)&&proofHeard(m,'call')&&proofHeard(m,'order')&&m.trust>=2)return task('vote','Offer to testify','Tell Atlas you will answer for the cover-up. Ask him to withdraw.')
+  if(signed(s)&&proofHeard(m,'call')&&proofHeard(m,'order')&&m.trust>=2&&witnessEvidence(m)?.yes!==false){
+   const detail=m.petition?'Say you’ll answer for the missing minute. '+(count(s)?'I may withdraw now, ending this shift.':'I can withdraw now.'):
+    'Tell Atlas you will answer for the cover-up. Ask him to withdraw.'
+   return task('vote','Offer to testify',detail)
+  }
   if(!s.release){
    if(!s.inventory.includes('consent'))return task('consent','Read the consent register','The families specified which fields can leave the building.')
    return task('recorder','Prepare a public record','Filter the public file at Case recorder using the consent register.')

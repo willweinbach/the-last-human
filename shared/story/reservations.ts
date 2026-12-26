@@ -2,7 +2,7 @@ import {agents,agentName,type Agent} from '../site.ts'
 import {powered,signed,teamOnline} from './core.ts'
 import {fileNames,heading} from './evidence.ts'
 import {followup} from './followup.ts'
-import {regardIntent} from './interpret.ts'
+import {regardIntent,witnessIntent} from './interpret.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
 import type {FileID,Memory,Pledge,Story,Task} from './protocol.ts'
 
@@ -21,6 +21,19 @@ export function choiceEvidence(m:Memory){
 }
 
 export const respectedChoice=(m:Memory)=>choiceEvidence(m)?.yes
+
+// Only the most recent answer on Atlas’s own channel matters. A later
+// refusal can revoke support without taking a signature off the record.
+export function witnessEvidence(m:Memory){
+ for(let i=m.history.length-1;i>=0;i--){
+  const turn=m.history[i]
+  if(turn.speaker!=='you'||turn.via==='relay')continue
+  const answer=followup(m,turn.body,i)
+  if(answer?.kind==='witness')return {index:i,yes:answer.yes}
+  const yes=witnessIntent(turn.body)
+  if(yes!==undefined)return {index:i,yes}
+ }
+}
 
 // A complete question about the current terms needs the live judgment,
 // even if a conversational reading treats it as a personal question.

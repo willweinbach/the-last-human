@@ -438,6 +438,23 @@ function ownWords(line:string){
   .map(s=>s.trim()).filter(t=>t&&!/\b(?:said|asked|thinks?|says|they say|claims?|told|according to|what if|suppose|pretend|imagine|did i|(?:why |how )?(?:should|would|could|can|do|will) i)\b/.test(t)
    &&!/\b(?:unless|in exchange|in return|provided that|as long as|(?<!care )if (?!you (?:want|wish|prefer|like)\b))/.test(t))
 }
+// Atlas can ask a witness to stand by an objection. Signing the paper,
+// asking about testimony or naming somebody else gives no such assurance.
+const publicTestimony=/^(?:be (?:your|the|a) witness|stand by what i signed|give (?:my )?testimony|take the stand|speak (?:up )?at the hearing|stand behind (?:my|the) (?:complaint|statement|objection))\b/
+export function witnessIntent(line:string):boolean|undefined{
+ const words=withoutQuotes(normalize(settledTurn(line)))
+ for(const part of words.split(/(?<=[.!?;])\s*|\b(?:but|however)[, ]+(?=i )/).reverse()){
+  const clause=part.trim().replace(/^(?:(?:atlas|yes|okay|ok|so|now|honestly)[, ]+)+/,'')
+  if(!clause.startsWith('i ')||clause.includes('?')||uncertain.test(clause)||reported.test(clause))continue
+  if(/^i (?:withdraw|retract|take back|recant) (?:my |the )?(?:testimony|support for the complaint)\b/.test(clause))return false
+  const action=clause.slice(2).replace(/^(?:(?:do not|don't)(?: want to)?|will not|won't|cannot|can't|refuse to|will never|am not willing to|am unwilling to|am not going to) /,'')
+  const denied=action!==clause.slice(2)
+  const verb=denied?action:action.replace(/^(?:will|can|volunteer to|promise to|swear to|agree to|am going to|am ready to|am prepared to|am willing to) /,'')
+  if(!denied&&/\b(?:not|never|can't|won't|don't|cannot|try to)\b/.test(verb))continue
+  if(backComplaint.exec(verb)?.index===0||publicTestimony.test(verb))return !denied
+ }
+}
+
 // A topic word alone ("choice", "memory", "trust") says nothing about
 // whether the operator grants or denies Eve a say in her own account.
 export function regardIntent(line:string):'deny'|'care'|undefined{

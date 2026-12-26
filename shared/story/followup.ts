@@ -95,7 +95,8 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
  }
  if(m.id==='atlas'){
   if(q.includes('withhold the voices'))return {kind:'filter',yes,preference:yes?'privacy':undefined}
-  if(q.includes('stand by it in public'))return {kind:'witness',yes}
+  if(q.includes('stand by it in public')&&!line.includes('?')&&
+    /^(?:yes|yeah|yep|absolutely|of course|i will|i am|yes i (?:am|will)|no|nope|not yet|i won't|i can't)$/.test(a))return {kind:'witness',yes}
  }
  if(q.includes('order')&&q.includes('send it to me'))return {kind:'order',yes}
 }

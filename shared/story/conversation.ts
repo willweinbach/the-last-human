@@ -4,7 +4,7 @@ import {clarification} from './clarification.ts'
 import {controlQuestion, controlReply} from './control-question.ts'
 import {fileNames} from './evidence.ts'
 import {claimIntent,clean,destinationIn,exploringOptions,groundValues,localReading,parseReading,pauseFilter,regardIntent,regretIntent,sharedFiles,threatIntent,voteIntent,waitsOnVote} from './interpret.ts'
-import {acceptsStandbyRelease,consider,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
+import {acceptsStandbyRelease,consider,consentLine,hasStake,lead,proofHeard,willingToSpeak} from './judgment.ts'
 import {bring,count,dispatch,event,hasBroken,kept,lock,powered,recordSafe,pushOnce,pledge,release,routePower,onPhones,handOver,teamOnline,signed} from './core.ts'
 import {speak,spokenLead} from './delivery.ts'
 import {actionReply} from './aftermath.ts'
@@ -172,6 +172,12 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
     response='The situation changed. Check the '+(target==='power'?'cradle':'dispatch line')+'. I haven’t released you from anything.'
    else if(short.yes&&agents.some(a=>a!==id&&s.people[a].offers.some(o=>o.target===target&&o.status!=='released')))
     response='You kept your word to me. I can’t release you from a promise you made to someone else.'
+   r.approach='status'
+  }
+  if(short?.kind==='witness'){
+   const was=m.stance
+   consider(s,id)
+   if(was!==m.stance)response=m.stance==='withdraw'?consentLine(s,m):'Your signature stays on file. I’ve put my vote back.'
    r.approach='status'
   }
   if(short?.kind==='release'&&short.target){

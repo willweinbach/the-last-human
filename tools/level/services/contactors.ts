@@ -4,7 +4,8 @@ import type {Model} from '../geometry.ts'
 import type {Vec} from '../../../shared/site.ts'
 import * as M from '../material.ts'
 import {bezier,Z} from '../frame.ts'
-import {domeScrew} from '../wayplates.ts'
+import {clampScrew} from './clamp.ts'
+import {starterBody,termination,wellRow} from './starter.ts'
 import {pair,gun,satin,stud,dinRail,mountingSheet} from './hardware.ts'
 
 const bone=M.surface('#c9c9c1',.467,.091,'consoleCream')
@@ -54,40 +55,77 @@ function backing(b:Model){
  course(339,345,388,397)
 }
 
-function starter(b:Model,i:number){
+type Entry={x:number;r:number}
+
+/** The two starter ducts have real windows through the lid and fingers
+ * interrupting the side wall at the measured jacket crossings. */
+function starterDuct(b:Model,t:number,d:number,entries:Entry[]){
+ const side=t===211?-1:1,y=point(209,(t+d)*.5,0)[1]
+ const left=point(44,0,0)[0],right=point(390,0,0)[0],w=right-left,c=(left+right)*.5
+ const half=(d-t)*pitch*.5
+ // The first upper lead meets the end fitting just outside the lid.
+ const start=Math.min(left,entries[0].x-entries[0].r-.004)
+ const width=right-start,mid=(start+right)*.5
+ b.box([mid,y,.02245],[width,half*2,.0029],grey,.00054)
+ b.box([mid,y-side*(half-.00145),.03395],[width,.0029,.0205],grey,.00043)
+ b.box([mid,y-side*.00066,.0307],[width-.0032,half*2-.00548,.014],M.abs,.00083)
+ for(const x of [start+.00096,right-.00096])b.box([x,y,.0339],[.0016,half*2-.0058,.0206],grey,.00034)
+ if(start<left)b.box([(start+left)*.5,y,.0452],[left-start,half*2,.0024],gun,.00057)
+ function fingers(a:number,d:number){
+  const slots=Math.max(0,Math.round((d-a)/.0178)-1)
+  const finger=(d-a-slots*.0084)/(slots+1)
+  for(let j=0;j<=slots;j++)b.box([a+finger*.5+j*(finger+.0084),y+side*(half-.00145),.03395],
+   [finger,.0029,.0205],grey,.00047)
+ }
+ let at=start
+ for(const {x,r} of entries){
+  fingers(at,x-r-.00188)
+  at=x+r+.00188
+ }
+ fingers(at,right)
+ // Three insulated core runs lie behind the open cover, clear of the
+ // incoming conductors and clipped by the two end cheeks.
+ for(let k=0;k<3;k++){
+  const v=y+(k-1)*.00392
+  b.cylinder([start+.00145,v,.04069],[right-.00145,v,.04069],.00182,[dark,side>0?red:neutral,dark][k],12,false)
+ }
+ for(const s of pair)b.box([c,y+s*(half+.0058)*.5,.046],[w,half-.0058,.004],grey,.0006)
+ for(let j=0;j<=24;j++){
+  const edge=j===0||j===24
+  const x=left+j*w/24+(j===0?.00277:j===24?-.00277:0)
+  b.box([x,y,.04586],[edge?.00554:.01108,.01212,.004],grey,.00044)
+ }
+}
+
+function starter(b:Model,i:number,entries:Entry[][]){
  // Four wells follow a straight moulded pitch. Average each end pair from
  // the measured image to remove optical skew before fitting the screw axes.
  const [first,last]=[[47.5,82.8],[123.7,157.9],[197.8,232.1],[269.8,303.6]][i]
  const x=(first+last)*.5,spacing=(last-first)/3,step=spacing*pitch
  const shell=step*4
- const front=.0912,depth=.0034
  const t=282.75,d=338.2
- const edge=step/(2*pitch)
- b.box(point(x,(t+d)/2,.0549),[shell+.001,(d-t)*pitch+.029,.0658],bone,.0021)
- part(b,x-22,t+edge,x+22,d-edge,bone,.0922,.0878,[[x-11,295,x+11,325]])
- part(b,x-11,295,x+11,325,blue,.103,.0922)
+ const span=(d-t)*pitch
+ b.at(point(x,(t+d)*.5,0),0,()=>starterBody(b,shell,span+.029,span-step,((t+d)*.5-310)*pitch,22*pitch,30*pitch))
  for(const s of pair){
   const y=s<0?t:d
-  // Thin terminal masks with a radiused lip and a dark wall around the
-  // screwdriver opening. The screws sit inside these wells below flush.
-  b.box(point(x,y,front-depth*.5),[shell,step,depth],bone,0,15)
-  b.punched(point(x,y,front),4,1,step,.00645,depth,bone,grey,16)
-  const side=y+s*edge
-  b.box(point(x,side+s*1.48,.08945),[shell,2.96*pitch,.0033],bone,.0008)
+  b.at(point(x,y,.0912),0,()=>wellRow(b,step,-s))
   for(let k=0;k<4;k++){
    const u=first+k*spacing
-   domeScrew(b,point(u,y,.0879),.0047,(i+1)*.313+k*.789+s*.121,satin)
+   const drive=(i+1)*.313+k*.789+s*.121+.372*Math.sin(4.971*u+y+b.frame.p[0])
+   clampScrew(b,point(u,y,.0879),.0047,drive)
    const aux=k===3,mat=aux?grey:[dark,red,neutral][(i+2*k+(s<0?0:1))%3]
    const edgeY=s<0?272:349,rail=s<0?225:400
    const x1=u+(s===1?4:-6)+i
    // Connector boot, short white wire marker and jacket each have a real
    // diameter. The elbow begins after the white sleeve ends.
    const z=.057
-   b.cylinder(point(u,edgeY-s*1.4,z),point(u,edgeY+s*5,z),aux?.0051:.0068,gun,12)
-   b.cylinder(point(u,edgeY+s*5,z),point(u,edgeY+s*9,z),aux?.004:.0056,mat,12)
-   b.cylinder(point(u,edgeY+s*9,z),point(u,edgeY+s*19,z),aux?.0038:.0052,bone,14)
+   termination(b,point(u,edgeY-s*1.4,z),point(u,edgeY+s*5,z),point(u,edgeY+s*9,z),point(u,edgeY+s*19,z),mat,aux)
    const wire=bezier(point(u,edgeY+s*18,z),point(u,edgeY+s*30,z),point(x1,rail-s*10,.032),point(x1,rail,.032),9)
-   b.cable(wire,aux?.0027:.0041,mat,10)
+   const r=aux?.0027:.0041
+   b.cable(wire,r,mat,18)
+   const lip=point(209,s<0?230:397,0)[1]
+   const j=wire.findIndex(v=>s*(v[1]-lip)<=0),a=wire[j-1],c=wire[j]
+   entries[s<0?0:1].push({x:a[0]+(c[0]-a[0])*(lip-a[1])/(c[1]-a[1]),r})
   }
  }
 }
@@ -104,8 +142,11 @@ export function lineCard(b:Model){
   }
  }
  for(const y of [112,310,469,647])dinRail(b,point(209,y,.022),.621)
+ const entries:Entry[][]=[[],[]]
+ for(let i=0;i<4;i++)starter(b,i,entries)
  for(const [a,c] of [[211,230],[397,415],[527,545]]){
-  part(b,44,a,390,c,grey,.048)
+  if(a===527)part(b,44,a,390,c,grey,.048)
+  else starterDuct(b,a,c,entries[a===211?0:1])
   for(let j=0;j<4;j++)b.box(point(70+j*96,(a+c)/2,.05),[.009,.035,.008],bone,.002)
  }
  for(const [a,c] of [[27,102],[109,236]]){
@@ -120,7 +161,6 @@ export function lineCard(b:Model){
  part(b,241,55,343,171,grey,.091)
  part(b,346,58,379,108,gun,.064)
  part(b,337,279,389,343,bone,.068)
- for(let i=0;i<4;i++)starter(b,i)
  for(const [a,c] of [[25,49],[58,103],[105,152],[154,194],[196,235],[236,277],[278,304],[306,346],[354,389]]){
   part(b,a,443,c,496,a===105||a===278||a===354?blue:bone,.07+.003*(a%3))
  }

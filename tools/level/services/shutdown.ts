@@ -7,6 +7,8 @@ import * as K from '../sitekit.ts'
 import {linkWindow} from './links.ts'
 import {shutdownShelf} from './shelf.ts'
 import {patch} from '../suspension/metal.ts'
+import {form,turned} from './formed.ts'
+import {clampScrew,hexHead,bearingStud} from './clamp.ts'
 import * as I from '../instrument.ts'
 import {domeScrew} from '../wayplates.ts'
 import {pair,scarlet,oxide,signal,satin,gun,vulcan,warm,brass,navy,panelScrews,stud,boltBase,hinge,conduitSet,dinRail,mountingSheet,trunkInsert,telltale} from './hardware.ts'
@@ -38,12 +40,16 @@ function latch(b:Model){
 
 /** Bored leaves ride the fixed 24 mm pin. Each rotating end has a real
  * annular shoulder and a running clearance to the stationary spring carrier. */
-function sleeve(b:Model,x0:number,x1:number,outer:number,inner:number,m:M.Paint){
+function sleeve(b:Model,x0:number,x1:number,outer:number,inner:number,m:M.Paint,lip=0){
  const circle=(u:number,x:number,r:number):Vec=>[x,Math.cos(u*TAU)*r,Math.sin(u*TAU)*r]
- b.cylinder([x0,0,0],[x1,0,0],outer,m,36,false)
- patch(b,m,36,1,(u,v)=>circle(u,x0+(x1-x0)*v,inner),[inner*TAU*m.repeat,(x1-x0)*m.repeat],true)
- for(const k of [0,1])patch(b,m,36,1,(u,v)=>circle(u,k?x1:x0,inner+(outer-inner)*v),
-  [TAU*outer*m.repeat,(outer-inner)*m.repeat],k===1)
+ const N=lip?96:36,rim=outer-lip
+ if(lip){
+  const t=lip/(x1-x0)
+  turned(b,[x0,0,0],[x1,0,0],[[0,rim],[.29*t,outer-.29*lip],[t,outer],[1-t,outer],[1-.29*t,outer-.29*lip],[1,rim]],m,N,false)
+ }else b.cylinder([x0,0,0],[x1,0,0],outer,m,N,false)
+ patch(b,m,N,1,(u,v)=>circle(u,x0+(x1-x0)*v,inner),[inner*TAU*m.repeat,(x1-x0)*m.repeat],true)
+ for(const k of [0,1])patch(b,m,N,1,(u,v)=>circle(u,k?x1:x0,inner+(rim-inner)*v),
+  [TAU*rim*m.repeat,(rim-inner)*m.repeat],k===1)
 }
 function bearing(b:Model,sign:number){
  b.at(O,sign>0?0:Math.PI,()=>{
@@ -115,49 +121,57 @@ function guard(b:Model){
 
 function lever(b:Model){
  const [,y,z]=handlePivot
+ // Radius on the blank and the rolled lip are independent of each other.
+ function pad(p:Vec,[w,h,d]:Vec,m:M.Paint,r:number,lip:number){
+  b.at(p,0,()=>form(b,O,[w,d,h],m,r,lip,{steps:r>.005?6:4}),Math.PI/2)
+ }
  for(const s of pair){
   const x=.198*s
-  b.box([x,y,-.07],[.092,.242,.064],gun,.013)
-  b.box([x,y,-.052],[.052,.132,.043],satin,.008)
-  for(const dy of [-.092,.092])stud(b,[x,y+dy,-.036],.013)
+  pad([x,y,-.07],[.092,.242,.064],gun,.013,.005)
+  pad([x,y,-.052],[.052,.132,.043],satin,.008,.0035)
+  for(const dy of [-.092,.092])bearingStud(b,[x,y+dy,-.036],.013,satin)
   b.at(handlePivot,s>0?0:Math.PI,()=>{
-   sleeve(b,.1518,.166,.043,.02465,brass)
-   sleeve(b,.166,.231,.055,.02465,gun)
+   sleeve(b,.1518,.166,.043,.02465,brass,.00084)
+   sleeve(b,.166,.231,.055,.02465,gun,.00094)
   })
-  for(const t of [.166,.221])b.cylinder([s*t,y,z],[s*(t+.006),y,z],.056,M.ferrule,20,false)
+  // Return the drawn bands to the shoulder of the journal at both edges.
+  for(const t of [.166,.221])turned(b,[s*t,y,z],[s*(t+.006),y,z],
+   [[0,.05405],[.046,.05569],[.119,.056],[.881,.056],[.954,.05569],[1,.05476]],M.ferrule,96,false)
  }
  // An external witness flag rotates through the same stroke as the yoke.
  b.act(handlePivot,{type:'station',id:'kill',part:'lever'},()=>b.at(handlePivot,0,()=>{
-  b.cylinder([-.236,0,0],[.236,0,0],.024,M.polished,24)
-  b.cylinder([-.112,0,0],[.112,0,0],.044,oxide,24)
+  b.cylinder([-.236,0,0],[.236,0,0],.024,M.polished,72)
+  b.cylinder([-.112,0,0],[.112,0,0],.044,oxide,96)
   for(const s of pair){
-   b.cylinder([s*.236,0,0],[s*.25,0,0],.033,M.ferrule,6)
-   b.cylinder([s*.25,0,0],[s*.253,0,0],.015,M.rubber,10)
-   b.cylinder([s*.108,0,0],[s*.151,0,0],.062,scarlet,26)
+   hexHead(b,[s*.236,0,0],.033,.014,M.ferrule,s*Math.PI/2)
+   turned(b,[s*.25,0,0],[s*.253,0,0],[[0,.015],[.75,.015],[1,.01429]],M.rubber,48)
+   turned(b,[s*.108,0,0],[s*.151,0,0],
+    [[0,.0602],[.012,.06147],[.042,.062],[.958,.062],[.988,.06147],[1,.0602]],scarlet,104)
    b.at([s*.129,0,0],0,()=>{
-    b.box([0,.119,0],[.037,.215,.043],scarlet,.008)
-    b.box([0,.127,.021],[.019,.131,.008],oxide,.0027)
-    b.box([0,.119,-.022],[.023,.147,.007],worn,.003)
-    for(const dy of [.06,.184])domeScrew(b,[0,dy,.025],.006,dy*11)
-    b.cylinder([-.023,.224,0],[.023,.224,0],.038,scarlet,64)
-    b.cylinder([s*.021,.224,0],[s*.031,.224,0],.023,satin,6)
+    form(b,[0,.119,0],[.037,.215,.043],scarlet,.008,.003,{steps:6})
+    pad([0,.127,.021],[.019,.131,.008],oxide,.0027,.0011)
+    pad([0,.119,-.022],[.023,.147,.007],worn,.003,.0013)
+    for(const dy of [.06,.184])clampScrew(b,[0,dy,.025],.006,dy*11)
+    b.lathe([-.023,.224,0],[.023,.224,0],
+     [[0,.03685],[.007,.03767],[.025,.038],[.975,.038],[.993,.03767],[1,.03685]],scarlet,88)
+    hexHead(b,[s*.021,.224,0],.023,.01,satin,s*Math.PI/2)
    },.624)
   }
   b.at([0,.18178,.13087],0,()=>{
-   b.cylinder([-.132,0,0],[.132,0,0],.019,M.polished,24)
-   b.lathe([-.113,0,0],[.113,0,0],[[0,.033],[.018,.037],[.069,.037],[.101,.031],[.26,.03],[.74,.03],[.904,.031],[.936,.037],[.982,.037],[1,.033]],signal,64)
+   b.cylinder([-.132,0,0],[.132,0,0],.019,M.polished,60)
+   b.lathe([-.113,0,0],[.113,0,0],[[0,.033],[.018,.037],[.069,.037],[.101,.031],[.26,.03],[.74,.03],[.904,.031],[.936,.037],[.982,.037],[1,.033]],signal,88)
    for(const s of pair){
     for(let i=0;i<7;i++){
      const k=.046+i*.0063
-     b.lathe([s*k,0,0],[s*(k+.0035),0,0],[[0,.0297],[.13,.0314],[.29,.0319],[.71,.0319],[.87,.0314],[1,.0297]],worn,56,false)
+     b.lathe([s*k,0,0],[s*(k+.0035),0,0],[[0,.0297],[.13,.0314],[.29,.0319],[.71,.0319],[.87,.0314],[1,.0297]],worn,80,false)
     }
-    b.lathe([s*.101,0,0],[s*.106,0,0],[[0,.0371],[.28,.0378],[.82,.0378],[1,.0372]],oxide,64,false)
+    b.lathe([s*.101,0,0],[s*.106,0,0],[[0,.03696],[.28,.0378],[.82,.0378],[1,.03696]],oxide,88,false)
    }
-   b.box([0,0,.029],[.081,.031,.006],oxide,.002)
+   pad([0,0,.029],[.081,.031,.006],oxide,.002,.00077)
    b.text([0,0,.0324],.064,.019,'PULL',K.one,'display')
   })
   // Rotary trip cam visible as the handle comes down.
-  b.box([0,.03,.029],[.168,.042,.027],scarlet,.005)
+  pad([0,.03,.029],[.168,.042,.027],scarlet,.005,.002)
   b.face([0,.023,.043],.128,.014,M.ivory)
   b.box([0,.046,-.012],[.154,.008,.038],M.caution,.003)
   b.box([0,.051,-.011],[.137,.002,.021],M.rubber,.0005)

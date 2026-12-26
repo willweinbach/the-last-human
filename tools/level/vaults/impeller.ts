@@ -13,7 +13,7 @@ const rubber=M.surface('#2b2b2b',.581,.018,'grip')
 export function impeller(b:Model,s:number){
  const {s:seg,style:coat}=b.patchData(resin)
  const cap=b.patchData(rubber).style,edge=b.patchData(scoured).style
- const nr=10,nc=6,blades=9
+ const nr=18,nc=12,blades=9
  seg.reserve(blades*2*(nr+1)*(nc+1)+blades*8*(nr+nc),blades*12*(nr*nc+nr+nc))
  for(let k=0;k<blades;k++){
   const phase=k*TAU/blades
@@ -31,9 +31,12 @@ export function impeller(b:Model,s:number){
    const z=.005-s*t*(.029-.013*r)+(.009+.004*r)*(1-t*t)+.017*r**12+front*(.0054-.003*r)
    return b.frame.world([R*Math.cos(angle),R*Math.sin(angle),z])
   }
+  // Concentrate stations along the tight rise where the mould curls
+  // over the rim. Share the exact same samples with the tip wall.
+  const radius=(a:number)=>a*(1.335-.335*a)
   for(const face of [1,-1]){
    for(let i=0;i<=nr;i++)for(let j=0;j<=nc;j++){
-    const r=i/nr,c=j/nc
+    const r=radius(i/nr),c=j/nc
     const p=at(r,c,face)
     const A=sub(at(r+.002,c,face),at(r-.002,c,face))
     const B=sub(at(r,c+.002,face),at(r,c-.002,face))
@@ -52,12 +55,13 @@ export function impeller(b:Model,s:number){
   // Walk the four edges counterclockwise as seen looking into the fan.
   for(let i=0;i<4;i++){
    const n=i%2?nc:nr
-   const wall=(a:number,face:number)=>at(i===0?a:i===1?1:i===2?1-a:0,i===0?0:i===1?a:i===2?1:1-a,face)
+   const wall=(a:number,face:number)=>at(i===0?radius(a):i===1?1:i===2?radius(1-a):0,i===0?0:i===1?a:i===2?1:1-a,face)
+   const sideNormal=(a:number)=>unit(cross(sub(wall(a,-1),wall(a,1)),sub(wall(a+.0004,1),wall(a-.0004,1))))
    let arc=0
    for(let j=0;j<n;j++){
     const u=j/n,v=(j+1)/n
     const A=wall(u,1),B=wall(u,-1),C=wall(v,-1),D=wall(v,1)
-    const normal=unit(cross(sub(B,A),sub(C,B))),first=seg.vertices
+    const near=sideNormal(u),far=sideNormal(v),first=seg.vertices
     const m=i===1?cap:i===2&&k===1?edge:coat
     const pitch=(m===cap?rubber:m===edge?scoured:resin).repeat
     // Each ruled edge unrolls exactly in axial height and projected
@@ -66,8 +70,8 @@ export function impeller(b:Model,s:number){
     const u0=arc*pitch,span=sub(D,A),dz=dot(span,b.frame.n)
     arc+=Math.sqrt(Math.max(0,dot(span,span)-dz*dz))
     const height=(p:Vec)=>dot(sub(p,centre),b.frame.n)*pitch
-    seg.put(A,normal,u0,height(A),m);seg.put(B,normal,u0,height(B),m)
-    seg.put(C,normal,arc*pitch,height(C),m);seg.put(D,normal,arc*pitch,height(D),m)
+    seg.put(A,near,u0,height(A),m);seg.put(B,near,u0,height(B),m)
+    seg.put(C,far,arc*pitch,height(C),m);seg.put(D,far,arc*pitch,height(D),m)
     seg.quad(first,first+1,first+2,first+3)
    }
   }

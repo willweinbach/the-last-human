@@ -1,14 +1,15 @@
 import {faceFit,masked,surfaceCrop} from './faces.ts'
 import {flex} from './fabrication.ts'
+import {retainingCap} from './shaft.ts'
 import {spool} from './flange.ts'
 import {impeller} from './impeller.ts'
 import {type Vec} from '../../../shared/site.ts'
 import {type Model} from '../geometry.ts'
 import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
-import {O,X,Z,TAU,deg} from '../frame.ts'
+import {O,X,Z,TAU,deg,unit,add,len,sub,mul} from '../frame.ts'
 import {cords} from '../looms.ts'
-import {ring,rebate,enamel,nickel,slate,coal,blue,sides,pin,indigo,grip,oxidized,skin} from './common.ts'
+import {rebate,enamel,nickel,slate,coal,blue,sides,pin,indigo,grip,oxidized,skin} from './common.ts'
 
 /** The two rooms put different mechanisms where a person would look for a face.
  * The archive's two flanges carry a single loop through a vacuum-column reader.
@@ -28,20 +29,44 @@ export function reel(b:Model,p:Vec,r:number,pack:number,id:string,rate:number,ax
  })
 }
 function guide(b:Model,x:number,y:number,r:number){
- b.cylinder([x,y,-.115],[x,y,-.032],r*.7,M.darkSteel,16)
- b.cylinder([x,y,-.043],[x,y,.044],r,M.polished,20)
- for(const z of [-.04,.036])b.cylinder([x,y,z],[x,y,z+.005],r+.005,nickel,20)
- b.cylinder([x,y,.044],[x,y,.053],r*.68,M.rubber,12)
- K.bolt(b,[x,y,.054],r*.41,pin)
-}
-function web(b:Model,path:Vec[]){
- for(let i=1;i<path.length;i++){
-  const [x,y,z]=path[i-1],dx=path[i][0]-x,dy=path[i][1]-y
-  const u:Vec=[dx,dy,0],v:Vec=[0,0,.059],q:Vec=[0,0,-.059]
-  const m:Vec=[x+dx/2,y+dy/2,z]
-  b.plane(m,u,v,oxide);b.plane(m,u,q,tapeSkin)
+ const edges=48,lip=r+.005
+ b.cylinder([x,y,-.115],[x,y,-.032],r*.7,M.darkSteel,28)
+ b.cylinder([x,y,-.043],[x,y,.044],r,M.polished,edges)
+ for(const z of [-.04,.036]){
+  b.lathe([x,y,z],[x,y,z+.005],[
+   [0,lip-.00095],[.175,lip],[.719,lip],[.916,lip-.00041],[1,lip-.00108]
+  ],nickel,edges)
  }
- b.tube(path.map(([x,y,z])=>[x,y,z+.0295]),.00084,tapeEdge,4)
+ b.lathe([x,y,.044],[x,y,.053],[
+  [0,r*.65],[.113,r*.68],[.785,r*.68],[.939,r*.631],[1,r*.592]
+ ],M.rubber,36)
+ b.cylinder([x,y,.0529],[x,y,.054],r*.535,M.ferrule,36)
+ retainingCap(b,[x,y,.054],r*.41,pin,30)
+}
+// Keep the oxide and backing surfaces on a single continuous texture
+// coordinate along the web. Average the unit tangent, so a long straight
+// length cannot overpower a short sample on the running ring.
+function web(b:Model,path:Vec[]){
+ for(const side of sides){
+  const m=side>0?oxide:tapeSkin
+  const {s,style}=b.patchData(m)
+  s.reserve(path.length*2,(path.length-1)*6)
+  let length=0
+  for(let i=0;i<path.length;i++){
+   const point=path[i],before=sub(point,path[Math.max(i-1,0)])
+   const after=sub(path[Math.min(i+1,path.length-1)],point)
+   const [a,c]=unit(add(unit(before),unit(after)))
+   const normal=b.frame.axis([side*c,-side*a,0])
+   length+=len(before)
+   const first=s.vertices
+   for(const sign of sides){
+    const v=side*sign*.0295
+    s.put(b.frame.world(add(point,[0,0,v])),normal,(length-1)*m.repeat,-v*m.repeat,style)
+   }
+   if(i)s.quad(first-2,first,first+1,first-1)
+  }
+ }
+ b.tube(path.map(p=>add(p,mul(Z,.0295))),.00084,tapeEdge,8)
 }
 /** A tape roller has a 31mm radius. Both the leading tangent and curved
  * wrap are registered to that radius instead of passing through its hub. */
@@ -58,7 +83,7 @@ export function reader(b:Model){
    // Two eleven-inch vacuum wells buffer the web between the heavy reel
    // and the fast capstan. Signed arcs keep each tangent continuous.
    const path:Vec[]=[[x+pack*s,1.466,0]]
-   function arc(u:number,v:number,R:number,start:number,end:number,n=8){
+   function arc(u:number,v:number,R:number,start:number,end:number,n=18){
     for(let i=0;i<=n;i++){
      const a=(start+(end-start)*i/n)*deg
      path.push([u+s*R*Math.cos(a),v+R*Math.sin(a),0])
@@ -69,7 +94,7 @@ export function reader(b:Model){
    arc(x1,1.004,.031,0,-90)
    guide(b,x+.118*s,.948,.025)
    arc(x+.118*s,.948,.025,90,180)
-   arc(x,low,.093,0,-180,21)
+   arc(x,low,.093,0,-180,48)
    guide(b,x-.118*s,.948,.025)
    arc(x-.118*s,.948,.025,0,90)
    guide(b,x-.18*s,.942,.031)
@@ -151,34 +176,62 @@ export function reader(b:Model){
  })
 }
 
+// Each circumferential wire has exactly matching tangents across its
+// weld. The inside seam is under a radial brace at twelve o'clock.
+function hoop(b:Model,z:number,R:number,r:number,m:M.Paint,n:number,k:number){
+ const {s,style}=b.patchData(m)
+ const length=R*TAU*m.repeat
+ const turns=Math.round(length)
+ const scale=Math.abs(turns-length)<.14*length?turns:length
+ s.reserve((n+1)*(k+1),6*n*k)
+ for(let i=0;i<=n;i++){
+  const t=TAU*i/n+Math.PI*.5,c=Math.cos(t),d=Math.sin(t)
+  const row=s.vertices
+  for(let j=0;j<=k;j++){
+   const f=TAU*j/k+Math.PI,a=Math.cos(f),h=Math.sin(f)
+   const point:Vec=[(R+a*r)*c,(R+a*r)*d,z+h*r]
+   s.put(b.frame.world(point),b.frame.axis([a*c,a*d,h]),(i/n-.5)*scale,(j/k-.5)*TAU*r*m.repeat,style)
+   if(i&&j){
+    const q=row+j
+    s.quad(q-k-2,q-1,q,q-k-1)
+   }
+  }
+ }
+}
 // The casing, intake nozzle and guard remain fixed as the blades coast.
 export function turbine(b:Model,p:Vec,s:number,id:string){
  const rad=.328
  b.at(p,0,()=>{
   b.box([0,0,-.139],[.748,.748,.159],indigo,.028)
-  b.disc([0,0,-.059],Z,.336,M.vent,56)
-  b.disc([0,0,-.058],Z,.327,M.tint(M.meshWire,'#655d59'),56)
+  b.disc([0,0,-.059],Z,.336,M.vent,128)
+  b.disc([0,0,-.058],Z,.327,M.tint(M.meshWire,'#655d59'),128)
   b.box([-.244*s,.305,-.021],[.111,.064,.092],grip,.005)
   b.cylinder([-.335*s,.198,-.061],[-.335*s,.198,-.048],.017,nickel,6)
   b.cylinder([-.335*s,.198,-.048],[-.335*s,.198,-.033],.013,grip,12,true,.01)
   b.cable(flex([-.265*s,.316,.023],[-.261*s,.255,.104],[-.335*s,.221,.058],[-.335*s,.198,-.035]),.009,M.conduit,9)
-  b.cylinder([0,0,-.06],[0,0,.084],rad,M.ferrule,56,false)
-  ring(b,[0,0,.078],rad,.023,oxidized,58,10)
-  ring(b,[0,0,.091],rad-.009,.006,M.brass,56,6)
+  b.cylinder([0,0,-.06],[0,0,.084],rad,M.ferrule,144,false)
+  hoop(b,.078,rad,.023,oxidized,144,16)
+  hoop(b,.091,rad-.009,.006,M.brass,144,10)
   // The stationary boss ends at the back face of the rotating hub.
   b.cylinder([0,0,-.06],[0,0,-.034],.082,M.darkSteel,36)
   b.cylinder([0,0,-.034],[0,0,-.027],.065,nickel,36)
   b.act(O,{type:'fan',axis:'x',id,rate:-s*8.24},()=>{
    impeller(b,s)
-   b.lathe([0,0,-.027],[0,0,.09],[[0,.106],[.61,.102],[.8,.091],[.97,.074],[1,.067]],M.darkSteel,36)
-   b.disc([0,0,.0902],Z,.065,M.spun,36)
-   b.disc([0,0,.0906],Z,.049,M.lacquer,32)
-   b.disc([0,0,.091],Z,.027,oxidized,24)
-   for(let i=0;i<6;i++)b.at(O,0,()=>K.bolt(b,[0,.056,.091],.0045,pin),0,i*TAU/6)
+   b.lathe([0,0,-.027],[0,0,.0902],[
+    [0,.106],[.344,.1049],[.548,.1031],[.624,.1014],[.723,.0968],
+    [.8,.091],[.891,.0828],[.959,.0752],[.984,.0716],[1,.067]
+   ],M.darkSteel,96,false)
+   b.disc([0,0,-.027],[0,0,-1],.106,M.darkSteel,96)
+   b.disc([0,0,.0902],Z,.067,M.spun,96)
+   b.cylinder([0,0,.0902],[0,0,.0906],.049,M.lacquer,72,false)
+   b.disc([0,0,.0906],Z,.049,M.lacquer,72)
+   b.cylinder([0,0,.0906],[0,0,.091],.027,oxidized,56,false)
+   b.disc([0,0,.091],Z,.027,oxidized,56)
+   for(let i=0;i<6;i++)b.at(O,0,()=>retainingCap(b,[0,.056,.091],.0045,pin,18),0,i*TAU/6)
   })
-  for(let j=1;j<=8;j++)ring(b,[0,0,.107],j*.039,.0035,M.darkSteel,44,5)
+  for(let j=1;j<=8;j++)hoop(b,.107,j*.039,.0035,M.darkSteel,32+8*Math.round(4.75*Math.sqrt(j)),j<4?10:8)
   for(let i=0;i<4;i++)b.at(O,0,()=>{
-   b.cylinder([0,-.327,.113],[0,.327,.113],.0043,nickel,6)
+   b.cylinder([0,-.327,.113],[0,.327,.113],.0043,nickel,12)
    for(const t of sides){
     b.cylinder([0,.328*t,.096],[0,.328*t,.104],.011,grip,12)
     b.cylinder([0,.328*t,.099],[0,.328*t,.109],.0082,nickel,8)
@@ -186,9 +239,12 @@ export function turbine(b:Model,p:Vec,s:number,id:string){
     K.bolt(b,[0,.328*t,.116],.006)
    }
   },0,i*TAU/8)
-  b.cylinder([0,0,.108],[0,0,.126],.044,indigo,20)
-  b.disc([0,0,.127],Z,.034,M.spun,24)
-  K.bolt(b,[0,0,.127],.014)
+  b.lathe([0,0,.108],[0,0,.126],[
+   [0,.0425],[.089,.044],[.784,.044],[.882,.0436],[.964,.0425],[1,.0408]
+  ],indigo,84)
+  b.cylinder([0,0,.1259],[0,0,.127],.0342,nickel,72,false,.034)
+  b.disc([0,0,.127],Z,.034,M.spun,72)
+  retainingCap(b,[0,0,.127],.014,M.darkSteel,48)
   for(const t of sides)for(const v of sides){
    const u=.328*t,y=.328*v
    b.box([u,y,.008],[.066,.066,.14],M.darkSteel,.009)

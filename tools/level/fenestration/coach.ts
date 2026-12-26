@@ -21,7 +21,7 @@ const lacquer=M.surface('#abadac',.324,.165,'enamel',2.336)
 const sweep=(n:number,fn:(k:number)=>number)=>Array.from({length:n+1},(_,j)=>fn(j/n))
 const sides=[-1,1]
 const arch=.457
-const around=sweep(20,t=>-Math.cos(t*Math.PI))
+const around=sweep(30,t=>-Math.cos(t*Math.PI))
 
 // Interpolate the orthographic stations without overshooting at the
 // transition from the crown to the windshield or the return at the nose.
@@ -63,7 +63,8 @@ function gutter(z:number){
 function top(x:number,z:number){
  const t=Math.abs(x)/gutter(z).x
  // A shallow pair of draw lines on the hood rises from the plenum.
- const y=.0175*Math.exp(-Math.pow((t-.779)/.089,2))*clamp((z-2.18)/.121)*clamp((2.707-z)/.117)
+ const taper=(x:number)=>{const t=clamp(x);return t*t*(3-2*t)}
+ const y=.016*Math.exp(-Math.pow((t-.779)/.089,2))*taper((z-2.18)/.121)*taper((2.707-z)/.117)*taper((1-t)/.12)
  return crown(z)-drop(z)*(.81*t*t+.19*t**6)+y
 }
 function floor(z:number){
@@ -72,12 +73,14 @@ function floor(z:number){
 }
 const stations=[-2.798,-2.78,-2.753,-2.71,-2.659,-2.542,-2.406,-2.277,
  ...around.map(t=>axles[0]+t*arch),...sweep(18,t=>-1.157+1.966*t),.875,.946,1.011,1.064,1.12,1.172,
- ...around.map(t=>axles[1]+t*arch),2.169,2.223,2.309,2.391,2.489,2.556,2.626,2.675,2.713,2.737,2.754,2.767]
+ ...around.map(t=>axles[1]+t*arch),...sweep(22,t=>2.153+.476*t),
+ 2.64,2.651,2.662,2.673,2.684,2.695,2.706,2.717,2.728,2.739,2.75,2.759,2.767]
 
 // Developed strips. The UV origin is local to each stamping and the
 // texture distances follow the roll of the surface, including the hood.
 type UV=(p:Vec,i:number,k:number)=>Point
-function net(b:Model,rows:Vec[][],target:Vec,paint:M.Paint,uv:UV){
+type Normal=(p:Vec,row:number,index:number)=>Vec|undefined
+function net(b:Model,rows:Vec[][],target:Vec,paint:M.Paint,uv:UV,normal?:Normal){
  const {s,style}=b.patchData(paint),n=rows.length,m=rows[0].length
  s.reserve(m*n,6*(n-1)*(m-1))
  let flip=false
@@ -87,10 +90,15 @@ function net(b:Model,rows:Vec[][],target:Vec,paint:M.Paint,uv:UV){
   const nrm=unit(cross(du,dv))
   if(!i&&!j)flip=dot(nrm,target)<0
   const [x,y]=uv(p,i,j),k=s.vertices
-  s.put(b.frame.world(p),b.frame.axis(mul(nrm,flip?-1:1)),x*paint.repeat,y*paint.repeat,style)
+  const shade=normal?.(p,i,j)??mul(nrm,flip?-1:1)
+  s.put(b.frame.world(p),b.frame.axis(shade),x*paint.repeat,y*paint.repeat,style)
   if(i&&j){
-   if(flip)s.quad(k-m-1,k-1,k,k-m)
-   else s.quad(k-m-1,k-m,k,k-1)
+   // Near a vertical arch the following station rises by centimetres
+   // over a few millimetres of run. Split the skewed cell on its short
+   // diagonal so a triangle cannot bridge the curvature of the sill.
+   const a=k-m-1,c=flip?k-1:k-m,d=flip?k-m:k-1
+   if(len(sub(rows[i-1][j-1],p))>1.5*len(sub(rows[i-1][j],line[j-1])))s.quad(c,k,d,a)
+   else s.quad(a,c,k,d)
   }
  }
 }
@@ -115,18 +123,29 @@ function shoulder(side:number,z:number,t:number){
  const S:Vec=[side*(w+d*a*.534),e+a*.534,z],B:Vec=[side*w,e,z]
  return add(add(mul(P,(1-t)**3),mul(C,3*t*(1-t)**2)),add(mul(S,3*t*t*(1-t)),mul(B,t*t*t)))
 }
+// The skin and shoulder are cut as separate UV islands. Take a common
+// tangent on both sides of each pressed transition, including the brow
+// and the return at the wheel arches, to keep the painted reflection whole.
+function crownNormal([x,,z]:Vec){
+ const a=Math.max(stations[0],z-.0005),c=Math.min(stations.at(-1)!,z+.0005)
+ return unit([(top(x-.0005,z)-top(x+.0005,z))/.001,1,(top(x,a)-top(x,c))/(c-a)])
+}
+function sideNormal([x,y,z]:Vec){
+ const a=Math.max(stations[0],z-.0005),c=Math.min(stations.at(-1)!,z+.0005)
+ return unit([Math.sign(x),(width(y-.0005,z)-width(y+.0005,z))/.001,(width(y,a)-width(y,c))/(c-a)])
+}
 function body(b:Model){
  const heights=stations.map(crown),run=[0]
  for(let i=1;i<stations.length;i++)run.push(run[i-1]+Math.hypot(heights[i]-heights[i-1],stations[i]-stations[i-1]))
- const spans=[0,.125,.25,.375,.5,.606,.686,.742,.779,.825,.889,.956,1]
+ const spans=[0,.125,.25,.375,.5,.58,.641,.685,.714,.741,.76,.779,.798,.817,.844,.872,.907,.954,1]
  const roof=stations.map(z=>[...spans.slice(1).reverse().map(t=>-t),...spans].map((t):Vec=>{
   const x=t*gutter(z).x
   return [x,top(x,z),z]
  }))
- net(b,roof,[0,1,0],fleet,([x],i)=>[x,run[i]])
+ net(b,roof,[0,1,0],fleet,([x],i)=>[x,run[i]],crownNormal)
  const caps=[roof[0].slice(),roof.at(-1)!.slice()]
  for(const side of sides){
-  const sections=stations.map(z=>sweep(7,t=>t).map(t=>shoulder(side,z,t)))
+  const sections=stations.map(z=>sweep(11,t=>t).map(t=>shoulder(side,z,t)))
   const flank=stations.map(z=>sweep(21,t=>t).map((t):Vec=>{
    const y=mix(floor(z),gutter(z).e,t)
    return [side*width(y,z),y,z]
@@ -136,8 +155,9 @@ function body(b:Model){
    for(let i=1;i<L.length;i++)d.push(d.at(-1)!+len(sub(L[i],L[i-1])))
    return d
   })
-  net(b,sections,[side,1,0],fleet,(_,i,j)=>[run[i],arcs[i][j]])
-  net(b,flank,[side,0,0],fleet,([,y,z])=>[z,-y])
+  net(b,sections,[side,1,0],fleet,(_,i,j)=>[run[i],arcs[i][j]],
+   (p,_,j)=>j===0?crownNormal(p):j===sections[0].length-1?sideNormal(p):undefined)
+  net(b,flank,[side,0,0],fleet,([,y,z])=>[z,-y],sideNormal)
   for(const k of [0,1]){
    const i=k?stations.length-1:0
    const row=[...sections[i].slice(1),...flank[i].slice(0,-1).reverse()]
@@ -148,7 +168,7 @@ function body(b:Model){
    const edge=flank.filter(r=>Math.abs(r[0][2]-z)<arch+.00001).map(r=>r[0])
    const inner=edge.map(([,y,u]):Vec=>[side*.799,y,u])
    end(b,inner,under,[side,0,0])
-   net(b,[edge,inner],[0,0,1],under,([x],_,j)=>[x,Math.PI*arch*j/20])
+   net(b,[edge,inner],[0,0,1],under,([x],_,j)=>[x,Math.PI*arch*j/(around.length-1)])
    const band=[[-.008,-.004],[-.006,.009],[.001,.019],[.021,.021],[.032,.013],[.035,-.003]]
    const strips=band.map(([a,h])=>around.map((t):Vec=>{
     const y=.403+(arch+a)*Math.sqrt(1-t*t),u=z+(arch+a)*t
@@ -156,7 +176,7 @@ function body(b:Model){
    }))
    const travel=[0]
    for(let i=1;i<band.length;i++)travel.push(travel[i-1]+Math.hypot(band[i][0]-band[i-1][0],band[i][1]-band[i-1][1]))
-   net(b,strips,[side,0,1],trim,(_,i,j)=>[Math.PI*arch*j/20,travel[i]])
+   net(b,strips,[side,0,1],trim,(_,i,j)=>[Math.PI*arch*j/(around.length-1),travel[i]])
   }
  }
  end(b,caps[1],fleet,Z)
@@ -168,8 +188,8 @@ function body(b:Model){
 // curves are returned to the host surface individually, so a reveal
 // cannot lift away from the tumblehome or bury its opposite corners.
 type Form=(u:number,v:number,lift:number)=>Vec
-function seal(b:Model,path:Path,form:Form,dir:Vec,lands:[number,number,M.Paint][],fill?:M.Paint){
- const rim:Path=[],size=.113
+export function seal(b:Model,path:Path,form:Form,dir:Vec,lands:[number,number,M.Paint][],fill?:M.Paint,size=.113,strip=false){
+ const rim:Path=[]
  for(const [j,v] of path.entries()){
   const next=path[(j+1)%path.length],n=Math.ceil(v.distanceTo(next)/size)
   for(let i=0;i<n;i++)rim.push(v.clone().lerp(next,i/n))
@@ -195,7 +215,18 @@ function seal(b:Model,path:Path,form:Form,dir:Vec,lands:[number,number,M.Paint][
  const [d,h]=lands.at(-1)!
  const inner=rim.map((p,i)=>p.clone().addScaledVector(inset[i],d))
  const center=inner.reduce((a,p)=>a.add(p),new Vector2()).divideScalar(n)
- const layers=Math.max(1,Math.floor(Math.min(...inner.map(p=>p.distanceTo(center)))/.073))
+ // The cowl is only a few centimetres high and runs across the van.
+ // Stitch opposite edges directly so a triangle cannot bridge the
+ // curvature from the spindle housing to the centre of the vehicle.
+ if(strip){
+  const edge=inner.slice(0,n/2)
+  if(n%2||edge.some((p,i)=>Math.abs(p.x-inner[n-1-i].x)>1e-7))throw Error('Unpaired pressing')
+  const lines=[0,.5,1].map(t=>edge.map((p,i)=>p.clone().lerp(inner[n-1-i],t)))
+  net(b,lines.map(line=>line.map(p=>form(p.x,p.y,h))),dir,fill,
+   (_,i,j)=>[lines[i][j].x-center.x,center.y-lines[i][j].y])
+  return
+ }
+ const layers=Math.max(1,Math.floor(Math.min(...inner.map(p=>p.distanceTo(center)))/Math.min(size,.073)))
  const {s,style}=b.patchData(fill)
  s.reserve(n*layers+1,n*(layers*6-3))
  const write=({x,y}:Vector2)=>{
@@ -220,7 +251,7 @@ function seal(b:Model,path:Path,form:Form,dir:Vec,lands:[number,number,M.Paint][
  }
 }
 
-function corners(points:[number,number,number][],count=5):Path{
+export function corners(points:[number,number,number][],count=5):Path{
  const v=points.map(([x,y])=>new Vector2(x,y))
  const out:Path=[]
  for(const [i,p] of v.entries()){
@@ -237,7 +268,7 @@ function corners(points:[number,number,number][],count=5):Path{
 const lip:[number,number,M.Paint][]=[
  [0,-.002,rubber],[.009,.009,rubber],[.018,.013,trim],[.024,.014,frit],[.045,.012,frit]]
 const fold:[number,number,M.Paint][]=[
- [0,.001,fleet],[.005,.005,lacquer],[.014,.004,rubber],[.02,.007,lacquer],[.031,.001,fleet]]
+ [0,-.001,fleet],[.003,.002,lacquer],[.009,.0025,rubber],[.012,.0038,lacquer],[.018,-.001,fleet]]
 function windshield(b:Model){
  // A 1.36 m developed sheet wraps backwards at its outer edges. The
  // scuttle and the two articulated wiper blades follow this same bend.
@@ -252,62 +283,113 @@ function windshield(b:Model){
   return [u,top(u,z)+h,z]
  }
  seal(b,round(0,-.048,1.666,.117,.037,5),plenum,[0,1,.35],[
-  [0,.002,trim],[.008,.018,rubber],[.023,.02,trim]],trim)
+  [0,-.0015,trim],[.008,.018,rubber],[.023,.02,trim]],trim,.045,true)
  for(let j=-13;j<=13;j++){
   const u=.048*j
   const p=plenum(u,-.043,.0215),q=plenum(u,-.084,.0215)
-  b.cylinder(p,q,.0043,under,5)
+  b.cylinder(p,q,.0043,under,8)
  }
  for(const s of sides){
   const center=.379*s,d=s<0?.312:.274
   const hub=plenum(center+.143,-.036,.019)
-  b.cylinder(hub,add(hub,[0,.044,0]),.032,trim,12,true,.023)
-  const wipe=(u:number,h:number)=>wind(center+u,-.517+u*.098,h)
-  b.tube([add(hub,[0,.042,0]),wipe(.104,.048),wipe(.038,.05),wipe(0,.046)],.012,trim,7,.029)
-  const blade=sweep(8,k=>(2*k-1)*d)
-  b.tube(blade.map(t=>wipe(t,.017)),.007,rubber,6)
-  b.tube(blade.map(t=>wipe(t,.026)),.0087,trim,7)
-  for(const sign of sides)b.tube([wipe(0,.044),wipe(sign*.131,.042),wipe(sign*.189,.025)],.009,under,6)
+  b.lathe(hub,add(hub,[0,.044,0]),[[0,.032],[.12,.032],[.21,.028],
+    [.84,.024],[.95,.0235],[1,.021]],trim,24)
+  b.cylinder(add(hub,[0,.044,0]),add(hub,[0,.047,0]),.015,under,16)
+  b.cylinder(add(hub,[0,.047,0]),add(hub,[0,.053,0]),.0108,handle,6)
+  const wipe=(u:number,h:number,v=0)=>wind(center+u,-.517+u*.098+v,h)
+  // A swept rubber edge, rolled carrier and two sprung pressure arms.
+  // The three pivot pins are transverse to the glass at their stations.
+  const blade=sweep(16,k=>(2*k-1)*d)
+  b.tube(blade.map(t=>wipe(t,.016)),.0039,rubber,8)
+  const carrier:Point[]=[[-.0056,.019],[-.0062,.022],[-.0054,.029],[-.003,.032],
+   [.003,.032],[.0054,.029],[.0062,.022],[.0056,.019]]
+  const rows=carrier.map(([v,h])=>blade.map(t=>wipe(t,h,v)))
+  const arc=[0,.0031,.0102,.014,.020,.0238,.0309,.034]
+  net(b,rows,Z,trim,([x],i)=>[x,arc[i]])
+  for(const sign of sides){
+   end(b,rows.map(r=>r[sign>0?r.length-1:0]),trim,[sign,0,0])
+   b.tube([wipe(0,.046),wipe(sign*.123,.041),wipe(sign*.189,.029)],.0057,under,8,.018)
+  }
+  b.lathe(wipe(0,.026),wipe(0,.047),[[0,.012],[.77,.012],[1,.01]],trim,14)
+  b.tube([add(hub,[0,.036,0]),wipe(.115,.043),wipe(.079,.054),
+   wipe(.043,.052),wipe(0,.046)],.0084,trim,10,.021)
+  for(const u of [-.189,0,.189]){
+   const h=u?.029:.046
+   b.cylinder(wipe(u,h,-.011),wipe(u,h,.011),u?.0058:.007,handle,10)
+  }
  }
  const hood:Form=(x,v,h)=>{
   const z=2.22-v-.083*x*x
   return [x,top(x,z)+h,z]
  }
- seal(b,corners([[-.68,-.483,.098],[.68,-.483,.098],[.74,.005,.07],[-.74,.005,.07]]),
-  hood,[0,1,.3],[[0,0,fleet],[.007,.005,rubber],[.014,.007,fleet],[.032,0,fleet]])
+ // A folded bonnet edge sits almost flush with the wing. The contour
+ // is sampled on the steel so the dark separation stays a narrow seam.
+ seal(b,corners([[-.68,-.483,.098],[.68,-.483,.098],[.74,.005,.07],[-.74,.005,.07]],10),
+  hood,[0,1,.3],[[0,-.001,fleet],[.002,.0012,lacquer],[.006,.0013,rubber],
+   [.008,.0017,lacquer],[.011,.0015,fleet],[.017,-.001,fleet]],undefined,.033)
 }
 
+// A snap-on TPO rubbing strip follows the panel gaps. On the fixed
+// quarter and front wing its rising edge follows the wheel opening.
+// The small undercut beneath the crown catches a line of shadow.
+function cladding(b:Model,s:number,skin:Form){
+ const profile:Point[]=[
+  [.074,-.002],[.072,.004],[.068,.009],[.061,.014],[.053,.017],
+  [.031,.020],[.018,.021],[.011,.020],[.008,.018],[.005,.018],
+  [.001,.021],[-.009,.023],[-.038,.022],[-.053,.019],
+  [-.064,.014],[-.071,.008],[-.074,.002],[-.0765,-.002]
+ ]
+ const run=[0]
+ for(let i=1;i<profile.length;i++)run.push(run[i-1]+Math.hypot(
+  profile[i-1][0]-profile[i][0],profile[i-1][1]-profile[i][1]))
+ const pieces:Point[]=[[-2.595,-2.158],[-1.166,.386],[.504,1.144],[2.178,2.57]]
+ for(const [k,[a,d]] of pieces.entries()){
+  const n=Math.ceil((d-a)/.06)
+  const rows=profile.map(([v,h])=>{
+   const y=.739+v,wheel=Math.sqrt((arch+.048)**2-(y-.403)**2)
+   const start=k===3?axles[1]+wheel:a
+   const end=k===0?axles[0]-wheel:k===2?d+.58*v:d
+   const lift=.014*Math.max(0,(Math.abs(v)-.049)/.0275)**2
+   const length=end-start-2*lift
+   const cuts=[0,.003,.007,.013]
+   const steps=[...cuts,...sweep(n,t=>.023+(length-.046)*t),...cuts.reverse().map(t=>length-t)]
+   return steps.map(t=>{
+    const edge=clamp(Math.min(t,length-t)/.023)
+    const z=start+lift+t
+    return skin(z,y,-.002+(h+.002)*(1-(1-edge)**2))
+   })
+  })
+  net(b,rows,[s,0,0],trim,([,,z],i)=>[z-(a+d)*.5,run[i]])
+ }
+}
 function doors(b:Model,s:number){
  const N:Vec=[s,0,0]
  const skin:Form=(z,y,h)=>[s*(width(y,z)+h),y,z]
  const recess:[number,number,M.Paint][]=[
   [0,-.001,fleet],[.009,.005,fleet],[.022,.013,fleet],[.038,.014,fleet],
-  [.051,.011,lacquer],[.071,.002,lacquer]]
+  [.051,.011,lacquer],[.071,.002,lacquer],[.077,-.001,fleet]]
  // The pierced opening in the cab door sweeps down behind the mirror
  // plinth. Its bottom edge rises towards the A-pillar to clear the scuttle.
  const path=corners([[.612,1.301,.133],[1.913,1.341,.312],
   [1.091,2.197,.191],[.618,2.237,.134]],8)
  seal(b,path,skin,N,lip,glass)
  seal(b,corners([[1.562,1.325,.061],[1.89,1.338,.105],[1.553,1.734,.134]]),
-  (z,y,h)=>skin(z,y,h+.011),N,[[0,.003,rubber],[.009,.022,trim],[.014,.025,trim]],trim)
+  (z,y,h)=>skin(z,y,h+.011),N,[[0,-.002,rubber],[.009,.022,trim],[.014,.025,trim]],trim)
  b.tube([skin(1.587,1.351,.016),skin(1.571,1.528,.016),skin(1.544,1.719,.016)],.0157,rubber,7)
  seal(b,corners([[.463,.469,.109],[1.117,.484,.113],[1.169,.727,.116],[1.419,.946,.114],
   [1.926,1.017,.115],[1.934,1.355,.107],[1.11,2.22,.134],
-  [.951,2.25,.078],[.468,2.269,.104]],7),skin,N,fold)
+  [.951,2.25,.078],[.468,2.269,.104]],7),skin,N,fold,undefined,.047)
  // Sliding door shoulder, fixed quarter pressing and lower rub strips.
  seal(b,round(-.401,1.842,1.491,.838,.114,6),skin,N,recess)
  seal(b,round(-1.846,1.842,1.012,.838,.111,6),skin,N,recess)
  seal(b,corners([[-1.208,.521,.084],[.422,.514,.095],[.423,2.29,.098],[-1.228,2.29,.114]]),
-  skin,N,fold)
- seal(b,round(-1.857,1.201,1.129,.072,.029),skin,N,[[0,.003,trim],[.012,.02,rubber]],under)
+  skin,N,fold,undefined,.047)
+ seal(b,round(-1.857,1.201,1.129,.072,.029),skin,N,[[0,-.001,trim],[.012,.02,rubber]],under,.052,true)
  b.tube(sweep(8,t=>mix(-2.365,-1.336,t)).map(z=>skin(z,1.212,.021)),.0081,handle,6)
- for(const [a,d] of [[-2.595,-2.158],[-1.166,.417],[.493,1.144],[2.178,2.57]]){
-  const z=(a+d)*.5,y=.739
-  seal(b,round(z,y,d-a,.194,.041,5),skin,N,[[0,.001,under],[.012,.017,trim],[.027,.024,trim]],trim)
- }
+ cladding(b,s,skin)
  for(const z of [.195,.711]){
   const y=1.167
-  seal(b,round(z,y,.23,.088,.041),skin,N,[[0,.002,under],[.011,.009,trim],[.022,.007,rubber]],under)
+  seal(b,round(z,y,.23,.088,.041),skin,N,[[0,-.001,under],[.011,.009,trim],[.022,.007,rubber]],under)
   b.at(skin(z,y,.007),s*Math.PI/2,()=>{
    for(const u of [-.074,.074])mould(b,u,0,[[0,.045,.043,.012],[.028,.041,.028,.011]],trim)
    mould(b,0,0,[[.026,.196,.034,.015],[.037,.199,.036,.016],[.05,.17,.021,.009]],trim,handle,5)
@@ -357,14 +439,23 @@ const edge=M.surface('#989fa1',.273,.683,'chrome',3.16)
 
 export function cooler(b:Model){
  const form:Form=(u,y,h)=>[u*(.882+.204*(y-.62)),y,2.769+.027*(1-(u/.466)**2)+h]
- seal(b,round(0,.884,.81,.531,.134,8),form,Z,
+ seal(b,round(0,.884,.81,.531,.134,11),form,Z,
   [[0,-.014,under],[.014,.011,trim],[.026,.015,trim],[.033,.016,handle],
    [.038,.014,trim],[.052,.006,rubber]],matrix)
+ // Recessed supports and a rolled front edge on each blade. Terminate
+ // every return against the cooler surround instead of a paper-thin cut.
+ for(let i=-4;i<=4;i++){
+  const section=[[-.006,.005],[-.005,.012],[-.003,.014],[.003,.014],[.005,.012],[.006,.005]]
+  const ribs=section.map(([du,h])=>sweep(10,t=>.669+.430*t).map(y=>form(.077*i+du,y,h)))
+  const arc=[0,.007,.01,.016,.019,.026]
+  net(b,ribs,Z,under,(_,k,j)=>[arc[k],.043*j])
+ }
  for(const [y,w] of [[.721,.349],[.801,.356],[.881,.359],[.961,.359],[1.041,.351]]){
-  const rib=(v:number,d:number)=>sweep(8,t=>w*(2*t-1)).map(u=>form(u,y+v+.007*(u/w)**2,d))
+  const rib=(v:number,d:number)=>sweep(14,t=>w*(2*t-1)).map(u=>form(u,y+v+.007*(u/w)**2,d))
   const rows=[rib(-.014,.007),rib(-.01,.029),rib(-.006,.031),rib(.014,.031),rib(.018,.026),rib(.019,.007)]
   const profile=[0,.022,.026,.046,.053,.072]
   net(b,rows,Z,trim,([x],i)=>[x,profile[i]])
+  for(const s of sides)end(b,rows.map(r=>r[s>0?r.length-1:0]),trim,[s,0,0])
   net(b,[rib(.007,.0314),rib(.013,.0314)],Z,edge,([x],i)=>[x,i*.006])
  }
 }

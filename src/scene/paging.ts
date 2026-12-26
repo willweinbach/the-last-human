@@ -105,6 +105,7 @@ export class PagePlan{
  order:number[]=[]
  wanted=new Set<number>()
  probing=0
+ retainTurns=false
  table=emptyAddress()
  modified=false
  constructor(capacity:number,catalog:Catalog){
@@ -152,11 +153,12 @@ export class PagePlan{
   this.wanted=new Set(this.order)
   for(const s of this.slots)if(this.wanted.has(s.id))s.seen=this.stamp(s.id)
  }
- // Keep recently prominent faces for up to six extra observations.
- // A quick look across a door should not evict its whole face for a
- // passing sliver of cable. Observed surfaces always win.
+ // During rapid worker turnover, give recently prominent faces up to
+ // 24 observations of preference over slivers. This only ranks pages
+ // outside the current view. Visible pages always win.
  private stamp(id:number){
-  return this.probing+Math.min(6,Math.log2(1+this.score[id]))
+  const weight=Math.log2(1+this.score[id])
+  return this.probing+(this.retainTurns?Math.min(24,3*weight):Math.min(6,weight))
  }
  /** Never evict a tile which is still visible in the active working set.
   * Leaving the previous view resident makes repeated head turns cheap. */

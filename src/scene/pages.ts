@@ -3,6 +3,7 @@
  * visibility pass requests the missing native detail. A late or unavailable
  * texture never stalls movement and cannot replace a different surface.
  */
+import {PageThread} from './page-thread.ts'
 import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
@@ -31,6 +32,7 @@ export class PagePool{
  private filling=new Set<number>()
  stream=new AbortController()
  observed=-Infinity
+ private thread?:PageThread
  last=new Float32Array(16)
  bytes:Uint8Array<ArrayBuffer>
  uploads=0;pulls=0;transferred=0;rendered=0
@@ -68,6 +70,8 @@ export class PagePool{
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
   gl.bufferData(gl.PIXEL_PACK_BUFFER,this.bytes.length,gl.STREAM_READ)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+  if(q==='high'&&catalog.length&&typeof Worker!=='undefined'&&new URLSearchParams(globalThis.location?.search).get('pageWorker')!=='0')
+   this.thread=new PageThread()
  }
  bind(p:Program){
   p.sampler('uAddress',13,this.index)
@@ -123,6 +127,7 @@ export class PagePool{
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
   gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,this.bytes)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+  this.plan.retainTurns=this.thread?.streaming??false
   this.plan.observe(this.bytes)
   // A UHD first view can already need dozens of pages. Fetch those
   // before using spare slots for surfaces along the initial approach.
@@ -144,9 +149,16 @@ export class PagePool{
  private request(){
   if(this.stream.signal.aborted)return
   const cap=this.opening?(this.admit?1:2):this.size>=768?6:3
+  // After two sheets of detail are resident, let small patches share
+  // one pending request in a crowded view. A turn can replace most of
+  // that queue by the next probe. Restore full speed after two probes.
+  const moving=!this.opening&&this.thread?.streaming&&this.plan.slots.length>=2*area&&
+   this.plan.order.length>=area&&performance.now()-this.observed<320
   for(const key of this.plan.order){
    if(this.pending.size>=cap)break
    if(this.plan.current.has(key)||this.pending.has(key)||this.fault.has(key))continue
+   // 120 weighted samples cover about 0.3% of the 256 × 154 probe.
+   if(moving&&this.pending.size&&this.plan.score[key]<120)break
    this.pending.add(key)
    void this.fetch(key)
   }
@@ -162,12 +174,26 @@ export class PagePool{
  private async fetch(id:number){
   const {signal}=this.stream
   try{
-   const r=await fetch(urlFor(this.plan.catalog,id),{signal,priority:this.opening||this.filling.has(id)?'low':'auto'})
-   if(!r.ok)throw Error('Page '+id+' is unavailable')
-   const raw=await r.arrayBuffer()
-   this.pulls++;this.transferred+=raw.byteLength
-   if(!this.accepts(id)||signal.aborted)return
-   const page={id,...await decodePage(raw,this.admit)}
+   const url=urlFor(this.plan.catalog,id),low=this.opening||this.filling.has(id)
+   const job=!low&&this.thread?.read(id,url)
+   let reply=job?await job:undefined
+   if(!reply){
+    if(signal.aborted)return
+    const r=await fetch(url,{signal,priority:low?'low':'auto'})
+    if(!r.ok)throw Error('Page '+id+' is unavailable')
+    reply={id,raw:await r.arrayBuffer()}
+   }
+   if('unavailable' in reply)throw Error('Page '+id+' is unavailable')
+   this.pulls++
+   let page:Load
+   if('raw' in reply){
+    this.transferred+=reply.raw.byteLength
+    if(!this.accepts(id)||signal.aborted)return
+    page={id,...await decodePage(reply.raw,this.admit)}
+   }else{
+    this.transferred+=reply.bytes
+    page=reply
+   }
    if(!this.accepts(id)||signal.aborted){close(page);return}
    this.ready.push(page)
   }catch{
@@ -251,11 +277,13 @@ export class PagePool{
   const {plan}=this
   return {probes:plan.probing,pages:plan.slots.length,drawn:this.rendered,wanted:plan.order.length,
    visible:plan.order.filter(key=>plan.current.has(key)).length,pulls:this.pulls,bytes:this.transferred,
-   uploads:this.uploads,failed:this.fault.size,busy:this.busy}
+   uploads:this.uploads,failed:this.fault.size,busy:this.busy,
+   decodedByWorker:this.thread?.decoded??0,buffersByWorker:this.thread?.buffers??0}
  }
  dispose(){
   const {gl}=this
   this.stream.abort()
+  this.thread?.dispose()
   for(const item of this.ready)close(item)
   this.ready.length=0
   if(this.waiting)gl.deleteSync(this.waiting)

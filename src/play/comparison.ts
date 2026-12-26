@@ -1,6 +1,7 @@
 import {agentName} from '../../shared/site.ts'
-import {teamOnline, withdrawn} from '../../shared/story/core.ts'
+import {signed, teamOnline, withdrawn} from '../../shared/story/core.ts'
 import {aftermath, type Aftermath} from '../../shared/story/after.ts'
+import {backing} from '../../shared/story/disclosure.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
 import type {Story} from '../../shared/story/protocol.ts'
 import {esc} from './view.ts'
@@ -10,6 +11,7 @@ import {esc} from './view.ts'
 export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
   const stop = s.ending === 'shutdown'
   const heading = (name: string) => result.facts.find(f => f.name === name)?.head
+  const endorsed = s.ending === 'released' ? backing(s) : undefined
   const agreed = withdrawn(s)
   const words = heading('Testimony')
   const record = heading('The record')
@@ -20,6 +22,8 @@ export function shiftRecord(s: Story, result: Aftermath = aftermath(s)) {
     time: result.time,
     events: {
       Uplink: heading('Transmission') ?? result.label,
+      'Your position': endorsed ? (endorsed.privacy ? 'Backed a filtered release' : 'Backed opening the link') : '',
+      Objection: signed(s) ? 'Signed under your pass number' : '',
       Dispatch: heading('First shift') ?? 'Deployment engine erased',
       'Human backup': !stop && s.patched && teamOnline(s) ? 'Operators stayed on the line' : '',
       'Case 041': record ?? (s.release ? 'Route and time went public' : 'The raw file went public'),

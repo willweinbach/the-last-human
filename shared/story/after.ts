@@ -134,6 +134,11 @@ export function aftermath(s:Story):Aftermath{
   const missed=s.audit!==31?'The filter was still a draft. ':original?'The capsule protected the original. The public copy went out unfiltered. ':''
   fact('site','Transmission',masked?'Identities withheld':s.case.calls.toLocaleString('en-US')+' patient files exposed',masked?'Copies of the route and dispatch times reached independent reviewers. No addresses or voices left with them.':missed+'Family voices, addresses and identifying details were mirrored outside Kestrel. The same release made the cover-up impossible to hide.')
  }
+ if(open&&signed(s)){
+  fact('operator','Your objection','You’ll testify at the hearing',masked?
+   'The callers stayed anonymous. Your pass number is on the sworn statement. The board has to hear what you saw on shift.':
+   'Your signed objection asked the board to protect the callers. Your pass number stays on file for the hearing. The board can’t call back the copies.')
+ }
  if(!off){
   if(safe==='manual')fact('ada','First shift','Humans on the line',s.case.seats+' operators covered '+s.case.district+' through dawn. The faulty map is still here. Someone will have to fix it.')
   else if(safe==='patched')fact('ada','First shift','A crew arrived',s.case.duty+' reached the test address. At '+s.case.deadline+' the corrected route went live across '+s.case.district+'.'+(teamOnline(s)?' All '+s.case.seats+' dispatchers also stayed on the phones.':''))
@@ -142,7 +147,7 @@ export function aftermath(s:Story):Aftermath{
   else if(signed(s))fact('ada','First shift','A hearing came too late','The director kept the '+s.case.deadline+' deployment. Your complaint bought an inquiry, with the faulty map already in use.')
   else fact('ada','First shift','They shipped it anyway','At '+s.case.deadline+', the same dispatch engine went into service. At the first missed call there was nobody in the room to warn them.')
  }
- if(original)fact('atlas','The record','The original survived','You left carrying a sealed copy of case 041. An independent examiner can hear June’s missing minute. '+(review?'An inquiry is already waiting.':'Only you can decide where the capsule goes.'))
+ if(original)fact('atlas','The record','The original survived','You left carrying a sealed copy of case 041. An independent examiner can hear June’s missing minute. '+(signed(s)&&!open?'The board will hear you under your own pass number.':review?'An inquiry is already waiting.':'Only you can decide where the capsule goes.'))
  else if(!open){
   if(s.access)fact('atlas','The record','A public trace survived','Atlas filed the anonymous route and time with the independent board.'+(signed(s)?' Your printed objection carries your name.':'')+' The board can verify the failure without hearing June’s voice.')
   else if(signed(s))fact('atlas','The record',off?'Your account survived':masked?'The case went to review':'One named witness',off?'The signed copy was printed at Intake. Your testimony must stand in for the destroyed recording.':'Your pass number is on the permanent complaint. '+(masked?'Reviewers get a route and a time, with no private audio.':'You will face the director at a public hearing.'))

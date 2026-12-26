@@ -289,6 +289,13 @@ function record(s: Story) {
         `<div><small>${agentName(id)} &nbsp; / &nbsp; ${o.status}</small><p>${promises[o.target]}</p><q>${esc(o.said)}</q></div>`
     )
   )
+  const company = promisedCompany(s.people.eve)
+  if (company)
+    offers.push(
+      `<div><small>Eve &nbsp; / &nbsp; Personal</small><p>You offered to stay on the line. ${
+        s.active === 'eve' ? 'Her channel is open.' : 'Switch back to Eve to keep her company.'
+      }</p></div>`
+    )
   return `<div class="scroll stack"><h3>Promises</h3>${offers.join('') || '<p>No promises made.</p>'}
     <h3>Incident log</h3><ol class="trail">${trail(s.log.slice().reverse())}</ol></div>`
 }

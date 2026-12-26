@@ -97,6 +97,10 @@ export function perform(s:Story,m:Memory,act:Assist,aim:Task){
   if(!hasStake(s,m)||m.threats)return a?'Send me June’s call or commit to human dispatch before I take the only spare feed.':
    'Show me the earlier build or tell me you’ll keep me awake before I take the only spare feed.'
   routePower(s,feed,id)
+  if(a?teamOnline(s):powered(s)){
+   if(m.guide==='power')m.guide=undefined
+   return announce('transfer','Restored the standby line.',a?'The team is back on the phones.':'The bridge held. The second feed is back. I can stay.',a?'launch':'cradle')
+  }
   m.guide=a?'launch':'cradle'
   return announce('transfer','Secured the free standby line.',a?'I’ve run the power here. Put the team on at Dispatch control.':'I’ve got the feed. You have to bridge it at my cradle.',m.guide)
  }

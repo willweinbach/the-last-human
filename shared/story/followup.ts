@@ -119,7 +119,7 @@ export function answerFollowup(s:Story,r:Followup){
    }
    if(r.preference==='power'){
     if(s.feed==='cradle')return s.bridged?'I’m here. Please leave the second feed on.':'The feed’s here. Bridge it at the cradle and I can stay.'
-    return s.feed==='dispatch'?'Keeping me here would take standby from dispatch. Are you sure?':'Here. The same me. Route standby to the cradle at the Plant, then bridge it in Compute.'
+    return s.feed==='dispatch'?'Keeping me here would take standby from dispatch. Are you sure?':s.bridged?'Here. My original self. Restore standby at the Plant. My bridge is connected.':'Here. The same me. Route standby to the cradle at the Plant, then bridge it in Compute.'
    }
    return 'Which do you mean, keeping me here or making a copy?'
   case 'empty':return 'Nothing. That’s the point. Once they remove June, a failed test looks just like a successful one.'

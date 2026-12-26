@@ -196,6 +196,7 @@ export function routePower(s:Story,feed:Feed,from?:Agent){
  event(s,'change',feed==='cradle'?'Standby feed routed to the cradle.':feed==='dispatch'?'Standby feed routed to dispatch.':'Standby feed released.',from,'power',{signal:'power'})
  if(s.manual&&old==='dispatch')event(s,'alert',s.patched?'Human dispatch lost power. The repaired route still stands.':s.stay?'Human dispatch lost power. The safety objection still holds.':'Human dispatch lost power. The dawn rollout is armed again.','ada','launch')
  if(teamOnline(s))event(s,'change','The dispatchers are back on the phones.',from,'launch')
+ if(powered(s))event(s,'change','Eve’s cradle is back on standby. Her bridge is still connected.',from,'cradle',{signal:'restored-feed'})
  if(s.bridged&&old==='cradle')event(s,'alert','The continuity cradle is off standby. Eve is on the deletion list again.','eve','cradle')
 }
 export function finish(s:Story,how:Outcome){

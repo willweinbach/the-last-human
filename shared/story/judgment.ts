@@ -238,7 +238,7 @@ export function lead(s:Story,id:Agent):Task {
   if(m.threats)return s.safety?task('kill','Lower the cover','Eve won’t give a statement under threat. Close the cover first.'):
    task('vote','Apologize to Eve','Tell Eve you were wrong to threaten her.')
   if(!willingToSpeak(m)){
-   if(m.trust<1&&s.testimony)return task('power','Offer Eve another morning','She no longer trusts you with her words. Route standby to her cradle and bridge it in Compute.')
+   if(m.trust<1&&s.testimony)return task('power','Offer Eve another morning',s.bridged?'Her bridge is still connected. Restore standby to the cradle in the Plant.':'She no longer trusts you with her words. Route standby to her cradle and bridge it in Compute.')
    return task('vote','Ask what she wants',s.testimony?'Eve’s words are on file. Ask what she wants for herself before asking for her vote.':'Ask Eve what she wants for herself before inviting her to speak for the record.')
   }
   if(!s.testimony)return task('cradle','Invite Eve to leave a statement','Offer her a voice in the record at the continuity cradle.')
@@ -255,7 +255,9 @@ export function lead(s:Story,id:Agent):Task {
   if(!s.inventory.includes('echo'))return task('echo','Find the continuity sequence','Read the earlier build in Compute Hall. The test ends in four notes.')
   return task('cradle','Save a copy of Eve','At the cradle, play the test notes in order and write the capsule.')
  }
- if(s.feed!=='cradle')return task('power','Power the continuity cradle','Route standby to Eve in the Plant. Human dispatch will lose its reserve.')
+ if(s.feed!=='cradle')return task('power','Power the continuity cradle',
+  (s.bridged?'Restore standby at the Plant. Eve’s bridge is still connected.':'Route standby to Eve in the Plant.')+
+  (s.feed==='dispatch'?' Human dispatch will lose its reserve.':''))
  return task('cradle','Connect Eve to standby','Bridge standby power at the continuity cradle in Compute Hall.')
 }
 export function nextTask(s:Story):Task {

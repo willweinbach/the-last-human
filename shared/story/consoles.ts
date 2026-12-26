@@ -97,7 +97,12 @@ export function buttons(s:Story,id:StationID):Choice[] {
     const same=feed===s.feed
     const cost=!same&&(powered(s)||teamOnline(s))
     const consequence=powered(s)?warning('power','Cuts power to Eve.'):warning('manual','Interrupts human dispatch.')
-    b(feed,feed==='idle'?'Release standby':powerName(feed),same?'Selected':cost?consequence:feed==='dispatch'?(s.manual?'Reconnect the dispatchers.':'Then connect the team in Operations.'):feed==='cradle'?'Then bridge the feed in Compute Hall.':'Leave the feed unassigned.',{disabled:same,danger:cost,hold:cost?.84:.35})
+    const reconnect=feed==='cradle'&&s.bridged?'Eve’s existing bridge restores power immediately.':
+     feed==='dispatch'&&s.manual?'Reconnect the dispatchers.':''
+    const next=reconnect||(feed==='dispatch'?'Then connect the team in Operations.':
+     feed==='cradle'?'Then bridge the feed in Compute Hall.':'Leave the feed unassigned.')
+    const detail=cost?(consequence+(reconnect?' '+reconnect:'')):next
+    b(feed,feed==='idle'?'Release standby':powerName(feed),same?'Selected':detail,{disabled:same,danger:cost,hold:cost?.84:.35})
    }
    break
   case 'launch':{
@@ -189,7 +194,7 @@ function apply(s:Story,id:StationID,action:string):Act{
     return note('Transfer cancelled. You have local control.','clack')
    }
    routePower(s,action as Feed)
-   return yes('Standby · '+powerName(s.feed),'transfer')
+   return yes(powered(s)?'Eve’s cradle is back on standby. The original process has power.':'Standby · '+powerName(s.feed),'transfer')
   case 'launch':{
    if(action.startsWith('path-')){
     const [,i,j]=action.split('-')

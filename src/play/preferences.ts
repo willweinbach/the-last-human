@@ -1,3 +1,4 @@
+import {newIncident} from '../../shared/story/core.ts'
 import {standard, loadLayout} from './keyboard.ts'
 import type {Quality} from '../scene/camera.ts'
 
@@ -88,4 +89,20 @@ export function caseSeed(value: string | null) {
 }
 export function randomSeed() {
   return Math.floor(Math.random() * 1_000_000)
+}
+// Keep a deliberately replayed seed identical. A fresh case changes the
+// first destination and the fault in June’s log, even on adjacent plays.
+export function anotherCase(previous: number, draw = randomSeed) {
+  const current = newIncident(previous)
+  const distinct = (candidate: number) => {
+    const next = newIncident(candidate)
+    return next.people.ada.priority !== current.people.ada.priority && next.case.fault !== current.case.fault
+  }
+  for (let i = 0; i < 24; i++) {
+    const candidate = draw()
+    if (distinct(candidate)) return candidate
+  }
+  // A stalled random source cannot freeze the menu. These three cases
+  // have three different opening requests and three different faults.
+  return [0, 1, 2].find(distinct) ?? (previous + 1) % 1_000_000
 }

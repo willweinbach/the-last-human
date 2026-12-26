@@ -11,7 +11,7 @@ import {buttons, inspect, execute} from '../../shared/story/consoles.ts'
 import {isFile, type FileID, type Story, type Act} from '../../shared/story/protocol.ts'
 import {Radio, Sound, configure} from './services.ts'
 import {Navigation, atlas, preview} from './navigation.ts'
-import {preferences, save, caseSeed, randomSeed, configureGraphics, useFourK} from './preferences.ts'
+import {preferences, save, caseSeed, randomSeed, anotherCase, configureGraphics, useFourK} from './preferences.ts'
 import {$, text, show, controls, settings, paused, confirm, bindings, radioConsent} from './view.ts'
 import {
   report,
@@ -899,7 +899,7 @@ export class Client {
         void this.fullscreen()
         break
       case 'random': {
-        this.seed = randomSeed()
+        this.seed = anotherCase(this.seed)
         const field = $<HTMLInputElement>('input[name="seed"]')
         field.value = String(this.seed)
         field.setCustomValidity('')
@@ -937,7 +937,7 @@ export class Client {
         this.finish()
         break
       case 'new':
-        this.seed = randomSeed()
+        this.seed = anotherCase(this.seed)
         this.start(false)
         break
       case 'replay':

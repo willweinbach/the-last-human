@@ -62,6 +62,7 @@ export function spokenLead(s:Story,m:Memory,aim:Task){
   if(id==='eve'&&teamOnline(s))return 'The Plant can switch standby to me. That would cut off human dispatch.'
   if(id==='ada'&&powered(s))return s.patched?'The map passed. Keeping the phones open would take standby from Eve. You can ask me to change our deal.':
    'You’d have to take the feed from Eve in the Plant. A route test would spare her.'
+  if(id==='eve'&&s.bridged)return 'Restore standby to my cradle at the Plant. The bridge here still works.'
   if(id==='ada'&&s.manual)return 'Restore standby to dispatch in the Plant. The phones will come back on.'
   return id==='eve'?'Route standby to my cradle in the Plant, then bridge it here in Compute.':'Route standby to human dispatch in the Plant. Then put the team on in Operations.'
  }

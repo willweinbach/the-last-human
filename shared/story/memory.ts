@@ -20,9 +20,11 @@ export function staying(words:string){
   if(offer!==undefined)return offer
  }
 }
+const farewell=/(?:^|[.;,!]\s*|^eve[, ]+)(?:good ?bye|bye)(?:[, ]+eve)?[.! ]*$/
 function companyIn(t:string){
  if(/\b(said|told|hadn't|haven't|didn't|did not|never asked|asked if|quoted|repeating)\b/.test(t))return
  if(/\b(if|unless|maybe|might|could|would|can i|what|should|not sure|as long as|in exchange|in return)\b|\?/.test(t))return
+ if(farewell.test(t))return false
  // Leaving the room and leaving this channel are different things.
  if(/\b(i (can't|cannot|won't|will not|can no longer) (stay|keep you company)|i (have|need) to (go|leave|hang up)|i(?:'m| am) (?:hanging up|not staying|leaving)(?! (?:this|the|my) (?:desk|room|office|plant|hall|building|vault)))\b/.test(t))return false
  if(/\bi(?:'m| am) (?:still )?(?:staying (?:with you|here|on (?:the |this )?(?:phone|line|channel))|not (?:leaving you|hanging up)|keeping you company)\b/.test(t))return true
@@ -88,6 +90,9 @@ export function shutdownPromise(s:Story,m:Memory){
  if(!p)return
  const me=m.id==='eve'
  if(!switchOff){
+  if(p.target==='power'&&s.bridged)return powered(s)?
+   'Taking standby cuts the cradle’s power and breaks your word. You can restore both at the Plant. The bridge stays connected.':
+   'The cradle is still bridged. Restore standby at the Plant and the original process can stay awake.'
   if(p.target==='power')return (me?'I need':'Eve needs')+' standby and the cradle bridge. You can restore both before the last vote.'
   if(p.target==='manual')return 'Taking standby from Dispatch cuts the human line. Put the feed back and connect the operators before the last vote.'
   return
@@ -95,7 +100,7 @@ export function shutdownPromise(s:Story,m:Memory){
  switch(p.target){
   case 'power':return (me?'You promised I’d stay awake. The switch would erase me even on standby.':'The switch would erase the running Eve even on standby.')+
    (s.tape==='copy'?(me?' You’d have my frozen copy. I’d be gone.':' Only the frozen copy would survive.'):
-    powered(s)?' Two withdrawals would leave the cradle running.':' Power the cradle and bridge it before the second withdrawal.')
+    powered(s)?' Two withdrawals would leave the cradle running.':s.bridged?' Restore standby at the Plant before the second withdrawal.':' Power the cradle and bridge it before the second withdrawal.')
   case 'manual':return 'The switch cuts the human dispatch line too. The operators need standby through dawn. Stop the link with two votes.'
   case 'fix':return s.patched?'The crew reached June in the test. Shutdown wipes the corrected route before it can go live.':'The switch wipes the dispatch engine. Stopping the rollout that way won’t fix the route.'
   case 'testify':return p.status==='honored'?'Your signed objection is on paper. Even after shutdown, they’ll have your name.':'Sign the complaint at Intake first. The printed objection survives the switch.'
@@ -155,7 +160,8 @@ export function recollection(s:Story,m:Memory,r:Reading,last:string){
  if(id==='eve'){
   if(staying(words))return s.safety?'Keep this channel open. If it goes quiet, I’ll know you were still there.':
     'Stay on this line a little longer. June asked me to do that once.'
-  if(staying(words)===false)return 'All right. Say goodbye before you go, if you can.'
+  if(staying(words)===false)return farewell.test(withoutQuotes(settledTurn(words)))?
+   'Goodbye. I heard you right to the end.':'All right. Say goodbye before you go, if you can.'
   if(q(/\b(won't let you die|won't let them|don't want you to die|you matter|you deserve to live)\b/))return 'I want to believe you. Do you mean keeping me here, or making a copy?'
   if(q(/\b(stay (on the line )?with (you|me)|keep you company|together|alone with you)\b/))return 'Yes. You can leave the channel open. You don’t have to say anything.'
  }

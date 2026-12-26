@@ -1,5 +1,6 @@
 import {agents, agentName, isAgent, type Agent, type StationID} from '../../shared/site.ts'
 import {execute} from '../../shared/story/consoles.ts'
+import {playTurn} from '../../shared/radio/turn.ts'
 import {transmit} from '../../shared/story/conversation.ts'
 import {count, tune} from '../../shared/story/core.ts'
 import {finalWarning} from '../../shared/story/judgment.ts'
@@ -30,6 +31,14 @@ export function relayWarning(s: Story, to: Agent, item: FileID | Agent) {
   return preview(s, 'when you send this', after => {
     tune(after, to)
     transmit(after, to, item)
+  })
+}
+
+// An open request can be settled by listening, an apology or renegotiation.
+// A reply is still just a question if the player asked the agent to wait.
+export function replyWarning(s: Story, to: Agent, line: string) {
+  return preview(s, 'if you say this', after => {
+    playTurn(after, to, line, 'text')
   })
 }
 

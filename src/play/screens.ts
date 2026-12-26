@@ -17,7 +17,7 @@ import {promisedCompany} from '../../shared/story/memory.ts'
 import {documentFor, fileNames, pulseSymbols, anonymousMask, privateMask} from '../../shared/story/evidence.ts'
 import {isFile, promises, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
 import {comparison, shiftResult, type ShiftRecord} from './comparison.ts'
-import {pendingVote, relayWarning, voteWarning} from './petition.ts'
+import {pendingVote, relayWarning, replyWarning, voteWarning} from './petition.ts'
 import {esc, key, tint, channel, clockAt, trail, shell} from './view.ts'
 
 export const portrait = (id: Agent) => `<span aria-hidden="true" class="headshot ${id}"></span>`
@@ -272,7 +272,8 @@ export function quick(s: Story) {
         const request = key === id + '-withdraw'
         const warn = deciding && (request || key.startsWith(id + '-hold-'))
         const note = request && risk ? ' ' + esc(risk) : ''
-        const body = warn ? `<span>${esc(line)}<em class="vote-risk">A second withdrawal ends this shift.${note}</em></span>` : esc(line)
+        const warning = warn ? 'A second withdrawal ends this shift.' + note : esc(replyWarning(s, id, line) ?? '')
+        const body = warning ? `<span>${esc(line)}<em class="vote-risk">${warning}</em></span>` : esc(line)
         return `<button data-go="say/${key}">${body}</button>`
       })
       .join('')}</div>

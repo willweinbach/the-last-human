@@ -5,6 +5,8 @@ import {execute,inspect} from '../shared/story/consoles.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {aftermath} from '../shared/story/after.ts'
 import {quick,replyFor,station,receiver} from '../src/play/screens.ts'
+import {playTurn} from '../shared/radio/turn.ts'
+import {advance} from '../shared/story/clock.ts'
 
 function setup(seed:number){
  const s=newIncident(seed)
@@ -27,6 +29,40 @@ function setup(seed:number){
 }
 
 const caution=/Keep identifying details out of the release or renegotiate with Atlas/
+
+test('a personal question can settle a standing request, but never a deferred one',()=>{
+ const s=newIncident(41)
+ function say(key:string) {
+  const line=replyFor(s,key)!
+  assert(line,key)
+  return playTurn(s,s.active!,line,'text')
+ }
+ execute(s,'signature','sign',2)
+ inspect(s,'call')
+ transmit(s,'ada','call')
+ tune(s,'ada')
+ assert(say('ada-hold-signed').accepted)
+ tune(s,'eve')
+ say('eve-promise')
+ say('eve-assist')
+ advance(s,15)
+ execute(s,'tape','collect')
+ execute(s,'recorder','write',2)
+ execute(s,'cradle','bridge')
+ assert(!say('eve-withdraw').accepted)
+ const before=structuredClone(s)
+ const button=(key:string)=>quick(s).split('data-go="say/'+key+'">')[1]!.split('</button>')[0]
+ assert.match(button('eve-personal'),/Eve may withdraw if you say this.*ending the shift/)
+ assert.doesNotMatch(button('eve-wait'),/ending the shift/)
+ assert.deepEqual(s,before)
+ const eager=structuredClone(s)
+ playTurn(eager,'eve',replyFor(eager,'eve-personal')!,'text')
+ assert.equal(eager.ending,'isolated')
+ say('eve-wait')
+ assert.doesNotMatch(button('eve-personal'),/ending the shift/)
+ say('eve-personal')
+ assert(!s.ending)
+})
 test('the decisive test and one-tap vote both warn about the promise the report will name',()=>{
  for(const seed of [0,1,5,41,65,1113]){
   const s=setup(seed)

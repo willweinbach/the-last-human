@@ -8,7 +8,7 @@ import {chromium} from 'playwright'
 import {resolve, join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {readdir, link, mkdir, mkdtemp, rm, writeFile, copyFile, access} from 'node:fs/promises'
-import {constants} from 'node:fs'
+import {constants,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {artSlot} from '../art-slot.mjs'
 import {capture} from './capture.mjs'
@@ -69,7 +69,9 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
  const report={width,height,live,fourK,tag,scenario,route:[],marks:[],errors:[],packets:0}
  try{
   server=await staging(live)
-  browser=await chromium.launch({headless:true,channel:'chromium',args:[
+  // The production Mac may have only Playwright's headless shell installed.
+  const channel=existsSync(chromium.executablePath())?'chromium':undefined
+  browser=await chromium.launch({headless:true,channel,args:[
    '--use-fake-device-for-media-stream','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist',
    '--disable-background-timer-throttling','--disable-renderer-backgrounding'
   ]})
@@ -110,6 +112,10 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   await mark('hall')
   report.canvas=await visible('canvas').evaluate(el=>[el.width,el.height])
   await wait(3600)
+  // The first hint names the robot. Ask again for the location and route.
+  await press('h')
+  await wait(1500)
+  await mark('hint')
   await press('h')
   await visible(markedMap).waitFor()
   await mark('route')

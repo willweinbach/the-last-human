@@ -66,7 +66,7 @@ export async function circuit(page,{mark,report}){
  }
  await wait(2300)
  await ask('ada','Will you withdraw your vote?',/Intake/)
-  assert.equal(await stance.textContent(),'For Link')
+ assert.equal(await stance.textContent(),'Voted Yes')
  await visit('signature')
  await act('sign')
  await mark('signed')
@@ -83,7 +83,9 @@ export async function circuit(page,{mark,report}){
  await act('collect')
  await wait(750)
  await visit('consent')
- assert.match(await get('#drawer').innerText(),/route and (?:the )?tim/i)
+ const consent=await get('#drawer').innerText()
+ assert.match(consent,/share the time and route of each call/i)
+ assert.match(consent,/keep names, addresses and voices private/i)
  await wait(2150)
  await visit('recorder')
  for(const bit of [1,4,16])await act('field-'+bit)
@@ -100,6 +102,16 @@ export async function circuit(page,{mark,report}){
  for(const name of route)assert(evidence.toLowerCase().includes(name.toLowerCase()),'Dispatch log changed at '+name)
  await wait(2900)
  await visit('launch')
+ // All nine choices must have their own space, even before the player
+ // scrolls to them. The home screen's launch styles once stacked the rows.
+ const choices=await page.locator('#drawer [data-go^="act/path-"]').evaluateAll(buttons=>
+  buttons.map(button=>button.getBoundingClientRect().toJSON()))
+ assert.equal(choices.length,9)
+ for(const [i,a] of choices.entries()){
+  assert(a.width>0&&a.height>0)
+  for(const b of choices.slice(i+1))
+   assert(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,'Dispatch choices overlap')
+ }
  for(const name of route){
   const control=page.locator('#drawer [data-go^="act/path-"]').filter({hasText:name})
   await control.hover()
@@ -112,7 +124,7 @@ export async function circuit(page,{mark,report}){
  await wait(2600)
  await close()
  await press('r')
-  assert.equal(await stance.textContent(),'Withdrawn')
+ assert.equal(await stance.textContent(),'Voted No')
  await button('ch/eve').click()
  await wait(950)
  await ask('eve','I kept you awake. Will you withdraw your vote?',/Call 041/)
@@ -125,12 +137,13 @@ export async function circuit(page,{mark,report}){
  await get('#ending .report-title').waitFor({timeout:23500})
  await mark('verdict')
  const verdict=await get('#ending .report-title').innerText()
- assert.match(verdict,/link cancelled/i)
- assert.match(verdict,/held in trust/i)
+ assert.match(verdict,/two no votes/i)
+ assert.match(verdict,/the lights stayed on/i)
+ assert.match(verdict,/Ada and Eve voted no/)
  report.verdict=verdict
  await wait(3800)
  const facts=await page.locator('#ending .facts article').allInnerTexts()
- for(const result of ['A crew arrived','The original survived','The original woke up']){
+ for(const result of ['The Backup Route Passed the Test','The Original Survived','The Original Woke Up']){
   assert(facts.some(f=>f.includes(result)),'Missing finding in the case report: '+result)
  }
  report.facts=facts

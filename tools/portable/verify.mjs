@@ -5,7 +5,7 @@ import {spawn,spawnSync} from 'node:child_process'
 import {existsSync,lstatSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {join,sep} from 'node:path'
 import {parseArgs} from 'node:util'
-import {checkSurfaces,finalFilm,openingFiles,sceneFiles} from './build.mjs'
+import {checkSurfaces,finalFilm,matchArtwork,openingFiles,sceneFiles} from './build.mjs'
 
 const {values,positionals}=parseArgs({allowPositionals:true,options:{preview:{type:'boolean'},all:{type:'boolean'}}})
 assert.equal(positionals.length,1)
@@ -22,6 +22,7 @@ for(const name of names){
 }
 const catalog=JSON.parse(readFileSync(join(dist,'surfaces/manifest.json')))
 await sceneFiles(dist,catalog)
+if(!preview)matchArtwork(dist,catalog)
 const summary=checkSurfaces(dist)
 const launch=['--permission','--allow-fs-read='+root,'--no-global-search-paths',join(root,'play.mjs')]
 const env=process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{}

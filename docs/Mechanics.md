@@ -6,11 +6,11 @@ This design guide includes spoilers. The [player guide](../README.md) covers the
 
 ## The first minute
 
-Try case **41** in Settings. The clock starts when you enter North Hall. Press **1** to call Ada. Ask why she blocked June’s call. Tell her what will happen to the next child if the hospital loses power. You can win her over just by talking.
+For a repeatable start, open [case 41](http://127.0.0.1:4177/?seed=41) or add `?seed=41` to the game address printed by your server. The clock starts when you enter North Hall. Press **1** to call Ada and **T** to type. Ask why she blocked June’s call. Tell her what will happen to the next child if the hospital loses power. You can win her over just by talking.
 
 You can also investigate first. Check the rack above the repair cart on your right in North Hall. Face the grid memo and press **E** to read it, then **E** or **Esc** to step away. Each room has a note from the night shift. The notes stay in place and give you questions to ask on the radio.
 
-In the Shift Office, look under the headsets for the pocket recorder. Press **E** to pick it up. Open **Radio → Files** to listen to June in private or send the recording to someone. You can also use her words in your own argument.
+In the Shift Office, follow **Call 041** on the floor plan to the desk phone. Press **E** to hear June and save a clip. You can also find a pocket recorder under the headsets. Open **Radio → Files** to review the evidence or send it to someone. You can also use June’s words in your own argument.
 
 The robots know what they did. Sending the file confronts them with the proof. They can still defend the harm as the price of keeping everyone else safe. Listen for what each one is willing to risk. Two NO votes keep the lights on. The red switch also stops the attack, at the cost of erasing all three robots.
 
@@ -65,7 +65,7 @@ The choice to stay has no score, vote bonus or equipment reward. Making it usefu
 | Promise Eve standby, bridge the cradle and make a copy in the capsule. | Move the feed straight to Dispatch in one run. In the other, ask Eve to renegotiate, wait for her question and confirm before moving it. | The operator carries the same copy. Compare the entry under **Your word** and listen for whom Eve means by “I.” |
 | Tell Eve you’ll keep her company, then reach the guarded switch. | Change the radio channel on one run. Leave Eve’s channel open on the other. | Listen through the shutdown. Compare the account of the last call. |
 
-**Replay case** keeps the seed. **New case** changes Ada’s opening assignment and the route for the next ambulance. The player can still enter a known number in Settings. Voice performances can vary.
+**Replay Case** keeps the seed. Open **What Changed This Shift** in the next report to compare the two runs. **New Case** changes Ada’s opening assignment and the route for the next ambulance. To revisit an earlier case, use the number shown under **Case Seed** in the report in place of 41 in `?seed=41`. Voice performances can vary.
 
 An open request to vote no stays with the listener. In case 41, if Eve is waiting for evidence that the operator will listen, even “What do you want for yourself?” can change her vote. Quick replies flag that risk. Use “Wait for my signal” before continuing if there’s still work to do. The [last-vote tests](../tests/play-final-warning.test.ts) exercise both choices.
 

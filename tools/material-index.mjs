@@ -23,12 +23,13 @@ const {finish}=await source('shared/finish.ts')
 const {surfaceID,sheetIndex,isPrint,isSheet,SURFACE_CAPACITY}=await source('shared/surface-id.ts')
 const {SKY,WINDOW,STRIDE}=await source('shared/level.ts')
 const {PRINT}=await source('shared/plates.ts')
+const {productionSource,sourceFile}=await source('tools/source-registry.ts')
 const json=path=>JSON.parse(readFileSync(path,'utf8'))
 const site=json(join(siteFolder,'site.json'))
 const catalog=json(join(siteFolder,'layers.json'))
 const native=json('design/native/verified.json').certified
 const published=json('public/surfaces/manifest.json')
-const certs=new Map(native.map(x=>[x.id,x]))
+const certs=new Map(native.map(x=>[x.id,productionSource(x.id)]))
 const layers=new Map(catalog.layers.map(x=>[x.id,x]))
 const pageNames=new Set([...catalog.sheets,...catalog.plates])
 const banks=new Set(Object.keys(catalog.semantic).map(Number))
@@ -65,10 +66,9 @@ assert.equal(certs.size,native.length)
 assert.equal(layers.size,catalog.layers.length)
 assert.equal(pageNames.size,catalog.sheets.length+catalog.plates.length)
 assert.equal(pageNames.size,Object.keys(published.entries).length)
-let sourceBytes=0,landscape=0,packedBytes=0
+let sourceBytes=0,landscape=0,packedBytes=0,pressCount=0
 const distinct=new Set()
-for(const item of native){
- const file=join('output/imagegen',item.id+'.png')
+function checkMaster(item,file){
  const fd=openSync(file,'r')
  try{
   assert.equal(readSync(fd,block,0,24,0),24,file)
@@ -85,6 +85,16 @@ for(const item of native){
   sourceBytes+=readBlocks(file,sha)
   assert.equal(sha.digest('hex'),item.sourceDigest,file)
  }else sourceBytes+=statSync(file).size
+}
+// Keep verifying the original photographs. Where the player uses a new
+// printed prop, verify its source too and match the pages to that print.
+for(const item of native){
+ checkMaster(item,join('output/imagegen',item.id+'.png'))
+ const active=certs.get(item.id)
+ if('renderer' in active){
+  checkMaster(active,sourceFile(item.id))
+  pressCount++
+ }
 }
 for(const name of pageNames){
  const entry=published.entries[name],cert=certs.get(name)
@@ -204,7 +214,7 @@ for(const name of referencedPages)assert(pageNames.has(name),name)
 const result={
  manifest:site.manifest,vertices:site.nVerts,triangles:site.nIndices/3,backdrop,
  nonBackdrop:site.nIndices/3-backdrop,movingParts:site.actors.length,
- checkedFileHashes:hashFiles,masters:native.length,landscape,portrait:native.length-landscape,
+ checkedFileHashes:hashFiles,masters:native.length+pressCount,landscape,portrait:native.length+pressCount-landscape,
  distinctSourceDigests:distinct.size,sourceBytes,packedBytes,
  published:pageNames.size,availableSheets:catalog.sheets.length,availablePlates:catalog.plates.length,
  referencedPages:referencedPages.size,

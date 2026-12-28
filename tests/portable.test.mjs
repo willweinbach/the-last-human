@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {assemble,checkSurfaces,finalFilm,openingFiles,sceneFiles,portableModules} from '../tools/portable/build.mjs'
+import {assemble,checkSurfaces,finalFilm,matchArtwork,openingFiles,sceneFiles,portableModules} from '../tools/portable/build.mjs'
 
 function scratch(t){
   // On macOS /var is an alias for /private/var. Check the physical file path.
@@ -125,6 +125,29 @@ test('the built game selects the 75-second dispatch print, HD and captions as on
   await finalFilm(folder,root)
   writeFileSync(join(folder,'film/dispatch.vtt'),'old captions')
   await assert.rejects(finalFilm(folder,root),/Stale opening/)
+})
+
+test('an intact previous release cannot substitute its artwork for the current game',t=>{
+  const base=scratch(t),dist=join(base,'dist')
+  for(const dir of ['design','dist/materials','dist/plates'])mkdirSync(join(base,dir),{recursive:true})
+  const steel={id:'steel',width:3840,height:2160,sourceDigest:'a'.repeat(64),colorBytes:2,detailBytes:3}
+  const order={id:'order041',width:2160,height:3840,sourceDigest:'b'.repeat(64),bytes:4}
+  writeFileSync(join(base,'design/materials.json'),JSON.stringify({surfaces:[steel]}))
+  writeFileSync(join(base,'design/plates.json'),JSON.stringify({plates:[order]}))
+  writeFileSync(join(dist,'materials/steel.color.webp'),'ab')
+  writeFileSync(join(dist,'materials/steel.detail.webp'),'abc')
+  writeFileSync(join(dist,'plates/order041.webp'),'abcd')
+  const entries={order041:{sourceDigest:order.sourceDigest,portrait:true},steel:{sourceDigest:steel.sourceDigest,portrait:false}}
+  const check=()=>matchArtwork(dist,{entries},base)
+  check()
+  entries.order041.sourceDigest='c'.repeat(64)
+  assert.throws(check,/Stale artwork for order041/)
+  entries.order041.sourceDigest=order.sourceDigest
+  entries.order041.portrait=false
+  assert.throws(check,/Wrong orientation/)
+  entries.order041.portrait=true
+  writeFileSync(join(dist,'materials/steel.detail.webp'),'old copy')
+  assert.throws(check,/Stale finish for steel/)
 })
 
 test('a same-length 4K page swap cannot pass the original surface manifest',t=>{

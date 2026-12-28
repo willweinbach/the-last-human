@@ -103,6 +103,28 @@ export async function sceneFiles(dist,catalog){
   return {stamped,plates}
 }
 
+// A complete set from an earlier release can be internally consistent.
+// Compare its sources and resident copies with the checked-out art records
+// before accepting the set for production.
+export function matchArtwork(dist,catalog,base='.'){
+  const {surfaces}=json(join(base,'design/materials.json'))
+  const {plates}=json(join(base,'design/plates.json'))
+  const records=[...surfaces,...plates]
+  assert.deepEqual(records.map(r=>r.id).sort(),Object.keys(catalog.entries).sort(),'Wrong artwork inventory')
+  for(const {id,sourceDigest,width,height} of records){
+    assert.match(id,/^[\w-]+$/)
+    assert.match(sourceDigest,/^[a-f0-9]{64}$/)
+    assert.equal(catalog.entries[id].sourceDigest,sourceDigest,'Stale artwork for '+id)
+    assert.equal(catalog.entries[id].portrait,width<height,'Wrong orientation for '+id)
+  }
+  for(const {id,colorBytes,detailBytes} of surfaces){
+    assert.equal(statSync(join(dist,'materials',id+'.color.webp')).size,colorBytes,'Stale color for '+id)
+    assert.equal(statSync(join(dist,'materials',id+'.detail.webp')).size,detailBytes,'Stale finish for '+id)
+  }
+  for(const {id,bytes} of plates)
+    assert.equal(statSync(join(dist,'plates',id+'.webp')).size,bytes,'Stale plate for '+id)
+}
+
 // Keep the startup images and all 24 native pages for every source. Hash
 // in numeric order, including the smaller base image where one is present.
 export function checkSurfaces(dist){
@@ -167,6 +189,7 @@ export async function assemble(destination,preview=false){
     const catalog=json('dist/surfaces/manifest.json')
     for(const id of Object.keys(catalog.entries))assert.match(id,/^[\w-]+$/)
     const {stamped,plates}=await sceneFiles('dist',catalog)
+    if(!preview)matchArtwork('dist',catalog)
     const shell=new Set(['index.html'])
     for(const file of shell){
       built(file)

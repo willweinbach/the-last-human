@@ -26,7 +26,9 @@ The navigation rehearsal covered 1,352 walks and 1,352 runs against the exported
 
 The [source register](../design/native/verified.json) records 294 individual GPT-Image-2.6 Sunburst images, including plates and surfaces used only in film. Each is a native 3840 × 2160 or 2160 × 3840 image. The material tools derive correlated shading data from the same images to keep relief, wear and color registered. The browser uses smaller resident copies and selected high-resolution pages. Moving displays, character loops, lettering, calculated lighting and shadows have separate production paths. See the [object index](../design/references/README.md) for image reuse and actual coverage.
 
-To check a rebuilt scene, run these commands from the game directory with the original images in `output/imagegen`. The [material index](../tools/material-index.mjs) reads the packed mesh and counts both image sources for each ordinary material. It checks each master file, then reads back the published pages in their original order and compares their combined hash against the catalog. Append `--json` for a per-room breakdown, including the six special layers.
+For v1, the [print register](../design/native/press.json) identifies five pieces of Kestrel artwork that replace photographs on the set. The [waterfront survey](../design/native/valley.json) records the two exposures used to light the skyline. The private game restore includes their finished textures. You can build and play the browser game without the studio files.
+
+To check a rebuilt studio scene, run these commands from the game directory with the original images in `output/imagegen`, the native prints in `output/press` and the exported level in `.local/site`. The [material index](../tools/material-index.mjs) reads the packed mesh and counts both image sources for each ordinary material. It checks each original and active print, then reads back the published pages in their original order and compares their combined hash against the catalog. Append `--json` for a per-room breakdown.
 
 ```sh
 node tools/material-index.mjs .local/site --hash

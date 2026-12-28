@@ -34,11 +34,14 @@ for asset in "${files[@]}"; do
   fetch_asset studio-01 "$asset"
 done
 fetch_asset game-02 runtime-02.tar
+fetch_asset game-03 runtime-03.tar
 cat "$cache"/game.tar.a{a,b} | tar -xf - -C "$stage/tree"
 # This replaces only the original game print in the staging area.
 tar -xf "$cache/opening.tar" -C "$stage/tree"
 # Overlay the current Dispatch and Briefing films, witness audio and site assets.
 tar -xf "$cache/runtime-02.tar" -C "$stage/tree"
+# Keep the v1 mesh, matching lighting, instrument labels and surface pages together.
+tar -xf "$cache/runtime-03.tar" -C "$stage/tree"
 if [[ $mode == --studio ]]; then
   cat "$cache"/materials.tar.a{a,b,c} | tar -xf - -C "$stage/tree"
   # The latest exterior is already tracked in Git.

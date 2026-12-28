@@ -11,6 +11,7 @@
 import {existsSync,openSync,closeSync,readFileSync,readSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
+import {productionSource,sourceFile} from './source-registry.ts'
 import {fingerprint} from './level/fingerprint.ts'
 import {LEVEL_VERSION,STRIDE,WINDOW,SKY,LETTERS,DISPLAY,AMBIENT,ACTOR,TAPE,type LevelIndex} from '../shared/level.ts'
 import {SCREEN_W,SCREEN_H} from '../shared/readout.ts'
@@ -19,7 +20,6 @@ import {tally,values,metric,inspect,combine,type Values} from './coverage/metric
 import {patterns,patternsFor} from './coverage/shape.ts'
 
 type Layers={sheets:string[];plates:string[];semantic:Record<number,string>;layers:{id:number;name:string;vertices:number;finish:{image:string;span:number;strength:number}}[]}
-type Master={id:string;width:number;height:number;sourceDigest:string}
 const args=process.argv.slice(2)
 const root=args[0]&&!args[0].startsWith('-')?args[0]:'.local/site'
 const raw=(path:string)=>readFileSync(join(root,path))
@@ -36,15 +36,16 @@ const shorts=new Uint16Array(data.buffer,data.byteOffset,data.length/2)
 const uv=new Float32Array(site.nVerts*2)
 const ids=new Uint16Array(site.nVerts)
 const records=new Map(layers.layers.map(s=>[s.id,s]))
-const sources:Master[]=JSON.parse(readFileSync('design/native/verified.json','utf8')).certified
-const negatives=new Map(sources.map(s=>[s.id,s]))
 const checked=new Set<string>()
 const problems=new Set<string>()
 if(records.size!==layers.layers.length)problems.add('Duplicate surface ID in registry')
 function checkFile(name:string){
  if(checked.has(name))return
  checked.add(name)
- const file='output/imagegen/'+name+'.png',proof=negatives.get(name)
+ const proof=productionSource(name)
+ let file:string
+ try{file=sourceFile(name)}
+ catch(error){problems.add(String(error));return}
  if(!proof||!existsSync(file)){problems.add('Unregistered or missing master '+name);return}
  const head=Buffer.alloc(24)
  const fd=openSync(file,'r')
@@ -87,7 +88,7 @@ for(const item of layers.layers){
  if(!item.finish?.image||item.finish.image===s||!(item.finish.strength>0&&item.finish.span>0))problems.add('Missing independent finish '+s)
  else checkFile(item.finish.image)
  if(isSheet(id)||isPrint(id)||id===WINDOW||id===SKY)checkFile(s)
- const source=negatives.get(s)
+ const source=productionSource(s)
  if(id===LETTERS)cols[id]=rows[id]=site.labelDim
  else if(id===DISPLAY||id===AMBIENT||id===TAPE){cols[id]=SCREEN_W*4;rows[id]=SCREEN_H*4}
  else if(id===ACTOR){cols[id]=cast.width/6;rows[id]=3*cast.height/8}

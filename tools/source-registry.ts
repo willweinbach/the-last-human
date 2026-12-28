@@ -9,6 +9,9 @@ const current=new Map<string,Reference>(JSON.parse(readFileSync('design/native/v
 type Artwork=Omit<Reference,'promptFile'>&{file:string;renderer:string}
 const press:Record<string,Artwork>=existsSync('design/native/press.json')?
  JSON.parse(readFileSync('design/native/press.json','utf8')):{}
+export function productionSource(id:string){
+ return Object.hasOwn(press,id)?press[id]:current.get(id)
+}
 export function sourceFile(id:string){
  const artwork=press[id]
  if(!artwork)return 'output/imagegen/'+id+'.png'

@@ -10,7 +10,7 @@ Now the robots plan to shut off the whole power grid. You’re the last human in
 
 To preview the [landing page](docs/Landing.md) after building, run `npm start -- --landing --port 5173` and open [localhost:5173](http://localhost:5173/). Use `npm run landing` for development. **Play now** opens the game with the same radio settings as the usual launcher. With a configured key, playing uses OpenAI and can incur charges. Add `--offline` to the server arguments for local text dialogue only.
 
-On the Mac with the built game, double-click [Play.command](Play.command). Leave the Terminal window open as you play. To stop the server, press Control-C in that window. The launcher opens your default browser and uses a free local port if 4177 is busy.
+On the Mac with the built game, double-click [Play.command](Play.command). The launcher opens your default browser and uses a free local port if 4177 is busy. This launcher can use a configured live radio account. To play offline without looking up a key, run `npm start -- --offline` from the game folder and open the address it prints. Leave the Terminal window open as you play. Press Control-C there to stop the server.
 
 For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. Sign in to the GitHub CLI with access to this private repository. From a fresh checkout with Node 24 or later, run
 
@@ -18,22 +18,26 @@ For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration
 ./tools/restore-media.sh --game
 npm ci
 npm run build
-npm start
+npm start -- --offline
 ```
 
-The restore script verifies the media from the private [studio-01](https://github.com/willweinbach/the-last-human/releases/tag/studio-01) release, then overlays [game-02](https://github.com/willweinbach/the-last-human/releases/tag/game-02) with the current 4K and HD Dispatch cuts and other updated game assets. It leaves an existing `public` directory untouched and stops if it finds one.
+The restore script verifies the private [studio-01](https://github.com/willweinbach/the-last-human/releases/tag/studio-01) game files, adds the 4K and HD Dispatch prints from [game-02](https://github.com/willweinbach/the-last-human/releases/tag/game-02), then applies the matching v1 geometry, lighting and artwork from [game-03](https://github.com/willweinbach/the-last-human/releases/tag/game-03). It checks each download against the SHA-256 list in `tools` before extracting. It stops if a `public` directory already exists.
 
 For the Blender studio baseline, choose `./tools/restore-media.sh --studio` in place of the first command. It restores the same playable game plus the studio assets. The separate Kestrel Studio source scripts and notes are in Git. Its large working files, renders and snapshots stay on the production Mac.
 
-Open [the local game](http://127.0.0.1:4177/). If that port is busy, use `npm start -- --port 0` and open the address printed in the terminal. The server serves the built copy. Rebuild after changing client code or replacing the film. For development, `npm run dev -- --port 0` serves the source and current artwork.
+Open [the local game](http://127.0.0.1:4177/). If that port is busy, use `npm start -- --offline --port 0` and open the address printed in the terminal. Rebuild after changing client code or replacing the film. For development, `npm run dev -- --offline --port 0` serves the source and current artwork.
 
 Choose **Begin shift** in the bottom right to see the opening film. During playback, press **Esc** or select **Skip film** to enter the hall. The ten minutes begin when you enter the hall. Open **Settings** in the top right to adjust graphics, captions, keys and motion. During play, pause to open the **Operator guide** for controls.
+
+Press **P** to pause and study the floor plan. The clock keeps running on the **M** map and while you use the radio. If the page reloads, choose **Resume Shift** in the same tab. The game uses browser session storage for one unfinished shift, including your location, collected evidence, votes and digits. It leaves out your recordings, typed drafts and conversation transcripts. Finishing, confirming **Leave Shift** or starting a new shift clears that checkpoint. Keep the tab open if you plan to come back.
 
 Under **Settings → Display → Picture**, **Automatic** starts at the desktop window’s physical size up to 4K. It can lower the resolution once during a shift if movement in the hall stays slow. Touch devices start with the lighter preset. Choose **4K** to keep the full render even on a smaller display, or **Balanced** or **Light** to reduce demand. The pixel count beside Picture shows the render size. A manual choice is remembered and takes effect when you start or resume play.
 
 ## Your first conversation
 
 Press **1**, **2** or **3** to reach Ada, Atlas or Eve. Ask about June or tell them who else could get hurt. Listen to what they fear. You can make a case for a safer plan and ask for a vote without picking up anything.
+
+Press **T** to type and **Enter** to send, or **Q** to choose a reply. Ask a robot you’ve persuaded for a NO vote or a digit. A second NO ends the shift immediately. For the other way out, press **M**, choose **Red Switch** under **Plant** and follow the route. Enter Ada’s digit first, then Atlas’s, then Eve’s and press **Enter**. Lift the safety cover, then hold the switch to commit. Release early to cancel.
 
 Look for a note in each room. Face it and press **E** to zoom in. Press **E** again or **Esc** to step away. These notes stay put, and the clock keeps running while you read. You can ask the robots about what you find.
 
@@ -76,7 +80,7 @@ With a configured server, the game automatically uses live radio. The server can
 
 ## Move the game to a second computer
 
-After [publishing both sizes of the film](Cinema/Signal/README.md#finish-and-publish) and rebuilding the game, run the following command on the production Mac. Use a new filename each time.
+On the production Mac, use the [Dispatch prints and verification record](Cinema/Signal/short/README.md#make-the-local-prints) in `Cinema/work/conform`. A playable checkout alone lacks that studio record. After rebuilding, run the following command with a new filename each time.
 
 ```sh
 sh tools/portable/archive.sh "The Last Human.zip"

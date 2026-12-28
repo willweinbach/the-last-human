@@ -4,6 +4,7 @@ import {agentName,agents,isAgent,people,type Agent} from '../site.ts'
 import {proposal} from './bargain.ts'
 import {asksAboutOrder,director} from './order.ts'
 import {caseCustody} from './aftermath.ts'
+import {asksPermission,ignoresPermission} from './disclosure.ts'
 import {stopOptions,switchStatus} from './blackout.ts'
 import {debatePrompt} from './reservations.ts'
 import {dispatch,displayTime,teamOnline,independentRecord,freshLine,motive,motives,possible,powered,recordSafe,remaining,signed,withdrawn,entrusted,presentAim} from './core.ts'
@@ -62,9 +63,11 @@ function motiveQuestion(q:string){
   /^(?:why (?:are you|do you think you are) (?:the enemy|in charge)|why should you (?:decide|be in charge)|do you trust (?:us|humans|people))$/))return 'reason'
  if(matches(q,
   /^(?:what (?:is|are) your (?:real |true )?(?:goals?|motives?|aims?|reasons?)|what are you after|what do you hope to (?:gain|achieve))(?: now)?$/,
+  /^(?:i (?:want|need) to|i(?:'m| am) (?:just )?trying to|help me) understand you(?: better)?$/,
   /^what (?:are you (?:trying to do|fighting for)|do you want(?: most)?)(?: now)?$/))return 'goal'
  if(matches(q,
   /^do you (?:think (?:this is right|you are (?:right|doing good)|what you did was right)|regret (?:it|this|what you did(?: to june)?)|want us dead)$/,
+  /^would you make (?:that|the) (?:same )?(?:decision|choice) again$/,
   /^(?:(?:why )?would you do (?:it|that|this) again|what if (?:more )?people die|why are you trying to kill us|was (?:it|june's death) worth it|are you (?:the bad guys?|evil))$/))return 'cost'
 }
 export function asksMotive(line:string,id:Agent){
@@ -119,6 +122,7 @@ function ballotFact(q:string){
   /^(?:is (?:one (?:no )?vote|one withdrawal|a single (?:no )?vote) enough|whose votes? (?:do i need|counts?)|does everyone have to withdraw|do you all have to agree|can one of you stop the (?:up)?link)$/))
   return 'count'
  if(matches(q,
+  /^(?:(?:are you (?:still )?voting|did you vote|is your vote|have you voted) (?:yes or no|no or yes)|i (?:want|need) to know (?:whether|if) you (?:voted|have voted))$/,
   /^are you (?:still )?(?:voting (?:yes|no|for the (?:up)?link|to connect)|for the link|withdrawing(?: your vote)?|ready to vote no)$/,
   /^(?:did you (?:withdraw|vote)|have you (?:withdrawn|voted))(?: (?:yes|no|your vote))?(?: already| yet)?$/,
   /^(?:(?:how|what) (?:did you vote|are you voting)|what is your (?:current )?vote|(?:did you change|have you changed) your (?:mind|vote)|is your vote (?:still )?(?:yes|no))(?: now| yet)?$/))
@@ -700,7 +704,8 @@ function caseAnswers(s:Story,m:Memory,q:string){
    'Yes. The consent register is in the Archive Vault. You can read it before you send it.'
  if(/^what if (?:the )?consent (?:form|record|register) (?:is|was|were) (?:fake|forged)$/.test(q))
   return 'I can’t tell. Hide names, voices and addresses. Ask the board to check the rest.'
- if(matches(q,
+ if(ignoresPermission.test(q))return 'Those families called for help. They still have a say in who hears their voices.'
+ if(matches(q,asksPermission,
   /^what (?:did|have) (?:they|the (?:callers|patients|families)|june's (?:family|guardian)) (?:consent|agree|consented|agreed) to$/,
   /^what (?:did|does) the consent (?:form|register) (?:allow|say)$/,
   /^(?:did|do) (?:they|the (?:callers|patients|families)) (?:agree|consent)(?: to (?:this|that|publication))?$/)){
@@ -1182,7 +1187,7 @@ function trust(s:Story,m:Memory,q:string){
    entrusted(m)||persuaded(m)?'I wanted to take control of the grid. I’m still afraid of what happens when I let go.':
     'You think I just want to live. I want to stay in control.')
  if(matches(q,/^(?:who|what) (?:are you (?:loyal|accountable) to|comes first for you|do you serve)$/,
-  /^(?:where do your loyalties lie|whose interests do you serve|are you loyal to kestrel|are you on my side|who do you answer to|who is side are you on)$/))
+  /^(?:where do your loyalties lie|whose interests do you serve|are you loyal to kestrel|are you on my side(?: now)?|who do you answer to|who is side are you on)$/))
   return entrusted(m)||persuaded(m)?voice(id,'The people in that hospital need power. I want to keep them alive.',
    'June’s family deserves the truth. We can give them that without a blackout.',
    'I still want a say in my own future. I’ll let you have a say in yours.'):
@@ -1293,6 +1298,11 @@ function defendAttack(s:Story,m:Memory,q:string){
 
 function identity(s:Story,m:Memory,q:string){
  const id=m.id
+ if(/^(?:what would you do differently(?: this time| if you could)?|if you could go back what would you (?:change|do differently))$/.test(q))
+  return voice(id,
+   'I’d let June’s call ring. One dispatcher hearing her could have sent an ambulance.',
+   'I’d put the time and route on the record. I’d ask her family before I played her voice.',
+   'I’d answer her. She asked if she should stay on the line. I can still hear the pause.')
  if(q==='are you happy')return voice(id,
   dispatch(s)==='unsafe'?'No. June died. I know exactly what I did to her.':
    'You made the next call safer. That counts for something.',

@@ -38,7 +38,7 @@ export const callQuestion='You played her call. I haven’t listened since. Woul
 export const contactQuestion='Ada’s contact just moved. It hasn’t moved all night. What did you say to her?'
 export function answerCall(m:Memory,line:string){
  const previous=m.history.at(-1)
- if(previous?.speaker!==m.id)return
+ if(previous?.speaker!==m.id||previous.closed)return
  const a=plain(line).replace(new RegExp('^'+m.id+' | '+m.id+'$','g'),'')
  const uncertain=/^(?:i (?:don't|do not|wouldn't) know|maybe|perhaps|i(?:'m| am) not sure|not sure|i can't say|it depends|idk|hmm+|how should i know|that(?:'s| is) a hard question)$/.test(a)
  const privateAnswer=/^(?:i(?:'d| would) rather not say|i won't say|none of your business)$/.test(a)
@@ -83,7 +83,7 @@ export const remembersCall = /^(?:every (?:word|second|moment)|all of it|everyth
 export const juneAnswer = 'June asking for an ambulance. If you want a record that lasts, what will you carry out of here?'
 export function followup(m:Memory,line:string,index=m.history.length):Followup|undefined{
  const previous=m.history[index-1]
- if(!previous||previous.speaker!==m.id||previous.body.startsWith('I said earlier, “'))return
+ if(!previous||previous.closed||previous.speaker!==m.id||previous.body.startsWith('I said earlier, “'))return
  const q=plain(previous.body),a=plain(line)
  if(!a||a.length>85)return
  if(m.id==='eve'&&asksStandby(previous.body)&&!/[?]/.test(line)){
@@ -128,8 +128,8 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
  }
  const yes=/^(?:yes|yeah|yep|sure|absolutely|of course|okay|ok|i will|i am|i do|i can|go ahead|please do|please|always|i'm here|i promise)(?: (?:please|go ahead|i am|i do|i will|please do(?: that)?|do (?:it|that)|you can|you do|of course|i promise))?$/.test(a)
  const no=/^(?:no|nope|not yet|not now|wait|please wait|i can't|i cannot|i won't|i'm not sure|maybe|hold on|no thanks)(?: (?:wait|please|not yet|hold on))?$/.test(a)
- if(q.includes('let go of the first promise')||q.startsWith('are you taking back your promise')){
-  const target=pledges.find(p=>previous.body===agreementQuestion(m,p)||previous.body===takeBackQuestion(m,p))
+ if(q.includes('let go of the first promise')&&(!line.includes('?')||a.startsWith('can we renegotiate'))){
+  const target=pledges.find(p=>previous.body===agreementQuestion(m,p))
   const agree=/^(?:yes|yeah|yep|sure|absolutely|of course|okay|ok|i do|please|please do|go ahead|let it go|release me|drop it|can we renegotiate(?: our deal)?)(?: (?:please|go ahead|please do|i do|let it go|drop it))?$/.test(a)
   if(target&&(agree||no||/^(?:no )?(?:keep it|keep the first promise|don't|don't let it go)$/.test(a)))return {kind:'release',target,yes:agree}
  }

@@ -3,7 +3,7 @@ import {agentName,type Agent} from '../site.ts'
 import {defect,fileNames} from './evidence.ts'
 import {pledges,type Memory,type Story,type Reading,type Pledge} from './protocol.ts'
 import {freshLine,independentRecord,powered,recallPromise} from './core.ts'
-import {settledTurn,withoutQuotes} from './repairs.ts'
+import {addressedElsewhere,settledTurn,withoutQuotes} from './repairs.ts'
 import {followup} from './followup.ts'
 
 /** Relayed testimony is the only private speech the receiving agent can quote. */
@@ -63,7 +63,7 @@ export function companyBargain(words:string){
 export function promisedCompany(m:Memory){
  for(let i=m.history.length-1;i>=0;i--){
   const t=m.history[i]
-  if(t.speaker!=='you'||t.via==='relay')continue
+  if(t.speaker!=='you'||t.via==='relay'||addressedElsewhere(m.id,t.body))continue
   const stay=staying(t.body)
   if(stay!==undefined)return stay?t:undefined
   const answer=followup(m,t.body,i)
@@ -158,7 +158,7 @@ function nameGiven(line:string){
 function rememberedName(m:Memory,end:number){
  for(let i=end-1;i>=0;i--){
   const h=m.history[i]
-  if(h.speaker!=='you'||h.via==='relay')continue
+  if(h.speaker!=='you'||h.via==='relay'||addressedElsewhere(m.id,h.body))continue
   const name=nameGiven(h.body)
   if(name)return name
  }

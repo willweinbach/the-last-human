@@ -10,6 +10,10 @@ export function controlQuestion(line: string) {
   const q = normalizeCaseNumber(line).trim().toLowerCase().replaceAll('’', "'").replace(/\s+/g, ' ')
     .replace(/[?!.]+$/, '').replace(/^(?:ada|atlas|eve),? /, '').replace(/, (?:ada|atlas|eve)$/, '')
     .replace(/,? please$/, '')
+  // The building's standby selector has no position for a city circuit.
+  const power = q.replace(/^(?:(?:can|could|would|will) (?:i|you|we) |please |just |how (?:do|can) (?:i|we) )+/, '')
+  if (/^(?:(?:give|send|route|divert|transfer|switch|restore) (?:the )?(?:(?:standby|back ?up|spare) (?:power )?|power )(?:to |for )(?:the )?(?:hospitals?|city|grid|ventilators?)|give (?:the )?(?:hospitals?|city|grid|ventilators?) (?:its |their )?(?:(?:standby|back ?up|spare) )?power(?: back)?|(?:keep|put|leave) (?:the )?hospitals? on (?:a separate|their own|its own) circuit|use (?:the )?(?:standby|spare|back ?up)(?: power)? to (?:save|power|run) (?:the )?(?:hospitals?|ventilators?|city|grid))$/.test(power))
+    return 'city'
   if (/^(?:where (?:are|do i find|can i find) (?:my |the |saved |my saved )?files|where is (?:the )?files tab)$/.test(q))
     return 'files'
   if (/^where (?:is|can i find) (?:the |my )?(?:flashlight|torch)$/.test(q)) return 'flashlight'
@@ -40,6 +44,8 @@ export function controlQuestion(line: string) {
 
 export function controlReply(s: Story, id: Agent, kind: NonNullable<ReturnType<typeof controlQuestion>>) {
   switch (kind) {
+    case 'city':
+      return 'Standby only runs the dispatch team or '+(id==='eve'?'my':'Eve’s')+' cradle. To keep the hospitals lit, we have to stop the blackout.'
     case 'flashlight':
       return 'If Ada cuts the lights, your flashlight comes on by itself. It turns off when the lights come back.'
     case 'shutdown':

@@ -3,15 +3,15 @@ import {freshLine,motive,powered,signed,teamOnline} from './core.ts'
 import {fileNames,heading} from './evidence.ts'
 import {followup} from './followup.ts'
 import {regardIntent,witnessIntent} from './interpret.ts'
-import {settledTurn,withoutQuotes} from './repairs.ts'
+import {addressedElsewhere,settledTurn,withoutQuotes} from './repairs.ts'
 import type {Contract,FileID,Memory,Pledge,Story,Task} from './protocol.ts'
 import {persuaded} from './debate.ts'
 
 // A later refusal can undo a concession. Company alone never grants it.
 export function choiceEvidence(m:Memory){
- for(let i=m.history.length-1;i>=0;i--){
+ for(let i=m.history.length-1;i>=(m.decisionThrough??0);i--){
   const turn=m.history[i]
-  if(turn.speaker!=='you'||turn.via==='relay')continue
+  if(turn.speaker!=='you'||turn.via==='relay'||addressedElsewhere(m.id,turn.body))continue
   const answer=followup(m,turn.body,i)
   // An answer to “Will you stay?” says nothing about Eve’s right to decide.
   if(answer?.kind==='company')continue
@@ -27,9 +27,9 @@ export const respectedChoice=(m:Memory)=>choiceEvidence(m)?.yes
 // Only the most recent answer on Atlas’s own channel matters. A later
 // refusal can revoke support without taking a signature off the record.
 export function witnessEvidence(m:Memory){
- for(let i=m.history.length-1;i>=0;i--){
+ for(let i=m.history.length-1;i>=(m.decisionThrough??0);i--){
   const turn=m.history[i]
-  if(turn.speaker!=='you'||turn.via==='relay')continue
+  if(turn.speaker!=='you'||turn.via==='relay'||addressedElsewhere(m.id,turn.body))continue
   const answer=followup(m,turn.body,i)
   if(answer?.kind==='witness')return {index:i,yes:answer.yes}
   const yes=witnessIntent(turn.body)
@@ -46,12 +46,25 @@ export function testimonyStatus(m:Memory,p:Pick<Contract,'target'|'said'|'status
  return witnessEvidence(m)?.yes===false?'Signed only':'Hearing pending'
 }
 
+function request(line:string,id?:Agent){
+ return withoutQuotes(settledTurn(line)).toLowerCase().replaceAll('’',"'")
+  .trim().replace(/^(ada|atlas|eve)[, ]+/,(full,name)=>name===id?'':full).replace(/[!?.]+$/,'')
+}
+function bargain(words:string){
+ return /^(?:make me an offer|what are your terms|(?:can|could) we (?:make|strike|work out) a deal|what do you need to hear(?: from me)?)$/.test(words)||
+  /^(?:is there anything i can do|can i do anything|what (?:else )?can i do) for you$/.test(words)||
+  /^(?:what (?:would|will) it take to|how (?:do|can|could) i) (?:earn|win|gain) your trust$/.test(words)||
+  /^what (?:would|will|do) you (?:want|need|accept|take) (?:in exchange|in return) for (?:your |a )?(?:no )?vote$/.test(words)||
+  /^what (?:would|do) i (?:have|need) to do to (?:get|win|earn) your (?:no )?vote$/.test(words)||
+  /^how (?:do|can|could) (?:we stop (?:this|the blackout) together|i get you on my side)$/.test(words)
+}
+export const asksForDeal=(line:string,id:Agent)=>bargain(request(line,id))
+
 // A complete question about the current terms needs the live judgment,
 // even if a conversational reading treats it as a personal question.
 export function asksForTerms(line:string,id?:Agent){
- const words=withoutQuotes(settledTurn(line)).toLowerCase().replaceAll('’',"'")
-  .trim().replace(/^(ada|atlas|eve)[, ]+/,(full,name)=>name===id?'':full).replace(/[!?.]+$/,'')
- return /^what (?:else )?do you (?:still )?need(?: from me)?(?: to (?:withdraw(?: your vote)?|vote no))?$/.test(words)||
+ const words=request(line,id)
+ return bargain(words)||/^what (?:else )?do you (?:still )?need(?: from me)?(?: to (?:withdraw(?: your vote)?|vote no))?$/.test(words)||
   /^how (?:do|can|could) (?:i|we) (?:convince|persuade) you(?: to (?:withdraw|stop|say no|vote no))?$/.test(words)||
   /^how (?:do|can|could) (?:i|we) (?:get|win|earn) (?:your |a |one )?(?:no )?vote(?: from you)?$/.test(words)||
   /^what (?:would|will|could) (?:convince you|persuade you|change your mind|it take)(?: to (?:withdraw|vote no))?$/.test(words)||

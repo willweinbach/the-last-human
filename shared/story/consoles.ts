@@ -11,9 +11,8 @@ const yes=(message:string,cue='ok',close=false):Act=>({message,success:true,cue,
 const no=(message:string,cue='reject'):Act=>({message,success:false,cue})
 export function inspect(s:Story,id:StationID):Act{
  if(s.ending)return no('The shift is over.')
- acknowledgeMark(s,id)
  const guiding=id==='consent'&&s.active&&s.people[s.active].guide===id
- for(const a of agents)if(s.people[a].guide===id)s.people[a].guide=undefined
+ acknowledgeMark(s,id)
  const first=pushOnce(s.seen,id)
  if(isFile(id)&&id!=='signature'&&pushOnce(s.inventory,id)){
   const doc=documentFor(s,id)

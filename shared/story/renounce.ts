@@ -1,5 +1,6 @@
 import type {Memory,Story,Pledge} from './protocol.ts'
-import {event,release} from './core.ts'
+import {changeVote,event,release,retirePlan} from './core.ts'
+import {accepts} from './judgment.ts'
 import {promiseSubjects} from './memory.ts'
 import {dawnPromise} from './dawn.ts'
 import {withoutQuotes} from './repairs.ts'
@@ -64,6 +65,21 @@ function neat(m:Memory,line:string){
  if(dawn||open)return {dawn:!!dawn,open:dawn?undefined:open}
 }
 
+// Reassess only an existing NO. Releasing a promise is never a new
+// petition and mustn't move a ballot during the next unrelated turn.
+export function checkReleasedVote(s:Story,m:Memory){
+ if(m.stance==='withdraw'){
+  const reason=accepts(s,m)
+  if(reason)m.reason=reason
+  else{
+   m.petition=false
+   changeVote(s,m,'recall',false)
+   return ' Without that, I vote yes again.'
+  }
+ }
+ return ''
+}
+
 export function renounce(s:Story,m:Memory,line:string){
  const pledged=m.offers.filter(v=>v.status==='open')
  if(s.ending||!m.dawn&&!pledged.length)return
@@ -76,7 +92,7 @@ export function renounce(s:Story,m:Memory,line:string){
  const response=voice(line)
  if(question&&/^(?:no|nope|no keep it|keep it|not yet|not now|i'll keep it|i'll keep my word|i'm not)$/.test(response))
   return 'All right. I’m still counting on you.'
- const confirm=question&&!line.includes('?')&&/^(?:yes|sure|yep|yeah|yes i am|i am|yes please|i am taking it back|release me|drop it)$/.test(response)
+ const confirm=question&&!line.includes('?')&&/^(?:yes|sure|yep|yeah|absolutely|i am|i do|i am taking it back|release me|drop it|please do|let it go|go ahead)(?: i am| please| please do| go ahead| release me| drop it)?$/.test(response)
  const note=admission(line)
  const taken=confirm?{target:question,sure:true}:note?
   {target:targets.at(-1)!,sure:note==='withdraw'&&targets.length===1}:takenBack(line,targets)
@@ -87,6 +103,7 @@ export function renounce(s:Story,m:Memory,line:string){
  const voted=m.stance==='withdraw'
  let reply:string
  if(dawn){
+  retirePlan(s,m,'dawn')
   m.dawnRetraction={promise:m.dawn!,afterVote:voted}
   delete m.dawn
   event(s,'pledge','You told Eve you were taking back your promise.',m.id,undefined,{signal:'released'})
@@ -102,13 +119,8 @@ export function renounce(s:Story,m:Memory,line:string){
   }[m.id]
   if(m.offers.some(o=>o.status==='open'))reply+=' Our other agreement still stands.'
  }else return
- const argument=m.debate?.alternative
- if(argument&&(dawn?dawnPromise(argument):open?.said===argument)){
-  delete m.debate!.alternative
-  if(!m.debate!.harm&&!m.debate!.clue)delete m.debate
- }
  if(!voted)m.petition=false
  m.trust=clamp(m.trust-1,-4,5)
- return reply
+ return reply+checkReleasedVote(s,m)
 }
 

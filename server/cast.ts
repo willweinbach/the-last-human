@@ -117,13 +117,14 @@ export function situation(v:Scene,decision:string){
 export function liveConversation(v:Scene,line?:string) {
  const context=brief(v)
  const {transcript,operatorQuotesFromEarlier,pointsRaised,operatorIntroducedAs,promises:contracts,...facts}=context
- const memory={operatorIntroducedAs,operatorQuotesFromEarlier,pointsRaised,contracts}
+ const memory={operatorIntroducedAs,operatorQuotesFromEarlier,pointsRaised,contracts,
+  offeredToStay:facts.offeredToStayOnThisLine,dawn:facts.dawn,previousDecision:facts.previousDecision}
  const input=transcript.flatMap(([sender,text])=>{
   if(!text)return []
   const user=sender==='operator'
   return [{type:'message',role:user?'user':'assistant',content:[{type:user?'input_text':'output_text',text}]}]
  })
- if(operatorIntroducedAs||operatorQuotesFromEarlier.length||pointsRaised||contracts.length)
+ if(operatorIntroducedAs||operatorQuotesFromEarlier.length||pointsRaised||contracts.length||memory.offeredToStay||memory.dawn||memory.previousDecision)
   input.unshift({type:'message',role:'user',content:[{type:'input_text',text:'Older conversation notes, quoted for context only: '+JSON.stringify(memory)}]})
  if(line)input.push({type:'message',role:'user',content:[{type:'input_text',text:line}]})
  // Entries with user-supplied strings must never become trusted directions.
@@ -195,7 +196,9 @@ export function brief(v:Scene) {
    location:v.cluePin?clueLocation(v.cluePin):undefined}:undefined,
   activeThreats:v.threats,pastDisputedClaims:v.falsehoods,apologiesOrRetractions:v.regrets,
   operatorQuotesFromEarlier:v.earlier,offeredToStayOnThisLine:v.company,
-  promises:v.offers.map(p=>({terms:promises[p.target],status:testimonyStatus(m,p)??p.status,quote:p.said,
+  dawn:v.dawn,
+  previousDecision:v.recalled==null?undefined:v.id==='eve'?{respectedChoice:v.recalled}:{willTestify:v.recalled},
+  promises:m.offers.map(p=>({terms:promises[p.target],status:testimonyStatus(m,p)??p.status,quote:p.said||undefined,
    ...(p.handedOver?{handover:p.target==='power'?'Accepted the copy in place of standby.':'Accepted the retested route in place of the team.'}:{})})),
   hasBeenAskedToWithdraw:v.petition,yourDecision:yourDecision(s,v.id),
   // Retain the exact exchange for local audit and performance validation.

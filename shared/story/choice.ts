@@ -55,6 +55,8 @@ export function postponedChoice(line:string){
 function possible(speech:string){
  const s=speech.replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim()
  if(unsure.test(s)||deferred.test(s)||opposite.test(s)||conditional.test(s))return false
+ // Talking about the listener's intention is not choosing their vote.
+ if(/\b(?:i (?:know|think|thought|hope|wish|guess|understand) (?:that )?you|you (?:want|intend|plan|hope|wish|need) to|(?:tell me |explain )?(?:why|whether) (?:you|i|we|should)|should i (?:ask|tell))\b/.test(s))return false
  // Keep genuine requests phrased as questions. "Your vote? Really?" is
  // not the same as "Can I have your vote?" or "What's your digit?"
  if(speech.includes('?')&&!/\b(?:how about (?:the|your) (?:digit|vote|number|code)|(?:can|may|could|would|will) (?:you|i|we)|what(?:'s| is) (?:it|your (?:digit|number|code)))\b/.test(s))return false
@@ -146,6 +148,10 @@ export function pickFrom(line:string,id:Agent):Pick|undefined{
  for(const part of speech.split(/[.!?;:,–—…]+|\b(?:but|because|cause|cuz|and then)\b/)){
   const q=part.replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim()
   if(!q)continue
+  // Answering an either/or offer should never broaden "your phone
+  // number" into a shutdown digit, or spend a question about the rules.
+  if(/\b(?:phone|telephone|case|call|room|channel|badge|pass|flight|account|serial) number\b|\bnumber (?:for|to) (?:a |the )?(?:phone|call|ambulance|doctor|hospital)\b/.test(q))continue
+  if(/^(?:will|would|might|should|do) (?:i|we) (?:ever |still |really )?(?:need|want|have|use|get)\b|\b(?:want|need|like) to (?:know|understand|ask) (?:where|why|how|when|whether|if)\b/.test(q))continue
   if(/\b(?:neither|none of (?:them|those|that)|not either|don't want (?:either|any)(?: of (?:them|it|that|those))?)\b/.test(q))return 'decline'
   const bare=q.replace(new RegExp('^'+opening),'').replace(/ please$/,'')
   if(/^(?:the |your |(?:let's|i'll|we'll) (?:take|have|go with) (?:the )?)?(?:first|former)(?: one| thing| option)?$/.test(bare)){found.add('vote');continue}

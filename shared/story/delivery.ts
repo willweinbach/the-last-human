@@ -2,7 +2,7 @@ import {agentName,type Agent} from '../site.ts'
 import {destinationIn,referencedFiles,regardIntent,witnessIntent} from './interpret.ts'
 import {withoutQuotes} from './repairs.ts'
 import {withoutMapHint} from './markers.ts'
-import {asksForTerms,debatePrompt,missingPoint,testimonyStatus} from './reservations.ts'
+import {asksForDeal,asksForTerms,debatePrompt,missingPoint,testimonyStatus} from './reservations.ts'
 import {hasAllDigits} from './shutdown.ts'
 import {admissions,persuaded} from './debate.ts'
 import {switchStatus} from './blackout.ts'
@@ -309,7 +309,7 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   const decision=m.stance==='withdraw'?'We still have proof. I still vote no.':(changed?'I vote yes again. ':'')+guidance
   return 'Your complaint stays on file. I won’t count on you to testify. '+decision
  }
- if(changed)return 'I vote yes again. '+guidance
+ if(changed)return (repaired?'I’ve let that promise go. ':'')+'I vote yes again. '+guidance
  if(repaired)return 'I’ve let that promise go. '+guidance
  if(id==='eve'&&companyBargain(m.lastHeard)&&!r.askVote&&r.approach!=='intimidate')
   return m.stance==='withdraw'?'I already voted no. Stay because you want to.':
@@ -431,7 +431,7 @@ export function speak(s:Story,m:Memory,d:Situation):string {
    atlas:'Show me how a blackout could bury the truth. Give me another way to prove it. Then ask me to vote no.',
    eve:'Tell me what I’d lose in a blackout and how I could survive with the lights on. Then ask me to vote no.'
   }[id]
-  const directTerms=/\b(?:vote no|say no|change your mind|convince you|persuade you|(?:get|win|earn) (?:your |a |one )?(?:no )?vote|do you need[.?!]*$)\b/i.test(m.lastHeard)
+  const directTerms=asksForDeal(m.lastHeard,id)||/\b(?:vote no|say no|change your mind|convince you|persuade you|(?:get|win|earn) (?:your |a |one )?(?:no )?vote|do you need[.?!]*$)\b/i.test(m.lastHeard)
   if(termsQuestion&&fresh&&!m.debate&&directTerms&&
      !m.history.some(h=>h.speaker===id&&withoutMapHint(m,h.body)===termsLine))return termsLine
   const prompt=!task&&(m.debate||fresh)&&debatePrompt(s,m)

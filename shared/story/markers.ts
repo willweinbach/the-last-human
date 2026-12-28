@@ -176,6 +176,7 @@ export function clearMark(s: Story, id: Agent) {
   const m = s.people[id], target = m.mark
   if (!target) return
   delete m.mark
+  if (m.guide === target) delete m.guide
   event(s, 'action', 'Map pin removed.', id, target, {target, signal: 'map-clear'})
 }
 
@@ -190,6 +191,7 @@ export function acknowledgeMark(s: Story, target: StationID) {
   for (const id of agents) {
     const m = s.people[id]
     if (m.mark === target) delete m.mark
+    if (m.guide === target) delete m.guide
     if (m.cluePin === target) delete m.cluePin
   }
 }

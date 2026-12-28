@@ -51,7 +51,7 @@ export function takenBack(line:string,open:readonly Target[]):Taken|undefined{
   .replace(/\bi ain't\b/g,"i'm not").replace(/\b(do|ca|wo)nt\b/g,"$1n't").replace(/\bim\b/g,"i'm")
   .replace(/\bno way (?:am i|i'm|i am|i'll|will i)\b/g,"i'm not")
  const all=speech.replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ')
- if(reported.test(all))return
+ if(reported.test(all)||/\b(?:(?:doesn't|does not|don't|do not|didn't|did not) mean (?:that )?i|i (?:never|didn't|did not) (?:say|said|tell|told|claim|suggest)|sign (?:a new|a different|another) (?:deal|agreement|offer))\b/.test(all))return
  const about=open.filter(o=>topic[o].test(all))
  const change=subjectChange.exec(all)
  if(change&&!open.some(o=>topic[o].test(change[1]))&&!/\b(?:promise|offer|deal|word|it|that)\b/.test(change[1]))return

@@ -4,7 +4,7 @@ import {asksForTerms} from '../story/reservations.ts'
 import {controlQuestion} from '../story/control-question.ts'
 import {exchange,remember} from '../story/conversation.ts'
 import {clean,localReading,parseReading,regretIntent,threatIntent,witnessIntent} from '../story/interpret.ts'
-import {asksHowLong,settledTurn} from '../story/repairs.ts'
+import {addressedElsewhere,asksHowLong,settledTurn} from '../story/repairs.ts'
 import {attackIn} from '../story/reprisal.ts'
 import {asksForDigit} from '../story/shutdown.ts'
 import {clueFollowup,mapRequest} from '../story/markers.ts'
@@ -27,6 +27,7 @@ import type {Result} from './wire.ts'
 // consequences. Keep the story's own reading and the matching answer
 // together for discussions, apologies, retractions and spoken corrections.
 export function keepLocal(line:string,reading:Reading,guess?:Reading,id?:Agent) {
+ if(id&&addressedElsewhere(id,line))return true
  if(asksForDigit(settledTurn(line),id))return true
  if(id&&mapRequest(id,line)!==undefined)return true
  if(attackIn(line))return true
@@ -159,7 +160,15 @@ export function claimsMapPin(line:string) {
 // Only a simulation result can supply a number or make a commitment.
 // This also catches unsolicited offers in a free-form spoken response.
 export function claimsDecision(line:string){
- return /\b(?:vot(?:e[sd]?|ing)|withdraw(?:n|ing)?|digits?|passcode|shutdown code|my (?:number|code|pin) is|i(?:'ll|’ll| will) (?:stand down|call it off|stop the attack))\b/i.test(line)
+ const q=line.toLowerCase().replaceAll('’',"'")
+ if(/\b(?:vot(?:e[sd]?|ing)|withdraw(?:n|ing)?|ballot|digits?|passcode|shutdown code|i(?:'ll| will) (?:stand down|call it off|stop the attack))\b/.test(q))return true
+ // A reversal needn't mention the word "vote". Keep the player's
+ // answer to a personal question ("Yes, I'm scared") available.
+ if(/\b(?:(?:my answer|my decision|it)(?:'s| is| remains) (?:still |now )?(?:a )?(?:yes|no)|(?:yes|no) from me|back to (?:a )?(?:yes|no))\b/.test(q))return true
+ if(/\b(?:i(?:'m| am) (?:still |now )?(?:a |saying )|(?:i|we|all three of us) (?:still |all |never )?(?:say|said) )(?:yes|no)\b/.test(q))return true
+ if(/\b(?:i(?:'ve| have)? (?:changed|reversed) my (?:mind|decision)(?! about\b)|changed my mind about (?:the )?(?:blackout|grid|attack|power)|i(?:'m| am) taking my (?:no|yes) back|(?:take back|retract|rescind|revoke) my (?:no|yes)|take my (?:yes|no) back)\b/.test(q))return true
+ if(/\b(?:i (?:already )?gave you (?:my|the) (?:number|code)|(?:my|the|your) (?:number|code|pin|combination)(?:'s| is)|(?:try|use) \d{3})\b/.test(q))return true
+ return /\b(?:(?:mine|my part|(?:the|my) (?:first|second|middle|third|last) (?:one|number))(?:'s| is)|enter|key in|type|punch in) (?:[0-9]+|zero|one|two|three|four|five|six|seven|eight|nine)\b/.test(q)
 }
 
 // The actor can answer questions, argue or counter a proposal. Instruments,
@@ -178,9 +187,6 @@ function conversational(s:Story,id:Agent,reading:Reading,line:string,mode:Return
  const confession=['explain','personal','challenge','propose'].includes(reading.approach)
  const broken=hasBroken(m)
  if (broken&&(!confession||/\b(paid|debt|all right|okay now|let it go|start over|trust you again)\b/i.test(line)))return false
- if (broken||m.offers.some(o=>o.status==='open')){
-  if (/\b(?:i (?:forgive|release|absolve) you|you(?:['’]re| are) (?:forgiven|free|off the hook)|we(?:['’]re| are) (?:even|square)|owe me nothing|don['’]t owe me|forget (?:that|our|the) (?:promise|deal)|no longer bound)\b/i.test(line))return false
- }
  if (reading.topic==='clock'||reading.topic==='help'&&!defense)return false
  if (!confession&&!defense&&['vote','promise','switch','power','capsule'].includes(reading.topic)) return false
  // A fear of erasure and the memory of someone's word are personal.
@@ -195,15 +201,32 @@ function conversational(s:Story,id:Agent,reading:Reading,line:string,mode:Return
  return consistentReply(s,id,line)
 }
 
+// "I remember what you promised" is personal. A release, breach or
+// fulfillment belongs to the story, including on a reconnected channel.
+function claimsAgreement(q:string){
+ if(/\b(?:i (?:forgive|release|absolve) you|you(?:'re| are) (?:forgiven|free to go|off the hook)|we(?:'re| are) (?:even|square)|consider (?:it|that|yourself) forgiven)\b/.test(q))return true
+ if(/\b(?:owe me nothing|(?:don't|do not|no longer) owe me|forget (?:that|our|the|your) (?:promise|deal)|no longer bound|(?:our|the) (?:deal|agreement)(?:'s| is) (?:off|over|void))\b/.test(q))return true
+ if(/\b(?:we (?:have no|never (?:made|had) a) (?:deal|agreement)|(?:you|i|we) (?:never|didn't|did not|haven't|have not) (?:agreed?|offer(?:ed)?)|you (?:never|didn't|did not|haven't|have not) promised?|i never promised (?:you )?anything)\b/.test(q))return true
+ if(/\b(?:you(?:'ve| have)? (?:already |just |never )?(?:kept|broken|broke|fulfilled|honored|withdrew|retracted|made) (?:your |a |that |the )?(?:promise|word|deal|pledge)|kept my end of the (?:deal|bargain))\b/.test(q))return true
+ if(/\b(?:you (?:promised|agreed|pledged) (?:me )?(?:to|that)|i(?:'ll| will) sign (?:it|that|the)|i promise (?:to|you))\b/.test(q))return true
+ return /\b(?:i (?:don't|no longer) need your (?:signature|promise)|you (?:don't|do not|no longer) (?:have|need) to (?:keep|sign|testify|stay)|you can (?:break|go back on) your (?:promise|word)|let(?:ting)? you out of (?:our|the|your) (?:deal|promise|agreement))\b/.test(q)
+}
+function reversesNo(q:string){
+ if(/\b(?:you (?:still )?(?:haven't|have not|never|didn't|did not) (?:changed? my mind|convinced? me)|i(?:'m| am) (?:still )?not convinced(?: yet)?(?=$|[.?!,]))/.test(q))return true
+ if(/\b(?:i (?:still )?(?:back|support|want|need) (?:the )?(?:blackout|(?:city|lights|grid) to go (?:dark|out|down))|(?:the )?blackout(?:'s| is) (?:back|still) on|going (?:ahead|through) with (?:the )?blackout)\b/.test(q))return true
+ // "Turn the lights off" and "turn off the lights" mean the same thing.
+ const normalized=q.replace(/\b(shut(?:ting)?|turn(?:ing)?|tak(?:e|ing)|black(?:ing)?) ((?:the )?(?:power|grid|lights|city)) (off|out|down)\b/g,'$1 $3 $2')
+ return /\b(?:i|we)(?:'ll| will|'m| am|'re| are|(?: still)? (?:want|plan|need|intend) to)(?: still| going to)* (?:cut(?:ting)?|kill(?:ing)?|shut(?:ting)? (?:off|down)|turn(?:ing)? (?:off|out)|tak(?:e|ing) down|black(?:ing)? out) (?:all )?(?:the )?(?:power|grid|electricity|lights|city)\b/.test(normalized)
+}
+
 // Spoken improvisation and silent text must respect the same facts.
 // The simulation alone decides which records have changed hands.
 export function consistentReply(s:Story,id:Agent,line:string){
  const m=s.people[id]
- if(m.stance==='withdraw'||persuaded(m)){
-  const words=line.toLowerCase().replaceAll('’',"'")
-  if(/\b(?:i|we)(?:'ll| will|'m going to| am going to| still (?:want|plan|need) to) (?:cut|shut off|turn off|take down) (?:all )?(?:the )?(?:power|grid|electricity|lights)\b/.test(words))return false
-  if(/\b(?:you (?:still )?haven't (?:changed my mind|convinced me)|i(?:'m| am) (?:still )?not convinced|i still (?:back|support|want) (?:the )?blackout)\b/.test(words))return false
- }
+ const words=line.toLowerCase().replaceAll('’',"'")
+ if(claimsAgreement(words))return false
+ if(hasBroken(m)&&/\b(?:all right|okay now|let it go|start over|trust you again)\b/.test(words))return false
+ if((m.stance==='withdraw'||persuaded(m))&&reversesNo(words))return false
  if(s.release&&/\b(?:i|we)(?:['’]ll| will) (?:post|publish|send|share) (?:all )?(?:the |their )?(?:names|addresses|voices|calls)\b/i.test(line))return false
  // The robots recorded June's call but blocked it. Route details belong
  // to the next ambulance test and come from the game, never the actor.

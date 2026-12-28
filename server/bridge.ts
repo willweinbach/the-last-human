@@ -136,7 +136,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
  // short lead here until the game knows whether this is conversation,
  // an exact instrument reading or a decision. Never play two answers.
  let early:(ServerMessage|Buffer)[]=[]
- let checking=false,approved='',replacement='',played=false
+ let checking=false,approved='',replacement='',played=false,protectDecision=false
  let conversation:ReturnType<typeof preview>|undefined
  let reply:{scene:Scene;line:string;chunks:Buffer[];bytes:number}|undefined
  const controller=new AbortController()
@@ -199,12 +199,13 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
  function pending(){
   return session?.type==='voice'&&duplex&&(!confirmed||checking)
  }
- // PCM often arrives before the first words. Hold the lead of an
- // improvised reply until the actor has said enough to spot a false
- // decision, including a vote split across transcript packets.
+ // PCM can run ahead of the transcript, even after a harmless opening
+ // sentence. Once a vote, digit or promise is on record, check the whole
+ // improvised take before releasing any of it. Scripted readings and
+ // ordinary first conversations still start as soon as they are ready.
  function openingPhrase(){
-  return conversation&&!/[.!?…]$/.test(spoken)&&
-   (!played&&spoken.trim().split(/\s+/).length<3||/\b(?:i|my|i['’]m|i['’]ll|v|vo|vot|voti|votin)$/i.test(spoken))
+  return conversation&&(protectDecision||!/[.!?…]$/.test(spoken.trimEnd())&&
+   (!played&&spoken.trim().split(/\s+/).length<3||/\b(?:i|my|i['’]m|i['’]ll|v|vo|vot|voti|votin)$/i.test(spoken)))
  }
  function publish(packet:ServerMessage|Buffer){
   if(replacement)return
@@ -212,15 +213,15 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   if(early.length)releaseEarly()
   send(packet)
  }
- function checkClaim(){
+ function checkClaim(final=false){
   if(!conversation||!session||replacement)return
   if(claimsMapPin(spoken))replacement=hint||unchangedPin
-  else if(claimsDecision(spoken)){
+  else if(claimsDecision(spoken)||(final||/[.!?…]$/.test(spoken.trimEnd()))&&!consistentReply(conversation,session.scene.id,spoken)){
    const stillYes=conversation.people[session.scene.id].stance==='connect'
    const cut=played&&stillYes&&/\b(?:vot(?:e[sd]?|ing)(?: (?:is )?no|$)|withdraw(?:n|ing)?)\b/i.test(spoken)
    replacement=(cut?'Not yet. ':'')+approved
    send({type:'verified',reason:'decision',cut})
-  }else if(/[.!?]$/.test(spoken)&&!consistentReply(conversation,session.scene.id,spoken))replacement=approved
+  }
  }
  function releaseEarly(){
   if(!replacement)for(const packet of early)send(packet)
@@ -237,6 +238,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
    if(speechKey(spoken)!==speechKey(approved))replacement=approved
    releaseEarly()
   }
+  checkClaim(true)
   if(early.length){
    if(spoken.trim())releaseEarly()
    else early=[]
@@ -412,7 +414,10 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
    const v=parseScene(raw.scene)
    const response=committed(session.scene,v,heard,session.type)
    confirmed=true
-   if(!raw.announce)conversation=preview(v)
+   if(!raw.announce){
+    conversation=preview(v)
+    protectDecision=!!(v.withdrawn.length||v.digit!==null||v.offers.length||v.dawn||v.company)
+   }
    approved=response
    if(!raw.announce&&!session.scene.hinted&&v.hinted&&v.cluePin===v.hinted){
     const note=hintFor(v.id,v.hinted)

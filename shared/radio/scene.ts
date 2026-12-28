@@ -1,7 +1,7 @@
 import {agents, type Agent} from '../site.ts'
 import {promises, type Story} from '../story/protocol.ts'
 import {clean,regretIntent} from '../story/interpret.ts'
-import {choiceEvidence,witnessEvidence} from '../story/reservations.ts'
+import {choiceEvidence,testimonyStatus,witnessEvidence} from '../story/reservations.ts'
 import {introduction,promisedCompany} from '../story/memory.ts'
 import {settledTurn,withoutQuotes} from '../story/repairs.ts'
 import {secondsUntil} from '../story/reprisal.ts'
@@ -56,6 +56,10 @@ export function scene(s:Story, id:Agent, includeText=true) {
  const offers=m.offers.filter(o=>o.status!=='released'||keepReleased.has(o))
  return {
   id, seed:s.seed, t:s.t, room:s.room, operatorName,
+  // The tab checkpoint retains decisions without retaining dialogue.
+  // A recalled answer is context, never a fresh "yes" on this call.
+  recalled:includeText&&!m.recalled?null:id==='eve'?choiceEvidence(m)?.yes??null:id==='atlas'?witnessEvidence(m)?.yes??null:null,
+  dawn:id==='eve'?m.dawn??null:null,
   debate:m.debate?{
    harm:m.debate.harm?(includeText?clean(m.debate.harm,160):'raised'):undefined,
    alternative:m.debate.alternative?(includeText?clean(m.debate.alternative,160):'raised'):undefined,
@@ -74,9 +78,11 @@ export function scene(s:Story, id:Agent, includeText=true) {
   moves:m.moves.slice(-4), reason:m.reason, actions:m.actions, turns:m.turns, threats:m.threats,
   falsehoods:m.falsehoods, regrets:m.regrets, open:m.open, addressed:m.addressed,
   earlier:[...new Set(quotes.map(q=>clean(q,180)))],guide:m.guide??null,
-  company:company?(!includeText&&company.via==='text'?'I’ll stay on the line.':clean(settledTurn(company.body),180)):null,
-  history:recent.map(h=>({speaker:h.speaker, body:clean(h.body,500), via:h.via})),
-  offers:offers.map(o=>({target:o.target,status:o.status,said:includeText?clean(o.said,190):promises[o.target],...(o.handedOver?{handedOver:true as const}:{})})),
+  company:company?(!company.body||!includeText&&company.via==='text'?'Offered to stay on this channel.':clean(settledTurn(company.body),180)):null,
+  history:recent.map(h=>({speaker:h.speaker, body:clean(h.body,500), via:h.via,...(h.closed?{closed:true as const}:{})})),
+  offers:offers.map(o=>({target:o.target,status:o.status,said:includeText&&o.said?clean(o.said,190):promises[o.target],
+   ...((!includeText||!o.said)&&testimonyStatus(m,o)?{appearance:true as const}:{}),
+   ...(o.handedOver?{handedOver:true as const}:{})})),
  }
 }
 

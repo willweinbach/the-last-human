@@ -1237,6 +1237,72 @@ test('a free reply cannot lead with an unauthorized ballot or keep one in the lo
  assert.equal(s.log.filter(e=>e.type==='vote').length,0)
 })
 
+test('a later improvised line cannot reverse a confirmed NO, forgive a promise or replay after a fault',async t=>{
+ let speaker!:LiveHooks,requests=0
+ const takes:string[]=[],played:number[]=[],captions:string[]=[]
+ await loopback(t,{
+  read:async()=>assert.fail(),live:()=>assert.fail(),
+  message:(_v,_words,h)=>{
+   speaker=h
+   requests++
+   return {append:()=>{},release:()=>{},close:()=>{},say:()=>assert.fail(),
+    addHint:words=>{takes.push(words);h.output(words);h.audio(Buffer.alloc(4800,42));h.end()}}
+  }
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.method(Headset.prototype,'playback',(packet:ArrayBuffer)=>{played.push(new Uint8Array(packet)[0]);return true})
+ const s=newIncident(41),m=s.people.ada
+ for(const line of ['Who dies if the hospitals lose power?', 'Let people answer emergency calls.', 'Vote no.', 'I’ll open the rescue line.'])
+  playTurn(s,'ada',line,'text')
+ assert.equal(m.stance,'withdraw')
+ const r=new Radio(s,{online:true,onState:q=>captions.push(q.output)})
+ t.after(()=>r.dispose());await r.enable();r.tune('ada',false)
+ const ask=async()=>{
+  const before=requests
+  assert(r.send('Do you like the rain?'))
+  await until(()=>requests===before+1)
+  return m.lastSaid
+ }
+ for(const ending of ['We are cutting power at zero.', 'It’s a yes from me.', 'You’re off the hook']){
+  const approved=await ask()
+  speaker.output('I hear you.')
+  speaker.audio(Buffer.alloc(4800,17))
+  speaker.output('I hear you. '+ending.split(' ').slice(0,3).join(' '))
+  speaker.audio(Buffer.alloc(4800,17))
+  speaker.output('I hear you. '+ending)
+  speaker.end()
+  await until(()=>!r.state.streaming)
+  assert.equal(takes.at(-1),approved)
+  assert.equal(m.history.at(-1)?.body,approved)
+  assert.equal(m.lastReaction,approved)
+  assert.equal(r.state.output,approved)
+  assert(!captions.some(line=>line.includes(ending)))
+  assert.equal(m.stance,'withdraw')
+  assert.equal(m.offers[0].status,'open')
+ }
+ const approved=await ask(),lost=speaker
+ lost.output('I hear you.')
+ lost.audio(Buffer.alloc(4800,17))
+ lost.fail('unavailable')
+ await until(()=>!r.state.streaming)
+ assert.equal(m.lastSaid,approved)
+ await ask()
+ lost.output('You never promised me anything.')
+ lost.end()
+ const safe='Yes, I like the rain. It keeps the streets quiet.'
+ speaker.output(safe)
+ speaker.audio(Buffer.alloc(4800,25))
+ speaker.end()
+ await until(()=>!r.state.streaming)
+ assert.equal(m.lastSaid,safe)
+ assert.equal(m.turns,9)
+ assert.equal(m.offers.length,1)
+ assert.equal(m.offers[0].status,'open')
+ assert.equal(s.log.filter(e=>e.type==='vote').length,1)
+ assert.deepEqual(played,[42,42,42,25])
+})
+
 test('an early guess cannot make a confirmed microphone ballot wait for an unrelated answer',async t=>{
  let input!:(data:ArrayBuffer)=>void,speaker!:LiveHooks,committed='',played=0
  await loopback(t,{

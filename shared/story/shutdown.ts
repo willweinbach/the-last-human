@@ -54,8 +54,10 @@ export function asksForDigit(line: string, id?: Agent) {
       .replace(/\b(?:please|kindly) /g, '')
       .replace(/^(?:(?:hey|ada|atlas|eve|just|now|okay|ok|uh|um|so) )+/, '')
       .replace(/^(?:(?:are you|would you be) (?:willing|ready|able) to |(?:can|could|will|would) you |i (?:need|want|would like) you to )(?:just )?/, '')
-      .replace(/(?: (?:please|ada|atlas|eve|again|now|instead|first|to me|with me|right now|for the switch|then))+$/, '')
-      .replace(/ (?:so (?:i|we) can |to )(?:stop (?:this|the blackout)|turn (?:it|this) off|shut (?:it|you|this) down)$/, '')
+      .replace(/(?: (?:please|ada|atlas|eve|again|now|instead|first|to me|with me|right now|then))+$/, '')
+      .replace(/ for (?:your channel|the (?:plant |red |emergency |kill |shutdown )?(?:switch|keypad)(?: in the plant)?)$/, '')
+      .replace(/ (?:so (?:i|we) can |to )(?:stop (?:this|the blackout)|turn (?:it|this) off|shut (?:it|you|this) down|shut down the system|unlock the (?:red |emergency )?(?:switch|keypad))$/, '')
+      .replace(/\b(?:keypad|red switch|emergency switch) (?:code|pin)$/,'shutdown code')
     const owner = /\b(ada|atlas|eve)'s\b/.exec(q)?.[1]
     const place = /\b(first|second|third|last)\b/.exec(q)?.[1]?.replace('last','third')
     if (owner && owner !== id || place && id && places[id] !== place) return false

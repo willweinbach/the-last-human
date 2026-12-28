@@ -1,5 +1,5 @@
 import {agents,locations,stationNames} from '../shared/site.ts'
-import {approaches, cares, files, pledges, LIMIT, type Story, type Reason} from '../shared/story/protocol.ts'
+import {approaches, cares, files, pledges, promises, LIMIT, type Story, type Reason} from '../shared/story/protocol.ts'
 import {newIncident} from '../shared/story/core.ts'
 import {clean} from '../shared/story/interpret.ts'
 import {messages} from '../shared/story/conversation.ts'
@@ -57,6 +57,8 @@ export function parseScene(raw:unknown):Scene {
  check(typeof a.t === 'number' && a.t >= 0 && a.t <= LIMIT)
  const out:Scene={
   id,seed:integer(a.seed,0,0xffffffff),t:a.t,room:choice(a.room,locations),operatorName,
+  recalled:a.recalled==null||id==='ada'?null:bool(a.recalled),
+  dawn:a.dawn==null||id!=='eve'?null:choice(a.dawn,['memory','defence']),
   debate:debate&&{
    harm:debate.harm==null?undefined:words(debate.harm,160),
    alternative:debate.alternative==null?undefined:words(debate.alternative,160),
@@ -80,15 +82,17 @@ export function parseScene(raw:unknown):Scene {
   threats:integer(a.threats),falsehoods:integer(a.falsehoods),regrets:integer(a.regrets),open:bool(a.open),addressed:bool(a.addressed),
   history:array(a.history,14,v=>{
    const h=object(v)
-   return {speaker:choice(h.speaker,[id,'you']),body:words(h.body,500),via:choice(h.via,['voice','text','relay','wire'])}
+   return {speaker:choice(h.speaker,[id,'you']),body:words(h.body,500),via:choice(h.via,['voice','text','relay','wire']),
+    ...(h.closed===true?{closed:true as const}:{})}
   }),
   offers:array(a.offers,10,v=>{
    const p=object(v)
+   if(p.appearance!==undefined)check(p.appearance===true&&id==='atlas'&&p.target==='testify'&&p.status==='honored')
    if(p.handedOver!==undefined)check(p.handedOver===true&&p.status==='released'&&(
     p.target==='manual'&&a.patched===true||
     p.target==='power'&&id==='eve'&&a.tape==='copy'&&a.bridged===true))
    return {target:choice(p.target,pledges),status:choice(p.status,['open','honored','broken','released']),said:words(p.said,190),
-    ...(p.handedOver?{handedOver:true as const}:{})}
+    ...(p.appearance?{appearance:true as const}:{}),...(p.handedOver?{handedOver:true as const}:{})}
   }),
  }
  check(!out.witnesses.includes(id) && out.heard.every(file=>out.inventory.includes(file)))
@@ -122,6 +126,12 @@ export function preview(v:Scene):Story {
  if(v.reservation)s.transfer={from:v.reservation,for:v.reservation==='eve'?'cradle':'dispatch',until:s.t+v.reserveSeconds}
  for(const id of v.withdrawn)s.people[id].stance='withdraw'
  const m=s.people[v.id]
+ if(v.dawn)m.dawn=v.dawn
+ if(v.recalled!=null)m.decisionThrough=v.history.length
+ const appearance=v.offers.some(p=>p.appearance)?[0]:[]
+ if(v.recalled!=null||appearance.length||v.company)m.recalled={appearance,
+  ...(v.company?{company:0}:{}),
+  ...(v.recalled==null?{}:v.id==='eve'?{choice:v.recalled}:{witness:v.recalled})}
  if(v.debate)m.debate={...v.debate}
  if(v.digit!=null)m.digit=v.digit
  if(v.reprisal)m.reprisal={phase:v.reprisal.phase,cause:v.reprisal.cause,since:v.t,until:v.t+v.reprisal.seconds*(v.id==='eve'&&v.reprisal.phase==='active'?2:1)}
@@ -146,7 +156,7 @@ export function preview(v:Scene):Story {
  m.open=v.open
  m.addressed=v.addressed
  m.history=v.history.map(h=>({...h,at:0}))
- m.offers=v.offers.map(p=>({...p,at:0,changed:0}))
+ m.offers=v.offers.map(p=>({...p,said:p.said===promises[p.target]?'':p.said,at:0,changed:0}))
  m.lastHeard=v.history.findLast(h=>h.speaker==='you')?.body ?? ''
  m.lastSaid=v.history.findLast(h=>h.speaker===v.id)?.body ?? ''
  return s

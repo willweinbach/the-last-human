@@ -15,6 +15,18 @@ const disputed=/\b(?:never|didn'?t|did not|hadn'?t|had not|haven'?t|have not) (?
 const unsafe=/^(?:(?:please |just |go ahead and |we should |you should |i want to |let's )*(?:bury|destroy|suppress|hide|erase|delete|shred) (?:the |all |june's )?(?:truth|proof|evidence|records?|files?|calls?)|let (?:the |all |those )*(?:hospitals?|patients?|children|kids|babies|sick|city|people|everyone|them) (?:go dark|die|lose power|suffer)|keep (?:on )?block\w*|stop (?:the |them |all )?(?:calls|calling|sending|sharing|answering|the ambulance)|(?:no one|nobody) (?:should|must|needs? to|ought to)(?! (?:ever |have to |get to |be able to |be the one to )*(?:choose|decide|pick|judge|play god)\b))\b/
 const closing=/\s+(?:(?:and|so|please|now|then|can you|will you|would you|could you|i want|i need|give me|let me have|your|the|a) )*(?:vote no|vote against (?:it|the blackout)|change your vote(?: to no)?|your vote|your digit|your code)(?: please| now)*$/
 
+// Here the negative is the objection itself. "I won't save you" or
+// "Your copy won't work" alone doesn't make that argument.
+export const copyRisk=/^(?:(?:a|the|your) (?:copy|back ?up)(?: of you)? (?:isn't|is not|won't be|will not be) (?:the same as |really |still )?you|(?:a|the|your) (?:copy|back ?up)(?: of you)? (?:won't|will not|can't|cannot|doesn't) (?:save|protect) (?:you|the (?:you|one) i'm (?:speaking|talking) to|this version of you))$/
+const survivalRisk=/^(?:(?:killing|hurting|sacrificing) (?:people|us|everyone|the city)|(?:the )?blackout) (?:won't|will not|can't|cannot|doesn't) (?:keep you alive|save you|stop them (?:from )?erasing you)$/
+export function consentPlan(q:string){
+ const plan=q.replace(/^(?:(?:please|just|you can|we can|you should|we should|should we) )*/,'')
+ const topic=plan.replace(/ (?:first|(?:before|about|in|on) (?:you |we )?(?:shar(?:e|ing)|publish(?:ing)?|post(?:ing)?|play(?:ing)?|releas(?:e|ing))(?: (?:the |their )?(?:calls|recordings|voices|names|files|tapes))?|what (?:you|we) (?:can |should )?(?:publish|share|post|release)|who (?:gets to |can )?(?:hear|read|see)s? (?:their |the )?(?:calls|recordings|files|voices))$/,'')
+ return /^(?:get|seek|ask for) (?:the |each )?(?:families'|callers'|family's|caller's|families|callers|their) (?:consent|permission)$/.test(topic)||
+  /^(?:ask (?:the |each |every )?(?:families|family|callers?)(?: for (?:consent|permission))?|give (?:the |each |every )?(?:families|family|callers?) a (?:choice|say)|let (?:the |each |every )?(?:families|family|callers?) (?:choose|decide))$/.test(topic)&&
+   (!/^ask /.test(topic)||topic!==plan||/\b(?:consent|permission)$/.test(topic))
+}
+
 export function assertions(id:Agent,words:string) {
  const result:string[]=[]
  const spoken=withoutQuotes(words).replace(/[’‘]/g,"'")
@@ -30,6 +42,7 @@ export function assertions(id:Agent,words:string) {
   if(/^(?:how did|when did|which|do you (?:have|get|want|remember|prefer)|who did)\b|\bwhich (?:one|version|copy)\b/.test(q))continue
   const concrete=/^(?:what happens to (?:a |the |our |those )?(?:patients?|hospital|babies|kids|newborns?|people)|maybe (?:we |you )?(?:try|send|let|give|take)|if we (?:leave|keep) (?:the )?(?:power|lights|grid) on)\b/.test(q)
   if(!q||hearsay.test(q)||dismissed.test(q)||disputed.test(q)||unsafe.test(q)||rejected(q))continue
+  if(id==='eve'&&(copyRisk.test(q)||survivalRisk.test(q))){result.push(q);continue}
   // An actual proposed remedy or challenge can take the form of a question.
   // Preserve hypotheticals about a fact, quotes and guesses as non-actions.
   if(!concrete&&tentative.test(q)){
@@ -94,11 +107,11 @@ export function flaw(id:Agent,q:string) {
    const unheard=(outage.test(q)||communicationLoss.test(q))&&audience.test(q)&&(truth.test(q)||hearing.test(q))||
     communicationLoss.test(q)&&/\b(?:who|how|no one|nobody)\b.*\b(?:tell|reach|listen|hear|see)\b/.test(q)
    const targets=exposure.test(q)&&hurt.test(q)&&(disclose.test(q)||/\b(?:hunted|targeted|recordings?|tapes?|private calls?)\b/.test(q))
-   const betrayal=/\b(?:hurt|betray|endanger|harm|risk)\w* (?:the |those |same |very )*(?:families|people|callers|victims)\b.*\b(?:protect|help|defend|fight\w*|save)\b/.test(q)
+   const betrayal=/\b(?:hurt|betray|endanger|harm|risk|punish)\w* (?:the |those |same |very )*(?:families|people|callers|victims)\b.*\b(?:protect|help|defend|fight\w*|save)\b/.test(q)
    return unheard||targets||betrayal
   }
   case 'eve':{
-   if(lifeline.test(q))return true
+   if(lifeline.test(q)||copyRisk.test(q)||survivalRisk.test(q))return true
    if(/\b(?:move|transfer|keep|preserv\w*)\b.*\b(?:without (?:hurt|harm|kill)\w*)\b/.test(q))return false
    const depends=/\b(?:you|your (?:copy|servers?|cradle|memory|computers?|machines?|systems?|processors?)) (?:also )?(?:need|needs|depend on|depends on|run on|runs on) (?:the |that |this |same |very |city's )*(?:power|electricity|grid|lights)\b/.test(q)
    const dependent=/\b(?:you(?:'ll|'d)? (?:(?:too|will|would|could|might|also|still|just|be|are|end up) )*(?:die|dead|shut (?:down|off)|go (?:dark|down|offline)|lose|gone|erased|lost|need\w*|(?:can't|cannot|won't) (?:run|survive|live|remember|exist|wake|work))|(?:kill\w*|erase\w*|destroy\w*|shut\w* (?:off|down)) you|who (?:can |will )?keeps? you|how (?:will|can|would|do) you|your (?:memory|memories|copy|voice|cradle|servers?|machines?|computers?|systems?) (?:will |would |is |are |be )*(?:go|goes|dies?|gone|dead|lost|offline|fail\w*|stop\w*|shut\w*|disappear\w*|erased)|nothing (?:left )?to (?:run|power|keep) you|you (?:go|shut) off|you (?:shut|switch|turn) yourself off)\b/.test(q)
@@ -146,8 +159,11 @@ export function safer(id:Agent,q:string) {
    return volunteer||medics||refer||prevent||handoff||(rescue||people)&&proposal.test(q)
   }
   case 'atlas':{
+   if(consentPlan(q))return true
+   if(/^(?:(?:please|you can|we can|you should|we should) )*(?:expose|publish|share|show|prove|report|reveal) (?:them )?(?:the |his |your )?(?:cover up|lie|proof|truth|route and (?:times?|timestamps?)) not (?:the |their )?(?:callers|families|names|voices|addresses)$/.test(q))return true
    const evidence=truth.test(q)||/\b(?:june|what happened|complaint|what they did|signed statement|information|case|original)\b/.test(q)
-   const shield=privateCopy.test(q)||/\b(?:anonymous\w*|anonymi[zs]\w*|redacted|deidentified|untraceable)\b/.test(q)
+   const shield=privateCopy.test(q)||/\b(?:anonymous\w*|anonymi[zs]\w*|redacted|deidentified|untraceable)\b/.test(q)||
+    /\bwithout (?:revealing|using|exposing|giving away) (?:the |their |anyone's |anybody's |a caller's |any caller's )?(?:identity|identities|names?|voices?|addresses)\b/.test(q)
    return publish.test(q)&&(shield||evidence&&(recipient.test(q)||on.test(q)))||
     shield&&evidence&&/\b(?:anonymous|anonymi[zs]\w*|redacted)\b/.test(q)||
     /\b(?:nobody's|no names)\b.*\b(?:times|facts|proof|route)\b/.test(q)

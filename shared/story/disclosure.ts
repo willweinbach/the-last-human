@@ -7,6 +7,10 @@ import type {Story, Memory, Task, Beat} from './protocol.ts'
 /** A player can be persuaded. An opinion about disclosure is deliberately
  * separate from the agents' hardware votes, file custody and privacy filter. */
 export type Position = 'publish' | 'filtered' | 'reconsider'
+// Asking if consent exists is a question about the record. Urging a
+// release against the callers' wishes offers no protection at all.
+export const asksPermission=/^(?:do (?:i|you|we) (?:already )?have|have (?:i|you|we) (?:already )?got) (?:the |their |the families'? |the callers'? |any )?(?:consent|permission)(?: to (?:play|share|publish|release|post) (?:the |their )?(?:calls|recordings|voices|names|files|tapes))?$/
+export const ignoresPermission=/^(?:(?:just|please|you should|we should|go ahead and) )*(?:share|play|post|leak|release|expose|publish|broadcast) (?:the |their |those )?(?:recordings?|calls?|names?|families|callers?|voices?|files?) (?:without (?:asking|getting|seeking|their|permission|consent)\b.*|not the (?:cover up|truth|lie))$/
 const plain = (line:string) => withoutQuotes(settledTurn(line)).toLowerCase()
  .replace(/[’‘]/g,"'").replace(/[.,!;:…—]+/g,' ').replace(/\s+/g,' ').trim()
 

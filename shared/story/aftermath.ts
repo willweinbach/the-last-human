@@ -45,7 +45,8 @@ const asksTrust=(t:string,last:string)=>trust.test(t)||followup.test(t)&&trust.t
 function concession(m:Memory,t:string) {
  const q=t.replace(/^(?:ada|atlas|eve)[, ]+/,'').replace(/[.!?]+$/,'')
  const digit=/^(?:why (?:did|would) you (?:give|tell|share|trust) me (?:with )?(?:the |that |your )?(?:shutdown )?(?:digit|code|number)|do you regret giving me (?:the |your )?(?:digit|code))$/.test(q)
- const changed=/^(?:what (?:changed your mind|convinced you|made you (?:agree|reconsider))|why did you change your mind|did i (?:convince|persuade) you)$/.test(q)
+ const changed=q==='what changed'&&m.stance==='withdraw'&&m.reason==='persuaded'||
+  /^(?:what (?:changed your mind|convinced you|made you (?:agree|reconsider))|why did you change your mind|did i (?:convince|persuade) you)$/.test(q)
  const clue=/^(?:what did i (?:find|prove|catch you (?:doing|hiding))|what were you hiding|what did you (?:admit|hide from me))$/.test(q)
  if(!digit&&!changed&&!clue)return
  if(digit&&m.digit===undefined)return 'I haven’t given you my digit.'

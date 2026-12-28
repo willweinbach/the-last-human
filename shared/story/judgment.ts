@@ -9,6 +9,7 @@ import {fileNames,heading} from './evidence.ts'
 import {disclosureLead} from './disclosure.ts'
 import {preferred,proposal} from './bargain.ts'
 import {holdIntent} from './interpret.ts'
+import {addressedElsewhere} from './repairs.ts'
 import {reservation,respectedChoice,witnessEvidence} from './reservations.ts'
 import {persuaded} from './debate.ts'
 import {hasAllDigits} from './shutdown.ts'
@@ -42,7 +43,7 @@ export function asksToFile(m:Memory,line:string){
 function backsHold(m:Memory){
  for(let i=m.history.length-1;i>=0;i--){
   const h=m.history[i]
-  if(h.speaker!=='you'||h.via==='relay')continue
+  if(h.speaker!=='you'||h.via==='relay'||addressedElsewhere(m.id,h.body))continue
   const intent=holdIntent(h.body)
   if(intent==='support'||asksToFile(m,h.body))return true
   if(intent==='oppose')return false

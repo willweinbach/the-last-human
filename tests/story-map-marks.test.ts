@@ -19,6 +19,30 @@ import {clueTarget, destination} from '../src/play/map-targets.ts'
 
 const badGuess = {reading: parseReading({approach:'withdraw',askVote:true,assist:'manual',promise:'copy',evidence:['call']}),reply:'I vote no.'}
 
+test('clearing a guided pin or finding its loose file retires only the matching route on retune',()=>{
+  const s=newIncident(41),m=s.people.ada
+  tune(s,'ada')
+  const guide=(target:string)=>playTurn(s,'ada','Can you guide me to '+target+'?','text')
+  guide('the emergency switch')
+  assert.equal(m.guide,'kill')
+  clearMark(s,'ada')
+  assert.equal(m.guide,undefined)
+  guide('Call 041')
+  assert.equal(m.guide,'call')
+  tune(s,'eve')
+  playTurn(s,'eve','Can you guide me to the emergency switch?','text')
+  assert(pickup(s,'call').success)
+  assert.equal(s.people.eve.guide,'kill')
+  tune(s,'ada')
+  assert.equal(m.mark,undefined)
+  assert.equal(m.guide,undefined)
+  tune(s,'eve')
+  playTurn(s,'eve','Mark the Consent register on my map.','text')
+  assert.equal(s.people.eve.mark,'consent')
+  clearMark(s,'eve')
+  assert.equal(s.people.eve.guide,'kill')
+})
+
 test('each channel can mark every named station and room without awarding votes, files or control', () => {
   for(const id of agents){
     const s=newIncident(41)

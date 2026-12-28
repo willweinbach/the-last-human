@@ -1,7 +1,7 @@
 import {normalizeCaseNumber} from './case-number.ts'
 import type {Agent} from '../site.ts'
 import type {Memory,Pledge} from './protocol.ts'
-import {settledTurn,withoutQuotes} from './repairs.ts'
+import {addressedElsewhere,settledTurn,withoutQuotes} from './repairs.ts'
 import {followup} from './followup.ts'
 
 // A counteroffer needs something we could actually do. Asking what would
@@ -33,10 +33,15 @@ export function reviewProposal(line:string){
  return !!action&&/^(?:(?:arrange|seek|request|get|try|have) )?(?:an? |the )?(?:independent|anonymous|outside|external) review$/.test(action)
 }
 
+// Taking responsibility for a shift on the phones means dispatch.
+// A bare offer of responsibility can still back the signed complaint.
+export const phoneDuty=/^(?:(?:take|accept|assume) (?:full |personal )?responsibility for )?(?:keep(?:ing)? (?:the |our )?(?:emergency )?phones? (?:open|staffed|running|on)|(?:staff(?:ing)?|answer(?:ing)?|work(?:ing)?) (?:the |our )?(?:emergency )?phones?)\b/
+
 export function proposal(id:Agent,line:string):Pledge|undefined {
  const action=alternative(line)
  const choice=id==='atlas'?action?.replace(/^still /,''):action
  if(!choice)return
+ if(id==='ada'&&phoneDuty.test(choice))return 'manual'
  // Prefer the action over stray nouns. The same verb may point to a
  // different recipient, e.g. sealing the original vs copying Eve.
  const act=(verbs:RegExp,objects:RegExp)=>verbs.test(choice)&&objects.test(choice)
@@ -82,7 +87,7 @@ export function preferred(m:Memory){
  // Use the same recent history available when the line is performed remotely.
  for(let i=m.history.length-1;i>=Math.max(0,m.history.length-12);i--){
   const h=m.history[i]
-  if(h.speaker!=='you'||h.via==='relay')continue
+  if(h.speaker!=='you'||h.via==='relay'||addressedElsewhere(m.id,h.body))continue
   const suggestion=proposal(m.id,h.body)??followup(m,h.body,i)?.preference
   if(suggestion)return suggestion
  }

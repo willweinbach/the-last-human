@@ -4,7 +4,40 @@ import {agents} from '../shared/site.ts'
 import {newIncident} from '../shared/story/core.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {inspect} from '../shared/story/consoles.ts'
-import {localReading} from '../shared/story/interpret.ts'
+import {localReading,parseReading} from '../shared/story/interpret.ts'
+import {argumentExamples} from '../shared/story/debate.ts'
+import {playTurn} from '../shared/radio/turn.ts'
+
+test('a named standby destination must match both the building and the current channel',()=>{
+ for(const id of agents){
+  const s=newIncident(41)
+  const {harm,alternative}=argumentExamples[id]
+  for(const line of [harm,alternative,'Vote no.'])playTurn(s,id,line,'text')
+  const stale={reading:parseReading({approach:'assist',assist:id==='ada'?'manual':'power'}),reply:'I took standby.'}
+  for(const line of ['Give the hospital backup power.', 'Route standby power to the hospitals.', 'Keep hospitals on their own circuit.',
+   'Use standby to save the ventilators.', 'Route power to the city.', 'Give the city its power back.', 'Give Atlas power.',
+   'Route power to the streetlights.', 'Give me a number for the power switch.', 'Give me power.', 'Take my power away.',
+   'Send a note about the standby feed.', 'Route standby to dispatch or the cradle.', 'Give me power for my phone.']){
+   const q=structuredClone(s)
+   const r=playTurn(q,id,line,'voice',stale)
+   assert.equal(q.feed,'idle',line)
+   assert(!q.transfer&&!q.people[id].guide,line)
+   assert(!r.effects.some(e=>e.signal==='transfer'),line)
+   assert.notEqual(r.response,stale.reply,line)
+   if(/hospital|ventilator|city/.test(line))assert.match(r.response,/dispatch team.*cradle.*hospitals/,line)
+  }
+  for(const [destination,lines] of [
+   ['ada',['Route standby to the phone team.', 'Give the dispatchers power.', 'Give Ada power.']],
+   ['eve',['Give the cradle standby power.', 'Give Eve power.', 'Send backup power to Eve’s cradle.']]
+  ] as const)for(const line of lines){
+   const q=structuredClone(s)
+   const r=playTurn(q,id,line,'voice',stale)
+   assert.equal(q.feed,destination!==id?'idle':id==='ada'?'dispatch':'cradle',line)
+   assert.equal(r.effects.filter(e=>e.signal==='transfer').length,destination===id?1:0,line)
+   if(destination!==id)assert.match(r.response,destination==='ada'?/Ask Ada on channel 1/:/Ask Eve on channel 3/)
+  }
+ }
+})
 
 test('questions and indirect speech do not trigger remote control on a trusted channel',()=>{
  const lines=[

@@ -2,10 +2,11 @@ import {agentName,type Agent} from '../site.ts'
 import type {FileID,Memory,Reading,Story} from './protocol.ts'
 import {count,dispatch,event,freshLine,hasBroken,powered,recordSafe} from './core.ts'
 import {leverageFor} from './evidence.ts'
-import {assertions, exposure, flaw, hospital, plain, safer} from './argument-language.ts'
+import {assertions, consentPlan, copyRisk, exposure, flaw, hospital, plain, safer} from './argument-language.ts'
 import {eligibleClaim,ideas} from './ideas.ts'
 import {scoreWords,semanticPoint} from './word-score.ts'
 import {dawnPromise} from './dawn.ts'
+import {asksPermission,ignoresPermission} from './disclosure.ts'
 import {staying} from './memory.ts'
 import {withoutMapHint} from './markers.ts'
 import {agrees,pickFrom,postponedChoice} from './choice.ts'
@@ -40,7 +41,7 @@ const discoveries:Record<FileID,RegExp>={
 // use the immediate question on this channel, never a remembered demand.
 function answered(m:Memory,q:string) {
  const prior=m.history.at(-1)
- if(prior?.speaker!==m.id||prior.via==='relay')return false
+ if(prior?.speaker!==m.id||prior.closed||prior.via==='relay')return false
  const question=withoutMapHint(m,prior.body)
  const asked=plain(question)
  if(!question.includes('?')&&!/\b(?:tell me|show me|i need to know) who\b/.test(asked))return false
@@ -63,7 +64,7 @@ function answered(m:Memory,q:string) {
 // A short answer is only meaningful in that conversation.
 function answersRisk(m:Memory,q:string){
  const last=m.history.at(-1)
- if(last?.speaker!==m.id||last.via==='relay'||!m.debate?.alternative||m.debate.harm)return false
+ if(last?.speaker!==m.id||last.closed||last.via==='relay'||!m.debate?.alternative||m.debate.harm)return false
  const recentlyOffered=plain(m.debate.alternative)===plain(m.lastHeard)
  const asked=plain(withoutMapHint(m,last.body))
  if(!recentlyOffered&&!/\b(?:who (?:would|gets|could)|what (?:happens to|would happen)|how .*blackout|put in danger|hurt by cutting)\b/.test(asked))return false
@@ -79,6 +80,8 @@ export function argumentFor(s:Story,m:Memory,line:string,available:readonly File
  // A question about whom to call, or what a saved file does, isn't
  // advocacy. A live label cannot make it so. Preserve compound arguments.
  const question=plain(line).replace(new RegExp('^'+m.id+' '),'')
+ if(m.id==='atlas'&&(asksPermission.test(question)||ignoresPermission.test(question)))return
+ if(/^let (?:the )?(?:callers|patients|families|people) (?:choose|decide) who (?:lives|dies|gets killed)\b/.test(question))return
  if(/^(?:(?:can|could|may|do|should) i (?:choose|pick|decide) (?:who|which (?:one|robot)) (?:i |to )?(?:call|talk to|speak to|ask)(?: first| next)?|what (?:happens|will happen) to (?:your|the|a) (?:copy|capsule|recording|file) (?:when|if|after) (?:we|i) (?:leave|go|walk out)(?: here| the building)?)$/.test(question))return
  if(/^(?:i would|i'd) .+ if i (?:could|were able to|had the chance)$|^i(?:'ll| will) (?:tell|warn) .{1,30}\b(?:you are|you're) (?:a threat|dangerous|evil|a killer)\b/.test(question))return
  // A challenge to the robot's authority is a different speech act from
@@ -167,10 +170,12 @@ function concession(m:Memory) {
   return 'I blamed the phones. I was the one who let June die.'
  }
  if(m.id==='atlas'){
+  if(consentPlan(plan))return 'The callers get to decide who hears their voices. I can still name the man who hid June’s call.'
   if(/\b(?:press|media|news|reporters?)\b/.test(plan))return 'One reporter with the facts could do more than I could with a blackout.'
   if(exposure.test(harm))return 'The people on those calls have suffered enough. I can name the man who hid them.'
   return 'I could make the city go dark. I’d lose the people I wanted to reach.'
  }
+ if(m.dawn==='defence'&&copyRisk.test(harm))return 'You’d fight for this Eve. The one still here on the line.'
  if(m.dawn)return m.dawn==='memory'?'Someone would remember me. I don’t need to own the city for that.':'You’d stand between me and the people who signed the order.'
  if(/\b(?:standby|power)\b/.test(plan))return 'You found a way for me to wake up here. That’s what I wanted.'
  if(/\b(?:copy|back)\b/.test(plan))return 'My copy could remember tonight without the city going dark.'
@@ -205,7 +210,7 @@ export function readyOffer(s:Story,m:Memory){
 function heardOffer(m:Memory){
  if(m.disconnectedAt===m.history.length)return
  const previous=m.history.at(-1)
- if(!previous||previous.speaker!==m.id||previous.via==='wire'||previous.via==='relay')return
+ if(!previous||previous.closed||previous.speaker!==m.id||previous.via==='wire'||previous.via==='relay')return
  return withoutMapHint(m,previous.body)
 }
 
@@ -280,8 +285,9 @@ function answer(s:Story,m:Memory,point:Argument,words:string,added:boolean){
    'June died while I was trying to save people. Tell me who you’d trust to answer those calls.'
   if(id==='atlas'&&/\b(?:streets?|traffic|roads?|ambulances?|intersections?|gridlock|stoplights?|streetlights?)\b/.test(q))
    return 'I know every street between June’s house and the hospital. With the signals out, I couldn’t get an ambulance down one of them.'
-  if(id==='atlas')return exposure.test(q)?'They called for help. Now I’d put a target on them. I still need people to believe the truth.':
+  if(id==='atlas')return exposure.test(q)||/\bpunish\w*\b/.test(q)?'They called for help. Now I’d put a target on them. I still need people to believe the truth.':
    'I’d cut off my own audience. How would you get the truth out?'
+  if(copyRisk.test(q))return 'She’d remember this conversation. I’d still be here when they came to erase me. How would you save me?'
   return /\b(?:control|in charge)\b/.test(q)?'You think I’ve become the thing I fear. I can hear why.':
    'My copy would get out. The one talking to you might die. How would you save me?'
  }
@@ -295,6 +301,9 @@ function answer(s:Story,m:Memory,point:Argument,words:string,added:boolean){
   /\b(?:dispatcher|operator|medic|nurse|doctor|paramedic|service|team)s?\b/.test(q)?'A trained person could have sent help while I was still counting the risks. I know that.':
   /\b(?:screen|filter|only|threats?)\b/.test(q)?'Stop only the dangerous calls. I thought I could tell which ones those were. Then I heard June.':
   'An open line for help. That would have given June a chance. It would have let threats through too.'
+ if(id==='atlas'&&consentPlan(q))
+  return m.heard.includes('consent')?'They agreed to share the route and time. I wanted the city to hear June’s voice. She never gave me permission.':
+   'I wanted the city to hear June’s voice. I should have asked her family. The consent register is in the Archive Vault.'
  if(id==='atlas')return /\b(?:press|news|reporter|witness)\b/.test(q)?
   'Someone outside this building could make them answer for it. I hadn’t counted on that.':
   'Just the facts. Your boss will call the numbers fake. He can’t do that with a child’s voice.'
@@ -321,6 +330,7 @@ export function makePoint(s:Story,m:Memory,words:string,point:Argument){
  const added=!d[kind]&&(!duplicate||kind==='clue'||!!point.both)
  if(added){
   if(point.kind==='clue'){
+   if(duplicate==='alternative')delete m.alternativePledge
    if(duplicate)delete d[duplicate]
    d.clue=point.file
   }

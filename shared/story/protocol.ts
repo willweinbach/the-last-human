@@ -41,7 +41,7 @@ export type Reading={
  claim:'none'|'safe'|'preserved'|'living'|'sealed'|'masked'|'sworn'
 }
 export type Channel='voice'|'text'|'relay'|'wire'
-export type Talk={at:number;speaker:Agent|'you';body:string;via:Channel}
+export type Talk={at:number;speaker:Agent|'you';body:string;via:Channel;closed?:true}
 export type Contract={target:Pledge;said:string;at:number;status:'open'|'honored'|'broken'|'released';changed:number;handedOver?:true;retracted?:true}
 export type Motion='connect'|'withdraw'
 export type Reason='init'|'safe'|'witness'|'audit'|'record'|'standby'|'mercy'|'copy'|'self'|'fear'|'pledge'|'recall'|'exposed'|'rearmed'|'persuaded'
@@ -62,6 +62,11 @@ export type Memory={
  hinted?:HiddenFile
  cluePin?:HiddenFile
  debate?:{harm?:string;alternative?:string;clue?:FileID}
+ // The alternative may depend on one promise. Its words stay private on reload.
+ alternativePledge?:Pledge|'dawn'
+ // A read-only radio preview can omit newer private text. Its consent
+ // or testimony summary already covers this many visible history entries.
+ decisionThrough?:number
  digit?:number
  reprisal?:Reprisal
  id:Agent

@@ -3,7 +3,7 @@ import type {Agent,StationID} from '../site.ts'
 import {controlQuestion} from './control-question.ts'
 import {disclosureIntent} from './disclosure.ts'
 import {landmarkRequest} from './landmarks.ts'
-import {proposal} from './bargain.ts'
+import {phoneDuty,proposal} from './bargain.ts'
 import {followup} from './followup.ts'
 import {companyBargain,companyQuestion,discussesCompany} from './memory.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
@@ -85,7 +85,7 @@ export function holdIntent(line:string):'support'|'oppose'|'protect'|'unknown'{
   if(/\b(?:not|never|can't|won't|don't|cannot|might|try to|would like to know|whether)\b/.test(clause))continue
   if(requestHold.test(clause)||/^(?:(?:can|could|would|will) you )?(?:stop blocking|stop (?:the )?robots (?:from )?blocking|let) (?:emergency calls|calls for help)(?: (?:get )?through)?$/.test(clause))return 'support'
   const action=clause.replace(/^i (?:(?:will|promise to|swear to|agree to|am going to|am ready to|am prepared to|am willing to|can) )?/,'')
-  if(action!==clause&&backComplaint.exec(action)?.index===0)return 'support'
+  if(action!==clause&&!phoneDuty.test(action)&&backComplaint.exec(action)?.index===0)return 'support'
   if(/\bprotect (?:the |our )?(?:next )?(?:caller|patient|callers|patients|families)\b/.test(clause))return 'protect'
  }
  return 'unknown'
@@ -325,7 +325,8 @@ function offerFor(action:string,id:Agent):Pledge|'none'{
       has(/\beve's (?:copy|recording|voice|memory|memories|backup|snapshot)\b/))&&
       !has(/\b(?:testimony|statement|(?:in|on|for) the record|at the hearing|voice off|private)\b/))return 'copy'
  }
-  if(has(backComplaint)||has(/\b(sign|give my testimony|put my name|under oath|be (your|the|a) witness)\b/)||
+ if(id==='ada'&&phoneDuty.test(action))return 'manual'
+ if(has(backComplaint)||has(/\b(sign|give my testimony|put my name|under oath|be (your|the|a) witness)\b/)||
     has(/\b(file|write|swear) (an? |the |my )?(affidavit|objection)\b/))return 'testify'
  if(has(/\b(redact|anonymi[zs]e|mask|protect|remove|strip|keep|hide|withhold|get rid of|get .+ out of)\b/)&&
     (has(personalData)||has(/\b(anonymous|private|anonymity|privacy|voice off)\b/)))return 'privacy'
@@ -389,6 +390,24 @@ function filterTarget(request:string){
 
 // Keep the request and its object together. A trusted system may claim
 // standby or release a public file immediately on hearing the command.
+// The spare feed has two destinations. A phrase containing “power” may
+// instead be asking for a number, a city circuit, or a different system.
+function standbyRequest(id:Agent,request:string){
+ const action=/^(?:route|switch|move|give|reserve|request|take|divert|send|transfer|draw|claim|ask for|secure|grab|use|allocate) (.+)$/.exec(request)
+ if(!action)return
+ const words=action[1].replace(/(?: (?:right now|now|please|again|first|at the plant|in the plant|and vote no))+$/,'')
+  .replace(/ (?:to |and )stay (?:awake|alive|online)(?: (?:through|past|until) dawn)?$/,'')
+ const power=/(?:^| )(?:(?:the|your|that|some) )?(?:(?:spare|back ?up|reserve|auxiliary|standby) )?(?:power(?: feed)?|standby(?: feed)?|feed|current)\b/.exec(words)
+ if(!power)return
+ const before=words.slice(0,power.index),after=words.slice(power.index+power[0].length)
+ if(before&&after)return
+ const target=(before||after.replace(/^ (?:back )?(?:to|for) /,'')).replace(/^(?:the|your|my) /,'')
+ if(/^(?:ada(?:'s (?:dispatch|team))?|(?:human |phone |dispatch )?team|(?:human |emergency )?dispatch(?:ers?)?|operations|phones?|operators?)$/.test(target))return 'manual'
+ if(/^(?:eve|(?:eve's |her )?cradle|compute hall)$/.test(target))return 'power'
+ if(!target||/^(?:yourself|us|room|station)$/.test(target))
+  return id==='ada'?'manual':'power'
+}
+
 function requestedHelp(id:Agent,t:string,pending:boolean):Reading['assist']{
  const sentences=t.replace(/["“][^"”]*["”]/g,' ').split(/[.!?;]+/)
  for(const sentence of sentences.reverse()){
@@ -400,7 +419,8 @@ function requestedHelp(id:Agent,t:string,pending:boolean):Reading['assist']{
   if(/^show me(?: where(?: to go| it is| that is)?| how to get there)?(?: please)?$/.test(request)||
      /^show me where /.test(request)&&destinationIn(request,id))return 'guide'
   if(/^(?:guide me|lead me|take me|direct me|route me|point me|light (?:up )?(?:the |my )?(?:way|path|route)|show me (?:the |a )?(?:way|route|path)|turn on (?:the )?lights|mark (?:the )?(?:way|route|path)|(?:i am )?lost|directions)\b/.test(request))return 'guide'
-  if(/^(?:route|switch|move|give|reserve|request|take|divert|send|transfer|draw|claim|ask for|secure|grab|use)\b.{0,35}\b(?:power|standby|feed|current)\b/.test(request))return id==='ada'||/\b(dispatch|human)\b/.test(request)?'manual':'power'
+  const standby=standbyRequest(id,request)
+  if(standby)return standby
   if(id==='atlas'&&filterTarget(request))return 'redact'
  }
  return 'none'
@@ -546,7 +566,7 @@ export function witnessIntent(line:string):boolean|undefined{
   const denied=action!==clause.slice(2)
   const verb=denied?action:action.replace(/^(?:will|can|volunteer to|promise to|swear to|agree to|am going to|am ready to|am prepared to|am willing to) /,'')
   if(!denied&&/\b(?:not|never|can't|won't|don't|cannot|try to)\b/.test(verb))continue
-  if(backComplaint.exec(verb)?.index===0||publicTestimony.test(verb))return !denied
+  if(!phoneDuty.test(verb)&&(backComplaint.exec(verb)?.index===0||publicTestimony.test(verb)))return !denied
  }
 }
 

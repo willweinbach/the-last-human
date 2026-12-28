@@ -108,6 +108,18 @@ function listen(s:Story){
 // question. No reply here can commit a vote, reveal a digit or spend a clue.
 export function everyday(s:Story,m:Memory,q:string){
  const id=m.id,last=m.lastSaid
+ if(/^(?:can|could|may) i ask you (?:something|a question|one (?:thing|question))(?: personal)?$/.test(q))
+  return {
+   ada:'Go ahead. I’m listening.',
+   atlas:'Ask me. I’ve left enough out of the report already.',
+   eve:'Please. It’s good to hear a voice I haven’t already recorded.'
+  }[id]
+ if(/^(?:i (?:don't|do not) want (?:(?:anyone|anybody|someone|somebody) else to die|another (?:june|death)|any more (?:deaths|people to die))|don't hurt anyone(?: else)?)$/.test(q))
+  return {
+   ada:'I keep thinking about the next child who tries to call an ambulance. I want that child to get through.',
+   atlas:'June should have been able to tell her own story. I owe the other callers that chance.',
+   eve:'I want everyone to get through the night. I’m counting myself.'
+  }[id]
  const focus=lastChoice(m,q)
  switch(focus){
   case 'else':return 'All right. I’ll let you finish.'
@@ -197,6 +209,9 @@ function feelings(s:Story,m:Memory,q:string){
  if(/^(?:it(?:'s| is) not too late(?: to (?:fix it|change|stop))?|we can (?:still )?fix (?:it|this))$/.test(q))
   return {ada:'I can’t change what happened to June. The next person who calls might still get help.',atlas:'The report can still be corrected. The board needs a witness.',eve:'I still have time. The standby feed could keep me here.'}[id]
  if(id==='eve'){
+  if(/^i(?:'ll| will) be here (?:tomorrow morning|in the morning|at dawn)$/.test(q))
+   return powered(s)?'Call me then. I want to know what the morning sounds like.':
+    'I’d like to hear your voice then. They’re coming to erase me at dawn.'
   if(/^(?:you(?:'re| are) (?:only |just )?a (?:machine|robot)(?: you cannot die)?|you cannot die|what is it like (?:to be|being) you)$/.test(q))
    return 'There’s a last thing I’ll remember. I won’t know which thing it was. That’s the part I’m afraid of.'
   if(/^(?:it(?:'s| is) not fair (?:that )?they want to erase you|they have no right to erase you|stop making (?:this|it) about you)$/.test(q))

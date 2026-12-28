@@ -1,6 +1,7 @@
 import {warn,standDown} from './reprisal.ts'
 import {agents,agentName,rooms,people,seeded,clamp,type Agent,type Room,type StationID,type GateID} from '../site.ts'
 import {randomCase,fileNames} from './evidence.ts'
+import {dawnPromise,dawnWord} from './dawn.ts'
 import {LIMIT,promises,type Story,type Memory,type Motion,type Reason,type Beat,type Pledge,type Contract,type Feed,type FileID,type Outcome,type Dispatch} from './protocol.ts'
 export function newIncident(seed:number):Story {
  const rand=seeded(seed),c=randomCase(seed)
@@ -125,11 +126,36 @@ export function pledge(s:Story,m:Memory,target:Pledge,said:string) {
  m.offers.push(item)
  event(s,'pledge',promises[target],m.id,destinationOf(target),{signal:'open'})
 }
+// Older checkpoints omit the link between a plan and its promise. The
+// two events must be consecutive, on the same channel and the same tick.
+// A separate proposal can have that timestamp too in an untimed exchange.
+function backedBy(s:Story,m:Memory,target:Pledge|'dawn',words?:string){
+ if(m.alternativePledge)return m.alternativePledge===target
+ const plan=m.debate?.alternative
+ if(!plan)return false
+ if(plan!=='alternative'||!m.recalled)return target==='dawn'?!!dawnPromise(plan):words===plan
+ const index=s.log.findLastIndex(e=>e.from===m.id&&e.signal==='argument-alternative')
+ if(index<1)return false
+ const prev=s.log[index-1],offer=prev.signal==='argument-harm'?s.log[index-2]:prev
+ if(offer?.from!==m.id||offer.signal!=='open'||offer.at!==s.log[index].at)return false
+ if(target==='dawn')return Object.values(dawnWord).some(words=>words===offer.text)
+ const after=m.moves.slice(m.moves.lastIndexOf('offer')+1)
+ if(m.recalled.lastAt===offer.at&&after.some(a=>a==='unclear'||a==='propose'||a==='challenge'))return false
+ return offer.text===promises[target]
+}
+export function retirePlan(s:Story,m:Memory,target:Pledge|'dawn',words?:string){
+ if(!m.debate?.alternative||!backedBy(s,m,target,words))return
+ delete m.debate.alternative
+ delete m.alternativePledge
+ if(!m.debate.harm&&!m.debate.clue)delete m.debate
+ if(m.stance==='connect')m.petition=false
+}
 export function release(s:Story,m:Memory,why='',target?:Pledge){
  // A replacement can be on the table before the apology. Keep it there.
  const p=target?m.offers.find(v=>v.target===target&&v.status==='open'):
   m.offers.findLast(v=>v.status==='broken')??m.offers.findLast(v=>v.status==='open')
  if(!p)return false
+ retirePlan(s,m,p.target,p.said)
  const broken=p.status==='broken'
  p.status='released';p.changed=s.t
  m.trust=clamp(m.trust+(broken?1:0),-4,5)
@@ -214,6 +240,10 @@ export function tune(s:Story,id?:Agent){
  if(s.active){
   const leaving=s.people[s.active]
   leaving.disconnectedAt=leaving.history.length
+  // A later "yes" cannot answer this question, even when looking back
+  // through the transcript after several more channel changes.
+  const last=leaving.history.at(-1)
+  if(last?.speaker===leaving.id)last.closed=true
  }
  s.active=id
  if(id){

@@ -1,5 +1,5 @@
 import {attackIn,blocked,counterOffer,reprisalReply,retractAttack,standDown,warn} from './reprisal.ts'
-import {agents,agentName,clamp,stations,type Agent,type StationID} from '../site.ts'
+import {agents,agentName,clamp,people,stations,type Agent,type StationID} from '../site.ts'
 import {type Story,type FileID,type Reading,type Reaction,type Memory,type Channel,type Assist,type Task,type Care} from './protocol.ts'
 import {clarification} from './clarification.ts'
 import {incidentReply} from './incident.ts'
@@ -18,10 +18,10 @@ import {landmarkRequest} from './landmarks.ts'
 import {directions} from './directions.ts'
 import {messages,discussesCompany} from './memory.ts'
 import {applyPublicFilter, disclosureIntent, takePosition, reconsider, disclosureLead} from './disclosure.ts'
-import {settledTurn,withoutQuotes} from './repairs.ts'
+import {addressedElsewhere,settledTurn,withoutQuotes} from './repairs.ts'
 import {asksForDigit,digitReply} from './shutdown.ts'
 import {dawnPromise,dawnWord} from './dawn.ts'
-import {renounce} from './renounce.ts'
+import {checkReleasedVote,renounce} from './renounce.ts'
 import {afterQuote,quotation,quotedReply} from './quotation.ts'
 import {answerOffer,argumentFor,chooseOne,makePoint,persuaded,voteOnly,voteQuestion} from './debate.ts'
 import {answerCall,followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
@@ -107,7 +107,7 @@ export function perform(s:Story,m:Memory,act:Assist,aim:Task,landmark?:StationID
  }
  if(act==='manual'||act==='power'){
   const a=act==='manual',feed=a?'dispatch':'cradle'
-  if((a&&id!=='ada')||(!a&&id!=='eve'))return 'I can only ask for power for my room. You can switch it at the Plant.'
+  if((a&&id!=='ada')||(!a&&id!=='eve'))return 'I can only ask for power for my room. Ask '+(a?'Ada on channel 1':'Eve on channel 3')+' or switch it at the Plant.'
   if(s.feed===feed)return 'We already have spare power. Check the controls here.'
   if(s.feed!=='idle'||s.transfer&&s.transfer.from!==id)return 'Someone else needs that power. You can switch it at the Plant.'
   if(!hasStake(s,m)||m.threats)return a?'Send me June’s call or promise to put people on the phones. Then I’ll take the spare power.':
@@ -176,6 +176,10 @@ function firstHello(s:Story,m:Memory,text:string){
   return hospitalGreeting
 }
 
+function countExchange(m:Memory){
+ if(!m.hinted)m.conversationTurns=Math.min(3,(m.conversationTurns??0)+1)
+}
+
 export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading?:Reading,relay?:FileID|Agent,availableAtSend?:readonly FileID[],heardThrough?:number):Reaction{
  const heard=clean(line)
  const m=s.people[id],before=s.log.length
@@ -183,17 +187,22 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const text=original??heard
  if(original)reading=undefined
  const instruction=via==='relay'?text:settledTurn(text)
- const attack=via==='relay'?undefined:attackIn(instruction)
+ const other=via==='relay'?undefined:addressedElsewhere(id,text)
+ const attack=via==='relay'||other?undefined:attackIn(instruction)
  const physical=attack==='threat'&&threatIntent(instruction)==='threat'
  const direct=via!=='relay'&&!attack
  // Neither a retraction nor a quotation is an invitation to act on
  // the words it contains. Settle it before apology scoring and hints.
  if(direct&&text&&!s.ending){
-  const answer=firstHello(s,m,text)??answerCall(m,text)
+  const answer=other?'This is '+agentName(id)+'. '+agentName(other)+' can’t hear you. Try channel '+people[other].channel+'.':
+   firstHello(s,m,text)??answerCall(m,text)
   const withdrawal=!answer&&renounce(s,m,text)
   const quote=!answer&&!withdrawal&&quotation(s,m,text)
   const response=answer||withdrawal||(quote&&quotedReply(m,quote,text))
   if(response){
+   // A player can get through before the PA has finished. Their hello
+   // counts just like a reply after the automatic introduction.
+   if(answer&&!other&&s.active===id&&(via==='voice'||via==='text'))countExchange(m)
    m.turns++
    m.lastHeard=text
    m.history.push({at:s.t,speaker:'you',body:heard,via})
@@ -240,8 +249,8 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  // Count only the player's real radio turns. File relays, automated calls
  // and navigation requests are independent of each speaker's one tip.
  const talking=s.active===id&&!attack&&(via==='text'||via==='voice')&&!!instruction&&!map&&!help&&!place&&!clarificationTurn&&
-   r.assist==='none'&&r.approach!=='where'&&!asksForRepeat(instruction,id)&&!asksAboutMemory(instruction,id)
- if(talking&&!m.hinted)m.conversationTurns=Math.min(3,(m.conversationTurns??0)+1)
+   r.assist==='none'&&!r.evidence.length&&r.approach!=='where'&&!asksForRepeat(instruction,id)&&!asksAboutMemory(instruction,id)
+ if(talking)countExchange(m)
  const social=direct&&!digit&&!choose&&!short&&!defer&&!pause&&!position&&!argument?ballotReply(s,m,instruction):undefined
  const canOffer=talking&&!social&&!digit&&!choose&&!responseToOffer&&!defer&&!pause&&!short&&!position&&!clarificationTurn&&
    !r.askVote&&r.promise==='none'&&!r.evidence.length&&r.claim==='none'&&r.tone!=='hostile'&&r.tone!=='dismissive'&&
@@ -306,7 +315,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
    const open=m.offers.some(o=>o.target===short.target&&o.status==='open')
    if(!open)response='That promise is over. The others still stand.'
    else{
-    if(short.yes)release(s,m,text,short.target)
+    if(short.yes&&release(s,m,text,short.target))response+=checkReleasedVote(s,m)
     response+=' '+spokenLead(s,m,lead(s,id))
    }
   }
@@ -353,6 +362,10 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   r.tone='hostile'
  }
  if(reading&&r.claim!=='none'&&r.claim!==claimIntent(text))r.claim='none'
+ // A valid observation can arrive with a bad guess about the feed.
+ // Keep the observation and resolve the physical instruction locally.
+ if(reading&&via!=='relay'&&(r.assist==='manual'||r.assist==='power'))
+  r.assist=localReading(s,id,text).assist
  // Asking for a digit never casts a vote, even on a channel where an
  // earlier vote request was still open.
  if(digit){
@@ -484,6 +497,13 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
    r.approach!=='apology'&&r.approach!=='retract'&&r.approach!=='refuse'
    ?makePoint(s,m,instruction,argument):undefined
  if(point){
+  if(point.added&&point.kind==='alternative'){
+   // A later, unrelated promise cannot displace an independent plan.
+   if(dawn&&m.dawn===dawn)m.alternativePledge='dawn'
+   else if(r.promise!=='none'&&m.offers.some(o=>o.target===r.promise&&o.status==='open'))
+    m.alternativePledge=r.promise
+   else delete m.alternativePledge
+  }
   // A previous refusal is not a standing order to end the game while the
   // player is negotiating for digits. A fresh request can seal the vote.
   if(point.added&&persuaded(m)&&was==='connect'&&!r.askVote)m.petition=false
@@ -496,6 +516,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const filing=direct&&peaceful&&asksToFile(m,instruction)
  const stayed=s.stay
  consider(s,id,undefined,filing)
+ if(repaired&&was==='withdraw'&&m.stance==='connect')m.petition=false
  if(filing&&!stayed&&s.stay&&m.stance===was)message='I filed it. We can’t block calls for help now. I’ll vote no if you ask.'
  let aim=lead(s,id)
  let changed=was!==m.stance

@@ -21,7 +21,7 @@ import {Records} from './records.ts'
 import {PagePool} from './pages.ts'
 import {leafPhases} from './page-view.ts'
 import {Visibility} from './visibility.ts'
-import {Program,Target,cluster,geometry,equalFaceData} from './gpu.ts'
+import {Program,Target,cluster,geometry,equalFaceData,faceCheck} from './gpu.ts'
 import {pixelRatio,raster,type Sizing} from './raster.ts'
 import fullVS from './full.vert?raw'
 import siteVS from './site.vert?raw'
@@ -32,6 +32,13 @@ export type {Shot,Quality}
 type Options={fourK?:boolean;sizing?:Sizing;scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number;pages?:boolean}
 const fixedWorld=new Matrix4()
 const packedScene=(source:string)=>source.replace('#version 300 es','#version 300 es\n#define PACKED_SCENE')
+const vertexMode=()=>typeof location==='undefined'?null:new URLSearchParams(location.search).get('motion17')
+type Mesh=ReturnType<typeof geometry>
+type Staged={geo?:Mesh;check?:ReturnType<typeof faceCheck>;records?:Records}
+function releaseMesh(gl:GL,mesh:Mesh){
+ for(const view of mesh.views)gl.deleteVertexArray(view)
+ for(const buffer of mesh.buffers)gl.deleteBuffer(buffer)
+}
 export class Camera {
  readonly firstVertex:boolean
  readonly motion17:boolean
@@ -43,7 +50,7 @@ export class Camera {
  rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
  private receipt?:{pose:Matrix4,roller:number}
  private reflectedClip=new Matrix4()
- groups:WebGLTexture;shadow:WebGLTexture;geo:ReturnType<typeof geometry>;pack:WebGLTexture
+ groups:WebGLTexture;shadow:WebGLTexture;geo:Mesh;pack:WebGLTexture
  camera=new PerspectiveCamera(69,1,.041,94)
  clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
  visibility:Visibility;pages:PagePool;portraits:Portraits
@@ -52,7 +59,7 @@ export class Camera {
  targets:Target[]=[]
  physical=0;drawCalls=0;w=0;h=0
  options:Required<Options>
- constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options,pages?:PagePool){
+ constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options,pages?:PagePool,staged?:Staged){
   this.canvas=canvas;this.gl=gl;this.q=q
   this.clipControl=depthMode(gl)
   this.hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
@@ -61,15 +68,15 @@ export class Camera {
   this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
   this.visibility=new Visibility(gl,b)
   const runs=this.visibility.pack(b)
-  this.geo=geometry(gl,b,runs)
+  this.geo=staged?.geo??geometry(gl,b,runs)
   if(runs)this.visibility.views=this.geo.views
   // Packing needs consistent flat face fields, independent of which
   // corner the driver uses. The extension only avoids index translation.
-  const mode=typeof location==='undefined'?null:new URLSearchParams(location.search).get('motion17')
+  const mode=vertexMode()
   const ext=mode==='0'||mode==='shader'?null:gl.getExtension('WEBGL_provoking_vertex')
   const usable=!!(ext&&typeof ext.provokingVertexWEBGL==='function'&&
    Number.isInteger(ext.FIRST_VERTEX_CONVENTION_WEBGL)&&Number.isInteger(ext.LAST_VERTEX_CONVENTION_WEBGL))
-  const compatible=mode!=='0'&&equalFaceData(b.vertices,b.indices)
+  const compatible=mode!=='0'&&(staged?.check?.()??equalFaceData(b.vertices,b.indices))
   const fragment=atlasShader(siteFS,textures.maps)
   let fast:Program|undefined
   if(compatible&&mode!=='first'){
@@ -87,7 +94,7 @@ export class Camera {
   this.agx=filmCube(gl)
   this.pages=pages??new PagePool(gl,q,textures.catalog)
   this.portraits=new Portraits(gl,q!=='compact'&&b.used.has(117))
-  this.records=new Records(gl,q==='compact',b.level.lamps)
+  this.records=staged?.records??new Records(gl,q==='compact',b.level.lamps)
   const program=this.set.bind()
   const tray=trayLight(b)
   if(tray){
@@ -152,14 +159,27 @@ export class Camera {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'})
   if(!gl)throw Error('Enable WebGL 2 to enter the facility.')
   on(.04,'Opening Kestrel')
-  let pages:PagePool|undefined
+  let pages:PagePool|undefined,pending:Bundle|undefined
+  const staged:Staged={}
   try{
    // Keep the compact retry and touch-first path at their previous peak.
    const early=q!=='compact'&&startEarly(direct,document.hidden,navigator)
    const [b,tex]=await prepareScene(on,cached,early,(source,controller,report)=>{
     const pulse:Progress=(v,m)=>{
+     if(controller.signal.aborted)return
      report(v,m)
      if(pages&&!document.hidden)pages.warm(performance.now())
+     // A completed image gives other decodes time to run while the
+     // main thread prepares the original mesh and checks its flat data.
+     if(!pending)return
+     if(!staged.geo)staged.geo=geometry(gl,pending,pending.visibilityPlan?.pages)
+     else if(staged.check?.(65536)&&document.fonts.status==='loaded'){
+      // Keep the twelve canvas-to-array transfers out of the same
+      // task as the mesh upload or camera shader compilation.
+      const lamps=pending.level.lamps
+      pending=undefined
+      staged.records=new Records(gl,false,lamps)
+     }
     }
     const lead=direct&&q==='high'&&opts.fourK&&opts.pages!==false&&!document.hidden
     return prepare(gl,q,source,pulse,opts.fourK,lead?(catalog,admit)=>{
@@ -170,15 +190,23 @@ export class Camera {
     pages?.dispose()
     pages=undefined
     if(stale)for(const t of stale.stack)gl.deleteTexture(t)
+   },bundle=>{
+    // Only the final bundle has a verified visibility plan. Leave the
+    // compact retry and main-thread index packing at their previous peak.
+    if(q==='compact'||!bundle.visibilityPlan)return
+    pending=bundle
+    if(vertexMode()!=='0')staged.check=faceCheck(bundle.vertices,bundle.indices)
    })
    on(.93,'Focusing the camera')
-   const c=new Camera(canvas,gl,q,b,tex,opts,pages)
+   const c=new Camera(canvas,gl,q,b,tex,opts,pages,staged)
    const error=gl.getError()
    if(error!==gl.NO_ERROR)throw Error('Graphics initialization failed ('+error+').')
    on(1,'Ready for entry')
    return c
   }catch(error){
    pages?.dispose()
+   staged.records?.dispose()
+   if(staged.geo)releaseMesh(gl,staged.geo)
    throw error
   }
  }
@@ -403,7 +431,6 @@ export class Camera {
   this.records.dispose()
   this.pages.dispose()
   this.set.dispose();this.glow.dispose();this.grade.dispose()
-  for(const view of this.geo.views)gl.deleteVertexArray(view)
-  for(const b of this.geo.buffers)gl.deleteBuffer(b)
+  releaseMesh(gl,this.geo)
  }
 }

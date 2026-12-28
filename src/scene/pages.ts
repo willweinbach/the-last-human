@@ -4,7 +4,7 @@
  * texture never stalls movement and cannot replace a different surface.
  */
 import {PageThread} from './page-thread.ts'
-import {probeDue} from './page-view.ts'
+import {probeDue,UploadWindow} from './page-view.ts'
 import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
@@ -41,6 +41,7 @@ export class PagePool{
  private pixelHeight=0
  bytes:Uint8Array<ArrayBuffer>
  uploads=0;pulls=0;transferred=0;rendered=0
+ private transfers=new UploadWindow()
  aging=false
  constructor(gl:GL,q:Quality,catalog:Catalog){
   this.gl=gl
@@ -278,6 +279,7 @@ export class PagePool{
    const priority=(p:Load)=>this.plan.wanted.has(p.id)?this.plan.score[p.id]:0
    this.ready.sort((a,b)=>priority(b)-priority(a))
   }
+  max=this.transfers.limit(this.uploads,max)
   while(this.ready.length&&max-->0){
    const p=this.ready.shift()!
    const slot=this.plan.slotFor(p.id,now,this.filling.has(p.id))

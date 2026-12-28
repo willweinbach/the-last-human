@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {leafPhases,probeDue} from '../src/scene/page-view.ts'
+import {leafPhases,probeDue,UploadWindow} from '../src/scene/page-view.ts'
 import {Walking,still} from '../shared/walk.ts'
 import {gates,gateNames,type GateID} from '../shared/site.ts'
 import {newIncident} from '../shared/story/core.ts'
@@ -67,4 +67,36 @@ test('surface or raster changes share the camera throttle and stationary mainten
  assert(probeDue(146,false,fixed,moved))
  assert(!probeDue(1339,false,fixed,fixed))
  assert(probeDue(1340,false,fixed,fixed))
+})
+
+test('a sustained native queue starts with a pair and stays within three pages every two frames',()=>{
+ const window=new UploadWindow()
+ let uploaded=0
+ const counts=[]
+ for(let i=0;i<48;i++){
+  const count=window.limit(uploaded,2)
+  counts.push(count)
+  uploaded+=count
+  assert(count>=1&&count<=2)
+  if(i>0)assert(counts[i-1]+count<=3)
+ }
+ assert.deepEqual(counts.slice(0,6),[2,1,2,1,2,1])
+ assert.equal(uploaded,72)
+})
+
+test('unused transfer slots do not slow the next turn or change film and still budgets',()=>{
+ const window=new UploadWindow()
+ let uploaded=0
+ const frame=(ready:number,max=2)=>{
+  const count=Math.min(ready,window.limit(uploaded,max))
+  uploaded+=count
+  return count
+ }
+ const arrivals=[2,1,2,0,2,2,2,1,2]
+ assert.deepEqual(arrivals.map(n=>frame(n)),[2,1,2,0,2,1,2,1,2])
+ assert.equal(frame(2),1)
+ assert.equal(frame(5,5),5)
+ assert.equal(frame(5,1),1)
+ assert.equal(frame(5,0),0)
+ assert.equal(frame(2),2)
 })

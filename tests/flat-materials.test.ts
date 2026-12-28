@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert'
 import test from 'node:test'
-import {equalFaceData} from '../src/scene/gpu.ts'
+import {equalFaceData,faceCheck} from '../src/scene/gpu.ts'
 import {STRIDE} from '../shared/level.ts'
 
 const triangle=new Uint32Array([0,1,2])
@@ -34,4 +34,28 @@ test('a truncated, misaligned or out-of-range input declines packed shading',()=
  assert(!equalFaceData(face,triangle.subarray(1)))
  assert(!equalFaceData(face,new Uint32Array([1,2,3])))
  assert(!equalFaceData(face,new Uint32Array(0)))
+})
+
+test('staged face checks finish any untouched tail and never approve partial or invalid meshes',()=>{
+ const vertices=new Uint8Array(9*STRIDE)
+ const indices=Uint32Array.from({length:9},(_,i)=>i)
+ const scan=faceCheck(vertices,indices)
+ assert(!scan(1))
+ assert(!scan(1))
+ assert(scan(1))
+ assert(scan())
+ assert(faceCheck(vertices,indices)())
+ for(const at of [0,3,6]){
+  vertices[at*STRIDE+24]=1
+  const bad=faceCheck(vertices,indices)
+  assert(!bad(1))
+  assert(!bad())
+  assert(!bad(1))
+  vertices[at*STRIDE+24]=0
+ }
+ for(const n of [0,1,5,8]){
+  const short=faceCheck(vertices,indices.subarray(0,n))
+  assert(!short(1))
+  assert(!short())
+ }
 })

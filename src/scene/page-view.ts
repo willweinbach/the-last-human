@@ -24,3 +24,17 @@ export function probeDue(elapsed:number,changed:boolean,last:Float32Array,clip:A
  for(let j=0;j<16;j++)if(Math.abs(last[j]-clip[j])>=.012)return true
  return false
 }
+
+/** Each native page uploads two 672 × 572 RGBA planes. Back-to-back
+ * pairs can leave enough work in flight to block input for a refresh
+ * on Metal. Keep the highest priority page moving on the next frame.
+ * Count actual uploads, not requests or evictions. */
+export class UploadWindow{
+ private last=0
+ limit(uploaded:number,max:number){
+  const pair=uploaded-this.last>=2
+  this.last=uploaded
+  // Film warmup and offline stills have their own explicit budgets.
+  return max===2&&pair?1:max
+ }
+}

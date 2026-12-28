@@ -112,8 +112,10 @@ test('the early image queue drains before a replacement read',async t=>{
   throw Error('Unexpected request')
  }
  const progress:number[]=[]
+ const verified:Bundle[]=[]
  async function begin(mode:'ok'|'wait'|'fail',cached?:Bundle,early=true){
   progress.length=0
+  verified.length=0
   return prepareScene(v=>progress.push(v),cached,early,async(source,controller,report)=>{
    const proposed='stage' in source
    assert.equal(!!source.fullRate,proposed)
@@ -126,7 +128,7 @@ test('the early image queue drains before a replacement read',async t=>{
    if(proposed&&mode==='fail')throw Error('Missing image')
    if(proposed)await source.fullRate
    return proposed?'first':'current'
-  },stale=>events.push(stale?'discard '+stale:'cancel'))
+  },stale=>events.push(stale?'discard '+stale:'cancel'),b=>verified.push(b))
  }
  const ok=begin('ok')
  assert.deepEqual(events,[])
@@ -134,8 +136,10 @@ test('the early image queue drains before a replacement read',async t=>{
  active!.send({images});active!.send({images})
  active!.send({fraction:.7})
  assert.deepEqual(events,['start'])
+ assert.deepEqual(verified,[])
  active!.send({bundle})
  assert.equal((await ok)[1],'first')
+ assert.deepEqual(verified,[bundle])
  assert(progress.length>=4&&progress.every((v,i)=>!i||v>progress[i-1]))
  for(const [wrong,mode] of [
   [{...images,stage:'aaaaaaaaaaaaaaaa'},'wait'],
@@ -147,6 +151,7 @@ test('the early image queue drains before a replacement read',async t=>{
   active!.send({images:wrong})
   active!.send({bundle})
   assert.equal((await stale)[1],'current')
+  assert.deepEqual(verified,[bundle])
   assert.deepEqual(events,['start',mode==='ok'?'discard first':'cancel','fresh'])
   assert(progress.every((v,i)=>!i||v>progress[i-1]))
  }
@@ -180,9 +185,11 @@ test('the early image queue drains before a replacement read',async t=>{
  const broken=begin('wait')
  active!.send({images});active!.send({error:'Invalid index'})
  await assert.rejects(broken,/Invalid index/)
+ assert.deepEqual(verified,[])
  assert.deepEqual(events,['start','cancel'])
  events.length=0
  await begin('ok',bundle)
+ assert.deepEqual(verified,[bundle])
  assert.deepEqual(events,['fresh'])
 })
 

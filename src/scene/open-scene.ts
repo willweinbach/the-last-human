@@ -60,7 +60,8 @@ function sameScene(images:EntryImages,b:Bundle){
 /** Work on the same images while the scene worker runs. Never reuse a
  * preview across a failed worker transfer, stale catalog or changed set. */
 export async function prepareScene<T>(on:Progress,cached:Bundle|undefined,early:boolean,
- start:(source:ImageSources,controller:AbortController,report:Progress)=>Promise<T>,discard:(stale?:T)=>void
+ start:(source:ImageSources,controller:AbortController,report:Progress)=>Promise<T>,discard:(stale?:T)=>void,
+ verified?:(bundle:Bundle)=>void
 ):Promise<[Bundle,T]>{
  let job:{images:EntryImages;controller:AbortController;result:Promise<T>;release:()=>void}|undefined
  let floor=.04,picture=0,last=.04
@@ -92,6 +93,7 @@ export async function prepareScene<T>(on:Progress,cached:Bundle|undefined,early:
  try{
   const b=cached??await openScene(building,early?begin:undefined)
   if(job&&!sameScene(job.images,b))await reset()
+  verified?.(b)
   job?.release()
   building(.15,'Reading the floor plan')
   return [b,await (job?.result??start(b,new AbortController(),images))]

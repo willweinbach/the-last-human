@@ -189,6 +189,19 @@ export function equalFaceData(vertices:Uint8Array,indices:Uint32Array){
  }
  return true
 }
+// Check whole triangles between image decodes. Entry can also arrive
+// without any more decode callbacks, so a final call checks the remainder.
+export function faceCheck(vertices:Uint8Array,indices:Uint32Array){
+ let offset=0,valid=indices.length>0
+ return (triangles=Infinity)=>{
+  if(valid&&offset<indices.length){
+   const end=Math.min(indices.length,offset+triangles*3)
+   valid=equalFaceData(vertices,indices.subarray(offset,end))
+   offset=end
+  }
+  return valid&&offset===indices.length
+ }
+}
 export function geometry(gl:GL,b:Bundle,pages?:Pages){
  const mesh=required(gl.createVertexArray(),'mesh')
  const buffers:WebGLBuffer[]=[]

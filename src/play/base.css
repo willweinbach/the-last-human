@@ -93,10 +93,10 @@ button.home-settings{
   padding:10px;margin-right:-5px;border:0;border-radius:50%;background:transparent;
 }
 .home-settings svg{width:clamp(24px,1.8vw,34px);aspect-ratio:1}
-.launch{position:absolute;right:var(--right);bottom:var(--bottom);display:grid;grid-template-columns:auto auto;justify-items:end;align-items:center;column-gap:.55rem}
+#home .launch{position:absolute;right:var(--right);bottom:var(--bottom);display:grid;grid-template-columns:auto auto;justify-items:end;align-items:center;column-gap:.55rem}
 .saved-case{grid-column:1/-1;color:#f1f4f6;text-shadow:0 1px 5px #000;font-size:clamp(14px,1.06vw,18px);font-variant-numeric:tabular-nums;padding:0 .15em .65em}
 button.fresh{grid-column:1;grid-row:2;min-height:44px;padding:0 .9em;font-size:clamp(13px,1vw,18px);background:#101519d9;border:1px solid #ffffff54;border-radius:.65em}
-.launch:has(.fresh:not([hidden])) .begin{grid-column:2;grid-row:2}
+#home .launch:has(.fresh:not([hidden])) .begin{grid-column:2;grid-row:2}
 button.begin{font-size:clamp(13px,1vw,18px);min-height:44px;padding:0 .9em;border-radius:.65em;box-shadow:0 .7rem 3rem #0004}
 /* Cut the same two strips out of both title layers, then offset them in opposite directions. */
 .title-glitch{

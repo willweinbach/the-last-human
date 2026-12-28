@@ -3,14 +3,18 @@
 import assert from 'node:assert/strict'
 import {standard} from '../../src/play/keyboard.ts'
 import {tail} from '../../src/play/navigation.ts'
+import {clueFile,isClue,mapNode} from '../../src/play/map-targets.ts'
 import {pathLength} from '../../shared/paths.ts'
-import {clamp,mix,stations} from '../../shared/site.ts'
+import {clamp,mix} from '../../shared/site.ts'
 import {angle,heading} from '../../shared/walk.ts'
 
 const {ArrowLeft:lookLeft,ArrowRight:lookRight,ArrowUp:lookUp,ArrowDown:lookDown}=standard()
 export const markedMap='#minimap:has(.mini-route[points]:not([points=""]))'
 
 export async function approach(page,id,{station=id,report,sprint=true,lookCloser=false}={}){
+ // The loose record and its source console can be in different rooms.
+ const prompt=isClue(id)?'item-'+clueFile(id):id
+ const {p}=mapNode(id)
  const element=selector=>page.locator(selector+':visible').first()
  const ticks=n=>page.evaluate(n=>new Promise(resolve=>{
   const tick=()=>--n>0?requestAnimationFrame(tick):resolve(true)
@@ -44,20 +48,19 @@ export async function approach(page,id,{station=id,report,sprint=true,lookCloser
    let bearing=null
    if(guide){
     const [[x,z]]=path,[nextX,nextZ]=tail(path,1.65)
-    const {p}=stations[id]
     const near=clamp((1.65-metres)/.45)
     bearing=angle(heading(mix(nextX,p[0],near)-x,mix(nextZ,p[2],near)-z)-yaw)
    }
    const info={...hud,angle:bearing,metres,guide}
    latest=info
    const clock=Date.now()
-   if(clock-last>275||info.prompt===id){walk.push({ms:clock-t0,...info});last=clock}
-   if(info.prompt===id){
+   if(clock-last>275||info.prompt===prompt){walk.push({ms:clock-t0,...info});last=clock}
+   if(info.prompt===prompt){
     // Brake, let the camera settle and reacquire visually if the player
     // coasted past the edge of the instrument's interaction cone.
     await stop()
     await ticks(2)
-    if(await element('#prompt[data-id="'+id+'"]').count()){arrived=true;break}
+    if(await element('#prompt[data-id="'+prompt+'"]').count()){arrived=true;break}
     continue
    }
    if(!info.guide||info.angle===null)throw Error('Lost the route to '+id)

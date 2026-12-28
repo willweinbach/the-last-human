@@ -77,7 +77,7 @@ export function controls(touch: boolean, layout: Layout, context?: Story | 'brie
         ['Move', 'Drag the left pad. Push to the rim to run.'],
         ['Look', 'Drag the view with your right thumb.'],
         ['Use', 'Face an item or a station and tap its name.'],
-        ['Talk', 'Pick a robot in Radio. Hold the on-screen Talk button.'],
+        ['Radio', 'Pick a robot. Type a message or choose Quick Replies.'],
         ['Route', 'Tap Map, then a station.']
       ]
     : [
@@ -87,18 +87,18 @@ export function controls(touch: boolean, layout: Layout, context?: Story | 'brie
         ['Mouse', 'Click to capture or drag to look'],
         ['E', 'View, pick up, use, or step away'],
         ['123', 'Ada / Atlas / Eve'],
-        ['V', 'Hold to talk'],
+        ['T', 'Type a message'],
+        ['Q', 'Choose a quick reply'],
         ['M', 'Floor plan']
       ]
   const shortcuts = touch
-    ? [['Radio', 'Type a message or choose a reply.']]
+    ? [['Voice', 'If voice is available, hold Talk to speak.']]
     : [
         ['LookKeys', 'Look with keys'],
         ['Shift', 'Run'],
         ['C', 'Walk quietly'],
-        ['T', 'Type a message'],
-        ['Q', 'Choose a quick reply'],
         ['R', 'Radio, files and promises'],
+        ['V', 'Hold for live voice'],
         ['X', 'Interrupt voice'],
         ['H', 'Get a hint'],
         ['P', 'Pause'],
@@ -109,7 +109,7 @@ export function controls(touch: boolean, layout: Layout, context?: Story | 'brie
   const profileList = (lines: Record<Agent, string>) => `<div class="profiles">${agents.map(id => `<div ${tint(id)}><span class="headshot ${id}" aria-hidden="true"></span><div><b>${channel(id)} &nbsp; ${agentName(id)}</b><p>${lines[id]}</p></div></div>`).join('')}</div>`
   const controller = `<h3>Standard Controller</h3>
       <p>Use both sticks to move and look. Press the left stick to run. Press A to pick up an item or use a station. B goes back. Press X for radio and quick replies or Y for the map. Use the shoulder buttons to switch channels.</p>
-      <p>Pull the left trigger for a hint. Hold the right trigger to talk. Use the D-pad to pick a menu item. Use the right stick to scroll. In the hall, press down on the D-pad to stop a voice.</p>`
+      <p>Pull the left trigger for a hint. Use the D-pad to pick a menu item and the right stick to scroll. In the hall, tap the right trigger for quick replies or hold it for live voice. Press down on the D-pad to stop a voice.</p>`
   const controlsTitle = touch ? 'Touch Controls' : 'Keyboard and Mouse'
   const digits = incident ? agents.filter(id => incident.people[id].digit !== undefined).length : 0
   const progress = [
@@ -164,7 +164,6 @@ export function controls(touch: boolean, layout: Layout, context?: Story | 'brie
       <p>The red switch also erases the files here. Anything you save in the capsule survives.</p>
       <h3>${controlsTitle}</h3>
       ${controlList([...basics, ...shortcuts])}
-      <p>You can also hold the on-screen Talk button during a shift.</p>
       ${controller}
       <p>The clock keeps running when you use a station or the radio. Pause to take a break. You can play the whole game by typing or picking replies.</p>
       ${briefing ? '' : '<button class="primary" data-go="back">Return</button>'}

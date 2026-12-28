@@ -16,6 +16,19 @@ function read(s: Story) {
   return markup
 }
 
+test('the guide shows how to answer offline before expanding the optional controls', () => {
+  for (const context of [undefined, 'briefing' as const, newIncident(41)]) {
+    const touch = controls(true, standard(), context)
+    assert.match(touch.split('<details')[0], /Pick a robot\. Type a message or choose Quick Replies\./)
+    assert.match(touch, /If voice is available, hold Talk to speak\./)
+    assert.doesNotMatch(touch, /hold the on-screen Talk button/i)
+    const keys = {...standard(), KeyT: 'KeyB', KeyQ: 'KeyG'}
+    const desktop = controls(false, keys, context).split('<details')[0]
+    assert.match(desktop, /<dt>B<\/dt><dd>Type a Message/i)
+    assert.match(desktop, /<dt>G<\/dt><dd>Choose a Quick Reply/i)
+  }
+})
+
 test('the preflight guide names the incident and keeps the first conversation optional', () => {
   for (const touch of [false, true]) {
     const guide = controls(touch, standard())

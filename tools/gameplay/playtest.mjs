@@ -227,6 +227,7 @@ async function dispatch(game) {
   await go('act/test')
   assert.match(await visible('#drawer .response').innerText(),/route passed/i)
   await mark('passed')
+  assert.equal(await visible('#notice').filter({hasText:/failed at crossing/i}).count(),0)
   await press('e')
   await twoNos(game,true)
 }
@@ -445,6 +446,22 @@ async function clues(game) {
   await quick.waitFor()
   assert(!await visible('.compose [data-go="ptt"]').count())
   await mark('local-radio')
+  // Check before a locator can scroll the input or Send button into view.
+  // The conversation has its own scroll area inside the radio.
+  const original = page.viewportSize()
+  for (const [width,height] of [[320,568],[375,667],[568,320]]) {
+    await page.setViewportSize({width,height})
+    const fit = await visible('#drawer > .radio').evaluate(panel=>{
+      const controls = panel.querySelectorAll('.compose input, .compose button:not([hidden])')
+      return controls.length>0 && panel.scrollWidth<=panel.clientWidth+1 && panel.scrollHeight<=panel.clientHeight+1 &&
+        [...controls].every(el=>{
+          const r = el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        })
+    })
+    assert(fit,'Radio controls hidden at '+width+'×'+height)
+  }
+  await page.setViewportSize(original)
   await quick.click()
   await go('say/ada-june')
   await press('t')

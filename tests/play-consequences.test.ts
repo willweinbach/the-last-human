@@ -2,10 +2,11 @@ import {unlockSwitch} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {advance} from '../shared/story/clock.ts'
-import {newIncident,moveRoom,tune} from '../shared/story/core.ts'
+import {newIncident,moveRoom,tune,finish} from '../shared/story/core.ts'
 import {execute,inspect} from '../shared/story/consoles.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {comparison,shiftResult} from '../src/play/comparison.ts'
+import {report} from '../src/play/screens.ts'
 import type {Story} from '../shared/story/protocol.ts'
 
 function shutdown(s:Story) {
@@ -15,6 +16,29 @@ function shutdown(s:Story) {
  assert(execute(s,'kill','pull',3).success)
  return shiftResult(s)
 }
+
+test('the report tells Eve’s dawn story once and keeps separate promises and comparison data',()=>{
+ for(const ending of ['isolated','shutdown','released'] as const)
+  for(const retract of [false,true])for(const other of [false,true]){
+   const s=newIncident(41)
+   if(other){
+    tune(s,'ada')
+    exchange(s,'ada','I’ll open the rescue line.')
+   }
+   tune(s,'eve')
+   exchange(s,'eve','I’ll stand up for you at dawn.')
+   if(retract)exchange(s,'eve','I take it back.')
+   finish(s,ending)
+   const result=shiftResult(s)
+   const story=result.outcome.facts.find(f=>f.name==='Your word to Eve')!.story
+   const html=report(s,undefined,result)
+   assert.equal(html.split(story).length-1,1)
+   assert.equal(html.includes('<h3>Your Word</h3>'),other)
+   if(other)assert.match(html,/I’ll open the rescue line/)
+   assert(result.outcome.bonds.includes(story))
+   assert.match(result.record.events['Your word'],retract?/Eve · Taken back/:/Eve · /)
+  }
+})
 
 test('replay distinguishes a negotiated handover from a broken word even after a loss',()=>{
  for(const seed of [0,5,41,106,0xffffffff]){

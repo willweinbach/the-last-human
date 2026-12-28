@@ -428,6 +428,9 @@ export function lastWords(s: Story) {
 export function report(s: Story, previous?: ShiftRecord, current = shiftResult(s)) {
   const a = current.outcome,
     id = isAgent(a.voice) ? a.voice : undefined
+  // A promise with its own consequence (such as Eve at dawn) still
+  // belongs to the shift record. Print its text just once on this page.
+  const otherPromises = a.bonds.filter(word => !a.facts.some(f => f.story === word))
   const final = lastWords(s)
   return `<div class="report-art ${id ?? 'human'}" aria-hidden="true"></div>
     <div class="report scroll" tabindex="0" ${id ? tint(id) : ''}>
@@ -442,7 +445,7 @@ export function report(s: Story, previous?: ShiftRecord, current = shiftResult(s
       <h3>${esc(titleCase(a.head))}</h3>
       ${comparison(previous, current.record)}
       ${a.facts.map(f => `<article ${isAgent(f.source) ? tint(f.source) : ''}><small>${esc(titleCase(f.name))}</small><h3>${esc(titleCase(f.head))}</h3><p>${esc(f.story)}</p></article>`).join('')}
-      ${a.bonds.length ? `<article><h3>Your Word</h3>${a.bonds.map(v => `<p>${esc(v)}</p>`).join('')}</article>` : ''}
+      ${otherPromises.length ? `<article><h3>Your Word</h3>${otherPromises.map(v => `<p>${esc(v)}</p>`).join('')}</article>` : ''}
       <details><summary>How It Happened</summary>
       ${final ? `<p class="last" ${tint(final.id)}><b>${agentName(final.id)}</b> “${esc(final.body)}”</p>` : ''}
       <ol class="trail">${trail(a.trace)}</ol></details>

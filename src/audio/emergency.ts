@@ -43,18 +43,18 @@ export class EmergencyAudio {
     this.cancel = undefined
   }
 
-  // The second half of this same recording names both ways out. Do
-  // not restart the siren or say “ten minutes” after an interruption.
-  replay() {
+  // A radio interruption resumes at the choices. Device recovery joins
+  // whichever phrase is on screen, without restarting the siren.
+  replay(elapsed: number) {
     this.stop()
     const {ctx, dialogue} = this.mix
-    const cue = ctx.currentTime + .025
-    const from = emergencyChoices - voiceDelay
+    const cue = ctx.currentTime + .025 + Math.max(0, voiceDelay - elapsed)
+    const from = Math.max(0, elapsed - voiceDelay)
     let stopped = false
     let voice: AudioBufferSourceNode | undefined
     this.cancel = () => {
       stopped = true
-      voice?.stop(ctx.currentTime + .02)
+      voice?.stop(ctx.currentTime + (ctx.state === 'running' || 'startRendering' in ctx ? .02 : 0))
     }
     void this.announcement.then(buffer => {
       if (stopped || !buffer || this.mix.destroyed) return
@@ -97,6 +97,11 @@ export class EmergencyAudio {
     this.cancel = () => {
       stopped = true
       const now = ctx.currentTime
+      if (ctx.state !== 'running' && !('startRendering' in ctx)) {
+        // A scheduled fade on a frozen device would play stale audio on wake.
+        for (const source of sources) source.stop(now)
+        return
+      }
       for (const bus of [alarm, voiceGain]) {
         if (!bus) continue
         const level = bus.gain.value

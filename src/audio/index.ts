@@ -39,6 +39,8 @@ export class Sound {
   private score?:Score
   private emergency?:EmergencyAudio
   private announcing=false
+  private waitingForOutput=false
+  private resumingUntil=0
   private missed=false
   private repeated=false
   private offset=0
@@ -73,7 +75,7 @@ export class Sound {
         this.repeated=true
         this.offset=this.s.t-emergencyChoices
         this.announcing=true
-        this.emergency?.replay()
+        this.syncAlarm(true)
       }}
   }
   ring(line:'office'|'ops'|undefined,pulse:number){
@@ -168,6 +170,9 @@ export class Sound {
     this.mix?.configure(this.opts,on)
     if(on)this.cues?.release(false)
     const ctx=this.context
+    // resume() can leave the device suspended for the first live frame.
+    // Give it a moment to continue the original siren and speech in place.
+    if(!on)this.resumingUntil=this.s.t+.1
     if(ctx&&ctx.state!=='closed')void (on?ctx.suspend():ctx.resume()).catch(()=>{})
   }
 
@@ -200,12 +205,27 @@ export class Sound {
   openingAlarm(){
     if(this.disposed||this.s.ending||this.announcing||this.s.t>=emergencyDuration)return
     this.announcing=true
-    this.emergency?.start()
+    this.syncAlarm(true)
+  }
+
+  // A lost output device freezes Web Audio while the incident and captions
+  // advance. A menu pause freezes both and never reaches this update.
+  private syncAlarm(starting=false){
+    if(this.context&&this.context.state!=='running'){
+      if(!starting&&this.s.t<this.resumingUntil)return
+      if(!this.waitingForOutput)this.emergency?.stop()
+      this.waitingForOutput=true
+    }else if(starting||this.waitingForOutput){
+      this.waitingForOutput=false
+      if(starting&&!this.repeated)this.emergency?.start()
+      else this.emergency?.replay(this.s.t-this.offset)
+    }
   }
 
   interruptAlarm(){
     if(!this.announcing)return
     this.announcing=false
+    this.waitingForOutput=false
     if(!this.repeated&&this.s.t<emergencyDuration-.18&&!this.s.ending)this.missed=true
     this.emergency?.stop()
   }
@@ -217,6 +237,7 @@ export class Sound {
     this.busy=radio.listening||radio.speaking||!!radio.output||!!pendingInput(radio)
     if(this.busy||radio.streaming||this.player.recording||this.s.ending||
         this.s.t-this.offset>=emergencyDuration)this.interruptAlarm()
+    else if(this.announcing)this.syncAlarm()
     const excerpt=this.player.recording
     this.player.update(this.busy||!!radio.busy)
     if(excerpt&&!this.player.recording&&!this.s.ending)this.score?.remembered(this.s,excerpt)

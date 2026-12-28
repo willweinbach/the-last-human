@@ -389,7 +389,12 @@ function motionState(on: boolean) {
 motion.addEventListener('click', () => motionState(!animate))
 media.addEventListener('change', () => motionState(!media.matches))
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) scan.stop()
+  if (document.hidden) {
+    scan.stop()
+    // Don't let the trailer keep talking over another tab. Leave it at
+    // the same frame for the viewer to resume with the native controls.
+    if (dialog.open) screen.pause()
+  }
   updatePlayback()
 })
 const observer = new IntersectionObserver((entries) => {

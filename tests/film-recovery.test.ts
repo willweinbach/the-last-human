@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test, type TestContext} from 'node:test'
 import {Film, filmMargin} from '../src/play/film.ts'
+import {defaults} from '../src/play/preferences.ts'
 import {standard} from '../src/play/keyboard.ts'
 import {controls} from '../src/play/view.ts'
 
@@ -10,28 +11,55 @@ function player(t: TestContext) {
     dataset: {} as Record<string, string>,
     remove() { this.isConnected = false }
   })
-  const control = Object.assign(new EventTarget(), {
-    hidden: false, textContent: '', classList: {remove() {}, toggle() {}},
-    style: {removeProperty() {}, setProperty() {}}, setAttribute() {}, getAttribute() { return null }
-  })
+  class ElementStub extends EventTarget {
+    name: string
+    constructor(name: string) { super(); this.name = name }
+    children: ElementStub[] = []
+    append(...children: ElementStub[]) { this.children.push(...children) }
+    querySelector(selector: string) { return this.children.find(child => child.name === selector) }
+    hidden = false
+    textContent = ''
+    classList = {remove() {}, toggle() {}}
+    style = {removeProperty() {}, setProperty() {}}
+    attributes = new Map<string, string>()
+    setAttribute(key: string, value: string) { this.attributes.set(key, value) }
+    getAttribute(key: string) { return this.attributes.get(key) ?? null }
+  }
+  const element = (name: string) => new ElementStub(name)
+  const control = element('opening'), cc = element('button'), subtitles = element('translation')
+  class TrackStub extends EventTarget {
+    src = '/film/dispatch.vtt'
+    LOADING = 1
+    readyState = 0
+    replacement?: TrackStub
+    cloneNode() { return new TrackStub() }
+    replaceWith(next: TrackStub) { this.replacement = next }
+  }
+  const track = new TrackStub()
+  const transcript = Object.assign(new EventTarget(), {mode: 'disabled', cues: [] as {text: string}[]})
   const media = Object.assign(new EventTarget(), {
-    querySelector: (name: string) => name === 'source' ? source : null,
-    textTracks: [Object.assign(new EventTarget(), {mode: 'disabled'})],
+    querySelector: (name: string) => name === 'source' ? source : track,
+    textTracks: [transcript],
     videoWidth: 0, videoHeight: 0, currentTime: 0, paused: false,
-    src: '', readyState: 0, error: null as {code: number} | null,
+    src: '', readyState: 0, networkState: 0, NETWORK_NO_SOURCE: 3, error: null as {code: number} | null,
     canPlayType: (): string => 'probably',
     removeAttribute(name: string) { if (name === 'src') this.src = '' },
     play: async () => {}, pause() {}, load() {}, prepend() { source.isConnected = true }
   })
   const events: boolean[] = []
-  const globals = {document: {querySelector: (css: string) => css === '#opening video' ? media : control}, addEventListener() {}}
+  const globals = {document: {
+    createElement: element,
+    querySelector: (css: string) => css === '#opening video' ? media : css === '#translation' ? subtitles :
+      css === '[data-go="cc"]' ? cc : control
+  }, addEventListener() {}}
   for (const [name, value] of Object.entries(globals)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name)
     Object.defineProperty(globalThis, name, {value, configurable: true})
     t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : Reflect.deleteProperty(globalThis, name))
   }
   const film = new Film(failed => events.push(failed))
-  return {film, source, media, events}
+  const help = () => control.querySelector('div')
+  return {film, source, media, events, track, transcript, cc, help}
 }
 
 test('an unavailable source gives one written briefing even if the player reports the same error twice', t => {
@@ -108,6 +136,19 @@ test('normal viewing, pause and manual skip never start HD, even after a stale e
   media.dispatchEvent(new Event('error'))
   assert.deepEqual(requests, ['master'])
   assert.equal(media.src, '')
+  assert.deepEqual(events, [])
+})
+
+test('a failed preload before Begin Shift reselects the source so HD recovery still runs', t => {
+  const {film, media, source, requests, events} = compatible(t)
+  const loads = t.mock.method(media, 'load')
+  media.networkState = media.NETWORK_NO_SOURCE
+  source.dispatchEvent(new Event('error'))
+  assert.deepEqual(requests, [])
+  film.start()
+  assert.equal(loads.mock.callCount(), 1)
+  source.dispatchEvent(new Event('error'))
+  assert.deepEqual(requests, ['master', hd])
   assert.deepEqual(events, [])
 })
 
@@ -189,7 +230,112 @@ for (const reason of ['network', 'late', 'pilot', 'codec'] as const) {
 test('HD includes 74 matte lines per side and preserves caption clearance on a 16:9 screen', () => {
   assert.equal(filmMargin(1920, 1012, 1920, 1012), 74)
   assert.equal(filmMargin(1280, 720, 1920, 1012), 72)
+  assert.equal(filmMargin(1280, 720, 1280, 676), 72)
 })
+
+test('a silent film defaults to captions but still respects a deliberate toggle', t => {
+  const {film} = player(t)
+  for (const settings of [{muted: true}, {master: 0}, {master: 0.8}]) {
+    film.configure({...defaults, captions: false, ...settings})
+    film.start()
+    const silent = !!settings.muted || settings.master === 0
+    assert.equal(film.enabled, silent)
+    film.toggleTrack()
+    assert.equal(film.enabled, !silent)
+    film.stop()
+  }
+})
+
+for (const event of ['error', 'load']) {
+  test('a caption ' + event + ' with no cues offers a written alternative and can recover on replay', t => {
+    const {film, track, transcript, cc, help, events} = player(t)
+    film.start()
+    track.dispatchEvent(new Event(event))
+    film.toggleTrack()
+    assert.equal(cc.getAttribute('aria-pressed'), 'false')
+    assert.equal(cc.getAttribute('aria-disabled'), 'true')
+    assert.equal(help()?.querySelector('span')?.textContent, 'Subtitles unavailable.')
+    assert.deepEqual(events, [])
+    help()?.querySelector('button')?.dispatchEvent(new Event('click'))
+    assert.deepEqual(events, [true])
+    film.stop()
+    film.start()
+    transcript.cues.push({text: 'I need an ambulance.'})
+    assert.ok(track.replacement)
+    track.replacement.dispatchEvent(new Event('load'))
+    assert.equal(cc.getAttribute('aria-disabled'), 'false')
+    assert.equal(cc.getAttribute('aria-pressed'), 'true')
+    assert.equal(help()?.hidden, true)
+    assert.equal(track.replacement.src, '/film/dispatch.vtt')
+  })
+}
+
+test('only a sustained wait offers a briefing, and the offer clears on play, pause or skip', t => {
+  t.mock.timers.enable({apis: ['setTimeout']})
+  const {film, media, help, events} = player(t)
+  film.start()
+  media.dispatchEvent(new Event('waiting'))
+  t.mock.timers.tick(500)
+  media.dispatchEvent(new Event('playing'))
+  t.mock.timers.tick(2000)
+  assert.equal(help(), undefined)
+  for (const resume of [() => media.dispatchEvent(new Event('playing')), () => film.pause(), () => film.stop()]) {
+    media.dispatchEvent(new Event('waiting'))
+    t.mock.timers.tick(1600)
+    assert.equal(help()?.hidden, false)
+    assert.equal(help()?.querySelector('span')?.textContent, 'Loading film…')
+    resume()
+    assert.equal(help()?.hidden, true)
+  }
+  assert.deepEqual(events, [])
+})
+
+test('HD waits on its first decoded frame if the subtitle response is still outstanding', t => {
+  t.mock.timers.enable({apis: ['setTimeout']})
+  const {film, source, media, track, transcript, help, requests} = compatible(t)
+  const pause = t.mock.method(media, 'pause')
+  track.readyState = track.LOADING
+  film.start()
+  source.dispatchEvent(new Event('error'))
+  media.readyState = 2
+  media.dispatchEvent(new Event('waiting'))
+  media.dispatchEvent(new Event('loadeddata'))
+  t.mock.timers.tick(3500)
+  assert.equal(pause.mock.callCount(), 1)
+  assert.equal(help()?.querySelector('span')?.textContent, 'Loading subtitles…')
+  assert.deepEqual(requests, ['master', hd])
+  track.readyState = 2
+  transcript.cues.push({text: 'We built three robots to save lives.'})
+  track.dispatchEvent(new Event('load'))
+  media.dispatchEvent(new Event('playing'))
+  assert.equal(help()?.hidden, true)
+  assert.deepEqual(requests, ['master', hd, hd])
+  assert.equal(pause.mock.callCount(), 1)
+})
+
+for (const action of ['wait', 'continue', 'blur', 'skip']) {
+  test('a delayed subtitle track honors the viewer’s choice to ' + action, t => {
+    const {film, media, track, transcript, help, requests} = compatible(t)
+    const pause = t.mock.method(media, 'pause')
+    track.readyState = track.LOADING
+    film.start()
+    media.dispatchEvent(new Event('playing'))
+    assert.equal(pause.mock.callCount(), 1)
+    assert.equal(help()?.querySelector('span')?.textContent, 'Loading subtitles…')
+    if (action === 'continue') {
+      film.play()
+      media.dispatchEvent(new Event('playing'))
+      assert.equal(pause.mock.callCount(), 1)
+      assert.equal(help()?.hidden, true)
+    } else if (action === 'blur') film.pause()
+    else if (action === 'skip') film.stop()
+    track.readyState = 2
+    transcript.cues.push({text: 'We built three robots to save lives.'})
+    track.dispatchEvent(new Event('load'))
+    assert.equal(help()?.hidden, true)
+    assert.deepEqual(requests, action === 'wait' || action === 'continue' ? ['master', 'master'] : ['master'])
+  })
+}
 
 test('a late rejection from the original play promise cannot cancel HD or a deliberate skip', async t => {
   const {film, media, events, requests} = compatible(t)

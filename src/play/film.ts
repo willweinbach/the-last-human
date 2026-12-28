@@ -9,7 +9,8 @@ export function filmMargin(width: number, height: number, videoWidth: number, vi
   const scale = Math.min(width / videoWidth, height / videoHeight)
   const active =
     videoWidth === 4096 && videoHeight === 2160 ? 1844 :
-    videoWidth === 1920 && videoHeight === 1012 ? 864 : videoHeight
+    videoWidth === 1920 && videoHeight === 1012 ? 864 :
+    videoWidth === 1280 && videoHeight === 676 ? 576 : videoHeight
   return Math.max(0, (height - active * scale) / 2)
 }
 
@@ -29,6 +30,12 @@ export class Film {
   private assisted = false
   private extra?: boolean
   private source = this.media.querySelector('source')
+  private track = this.media.querySelector('track')
+  private missingTrack = false
+  private heldForTrack?: number
+  private waitTimer?: ReturnType<typeof setTimeout>
+  private waiting = false
+  private help?: HTMLElement
   run = 0
   private active = false
   private requested = false
@@ -49,7 +56,8 @@ export class Film {
       this.root.addEventListener(event, () => this.reveal())
     this.media.addEventListener('timeupdate', () => {
       if (this.media.currentTime >= 1) this.pastOpening = true
-      if (!this.media.paused && performance.now() > this.revealUntil) this.root.classList.add('idle')
+      if (!this.waiting && !this.media.paused && performance.now() > this.revealUntil)
+        this.root.classList.add('idle')
       const length = this.media.duration
       if (Number.isFinite(length) && length > 0) {
         text(this.time, displayTime(length - this.media.currentTime))
@@ -58,18 +66,84 @@ export class Film {
     })
     this.media.addEventListener('pause', () => this.transport())
     this.media.addEventListener('play', () => this.transport())
+    this.media.addEventListener('waiting', () => {
+      if (!this.active || this.waitTimer || this.waiting) return
+      // Ordinary startup and short seeks should never flash a loading card.
+      this.waitTimer = setTimeout(() => {
+        this.waitTimer = undefined
+        if (!this.active || this.media.paused) return
+        this.waiting = true
+        this.reveal()
+        this.showHelp()
+      }, 1500)
+    })
+    // On an HD retry Chromium can decode past the opening line while
+    // waiting for the VTT, before it fires 'playing'. Hold the first frame
+    // once. Also check on play for a frame loaded before Begin Shift.
+    const holdForTrack = () => {
+      if (this.active && !this.media.paused && this.enabled && !this.pastOpening &&
+          this.heldForTrack === undefined && this.track && this.track.readyState === this.track.LOADING) {
+        this.pause()
+        this.heldForTrack = this.run
+        this.showHelp()
+      }
+    }
+    this.media.addEventListener('loadeddata', holdForTrack)
+    this.media.addEventListener('playing', () => {
+      this.clearWait()
+      holdForTrack()
+    })
     this.media.addEventListener('loadedmetadata', () => this.position())
     addEventListener('resize', () => this.position())
-    const track = this.media.textTracks[0]
-    if (track) {
-      track.addEventListener('cuechange', () => this.caption())
-      // Fetch alongside the film, never send the built-in track to the
-      // native compositor while our accessible custom captions are active.
-      this.media.querySelector('track')?.addEventListener('error', () => {
-        this.cc.setAttribute('title', 'English subtitles are unavailable.')
-        this.cc.setAttribute('aria-disabled', 'true')
-      })
+    this.observeTrack()
+  }
+  private observeTrack() {
+    const track = this.track
+    this.media.textTracks[0]?.addEventListener('cuechange', () => this.caption())
+    const checkTrack = (event: Event) => {
+      if (track !== this.track) return
+      // A valid WebVTT header with no cues can still produce a load event.
+      this.missingTrack = event.type === 'error' || !this.media.textTracks[0]?.cues?.length
+      // A later pause (including blur), skip or manual Play takes priority.
+      const resume = this.active && this.heldForTrack === this.run
+      this.heldForTrack = undefined
+      this.caption()
+      this.reveal()
+      this.showHelp()
+      if (resume) this.play()
     }
+    track?.addEventListener('load', checkTrack)
+    track?.addEventListener('error', checkTrack)
+  }
+  private clearWait() {
+    clearTimeout(this.waitTimer)
+    this.waitTimer = undefined
+    if (!this.waiting) return
+    this.waiting = false
+    this.showHelp()
+  }
+  private showHelp() {
+    // Keep Play and Skip available. Reading the story is an explicit choice
+    // and uses the same clock-on-hold briefing as an unsupported movie.
+    const subtitles = this.heldForTrack === this.run
+    if (!this.active || (!this.waiting && !this.missingTrack && !subtitles)) {
+      if (this.help) show(this.help, false)
+      return
+    }
+    if (!this.help) {
+      this.help = document.createElement('div')
+      this.help.className = 'film-help'
+      const status = document.createElement('span')
+      status.setAttribute('role', 'status')
+      const read = document.createElement('button')
+      text(read, 'Read Briefing')
+      read.addEventListener('click', () => this.finish(true))
+      this.help.append(status, read)
+      this.root.append(this.help)
+    }
+    this.help.classList.toggle('waiting', this.waiting || subtitles)
+    show(this.help)
+    text($('span', this.help), subtitles ? 'Loading subtitles…' : this.waiting ? 'Loading film…' : 'Subtitles unavailable.')
   }
   position() {
     const {videoWidth, videoHeight} = this.media
@@ -87,7 +161,7 @@ export class Film {
   }
   toggleTrack() {
     this.reveal()
-    if (this.cc.getAttribute('aria-disabled') === 'true') return
+    if (this.missingTrack) return
     this.extra = !this.enabled
     this.caption()
   }
@@ -96,9 +170,11 @@ export class Film {
     // timed transcript for assistive technology, small views and explicit CC.
     const compact = this.root.clientWidth < 860 || this.root.clientHeight < 460
     const printed = this.printed
-    this.enabled = this.extra ?? (this.preference && (!printed || compact || this.assisted))
+    this.enabled = !this.missingTrack && (this.extra ?? (this.preference && (!printed || compact || this.assisted)))
+    this.cc.setAttribute('aria-disabled', String(this.missingTrack))
     this.cc.setAttribute('aria-pressed', String(this.enabled))
-    this.cc.setAttribute('aria-label', printed ? 'Additional English Subtitles' : 'English Subtitles')
+    this.cc.setAttribute('aria-label', this.missingTrack ? 'English Subtitles Unavailable' :
+      printed ? 'Additional English Subtitles' : 'English Subtitles')
     const cues = this.media.textTracks[0]?.activeCues
     const copy = cues
       ? Array.from(cues)
@@ -115,6 +191,7 @@ export class Film {
     show(this.subtitles, (this.enabled || readerOnly) && !!copy && !this.root.hidden)
   }
   transport() {
+    if (this.media.paused) this.clearWait()
     this.reveal()
     text(this.button, this.media.paused ? 'Play' : 'Pause')
     this.root.classList.toggle('paused', this.media.paused)
@@ -122,7 +199,8 @@ export class Film {
   configure(pref: Preferences) {
     this.media.muted = pref.muted
     this.media.volume = pref.master
-    this.preference = pref.captions
+    // Match the hall's silent start. C can still turn these off for this film.
+    this.preference = pref.captions || pref.muted || pref.master === 0
     this.assisted = pref.contrast || pref.captionSize > 1
     this.caption()
   }
@@ -151,6 +229,7 @@ export class Film {
   play() {
     this.requested = true
     const run = ++this.run
+    if (this.heldForTrack !== undefined) this.showHelp()
     if (this.hd === 'queued') {
       this.hd = 'started'
       this.media.src = this.source!.dataset.hd!
@@ -168,21 +247,39 @@ export class Film {
   start() {
     this.active = true
     this.pastOpening = false
+    this.heldForTrack = undefined
     if (this.source && !this.source.isConnected) this.media.prepend(this.source)
+    else if (this.source && this.media.networkState === this.media.NETWORK_NO_SOURCE) {
+      // A browser may try the child source before Begin Shift. Its error
+      // has already fired and play() alone can wait forever in that state.
+      this.media.load()
+    }
     this.extra = undefined
+    if (this.missingTrack && this.track) {
+      // Chromium retains the failed state when the same src is reassigned.
+      const fresh = this.track.cloneNode() as HTMLTrackElement
+      this.track.replaceWith(fresh)
+      this.track = fresh
+      this.observeTrack()
+    }
+    this.missingTrack = !this.media.textTracks[0]
     if (this.media.textTracks[0]) this.media.textTracks[0].mode = 'hidden'
     this.media.currentTime = 0
     this.transport()
+    this.caption()
+    this.showHelp()
     this.position()
     this.play()
   }
   pause() {
     this.requested = false
     this.run++
+    this.clearWait()
     this.media.pause()
   }
   stop() {
     this.active = false
+    this.showHelp()
     // Pause retains the decoder and may keep buffering the film alongside
     // texture streaming. Chromium may ignore preload="none" after play().
     this.pause()

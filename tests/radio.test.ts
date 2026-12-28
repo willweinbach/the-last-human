@@ -8,6 +8,28 @@ import {execute,inspect} from '../shared/story/consoles.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {agents} from '../shared/site.ts'
 
+test('an explicit local server and a failed voice probe give the player different controls',async t=>{
+ const answers=[false,undefined,undefined,true,false]
+ let index=0
+ t.mock.method(globalThis,'fetch',async(_url:string,options:RequestInit)=>{
+  assert.equal(options.method,'GET')
+  assert(!new Headers(options.headers).has('X-Kestrel-Connect'))
+  const online=answers[index++]
+  if(online===undefined)throw new Error('Unavailable')
+  return Response.json({online})
+ })
+ t.mock.method(Headset.prototype,'capture',()=>assert.fail('A probe must not open the microphone'))
+ const r=new Radio(newIncident(41),{online:true,audible:false})
+ t.after(()=>r.dispose())
+ for(const reply of answers){
+  await r.enable()
+  assert.equal(r.state.online,reply===true)
+  assert.equal(!!r.state.retryVoice,reply===undefined)
+  assert(!r.state.listening&&!r.state.busy)
+ }
+ assert.equal(index,answers.length)
+})
+
 for(const [condition,frames] of Object.entries({
  'already within the fallback window': [],
  'steady 60 Hz':Array(241).fill(1/60),

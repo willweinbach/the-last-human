@@ -178,9 +178,16 @@ export function station(s: Story, id: StationID, navigation = '') {
 }
 
 export type RadioTab = 'talk' | 'files' | 'log'
+export function voiceAction(radio?: Partial<RadioState>) {
+  if (radio?.listening) return 'Release to Finish'
+  if (radio?.phase === 'connecting') return 'Opening Mic'
+  if (radio?.inputUnavailable || radio?.retryVoice) return 'Hold to Retry Voice'
+  return radio?.online === false ? '' : 'Hold to Talk'
+}
 export function receiver(s: Story, tab: RadioTab, navigation = '', radio?: Partial<RadioState>) {
   const a = s.active ?? 'ada',
     m = s.people[a]
+  const talk = voiceAction(radio)
   const objective = currentObjective(s)
   const labels = {talk: 'Channel', files: 'Files', log: 'Record'}
   return shell(
@@ -203,7 +210,7 @@ export function receiver(s: Story, tab: RadioTab, navigation = '', radio?: Parti
         ? `<ol class="scroll transcript" aria-label="Conversation with ${agentName(a)}" ${tint(a)}>${history(s, radio)}</ol>
       <div class="cue-notice" role="status" hidden></div>
       <div class="compose">
-        <div class="row"><button class="primary" data-go="ptt">Hold to Talk</button><button data-go="quick">Quick Replies</button></div>
+        <div class="row"><button class="primary" data-go="ptt"${talk ? '' : ' hidden'}>${talk}</button><button data-go="quick"${talk ? '' : ' class="primary"'}>Quick Replies</button></div>
         <form id="message"><input aria-label="Message to ${agentName(a)}" placeholder="Type a message to ${agentName(a)}…" maxlength="500" name="message" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"><button type="submit">Send</button></form>
         <div class="row"><button class="minor" data-go="interrupt">Interrupt</button><button class="minor" data-go="hint">Next Lead</button></div>
       </div>`

@@ -30,6 +30,7 @@ import {
 import {
   report,
   receiver,
+  voiceAction,
   history,
   station,
   quick,
@@ -948,8 +949,17 @@ export class Client {
         String(this.s.inventory.length + agents.filter(id => this.s.people[id].message).length)
       )
       const call = $('[data-go="ptt"]', this.drawer)
-      if (call) text(call, state.listening ? 'Release to Finish' : state.phase === 'connecting' ? 'Opening Mic' :
-        state.inputUnavailable || state.retryVoice ? 'Hold to Retry Voice' : 'Hold to Talk')
+      if (call) {
+        const action = voiceAction(state)
+        const local = !action
+        if (call.hidden !== local) {
+          const replies = $('.compose [data-go="quick"]', this.drawer)
+          if (local && document.activeElement === call) replies.focus({preventScroll: true})
+          show(call, !local)
+          replies.classList.toggle('primary', local)
+        }
+        text(call, action)
+      }
       const cue = $('.cue-notice', this.drawer)
       if (cue) {
         text(cue, state.notice)

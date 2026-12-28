@@ -13,7 +13,7 @@ import {advance} from '../../shared/story/clock.ts'
 import {claimsMapPin,playTurn,readBack,unchangedPin} from '../../shared/radio/turn.ts'
 import {holdSeconds,hz,maxLine,maxReplyBytes,type Fault,type RadioState,type Result,type ServerMessage} from '../../shared/radio/wire.ts'
 import {Headset,level,type Capture} from './audio.ts'
-import {available,Link} from './network.ts'
+import {available,Link,voiceStatus} from './network.ts'
 
 const localDeadline = LIMIT - .65
 export type {RadioState} from '../../shared/radio/wire.ts'
@@ -179,15 +179,16 @@ export class Radio {
   const token=++this.probe
   this.checking=true
   const audio=this.sound?this.headset.enable():Promise.resolve(true)
-  const online=await available()
+  const status=await voiceStatus()
   if(this.disposed||token!==this.probe||!this.live)return
+  const online=status===true,retryVoice=status===undefined
   // A resume probes capability again. Leave a stable local session
   // alone, including an unrelated message the player is still reading.
-  const changed=!this.probed||this.state.online!==online
+  const changed=!this.probed||this.state.online!==online||!!this.state.retryVoice!==retryVoice
   this.probed=true
   if(changed){
    if(online)this.recovered()
-   else this.publish({online,notice:notices.unavailable})
+   else this.publish({online,retryVoice,notice:notices.unavailable})
   }
   const canPlay=await audio
   if(this.disposed||token!==this.probe||!this.live)return

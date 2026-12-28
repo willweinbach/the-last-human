@@ -10,10 +10,17 @@ async function capability(connect:boolean,signal?:AbortSignal) {
  if(!response.ok||!response.headers.get('content-type')?.startsWith('application/json'))return
  const data=await response.json()
  if(data?.online===true)return data as {online:true;token?:string}
+ if(data?.online===false)return {online:false as const}
+}
+// Only an explicit local response rules voice out. A failed probe should
+// leave an operator a way to try again without opening a microphone.
+export async function voiceStatus(signal?:AbortSignal) {
+ if(typeof WebSocket!=='function')return false
+ try{return (await capability(false,signal))?.online}
+ catch{return undefined}
 }
 export async function available(signal?:AbortSignal) {
- try{return typeof WebSocket==='function'&&Boolean(await capability(false,signal))}
- catch{return false}
+ return (await voiceStatus(signal))===true
 }
 
 export class Link {
@@ -35,7 +42,7 @@ export class Link {
  private async open(){
   const ticket=await capability(true,this.abort.signal)
   if(this.closed)return
-  if(!ticket?.token){this.fail();return}
+  if(!ticket?.online||!ticket.token){this.fail();return}
   const url=new URL(path,location.href)
   url.protocol=location.protocol==='https:'?'wss:':'ws:'
   const ws=this.socket=new WebSocket(url,[protocol,ticket.token])

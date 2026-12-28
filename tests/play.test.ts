@@ -465,6 +465,21 @@ test('voice is presented as a gameplay action outside Settings', () => {
   assert.doesNotMatch(radio, /Enable Live Radio|OpenAI/)
 })
 
+test('offline radio offers Quick Replies and text while an interrupted microphone can still retry', () => {
+  const s = newIncident(41)
+  const local = receiver(s, 'talk', '', {online: false})
+  assert.match(local, /data-go="ptt" hidden/)
+  assert.match(local, /data-go="quick" class="primary">Quick Replies/)
+  assert.match(local, /id="message"/)
+  assert.doesNotMatch(local, /Hold to (Talk|Retry)/)
+  const onAir = (state: Parameters<typeof receiver>[3]) => receiver(s, 'talk', '', state)
+  assert.match(onAir({online: true}), /data-go="ptt">Hold to Talk/)
+  assert.match(onAir({online: false, retryVoice: true}), /data-go="ptt">Hold to Retry Voice/)
+  assert.match(onAir({online: true, inputUnavailable: true}), /data-go="ptt">Hold to Retry Voice/)
+  assert.match(onAir({phase: 'connecting'}), /data-go="ptt">Opening Mic/)
+  assert.match(onAir({listening: true}), /data-go="ptt">Release to Finish/)
+})
+
 test('local typed dialogue is absent from live context and a spoken line is not a chat bubble', () => {
   const s = newIncident(41)
   tune(s, 'ada')

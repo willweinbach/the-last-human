@@ -35,7 +35,9 @@ node tools/material-index.mjs .local/site --hash
 node tools/verify-surface-coverage.ts .local/site --masters --fail-collapse --json .local/coverage.json
 ```
 
-The UV test catches lost surface area and extreme stretching. Inspect silhouettes, contact, wear scale and reflection response in the game as well.
+The v1 runtime uses assembly `3c2e8bff497f1cc5`, with 11,334,764 physical triangles, 15,552 backdrop triangles, 142 moving parts, 423 collision volumes and 343 lights. The earlier assembly numbers above describe the production history.
+
+The UV test catches lost surface area and extreme stretching. On this assembly the strict check reports four triangles on the Call 041 reels with coincident texture coordinates and exits with status 1. They cover 0.79 mm² in total. All four have valid physical geometry. Inspect silhouettes, contact, wear scale and reflection response in the game as well.
 
 ### Camera comparison
 

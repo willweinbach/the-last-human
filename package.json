@@ -1,7 +1,7 @@
 {
   "name": "the-last-human",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A real-time, first-person negotiation thriller inside Kestrel 07.",
   "type": "module",
   "engines": {

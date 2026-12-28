@@ -227,7 +227,9 @@ export async function assemble(destination,preview=false){
     bytes+=Buffer.byteLength(batch)-statSync(cmd).size
     writeFileSync(cmd,batch)
     chmodSync(join(stage,'Play.command'),0o755)
-    const pkg={name:'the-last-human',private:true,type:'module',engines:{node:'>=24'},scripts:{start:'node play.mjs'}}
+    const {version}=json('package.json')
+    assert.match(version,/^\d+\.\d+\.\d+$/)
+    const pkg={name:'the-last-human',version,private:true,type:'module',engines:{node:'>=24'},scripts:{start:'node play.mjs'}}
     writeFileSync(join(stage,'package.json'),JSON.stringify(pkg,null,2)+'\n')
     if(preview)writeFileSync(join(stage,'PREVIEW.txt'),'Working build. The final opening film has not been verified in this copy.\n')
     const content=checkSurfaces(join(stage,'dist'))

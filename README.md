@@ -23,7 +23,7 @@ npm start -- --offline
 
 The restore script verifies the private [studio-01](https://github.com/willweinbach/the-last-human/releases/tag/studio-01) game files, adds the 4K and HD Dispatch prints from [game-02](https://github.com/willweinbach/the-last-human/releases/tag/game-02), then applies the matching v1 geometry, lighting and artwork from [game-03](https://github.com/willweinbach/the-last-human/releases/tag/game-03). It checks each download against the SHA-256 list in `tools` before extracting. It stops if a `public` directory already exists.
 
-For the Blender studio baseline, choose `./tools/restore-media.sh --studio` in place of the first command. It restores the same playable game plus the studio assets. The separate Kestrel Studio source scripts and notes are in Git. Its large working files, renders and snapshots stay on the production Mac.
+For the Blender studio baseline, choose `./tools/restore-media.sh --studio` in place of the first command. It restores the same playable game plus the studio assets. To work with the set sources after `npm ci`, run `node tools/surfaces/press.ts` to reproduce the five printed props. The separate Kestrel Studio source scripts and notes are in Git. Its large working files, renders and snapshots stay on the production Mac.
 
 Open [the local game](http://127.0.0.1:4177/). If that port is busy, use `npm start -- --offline --port 0` and open the address printed in the terminal. Rebuild after changing client code or replacing the film. For development, `npm run dev -- --offline --port 0` serves the source and current artwork.
 

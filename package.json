@@ -13,7 +13,7 @@
     "start": "node server/start.ts",
     "build": "tsc --noEmit && node tools/build.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-concurrency=3 tests/*.test.ts tests/*.test.mjs tools/level/visibility/*.test.ts",
+    "test": "node --test --test-concurrency=3 tests/*.test.ts tests/*.test.mjs tools/level/visibility/*.test.ts tools/coverage/coverage.test.ts tools/surfaces/baker.test.ts",
     "check": "npm test && npm run build",
     "materials": "node tools/surfaces/press.ts && node tools/materials.ts && node tools/photos.ts",
     "level": "node --max-old-space-size=9500 tools/build-site.ts",

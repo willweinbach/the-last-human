@@ -44,7 +44,7 @@ The reference and the local page were compared at 1200 pixels wide. Each chapter
 | `ada.mp3`, `atlas.mp3`, `stay.mp3`, `june.mp3` | Signal dialogue from `Cinema/Signal/audio`, normalized for the web player. |
 | `kestrel.mp3`, `tune.mp3` | Signal score and ambience stems, and the radio cue from the game's touch sounds. |
 | `negotiate`, `explore`, `investigate`, `override` | Eight-second in-engine camera moves at 3840 × 2160 and 24 fps with matching WebP posters. |
-| `trailer.mp4`, `trailer.vtt` | A 42-second edit at 3840 × 1728 and 24 fps. It uses the [Signal opening](../Cinema/Signal/README.md), two gameplay cameras, four audio stems and the English captions. |
+| `trailer.mp4`, `trailer.vtt` | The web copy is 1920 × 864 at 24 fps for 42 seconds. The 3840 × 1728 studio edit uses the [Signal opening](../Cinema/Signal/README.md), two gameplay cameras, four audio stems and the English captions. |
 
 The robot portraits, operator and Kestrel mark come from `public/interface`. The opening film keeps the same edit, mix and subtitles. The game first requests the full 4096 × 2160 movie. Its 1920 × 1012 compatibility copy uses the same audio and cut points.
 
@@ -52,7 +52,9 @@ The robot portraits, operator and Kestrel mark come from `public/interface`. The
 
 The browser check starts an isolated server with local dialogue, tests chapter links, repeated reloads, motion preferences, rapid character switches, recordings, video, captions and the game handoff, then closes it. Chromium also exercises the opening film and game HUD. Phone and tablet checks use emulated viewports. The check does not record a microphone or start a hosted radio turn.
 
-On this Mac, the Playwright browser cache is in `.local/playwright`. Omit the export if using the default Playwright cache.
+This studio check requires the 3840 × 1728 trailer from the native finishing pass below. With the v1 web copy it stops at the trailer resolution check. The game's opening film has a separate [Dispatch verification process](../Cinema/Signal/short/README.md#make-the-local-prints).
+
+Use the following export only if you installed Playwright browsers in `.local/playwright`. Omit it for the default cache.
 
 ```sh
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/.local/playwright"

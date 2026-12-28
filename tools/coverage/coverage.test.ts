@@ -151,29 +151,36 @@ test('packed UV metric distinguishes signed area, a collapsed band and a stretch
 })
 
 test('a cylindrical wall closes on the same positions and normals, independent of cap UVs',()=>{
- const b=new Model()
- const n=19
- b.lathe([1.36,.91,-2],[1.64,.966,-2.54],[[0,.026],[.23,.033],[.88,.031],[1,.029]],M.zinc,n)
- const s=[...b.sections.values()][0],shapes=new Uint8Array(s.count/3),origins=new Set<number>()
- patternsFor(s.ids,0,s.count,shapes,(start,columns)=>{
-  assert.equal(columns,n)
-  for(const k of [start,start+n+1]){
-   origins.add(k)
-   for(let j=0;j<16;j++)assert.equal(s.data.getUint8(k*32+j),s.data.getUint8((k+n)*32+j))
-  }
- })
- assert.equal(origins.size,4)
- assert.equal(shapes.filter(x=>x===6).length,6*n)
- assert.equal(shapes.filter(x=>x===5).length,2*n)
- assert.equal(sample(s).summary.stretchedOrCollapsed.n,0)
+ // The long profile adds two lighting rings on the middle span. Check
+ // their seam as well as all four authored rows of the shorter part.
+ for(const [z,rows] of [[-2.1,4],[-2.54,6]]){
+  const b=new Model(),n=19
+  b.lathe([1.36,.91,-2],[1.64,.966,z],[[0,.026],[.23,.033],[.88,.031],[1,.029]],M.zinc,n)
+  const s=[...b.sections.values()][0],shapes=new Uint8Array(s.count/3),origins=new Set<number>()
+  assert.deepEqual(s.lightingRuns,rows===4?[]:[[0,n+1,rows]])
+  patternsFor(s.ids,0,s.count,shapes,(start,columns)=>{
+   assert.equal(columns,n)
+   for(const k of [start,start+n+1]){
+    origins.add(k)
+    for(let j=0;j<16;j++)assert.equal(s.data.getUint8(k*32+j),s.data.getUint8((k+n)*32+j))
+   }
+  })
+  assert.deepEqual([...origins],Array.from({length:rows},(_,i)=>i*(n+1)))
+  assert.equal(shapes.filter(x=>x===6).length,2*(rows-1)*n)
+  assert.equal(shapes.filter(x=>x===5).length,2*n)
+  assert.equal(sample(s).summary.stretchedOrCollapsed.n,0)
+ }
 })
 
 test('woven bond conductors close on a whole texture period at the bridge and transformer radii',()=>{
- for(const [radius,n] of [[.0062,6],[.022,8],[.026,10]]){
+ // The longer second leg crosses the lighting pitch and gains a sample.
+ for(const [x,z,rows] of [[.37,.04,3],[.534,-.13,4]])for(const [radius,n] of [[.0062,6],[.022,8],[.026,10]]){
   const b=new Model()
-  b.cable([[.05,.126,.45],[.241,.246,.282],[.534,.188,-.13]],radius,M.tint(M.braid,'#cca98a'),n)
+  b.cable([[.05,.126,.45],[.241,.246,.282],[x,.188,z]],radius,M.tint(M.braid,'#cca98a'),n)
   const s=[...b.sections.values()][0],{uv,summary}=sample(s)
-  assert.equal(s.vertices,3*(n+1))
+  assert.deepEqual(s.lightingRuns,rows===3?[]:[[0,n+1,rows]])
+  assert.equal(s.vertices,rows*(n+1))
+  assert.equal(summary.all.n,2*n*(rows-1))
   assert.equal(summary.stretchedOrCollapsed.n+summary.anisotropic.n,0)
   for(let i=0;i<s.vertices;i+=n+1){
    const du=uv[2*(i+n)]-uv[2*i],dv=uv[2*(i+n)+1]-uv[2*i+1]

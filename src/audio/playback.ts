@@ -27,19 +27,24 @@ export class Playback {
 
   get now(){return this.audioClock&&this.mix?this.mix.now:this.story.t}
   get clip(){return this.recording==='call'?'june':'echo'}
-  /** Page by the evidence playhead, even across a radio interruption.
-   * The two sentence pickups in witness.mp3 are at 3.5 and 1.9 seconds.
-   * Bring each phrase up just before its voice crosses the long silence. */
+  /** Page by the tape playhead, including when the radio interrupts it.
+   * Start each sentence just before its voice arrives on the recording. */
   get captionPosition(){
     const {clip,recording,caption}=this
     if(!recording||!caption)return
     const cursor=Math.max(this.cursor,this.spoken),duration=seconds(clip)
     if(cursor>=duration)return caption.length // the four accumulating tones
-    const pickup=recording==='call'?3.35:1.76
-    const next=caption.search(/[?!.] /)+2
-    if(next<2||pickup>=duration)return caption.length*cursor/duration
-    return cursor<pickup?next*cursor/pickup:
-      next+(caption.length-next)*(cursor-pickup)/(duration-pickup)
+    const pickups=recording==='call'?[2.02,3.45]:[1.76]
+    let start=0,from=0
+    for(const at of pickups){
+      const end=caption.slice(from).search(/[?!.] /)
+      if(end<0||at>=duration)break
+      const next=from+end+2
+      if(cursor<at)return from+(next-from)*(cursor-start)/(at-start)
+      start=at
+      from=next
+    }
+    return from+(caption.length-from)*(cursor-start)/(duration-start)
   }
 
   start(id:Recording,busy:boolean){

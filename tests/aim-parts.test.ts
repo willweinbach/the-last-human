@@ -234,6 +234,7 @@ test('station-specific instruments open the right panel without extending into t
       'power',
       [
         [-0.421, 1.151, 0.046],
+        [0, 1.067, 0.042],
         [0.424, 1.146, 0.04]
       ],
       [0.532, 1.246, 0.077]

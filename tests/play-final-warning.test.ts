@@ -28,7 +28,7 @@ function setup(seed:number){
  return s
 }
 
-const caution=/Keep identifying details out of the release or renegotiate with Atlas/
+const caution=/Keep names, addresses and voices private or make a new plan with Atlas/
 
 test('a personal question can settle a standing request, but never a deferred one',()=>{
  const s=newIncident(41)
@@ -43,6 +43,7 @@ test('a personal question can settle a standing request, but never a deferred on
  tune(s,'ada')
  assert(say('ada-hold-signed').accepted)
  tune(s,'eve')
+ say('eve-june')
  say('eve-promise')
  say('eve-assist')
  advance(s,15)
@@ -52,14 +53,14 @@ test('a personal question can settle a standing request, but never a deferred on
  assert(!say('eve-withdraw').accepted)
  const before=structuredClone(s)
  const button=(key:string)=>quick(s).split('data-go="say/'+key+'">')[1]!.split('</button>')[0]
- assert.match(button('eve-personal'),/Eve may withdraw if you say this.*ending the shift.*Wait for my signal/)
- assert.doesNotMatch(button('eve-wait'),/ending the shift/)
+ assert.match(button('eve-personal'),/Eve may vote no if you say this.*That ends the shift.*Wait for my signal/)
+ assert.doesNotMatch(button('eve-wait'),/That ends the shift/)
  assert.deepEqual(s,before)
  const eager=structuredClone(s)
  playTurn(eager,'eve',replyFor(eager,'eve-personal')!,'text')
  assert.equal(eager.ending,'isolated')
  say('eve-wait')
- assert.doesNotMatch(button('eve-personal'),/ending the shift/)
+ assert.doesNotMatch(button('eve-personal'),/That ends the shift/)
  say('eve-personal')
  assert(!s.ending)
 })
@@ -71,7 +72,7 @@ test('the decisive test and one-tap vote both warn about the promise the report 
   execute(direct,'launch','test')
   assert.match(quick(direct),caution)
   const line=replyFor(direct,'ada-withdraw')!
-  assert.equal(line,'Will you withdraw your vote?')
+  assert.equal(line,'Will you vote no?')
   assert(exchange(direct,'ada',line).accepted)
   assert(!exchange(s,'ada',line).accepted)
   const before=structuredClone(s)
@@ -90,11 +91,11 @@ test('the file warning clears when the same operator applies the privacy filter'
  execute(s,'launch','test')
  assert(!exchange(s,'ada','Will you withdraw your vote?').accepted)
  const before=structuredClone(s)
- assert.match(receiver(s,'files',false),caution)
+ assert.match(receiver(s,'files'),caution)
  assert.deepEqual(s,before)
  for(const bit of [1,4,16])execute(s,'recorder','field-'+bit)
  execute(s,'recorder','filter')
- assert.doesNotMatch(receiver(s,'files',false),caution)
+ assert.doesNotMatch(receiver(s,'files'),caution)
  assert.doesNotMatch(quick(s),caution)
  transmit(s,'ada','routes')
  assert.equal(s.ending,'isolated')

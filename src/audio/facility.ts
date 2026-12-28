@@ -6,6 +6,7 @@ import { intakes, Trolley } from './contacts.ts'
 import { Tracks, type Transforms } from './actors.ts'
 import { Mixer, type Clip, type Voice } from './mixer.ts'
 import { finishes, place, station, windowSpot, type Position } from './space.ts'
+import { blackoutLevel } from '../scene/blackout.ts'
 
 interface Machine { pos:Position; clip:Clip; gain:number; pitch:number; phase:number; voice?:Voice; blocked?:boolean; nextTest:number }
 const position=(a:Entry):Position=>({x:a.p[0],y:a.p[1],z:a.p[2],room:a.room})
@@ -154,9 +155,11 @@ export class Facility {
 
   beds(w:Walking,s:Story){
     const mix=this.mix
-    const shutdown=s.ending==='shutdown'
+    const failure=s.ending==='released'
+    const shutdown=s.ending==='shutdown'||failure
+    const dark=blackoutLevel(s)
     if(!this.deck)this.deck=mix.play('floor',.001,{bus:'room',loop:true})
-    if(this.deck)mix.volume(this.deck,shutdown?.008:.134*finishes[w.room].air,shutdown?.146:.29)
+    if(this.deck)mix.volume(this.deck,shutdown?.008:.134*finishes[w.room].air*(1-.88*dark),shutdown||dark>0?.146:.29)
     const closest=this.sources.map(machine=>({machine,level:place(w,machine.pos).level*machine.gain}))
       .filter(i=>i.level>.015&&(!shutdown||i.machine.clip==='pane'))
       .sort((a,b)=>b.level-a.level).slice(0,8)
@@ -164,15 +167,21 @@ export class Facility {
     for(const m of this.sources){
       const active=closest.some(i=>i.machine===m)
       if(!active){
-        if(m.voice)mix.fade(m.voice,shutdown?.45:.76)
+        if(m.voice){
+          const coast=failure&&(m.clip==='rack'||m.clip==='capstan')
+          if(coast)mix.pitch(m.voice,m.pitch*.12,.57)
+          mix.fade(m.voice,coast?1.85:shutdown?.45:.76)
+        }
         m.voice=undefined
         continue
       }
       const pos=m.pos,room=pos.room!,who=agentAt(room)
       const k=who&&m.clip!=='pane'&&m.clip!=='supply'?s.people[who]:undefined
       const rotor=m.clip==='rack'||m.clip==='capstan'
-      const speed=k?.stance==='withdraw'?(rotor?.21:.87):k?.acting?(rotor?1.48:1.06):1
-      const gain=m.gain*(k?.stance==='withdraw'?.46:k?.acting?1.12:1)
+      // Leave the rain on the windows audible as motors spin down.
+      const loss=m.clip==='pane'?0:dark
+      const speed=(k?.stance==='withdraw'?(rotor?.21:.87):k?.acting?(rotor?1.48:1.06):1)*(1-.83*loss)
+      const gain=m.gain*(k?.stance==='withdraw'?.46:k?.acting?1.12:1)*(1-.94*loss)
       if(!m.voice)m.voice=mix.play(m.clip,gain,{at:pos,loop:true,phase:m.phase,rate:m.pitch*speed,attack:.15,bus:'room',wet:.16})
       if(m.voice){
         if(m.nextTest<mix.now&&tests<2){

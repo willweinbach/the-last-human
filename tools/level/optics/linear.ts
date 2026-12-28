@@ -10,12 +10,13 @@ import * as M from '../material.ts'
 import {nY,X,Z,O,TAU,unit} from '../frame.ts'
 import {die} from './die.ts'
 import {bench,entry} from './service.ts'
-import {type Point,pt,mm,sides,stock,turned,natural,burnished,anodised,nylon,
+import {type Point,pt,mm,sides,stock,turned,captive,natural,burnished,anodised,nylon,
  silicone,seal,graphite,enamel,stripPowder,dark,poly,satinBronze,warmBlack,zinc} from './shop.ts'
 
 type Paint=M.Paint
 type Band=[number,number,Paint]
 type Family='industrial'|'sealed'|'commercial'|'task'|'architectural'
+const intakeCassetteLength=1780
 const factors=(b:Model,mode:Circuit):Family=>
  mode==='work'?'task':b.room==='lobby'?'architectural':b.room==='plant'?'sealed':
  b.room==='staff'||b.room==='ops'?'commercial':'industrial'
@@ -66,17 +67,18 @@ function casing(b:Model,a:number,L:number,family:Family){
  * the capture groove and the end few millimetres see less LED spill. */
 function luminous(b:Model,a:number,L:number,stop:number,family:Family,col:string,mode:Circuit,emit:number){
  const wet=family==='sealed',opal=family==='architectural'||family==='commercial'
+ const architectural=family==='architectural'
  const centre=wet?-26.8:opal?-12.6:-14.9
- const wing=wet?-21.3:opal?-12.4:-14.1
- const front=wet?a*.81:a-2.8
+ const wing=wet?-21.3:architectural?-10.65:opal?-12.4:-14.1
+ const front=wet?a*.81:a-(architectural?5.75:2.8)
  const width=2*front,start=-L*.5
  const cover=stop-start
  const scan=opal?M.photograph('lampPrism',col,.351,.016):M.photograph('lightCell',col,.398,.01)
- const sheet={...scan,circuit:mode,emit:emit*(opal?.747:1.14)}
+ const sheet={...scan,circuit:mode,emit:emit*(architectural?.41:opal?.747:1.14)}
  // The native pictures have slightly different axial pitches. End each
  // mirrored cut at a measured valley, never through half a prism.
  const pitch=opal?2.96:4.7625
- const nx=Math.max(2,2*Math.ceil(front/(pitch*(opal?36:16))))
+ const nx=architectural?Math.max(2,2*Math.round(front/7.8)):Math.max(2,2*Math.ceil(front/(pitch*(opal?36:16))))
  const nz=Math.ceil(cover/(pitch*(opal?64:30)))
  const dx=width/nx,dz=cover/nz
  const cx=Math.round(dx/pitch),cz=Math.round(dz/pitch)
@@ -92,6 +94,14 @@ function luminous(b:Model,a:number,L:number,stop:number,family:Family,col:string
  const startY=register(opal?1935:1884,opal?48:118.46,cz,3840,slice)
  const {s,style}=b.patchData(sheet),step=nx+1
  const shade={...style,emit:Math.round(style.emit*.832)}
+ const lensProfile=Array.from({length:step},(_,i):Point=>{
+  const x=i*dx-front,t=x/front
+  const groove=architectural&&i%2===1&&i!==nx/2?.38:0
+  return [x,centre+(wing-centre)*(architectural?t*t:Math.abs(t))-groove]
+ })
+ const lightProfile=lensProfile.map(([x])=>architectural
+  ?Math.round(style.emit*(1-.56*(x/front)**2))
+  :style.emit)
  const edge=Math.min(.34,19/dz)
  const lines=[0,edge,...Array.from({length:nz-1},(_,i)=>1+i),nz-edge,nz]
  s.reserve(step*lines.length,6*nx*(lines.length-1))
@@ -100,14 +110,16 @@ function luminous(b:Model,a:number,L:number,stop:number,family:Family,col:string
   const z=start+t*dz
   const v=startY+Math.abs(1-t%2)*vy
   for(let i=0;i<=nx;i++){
-   const x=i*dx-front,y=centre+(wing-centre)*Math.abs(x/front)
-   const slope=(i===nx/2?0:Math.sign(x))*(wing-centre)/front
+   const [x,y]=lensProfile[i]
+   const slope=(architectural?2*x/front:Math.sign(i-nx/2))*(wing-centre)/front
    const N=b.frame.axis(unit([slope,-1,0]))
-   s.put(b.frame.world(pt(x,y,z)),N,startX+(i%2)*ux,v,j===0||j===lines.length-1?shade:style)
+   const end=j===0||j===lines.length-1
+   const surface=architectural?{...style,emit:Math.round(lightProfile[i]*(end?.832:1))}:end?shade:style
+   s.put(b.frame.world(pt(x,y,z)),N,startX+(i%2)*ux,v,surface)
    if(i&&j)s.quad(row+i-step-1,row+i-step,row+i,row+i-1)
   }
  }
- const returnFilm={...poly,color:col,emit:emit*(wet?.407:.285),circuit:mode}
+ const returnFilm={...poly,color:col,emit:emit*(wet?.407:architectural?.112:.285),circuit:mode}
  for(const hand of sides){
   const z=(start+stop)*.5
   if(wet){
@@ -117,20 +129,33 @@ function luminous(b:Model,a:number,L:number,stop:number,family:Family,col:string
   }else section(b,hand,front,wing,a,-10.5,z,cover,returnFilm)
  }
  // Use pressed joiners only where two rigid optical cassettes actually meet.
- const joins=Math.ceil(L/(opal?2286:1518))
+ const joins=Math.ceil(L/(architectural?intakeCassetteLength:opal?2286:1518))
  for(let j=1;j<joins;j++){
   const z=L*(j/joins-.5)
-  const rim=wet?1.7:1.06
+  const rim=wet?1.7:architectural?1.47:1.06
+  const jointWidth=wet?5.8:architectural?7.8:3.18
   const chrome=opal?warmBlack:anodised
-  const p:Point[]=[[-a,-10.5],[-front,wing],[0,centre],[front,wing],[a,-10.5]]
+  const p:Point[]=[[-a,-10.5],...(architectural?lensProfile:[[-front,wing],[0,centre],[front,wing]] as Point[]),[a,-10.5]]
   if(wet){
    const c=front+(a-front)*.61
    p.splice(1,0,[-c,-17.5]);p.splice(p.length-1,0,[c,-17.5])
   }
   for(let k=1;k<p.length;k++){
    const [u,y]=p[k-1],[v,h]=p[k]
-   section(b,1,u,y-rim,v,h-rim,z,wet?5.8:3.18,chrome)
-   for(const d of sides)b.plane(pt((u+v)/2,(y+h-rim)/2,z+(wet?2.9:1.59)*d),pt((v-u)*d,(h-y)*d,0),pt(0,rim,0),natural)
+   section(b,1,u,y-rim,v,h-rim,z,jointWidth,chrome)
+   for(const d of sides)b.plane(pt((u+v)/2,(y+h-rim)/2,z+jointWidth*.5*d),pt((v-u)*d,(h-y)*d,0),pt(0,rim,0),natural)
+  }
+ }
+}
+
+function architecturalMount(b:Model,a:number,length:number){
+ const spliceCount=Math.ceil(length/intakeCassetteLength)
+ const joints=Array.from({length:spliceCount-1},(_,i)=>length*((i+1)/spliceCount-.5))
+ for(const hand of sides){
+  section(b,hand,a+5.34,-16.94,a+9.28,-16.94,0,length-17,natural)
+  for(const z of [-length*.5+26,...joints,length*.5-26]){
+   b.box(pt(hand*(a+7.6),-16.76,z),pt(8.1,2.47,25.5),warmBlack,.0008)
+   b.at(pt(hand*(a+7.6),-18,z),0,()=>captive(b,0,0,0,z*.024),Math.PI/2)
   }
  }
 }
@@ -339,6 +364,7 @@ export function strip(b:Model,p:Vec,len:number,w:number,col:string,power:number,
   const controlled=mode==='house'&&len>2.19&&len<3.8&&w>.087
   casing(b,a,L,family)
   luminous(b,a,L,L*.5-(controlled?110:0),family,col,mode,emit)
+  if(family==='architectural')architecturalMount(b,a,L)
   for(const k of sides){
    b.at(pt(0,0,k*L*.5),k>0?0:Math.PI,()=>closure(b,a,family))
    if(family==='industrial'||family==='task')spring(b,a,k*L*.339)

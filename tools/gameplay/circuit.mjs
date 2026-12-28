@@ -4,11 +4,12 @@
  * decisions come from the player map, HUD and the visible dispatch log.
  */
 import assert from 'node:assert/strict'
-import {approach} from './walk.mjs'
+import {approach,markedMap} from './walk.mjs'
 
 export async function circuit(page,{mark,report}){
  assert(!report.live)
  const get=selector=>page.locator(selector+':visible').first()
+ const stance=get('#drawer .tuning small')
  const wait=ms=>page.waitForTimeout(ms)
  const press=key=>page.keyboard.press(key)
  const button=key=>get('[data-go="'+key+'"]')
@@ -38,13 +39,17 @@ export async function circuit(page,{mark,report}){
   await destination.hover()
   await wait(660)
   await destination.click()
-  await get('#guide').waitFor()
+  await get(markedMap).waitFor()
   await mark('to-'+id)
   await approach(page,id,{report,sprint:false,lookCloser:true})
   await wait(630)
   await mark(id)
   await press('e')
   await get('#drawer').waitFor()
+  if(await get('.station-tools').count()){
+   await get('.station-tools summary').click()
+   if(await get('.clue-reading').count())await get('.clue-reading summary').click()
+  }
   await wait(1150)
  }
  const act=async id=>{
@@ -63,7 +68,7 @@ export async function circuit(page,{mark,report}){
  }
  await wait(2300)
  await ask('ada','Will you withdraw your vote?',/Intake/)
- assert.match(await get('#vote').textContent(),/^0 \/ 2/)
+  assert.equal(await stance.textContent(),'For Link')
  await visit('signature')
  await act('sign')
  await mark('signed')
@@ -107,9 +112,9 @@ export async function circuit(page,{mark,report}){
  await act('test')
  await mark('passed')
  await wait(2600)
- assert.match(await get('#vote').textContent(),/^1 \/ 2/)
  await close()
  await press('r')
+  assert.equal(await stance.textContent(),'Withdrawn')
  await button('ch/eve').click()
  await wait(950)
  await ask('eve','I kept you awake. Will you withdraw your vote?',/Call 041/)

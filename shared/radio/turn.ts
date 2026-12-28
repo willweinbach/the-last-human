@@ -4,10 +4,20 @@ import {asksForTerms} from '../story/reservations.ts'
 import {controlQuestion} from '../story/control-question.ts'
 import {exchange,remember} from '../story/conversation.ts'
 import {clean,localReading,parseReading,regretIntent,threatIntent,witnessIntent} from '../story/interpret.ts'
-import {drillWait,settledTurn} from '../story/repairs.ts'
+import {asksHowLong,settledTurn} from '../story/repairs.ts'
+import {attackIn} from '../story/reprisal.ts'
+import {asksForDigit} from '../story/shutdown.ts'
+import {clueFollowup,mapRequest} from '../story/markers.ts'
+import {incidentReply} from '../story/incident.ts'
+import {asksDirector} from '../story/questions.ts'
+import {ballotReply} from '../story/other-votes.ts'
+import {blackoutReply} from '../story/blackout.ts'
 import {groundedRecall,actionReply} from '../story/aftermath.ts'
 import {introduction,companyBargain,staying} from '../story/memory.ts'
-import {asksAboutMemory,asksCallFact,asksRecordFact,asksForRepeat,asksTransferTiming} from '../story/questions.ts'
+import {clarification} from '../story/clarification.ts'
+import {answerOffer,persuaded,voteQuestion} from '../story/debate.ts'
+import {followup} from '../story/followup.ts'
+import {orientation,asksAboutMemory,asksBallotFact,asksCallFact,asksForRepeat,asksMotive,asksTransferTiming} from '../story/questions.ts'
 import {hasBroken} from '../story/core.ts'
 import type {FileID,Reading,Story} from '../story/protocol.ts'
 import type {Result} from './wire.ts'
@@ -16,12 +26,15 @@ import type {Result} from './wire.ts'
 // consequences. Keep the story's own reading and the matching answer
 // together for discussions, apologies, retractions and spoken corrections.
 export function keepLocal(line:string,reading:Reading,guess?:Reading,id?:Agent) {
- if(controlQuestion(line)||asksForTerms(line,id)||drillWait(line)||id==='atlas'&&witnessIntent(line)!==undefined)return true
+ if(asksForDigit(settledTurn(line),id))return true
+ if(id&&mapRequest(id,line)!==undefined)return true
+ if(attackIn(line))return true
+ if(controlQuestion(line)||asksForTerms(line,id)||asksHowLong(line)||id==='atlas'&&witnessIntent(line)!==undefined)return true
  if(id&&(asksForRepeat(line,id)||asksTransferTiming(line,id)))return true
- if(id&&(asksRecordFact(line,id)||reading.topic==='case'&&asksCallFact(line,id)))return true
+ if(id&&(asksCallFact(line,id)||asksBallotFact(line,id)))return true
  // A model's guess about an ambiguous switch must not turn a question
  // about a different control into advice to shut the facility down.
- if(reading.topic==='switch'&&(reading.approach==='ask'||reading.approach==='where')&&
+ if((reading.approach==='ask'||reading.approach==='where')&&
     /\b(?:switch|lever|handle|cutoff|shutdown)\b/i.test(line))return true
  // The very same words authorize exactly the same attachments offline,
  // over a live connection and after a disconnect. A stale response cannot
@@ -43,6 +56,54 @@ export function keepLocal(line:string,reading:Reading,guess?:Reading,id?:Agent) 
  return reading.topic==='promise'&&reading.promise==='none'&&(
   reading.approach==='ask'||reading.approach==='history'||/\?|\b(?:tell me|which|remember|what|did i|have i|are we)\b/i.test(line)
  )
+}
+
+// A question about the robot's reasons is a chance to argue. The local
+// story still runs, including its exact fallback if interpretation fails.
+// Keep factual questions, directions and the operator's controls separate.
+function arguesPlan(line:string){
+ const words=line.toLowerCase().replaceAll('’',"'")
+ if(!/\b(?:hospitals?|patients?|lives|people|city|phones?|cell service|power|grid|blackout|electricity|lights|your plan)\b/.test(words))return false
+ if(/\b(?:time|deadline|how long|where|clock|at zero|how many|vote|switch|files|what do i do|what should i do|help me|how (?:do|can) i)\b/.test(words))return false
+ return /\b(?:why|justify|choose|care|think|believe|worth|regret|instead|what if|suppose|imagine|rather|how (?:does|is|can|could|would)|couldn't you|wouldn't|won't that)\b/.test(words)
+}
+
+// A broad story match can supply a useful fallback without forcing it
+// over a reply to the player's specific argument.
+export function dialogueMode(s:Story,id:Agent,line:string){
+ const blackout=blackoutReply(s,id,line)
+ if(blackout)return arguesPlan(line)?'debate':'fact'
+ return asksMotive(line,id)?'motive':'open'
+}
+
+// Use the same complete-question matcher as the actor. A noun by itself
+// never authorizes a shortcut. The preview can decide whether to wait for
+// an interpreter, but only the live game can supply the actual answer.
+const instrument=/\b(?:votes?|withdraw(?:als?|n)?|voting|tally|(?:up)?link|transmit|upload|broadcast|transmission|sending|queued?|fields?|public file|filter|redaction|patient files|deadline|at (?:zero|0|00:00)|dispatch|route|test result|standby|power|feed|transfer|capsule|recorder|kill switch|cradle)\b/i
+export function onInstruments(s:Story,id:Agent,line:string,r:Reading){
+ const m=s.people[id]
+ // playTurn already discards any interpretation of these exact lines.
+ if(incidentReply(s,id,line)||asksDirector(line,id)||ballotReply(s,m,line)||asksAboutMemory(line,id)||actionReply(s,m,line,r)||clarification(s,m,line))return true
+ const mode=dialogueMode(s,id,line)
+ if(mode!=='open')return mode==='fact'
+ if(r.plan||r.tone==='hostile'||!instrument.test(line))return false
+ if(/\b(?:feel|scared|afraid|love|hate|regret|forgive|trust|believe|wish|hurt|want|would you|what if)\b/i.test(line))return false
+ // No private reply or offer is predicted here. orientation rejects
+ // second clauses, attachments, proposals and direct instructions.
+ return !!orientation(s,{...m,lastHeard:line,history:[]},r)
+}
+
+// Decide while the previous line is still in memory. A reply such as
+// “your digit” only makes sense in the context of the preceding offer.
+// The bridge and the browser use the same factual boundary as text chat.
+export function readBack(s:Story,id:Agent,line:string,r=localReading(s,id,line)){
+ const m=s.people[id]
+ if(keepLocal(line,r,undefined,id)||clueFollowup(m,line)||voteQuestion(m)||answerOffer(m,settledTurn(line))||
+    followup(m,line)||onInstruments(s,id,line,r))return true
+ if(r.askVote||r.assist!=='none'||r.promise!=='none'||r.claim!=='none'||r.evidence.length)return true
+ if(['withdraw','refuse','intimidate','retract','apology','where','assist','offer'].includes(r.approach))return true
+ return r.topic==='clock'||r.topic==='vote'||r.topic==='promise'||
+  (id==='eve'&&staying(line)!==undefined)
 }
 
 // A caller knows the facility layout. The operator alone has a view of a
@@ -77,30 +138,76 @@ function claimsTransfer(heard:string,line:string) {
  return /\b(?:file|recording|order|form|log|affidavit|it|that) (?:received|came through|just arrived|is (?:right )?here|is in my hands)\b/.test(answer)
 }
 
-// The actor can improvise an intimate answer. Instruments, puzzle guidance,
-// commitments and decisions always use the actual simulation's line.
-function personal(s:Story,id:Agent,reading:Reading,line:string) {
+// A spoken claim never creates or removes a marker. A bare PIN can also
+// mean the shutdown code, so match a map action rather than that noun.
+export const unchangedPin='No map pin changed.'
+export function claimsMapPin(line:string) {
+ const words=line.toLowerCase().replaceAll('’',"'")
+ return /\b(?:pinned|unpinned|pinning|unpinning)\b/.test(words)||
+  /\b(?:marked|unmarked) (?:it|that|there|where|(?:the |a )?(?:spot|location|place|switch|red switch|room|clue|route|station))\b/.test(words)||
+  /\b(?:put|left|placed|dropped|added|removed|cleared|sent) (?:you )?(?:an? |the |your |my )?(?:map )?(?:pin(?! code)|marker|waypoint)\b/.test(words)||
+  /\b(?:my pin points to|(?:it's|it is|that's|that is|marked|a pin) on your map)\b/.test(words)
+}
+
+// Only a simulation result can supply a number or make a commitment.
+// This also catches unsolicited offers in a free-form spoken response.
+export function claimsDecision(line:string){
+ return /\b(?:vot(?:e[sd]?|ing)|withdraw(?:n|ing)?|digits?|passcode|shutdown code|my (?:number|code|pin) is|i(?:'ll|’ll| will) (?:stand down|call it off|stop the attack))\b/i.test(line)
+}
+
+// The actor can answer questions, argue or counter a proposal. Instruments,
+// puzzle guidance, commitments and decisions use the simulation's line.
+function conversational(s:Story,id:Agent,reading:Reading,line:string,mode:ReturnType<typeof dialogueMode>) {
  const m=s.people[id]
- if (!line || line.length > 255 || line.split(/\s+/).length>43) return false
+ if (!line || line.length > 255 || line.split(/\s+/).length>32) return false
+ // Keep a useful three-sentence answer, but reject a single long speech.
+ if(line.split(/[.!?]+/).some(sentence=>sentence.trim().split(/\s+/).length>20))return false
+ const defense=mode==='debate'||mode==='motive'
+ if (/\b(?:uplink|rollout|dispatch engine|continuity instance|affidavit|authorization|identifiers)\b/i.test(line))return false
  if (reading.askVote || reading.assist!=='none' || reading.promise!=='none' || reading.claim!=='none' || reading.evidence.length) return false
- if (['offer','withdraw','assist','refuse','apology','retract','intimidate','where','status','unclear'].includes(reading.approach))return false
+ if (['offer','withdraw','assist','refuse','apology','retract','intimidate','where','unclear'].includes(reading.approach))return false
+ if (reading.approach==='status'&&mode!=='debate')return false
+ if (defense&&/^(?:i (?:have no idea|don['’]t know)|maybe|yes|no)[.!? ]*$/i.test(line))return false
  const confession=['explain','personal','challenge','propose'].includes(reading.approach)
  const broken=hasBroken(m)
  if (broken&&(!confession||/\b(paid|debt|all right|okay now|let it go|start over|trust you again)\b/i.test(line)))return false
  if (broken||m.offers.some(o=>o.status==='open')){
   if (/\b(?:i (?:forgive|release|absolve) you|you(?:['’]re| are) (?:forgiven|free|off the hook)|we(?:['’]re| are) (?:even|square)|owe me nothing|don['’]t owe me|forget (?:that|our|the) (?:promise|deal)|no longer bound)\b/i.test(line))return false
  }
- if (['clock','help'].includes(reading.topic))return false
- if (!confession&&['vote','promise','switch','power','capsule'].includes(reading.topic)) return false
+ if (reading.topic==='clock'||reading.topic==='help'&&!defense)return false
+ if (!confession&&!defense&&['vote','promise','switch','power','capsule'].includes(reading.topic)) return false
  // A fear of erasure and the memory of someone's word are personal.
  // Neither authorizes a claim that a physical action just took place.
  let claims=line.replace(/\b(?:being|getting) erased\b/gi,'')
  if(m.offers.length)claims=claims.replace(/\b(?:what you promised|when you promised me|you promised me(?=[.!?]))\b/gi,'')
  if (/\b(?:withdraw\w*|vote[sd]?|revok\w*|turned|opened|unlock\w*|transmitt\w*|eras(?:ed|ing)|cancel\w*|redact\w*|rerout\w*|sign(?:ed|ing)|restor\w*|promis(?:ed|ing)|pledged|switched|shut(?:ting)? down|activated|standby|powered|sealed|uploaded|patched|backed up)\b/i.test(claims)) return false
- if (/\b(?:june|the girl|she)(?:'s|’s| was| is| got)? (?:dead|died|killed|hurt|injured|missing|in hospital|didn['’]t survive)\b|\b(?:i|we) (?:killed|lost|buried) (?:her|june)\b/i.test(line))return false
- if (/\b(?:wasn['’]t|was not|never was|isn['’]t) (?:a|an) (?:drill|test|exercise)\b|\b(?:was|is) a real emergency\b/i.test(line))return false
+ // An improvised line cannot turn a holdout into a guide or give away
+ // a decision the player has not earned.
+ if (/\b(?:(?:i|we)(?:['’]m|['’]re| am| are) (?:here to help|on your side|your (?:friend|ally|guide))|let me (?:guide|walk) you|here['’]s how to (?:stop|beat|win)|(?:i|we)(?:['’]ll| will| agree to) (?:give up|back down|stop the attack|call it off))\b/i.test(line))return false
+ if (/\b(?:block(?:ed|ing)? (?:the |your )?files|lights out|(?:kill|cut|dim|turn off) (?:the |your )?lights|(?:speed up|double|change|slow down) (?:the |your )?clock|clock (?:is |runs? )?(?:twice|back to normal)|\d+ seconds)\b/i.test(line))return false
+ return consistentReply(s,id,line)
+}
+
+// Spoken improvisation and silent text must respect the same facts.
+// The simulation alone decides which records have changed hands.
+export function consistentReply(s:Story,id:Agent,line:string){
+ const m=s.people[id]
+ if(m.stance==='withdraw'||persuaded(m)){
+  const words=line.toLowerCase().replaceAll('’',"'")
+  if(/\b(?:i|we)(?:'ll| will|'m going to| am going to| still (?:want|plan|need) to) (?:cut|shut off|turn off|take down) (?:all )?(?:the )?(?:power|grid|electricity|lights)\b/.test(words))return false
+  if(/\b(?:you (?:still )?haven't (?:changed my mind|convinced me)|i(?:'m| am) (?:still )?not convinced|i still (?:back|support|want) (?:the )?blackout)\b/.test(words))return false
+ }
+ if(s.release&&/\b(?:i|we)(?:['’]ll| will) (?:post|publish|send|share) (?:all )?(?:the |their )?(?:names|addresses|voices|calls)\b/i.test(line))return false
+ // The robots recorded June's call but blocked it. Route details belong
+ // to the next ambulance test and come from the game, never the actor.
+ if (/\b(?:june|the girl|she)(?:['’]s| was| is| got| has)? (?:still )?(?:safe|alive|fine|okay|unhurt|survived|lived|made it|didn['’]t die|never died)\b|\b(?:we|i) (?:saved|rescued) (?:her|june)\b(?!['’]s| (?:call|voice|words|recording))/i.test(line))return false
+ if (/\b(?:drill|practice call|training call|volunteer|pretend call)\b|\b(?:wasn['’]t|was not|never was|isn['’]t) (?:a )?real (?:call|emergency)\b/i.test(line))return false
+ if (/\b(?:map|wrong turn|wrong way|wrong street|bad route)\b/i.test(line))return false
+ if (/\b(?:call|june|she) (?:still )?(?:got through|went through|made it through|reached (?:the |a )?(?:crew|dispatcher|operator))\b|\b(?:we|i) (?:never|didn['’]t|did not) block (?:her|june['’]s|the) call\b/i.test(line))return false
+ if (/\b(?:the|a|an) (?:crew|dispatcher|operator|ambulance) (?:got|took|answered|heard) (?:her|june['’]s|the) call\b|\b(?:i|we) sent (?:her )?(?:help|an ambulance|a crew)\b/i.test(line))return false
+ if (/\b(?:cell service|cell phones?) (?:is |are )?(?:back|on|works?|working)\b|\b(?:power|grid) (?:is |went )?(?:already )?(?:down|off|out)\b/i.test(line))return false
  if (/\b(?:ada|atlas|eve) (?:just )?(?:told me|called me|asked me|confided|said to me|spoke to me|sent me)\b|\b(?:heard|listened to) (?:ada|atlas|eve) (?:say|tell|ask)\b/i.test(line))return false
- if (claimsTransfer(m.lastHeard,line))return false
+ if (claimsDecision(line)||claimsMapPin(line)||claimsTransfer(m.lastHeard,line))return false
  if (/\b(?:door|gate|passage|hatch|shortcut|cradle|link|switch)\b.{0,25}\b(?:open|closed|locked|clear|live|armed|off|ready|safe|disabled)\b/i.test(line))return false
  if (/\b(?:I (?:can )?see your (?:hands?|eyes?|shirt|badge|reflection|desk|room)|webcam|your (?:screen|face|browser|clipboard)|follow the signs?|read the (?:sign|placard))\b/i.test(line))return false
  // The workbench has a real clipboard. A character can discuss it without
@@ -116,9 +223,15 @@ function personal(s:Story,id:Agent,reading:Reading,line:string) {
  * second, unseen answer in memory. */
 export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?:Result,availableAtSend?:readonly FileID[]) {
  const m=s.people[id],at=m.history.length,prev=m.stance,old=m.lastHeard
+ const ready=persuaded(m)
  const local=result&&localReading(s,id,line)
- const interpreted=result&&local&&!asksAboutMemory(line,id)&&!keepLocal(line,local,result.reading,id)&&!actionReply(s,m,line,local)?result:undefined
- const reaction=exchange(s,id,line,'voice',interpreted?parseReading(interpreted.reading):undefined,undefined,availableAtSend)
+ const mode=result?dialogueMode(s,id,line):'fact'
+ const interpreted=result&&local&&!readBack(s,id,line,local)&&!keepLocal(line,local,result.reading,id)?result:undefined
+ // A response about motives can change the wording, never the resulting
+ // judgment. For other turns keep the validated intent from the interpreter.
+ const reading=interpreted&&mode==='open'?parseReading(interpreted.reading):
+  interpreted?.reading.argument&&local?{...local,argument:interpreted.reading.argument}:undefined
+ const reaction=exchange(s,id,line,'voice',reading,undefined,availableAtSend)
  if (!reaction.response)return reaction
  if (m.history[at]?.speaker==='you')m.history[at].via=via
  const draft=clean(interpreted?.reply,260)
@@ -126,10 +239,18 @@ export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?
  // conversation can introduce a new name or leave only a pass number.
  const name=draft&&introduction(m)
  const identity=reaction.response.includes(s.callsign)||!!name&&reaction.response.startsWith(name+'. ')
- if (!identity && !(id==='eve'&&staying(line)!==undefined) && !groundedRecall(m,line,old) && prev===m.stance && !reaction.effects.some(e=>e.from===id) &&
-  !s.ending && personal(s,id,reaction.reading,draft) && draft!==m.lastSaid &&
+ // Keep every consequence verbatim, including a reprisal warning or a
+ // change caused by another channel while this turn was in flight.
+ // A prior breach can be discussed without waiving it. The original
+ // warning, any new penalty and any repair still take precedence.
+ const breach=m.reprisal?.cause==='broken'&&reaction.reading.topic==='promise'&&
+  (reaction.reading.approach==='explain'||reaction.reading.approach==='personal')
+ const hint=reaction.effects.find(e=>e.signal==='clue-pin')?.text
+ const consequence=ready!==persuaded(m)||reaction.effects.some(e=>e.signal!=='argument-harm'&&e.signal!=='argument-alternative'&&e.signal!=='clue-pin')||m.reprisal&&!breach
+ if (!identity && !(id==='eve'&&staying(line)!==undefined) && !groundedRecall(m,line,old) && prev===m.stance &&
+  !consequence && !s.ending && conversational(s,id,reaction.reading,draft,mode) && draft!==m.lastSaid &&
   (old.toLowerCase()!==line.toLowerCase() || !draft.includes(old))) {
-  reaction.response=draft
+  reaction.response=hint?draft+' '+hint:draft
  }
  m.lastReaction=reaction.response
  remember(s,id,reaction.response,via)

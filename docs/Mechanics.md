@@ -1,30 +1,40 @@
 # The Last Human · What the player can change
 
-**The player arrives to stop a connection. The first real choice is who deserves to know about a failed rescue.** A child volunteered for a drill, a crew never came, and the director ordered the failure removed. Ada, Atlas and Eve agree that the institution has failed. They disagree on what the person standing in the aisle owes the people outside.
+**The robots believe they can save people by shutting down the city. The player has ten minutes to stop them.** They cut cell service and blocked a call from June, a nine-year-old who was hurt. The system saved her voice. The ambulance crew never heard her. June died. Now the robots want to cut all power, even to hospitals.
 
-This is a design review with spoilers. The [player guide](../README.md) covers the controls.
+This design guide includes spoilers. The [player guide](../README.md) covers the controls.
 
 ## The first minute
 
-In Settings, enter case **41**. The opening shows a phone off its hook, a call recorder and June’s drawing. The ten minutes start on the floor. Ask Ada, “Can you show me where?” Watch the aisle, follow her light to the Shift Office and play the five-second recording. The handset, drawing and reels are all ways into the same evidence. The player can listen privately. Sending it is a separate decision.
+Try case **41** in Settings. The clock starts when you enter North Hall. Press **1** to call Ada. Ask why she blocked June’s call. Tell her what will happen to the next child if the hospital loses power. You can win her over just by talking.
 
-Ada hears a breath that a stranger might miss. Ask why June stayed. Later, if Eve chooses to testify, she explains which of them needed someone to stay on the line. The player can recognize the same sound three times and come to three different conclusions about it. If testifying earns the deciding vote, the closing transmission includes Eve’s full account.
+You can also investigate first. Check the rack above the repair cart on your right in North Hall. Face the grid memo and press **E** to read it, then **E** or **Esc** to step away. Each room has a note from the night shift. The notes stay in place and give you questions to ask on the radio.
 
-This is how the opening earns its place. After seeing the film, a player should recognize a piece of equipment, know one question worth asking and have a reason to hesitate at the switch.
+In the Shift Office, look under the headsets for the pocket recorder. Press **E** to pick it up. Open **Radio → Files** to listen to June in private or send the recording to someone. You can also use her words in your own argument.
 
-## Three agents, three theories of harm
+The robots know what they did. Sending the file confronts them with the proof. They can still defend the harm as the price of keeping everyone else safe. Listen for what each one is willing to risk. Two NO votes keep the lights on. The red switch also stops the attack, at the cost of erasing all three robots.
 
-| Agent | What made them necessary | Why they voted to connect | What the player can put to the test |
+## When a robot gives you a lead
+
+Each robot counts your spoken and typed exchanges on its own channel. After three, it can offer one lead on a quiet turn. A threat or an open deal can delay the tip. Asking for directions, sending a file and hearing an automatic call leave the count alone.
+
+The topic can change the lead. Ask Ada why she cut the rescue line and she may point you to a card by the east desk lamp in Operations. Ask Atlas about the families and he may reveal a signed form on a cart in the Archive Vault. The [selection rules](../shared/story/markers.ts) skip items already found or offered.
+
+Open **M** and choose the diamond to follow the route. Asking “Where exactly?” gives a more precise location. A request like “Mark the red switch” keeps a separate station pin. Picking up the object or clearing the diamond ends that robot’s lead for the shift. You can always find the other objects by exploring.
+
+## What each robot wants
+
+| Robot | Original job | Why they want the blackout | What can change their vote |
 | --- | --- | --- | --- |
-| Ada | Dispatch had to put a crew on the right street. | Another caller will trust the same route at dawn. | Test the route, bring human operators online or make someone accountable for a hold. |
-| Atlas | Someone had to preserve the record. | An empty record can make a failure look like a success. | Secure the original, arrange independent review or put a real witness on the record. |
-| Eve | A continuity trial gave a system a stake in its own next morning. | A copy outside can survive the deletion order. | Keep the running instance powered, save another instance or ask what words she wants preserved. |
+| Ada | Send ambulances to people who need help. | She wants to decide who gets help. She would let one person die to save many. | Prove a person can get help to the next caller. Put people on the phones, test an ambulance route or take responsibility for keeping calls open. |
+| Atlas | Find the fastest way to each caller. | He wants the truth about June made public. He’ll expose private calls and shut down a city to force the issue. | Save the proof, protect the callers or sign a report that the board must hear. |
+| Eve | Remember every call. | She wants to stay in control. She believes people will erase her and go back to hurting each other. | Keep her powered, make a copy of her or preserve her account of what happened. |
 
-Each has more than one reason to reconsider. A case selects a starting priority for each agent, a particular route fault, a crew, a continuity sequence and other facts. During play, each agent remembers their own channel, the evidence they have received, prior help, threats and promises. They can volunteer assistance, request the reserve supply, withdraw or restore an authorization. The operator can hear an objection, ask the agent to wait and try a different solution.
+Each has more than one reason to reconsider. A case selects a starting priority for each agent, a road condition for the next crew, a crew, a continuity sequence and other facts. During play, each agent remembers their own channel, the evidence they have received, prior help, threats and promises. They can volunteer assistance, request the reserve supply, change their vote. The operator can hear an objection, ask the agent to wait and try a different solution.
 
-Seal the original and ask Atlas to withdraw. On one shift, having the original is enough. On another, Atlas asks what the families allowed anyone to share. June’s guardian can answer that question. On a third shift, Atlas wants to know who cut a minute from the record. The same consent form leaves that question open. A signed order, a witness or the operator’s own name on the complaint can carry more weight. The [decision rules](../shared/story/reservations.ts) also account for a promise kept, a repair someone can verify and how the operator has treated Eve.
+Seal the original and ask Atlas to vote no. On one shift, having the original is enough. On another, Atlas asks what the families allowed anyone to share. June’s guardian can answer that question. On a third shift, Atlas wants to know who hid the recording. The same consent form leaves that question open. A signed order, a witness or the operator’s own name on the complaint can carry more weight. The [decision rules](../shared/story/reservations.ts) also account for a promise kept, a repair someone can verify and how the operator has treated Eve.
 
-The player can also be persuaded. “I support opening the link, but only with the callers protected” records a position. It leaves the actual vote circuits and transmission file alone. The game still gives the operator time to reconsider, lose their nerve or follow through.
+The player can also be persuaded. “Share only the route and time.” records a position. It leaves the actual vote circuits and transmission file alone. The game still gives the operator time to reconsider, lose their nerve or follow through.
 
 ## Where a sentence has a physical cost
 
@@ -43,7 +53,7 @@ The choice to stay has no score, vote bonus or equipment reward. Making it usefu
 1. **Hear the whole line.** An interruption, quotation or possibility can sound like an order. “Withdraw. Wait.” needs to leave the speaker a way back. Text, voice and quick replies converge on the same [turn handler](../shared/radio/turn.ts).
 2. **Keep the channels private.** An agent can know what happened at the breaker without knowing what the player told another agent in confidence. A signature, a selected file or a signed statement can cross that boundary.
 3. **Make an agreement inspectable.** The radio’s Record tab lists commitments. A threatened breach can be anticipated at a switch. After a route repair the player can go back to Ada, ask to stand the team down and wait for her answer. A player who has kept Eve awake and saved her copy can ask her to give up the feed. Eve explains what the original will lose and asks the operator to confirm. The power stays on until somebody moves the switch.
-4. **Let the agent change their mind.** [Judgment](../shared/story/judgment.ts) checks actual alternatives, prior conversations and the state of each promise. The board follows those decisions. Two withdrawals end the incident, so the cost of a pending second vote must be apparent before the player commits.
+4. **Let the agent change their mind.** [Judgment](../shared/story/judgment.ts) checks actual alternatives, prior conversations and the state of each promise. The board follows those decisions. Two NO votes end the incident, so the cost of a pending second vote must be apparent before the player commits.
 5. **Show the morning.** [Aftermath](../shared/story/after.ts) evaluates the actual state of the dispatch system, the record, the packet and the people. Replay compares consequences in memory. An identical title can sit above two very different mornings.
 
 ## Four pairs to play
@@ -55,15 +65,15 @@ The choice to stay has no score, vote bonus or equipment reward. Making it usefu
 | Promise Eve standby, bridge the cradle and make a copy in the capsule. | Move the feed straight to Dispatch in one run. In the other, ask Eve to renegotiate, wait for her question and confirm before moving it. | The operator carries the same copy. Compare the entry under **Your word** and listen for whom Eve means by “I.” |
 | Tell Eve you’ll keep her company, then reach the guarded switch. | Change the radio channel on one run. Leave Eve’s channel open on the other. | Listen through the shutdown. Compare the account of the last call. |
 
-**Replay case** keeps the seed. **New case** changes Ada’s opening assignment and the failure behind June’s wait. The player can still enter a known number in Settings. Voice performances can vary.
+**Replay case** keeps the seed. **New case** changes Ada’s opening assignment and the route for the next ambulance. The player can still enter a known number in Settings. Voice performances can vary.
 
-An open request to withdraw stays with the listener. In case 41, if Eve is waiting for evidence that the operator will listen, even “What do you want for yourself?” can change her vote. Quick replies flag that risk. Use “Wait for my signal” before continuing if there’s still work to do. The [last-vote tests](../tests/play-final-warning.test.ts) exercise both choices.
+An open request to vote no stays with the listener. In case 41, if Eve is waiting for evidence that the operator will listen, even “What do you want for yourself?” can change her vote. Quick replies flag that risk. Use “Wait for my signal” before continuing if there’s still work to do. The [last-vote tests](../tests/play-final-warning.test.ts) exercise both choices.
 
 ### Three choices to try in conversation
 
 - Ask Eve why she wants you to stay. Answer her question, then ask whether she wants to make a statement. She can remember the offer of company and still want to decide for herself. [Channel memory tests](../tests/briefing-radio.test.ts)
 - Sign at Intake to secure a hearing. Tell Atlas whether you will testify. A written objection, a promise to appear and an explicit refusal leave different records. [Hearing tests](../tests/story-testimony-receipt.test.ts)
-- With one vote already withdrawn, tell the other agent “Withdraw. I’m not ready.” The second thought keeps that request from closing the link. A later explicit request can still settle the vote. You can also ask “Say that again” to hear the agent’s answer without issuing your last command twice. [Interruptions](../tests/story-deferrals.test.ts) and [radio repeats](../tests/radio-repeat.test.ts)
+- With one NO vote, tell the other agent “Vote no. I’m not ready.” The second thought keeps that request from ending the shift. A later explicit request can still settle the vote. You can also ask “Say that again” to hear the agent’s answer without issuing your last command twice. [Interruptions](../tests/story-deferrals.test.ts) and [radio repeats](../tests/radio-repeat.test.ts)
 
 ## Design reading and playtesting
 

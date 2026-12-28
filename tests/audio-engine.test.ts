@@ -260,6 +260,27 @@ test('Outgoing words pause both recordings until the subtitle area is free',()=>
   }
 })
 
+test('the recorder plays all three sentences from June’s call and pages with the saved audio',()=>{
+  const s=newIncident(41),sound=new Sound(s,{muted:true}),walk=new Walking([])
+  sound.action('call',inspect(s,'call'))
+  sound.action('call',execute(s,'call','play'),'play')
+  const at=(time:number)=>{
+    s.t=time+.22
+    sound.update(walk)
+    return sound.captionPosition!
+  }
+  const first=at(.4)
+  assert.equal(sound.caption,'“I need an ambulance. Should I stay on? I can still hear you.”')
+  const second=sound.caption.indexOf('Should'),third=sound.caption.indexOf('I can')
+  assert.ok(first>0&&first<second)
+  assert.ok(at(1.93)<second)
+  assert.ok(at(2.13)>=second)
+  assert.ok(at(3.36)<third)
+  assert.ok(at(3.56)>=third)
+  assert.equal(at(5.15),undefined)
+  sound.dispose()
+})
+
 test('Eve can repeat a consonant without rewinding a caption page',()=>{
   const s=newIncident(41),sound=new Sound(s),walk=new Walking([])
   const play=()=>sound.action('echo',inspect(s,'echo'))

@@ -74,6 +74,10 @@ uniform float uPower[18];
 uniform int uPass;
 uniform int uKind;
 uniform float uDim;
+uniform float uBlackout;
+uniform vec2 uFailure;
+uniform vec4 uBattery;
+uniform vec4 uStrip;
 uniform vec4 uGuide;
 uniform vec3 uGuideColor;
 uniform float uTorch;
@@ -108,6 +112,12 @@ vec3 surfaceNormal(vec2 slope,vec3 Ng,vec2 uv){
  return normalize(Ng+(slope.x*T+slope.y*B)*inv);
 }
 vec3 fresnel(vec3 f0,float v){float x=1.-sat(v);return f0+(1.-f0)*(x*x*x*x*x);}
+// The gate header strips in fenestration/track.ts sit 21–24 mm
+// below the two clearances. Their battery circuit feeds red LEDs.
+const int WORK=13;
+bool exitStrip(float y){
+ return min(abs(y-2.616),abs(y-2.416))<.006;
+}
 vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough,vec3 specular,vec3 base,float facing){
  vec4 P=powerBank[2*id];
  vec3 D=P.xyz-pos;
@@ -181,6 +191,10 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  float radiance=clamp(h/dist,0.,1.)*NoL/max(.075,l2+.48*(sq(U.w)+sq(V.w)));
  float fill=(c==2||c==6||c==7||c==8||c==12||c==14)?.069:.012;
 #endif
+ if(uBlackout>0.&&c==WORK&&exitStrip(P.y)){
+  radiant+=vec3(9.,.32,.14)*uBlackout*(1.-smoothstep(.7*P.w,P.w,dist));
+  fill+=.13*uBlackout;
+ }
  return radiant*(min(vec3(1.5),spec*vis*F*.144)+base*fill)*radiance;
 }
 vec3 ambientAt(int k,vec3 p,float level){
@@ -373,6 +387,9 @@ void main(){
  const int SKY=116;
  vec3 sight=uEye-wp;
  float dist=max(.003,length(sight));
+ // Preserve more print and surface detail at a distance without adding
+ // texture samples. Keep close-ups and the half-resolution mirror stable.
+ float detailBias=uPass==0?-.85*smoothstep(1.6,7.5,dist):0.;
  vec3 view=sight/dist;
  vec3 n0=normalize(N)*(gl_FrontFacing?1.:-1.);
  vec3 n=n0;
@@ -425,8 +442,8 @@ void main(){
  vec2 panelUV=tex;
  if(layer<LETTERS||layer>=1024){
   vec3 key=vec3(tex,mat.x);
-  vec3 scan=texture(uBase,key).rgb;
-  vec3 detail=texture(uDetail,key).rgb;
+  vec3 scan=texture(uBase,key,detailBias).rgb;
+  vec3 detail=texture(uDetail,key,.4*detailBias).rgb;
   closeView(tex,false,scan,detail);
   // Source chroma belongs to the measured sheet. Neutral scans, fitted
   // artwork, emissive displays and printed labels have no such correction.
@@ -486,7 +503,7 @@ void main(){
   // surface. Suppress the extra diffuse return on bare metal and keep
   // the response of painted parts, legends and paper.
   metalLoss+=.29*smoothstep(.4,.7,metal);
-  vec3 printColor=texture(uPhotographs,vec3(tex,mat.x)).rgb;
+  vec3 printColor=texture(uPhotographs,vec3(tex,mat.x),detailBias).rgb;
   vec3 nativeRelief=vec3(128./255.);
   closeView(tex,true,printColor,nativeRelief);
   vec3 surface=texture(uDetail,vec3(deposit,floor(mat.z))).rgb;
@@ -499,7 +516,7 @@ void main(){
   n=surfaceNormal((surface.rg*2.-1.)*.169,n0,deposit);
   n=surfaceNormal((nativeRelief.rg-vec2(128./255.))*.73,n,tex);
  }else if(layer==LETTERS){
-  vec4 plate=texture(uText,tex);
+  vec4 plate=texture(uText,tex,detailBias);
   if(plate.a<.04){frag=vec4(0.);return;} // decals have no depth writes
   alpha=plate.a;
   float dots=texture(uBase,vec3(wp.xy*2.+wp.zz,uExtra.x)).r;
@@ -520,6 +537,14 @@ void main(){
   float width2=max(max(dot(dx,dx),dot(dy,dy)),sq(.62*dims.x*cone));
   vec3 air=textureLod(uSky,uv,.5*log2(width2)).rgb;
   vec3 transmitted=linear(air)*linear(tint.rgb)*light*vec3(.13,.22,.41);
+  if(uFailure.x>=0.){
+   // Separate utility circuits along the skyline. Keep a little cold sky
+   // behind the buildings when all their windows have gone out.
+   float block=floor(uv.x*36.);
+   float at=uFailure.y>.5?0.:.07+.32*fract(block*.217);
+   float night=smoothstep(at,at+(uFailure.y>.5?.78:.18),uFailure.x);
+   transmitted=mix(transmitted,min(transmitted,vec3(.005))*.36,night);
+  }
   frag=vec4(transmitted*vec3(.66,.90,.86),1.);
   return;
  }else if(layer==WINDOW){
@@ -590,7 +615,7 @@ void main(){
   vec2 uv=panelUV*uPanelLayout.xy;
   if(index==uPanelLayout.z)uv=vec2(0.,uPanelLayout.y)+fract(grid)*vec2(uPanelLayout.w,uPanelRows.y);
   else if(index==uPanelRows.x)uv=vec2(0.,uPanelRows.z)+fract(grid)*vec2(uPanelLayout.w,uPanelRows.w);
-  vec3 displayColor=layer==DISPLAY?texture(uPanels,uv).rgb:texture(uMachines,panelUV).rgb;
+  vec3 displayColor=layer==DISPLAY?texture(uPanels,uv,detailBias).rgb:texture(uMachines,panelUV,detailBias).rgb;
   float mask=texture(uBase,vec3(panelUV*3.13,uWear.y)).r;
   base=displayColor*(.944+.081*mask);
   rough=.186+.245*(mask-.74);
@@ -643,6 +668,7 @@ void main(){
   }
   vec3 scatter=vec3(.019,.031,.047)*(water+.24*handling)*uDim;
   // SRC_ALPHA blend must not apply a second attenuation to the return.
+  if(uFailure.x>=0.)scatter*=1.-.95*smoothstep(.0,.76,uFailure.x);
   frag=vec4((Fp*uSpecular*reflected+scatter)/opacity,opacity);
   return;
  }
@@ -712,6 +738,7 @@ void main(){
    }else modulate*=1.+overhead*5.6;
   }
   color+=dye*light*modulate;
+  if(signal==WORK&&exitStrip(wp.y))color+=vec3(1.,.028,.012)*light*uBlackout;
  }
  float apronContact=1.,apronSheen=1.;
  if(uPass==0&&wp.y<.022&&n0.y>.91){
@@ -792,5 +819,29 @@ void main(){
  float haze=1.-exp(-dist*(.00042+max(0.,wp.y-2.1)*.00026));
  color=mix(color,vec3(.048,.063,.089)*uDim,haze);
  if(uKind==1)color+=vec3(.021,.037,.062)*(.4+.6*(1.-facing))*uDim;
+ if(uFailure.x>=0.){
+  // Trip successive banks in world space, including the reflected pass.
+  // A steady, single fade replaces the traveling loss for reduced motion.
+  // Feather each adjacent bank over 1.5 m. A hard floor() here draws
+  // six moving circles across the floor and its reflected fixtures.
+  float span=length(wp.xz-uEye.xz)/2.5+.3;
+  float bank=min(6.,floor(span)+smoothstep(0.,.6,fract(span)));
+  float at=.035+bank*.061;
+  float down=uFailure.y>.5?smoothstep(.0,.75,uFailure.x):smoothstep(at,at+.17,uFailure.x);
+  vec3 night=min(color,vec3(.022))*vec3(.038,.052,.071);
+  if(uBattery.w>0.){
+   vec3 d=uBattery.xyz-wp;
+   float along=clamp(dot(d,uStrip.xyz),-uStrip.w,uStrip.w);
+   d-=along*uStrip.xyz;
+   float r2=dot(d,d);
+   float facingLamp=max(dot(n,d*inversesqrt(max(.00001,r2))),0.);
+   vec3 red=vec3(1.,.058,.013);
+   // The prismatic lens emits. Nearby faces receive light from this
+   // fixture only, attenuated along the length of the strip.
+   float lens=(1.-smoothstep(uBattery.w*.84,uBattery.w+.032,sqrt(r2)))*step(.01,light);
+   night+=red*(1.28*lens+.23*diffuse*facingLamp/(.38+r2));
+  }
+  color=mix(color,night,down);
+ }
  frag=vec4(max(vec3(.0),color*(1.-.74*trim)),alpha);
 }

@@ -1,6 +1,14 @@
 // Use the player's visible route and interaction prompt, including braking
 // distance. No access to world coordinates or game internals.
 import assert from 'node:assert/strict'
+import {standard} from '../../src/play/keyboard.ts'
+import {tail} from '../../src/play/navigation.ts'
+import {pathLength} from '../../shared/paths.ts'
+import {clamp,mix,stations} from '../../shared/site.ts'
+import {angle,heading} from '../../shared/walk.ts'
+
+const {ArrowLeft:lookLeft,ArrowRight:lookRight,ArrowUp:lookUp,ArrowDown:lookDown}=standard()
+export const markedMap='#minimap:has(.mini-route[points]:not([points=""]))'
 
 export async function approach(page,id,{station=id,report,sprint=true,lookCloser=false}={}){
  const element=selector=>page.locator(selector+':visible').first()
@@ -21,13 +29,26 @@ export async function approach(page,id,{station=id,report,sprint=true,lookCloser
  report?.route.push({station,walk})
  try{
   while(Date.now()-t0<38500){
-   const info=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
-    const el=document.querySelector('#guide'),p=document.querySelector('#prompt')
-    const match=/rotate\(([-+0-9.e]+)rad\)/.exec(el.querySelector('i').style.transform)
-    const tag=el.querySelector('span').innerText
-    resolve({angle:match?Number(match[1]):null,metres:parseInt(tag)||0,guide:!el.hidden,tag,
-     target:el.querySelector('b').innerText,prompt:p.hidden?'':p.dataset.id,time:document.querySelector('.timer time').innerText})
+   const {path,yaw,...hud}=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+    const map=document.querySelector('#minimap'),p=document.querySelector('#prompt')
+    const points=map.querySelector('.mini-route').points
+    const path=Array.from({length:points.numberOfItems},(_,i)=>{
+     const {x,y}=points.getItem(i)
+     return [x,y]
+    })
+    const rotation=map.querySelector('.map-player-heading').transform.baseVal.getItem(1).angle
+    resolve({path,yaw:rotation*Math.PI/180,target:map.querySelector('#minimap-destination').innerText,
+     prompt:p.hidden?'':p.dataset.id,time:document.querySelector('.timer time').innerText})
    })))
+   const metres=pathLength(path),guide=path.length>1
+   let bearing=null
+   if(guide){
+    const [[x,z]]=path,[nextX,nextZ]=tail(path,1.65)
+    const {p}=stations[id]
+    const near=clamp((1.65-metres)/.45)
+    bearing=angle(heading(mix(nextX,p[0],near)-x,mix(nextZ,p[2],near)-z)-yaw)
+   }
+   const info={...hud,angle:bearing,metres,guide}
    latest=info
    const clock=Date.now()
    if(clock-last>275||info.prompt===id){walk.push({ms:clock-t0,...info});last=clock}
@@ -40,9 +61,18 @@ export async function approach(page,id,{station=id,report,sprint=true,lookCloser
     continue
    }
    if(!info.guide||info.angle===null)throw Error('Lost the route to '+id)
+   // Moving from a high terminal to a low document can leave the next
+   // instrument below the reticle. Read the same cue the operator sees.
+   const tilt=info.metres<2.4&&(info.prompt==='look-up'||info.prompt==='look-down')
+   await key(lookUp,tilt&&info.prompt==='look-up')
+   await key(lookDown,tilt&&info.prompt==='look-down')
+   if(tilt){
+    for(const k of [lookLeft,lookRight,'Shift','w'])await key(k,false)
+    continue
+   }
    const a=info.angle,steer=Math.abs(a)>.108,walkForward=Math.abs(a)<.65
-   await key('ArrowLeft',steer&&a<0)
-   await key('ArrowRight',steer&&a>0)
+   await key(lookLeft,steer&&a<0)
+   await key(lookRight,steer&&a>0)
    await key('Shift',sprint&&walkForward&&info.metres>4&&Math.abs(a)<.3)
    await key('w',walkForward)
   }
@@ -53,16 +83,16 @@ export async function approach(page,id,{station=id,report,sprint=true,lookCloser
   // more step toward each instrument in the recording, using normal
   // movement and look keys. Read the result before opening the drawer.
   const step={
-   call:[['w',234],['ArrowDown',175]],
-   signature:[['w',274],['ArrowRight',328]],
-   power:[['w',269],['ArrowRight',352]],
-   cradle:[['w',265],['ArrowRight',125]],
-   tape:[['w',268],['ArrowRight',354]],
-   consent:[['w',270],['ArrowRight',302]],
-   recorder:[['w',263],['ArrowRight',135]],
-   routes:[['w',265],['ArrowRight',120]],
+   call:[['w',234],[lookDown,175]],
+   signature:[['w',274],[lookRight,328]],
+   power:[['w',269],[lookRight,352]],
+   cradle:[['w',265],[lookRight,125]],
+   tape:[['w',268],[lookRight,354]],
+   consent:[['w',270],[lookRight,302]],
+   recorder:[['w',263],[lookRight,135]],
+   routes:[['w',265],[lookRight,120]],
    launch:[['w',255]],
-   vote:[['w',270],['ArrowRight',330],['ArrowUp',95]]
+   vote:[['w',270],[lookRight,330],[lookUp,95]]
   }[id]
   assert(step,'No closer approach for '+id)
   await page.waitForTimeout(310)

@@ -1,0 +1,36 @@
+@font-face {
+  font-family:"Messina Sans";
+  src:url('./fonts/MessinaSans-Regular.woff2') format('woff2');
+  font-weight:400;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Messina Sans";
+  src:url('./fonts/MessinaSans-SemiBold.woff2') format('woff2');
+  font-weight:600;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Messina Sans";
+  src:url('./fonts/MessinaSans-Bold.woff2') format('woff2');
+  font-weight:700;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Messina Sans Mono";
+  src:url('./fonts/MessinaSansMono-Regular.woff2') format('woff2');
+  font-weight:400;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Messina Sans Mono";
+  src:url('./fonts/MessinaSansMono-SemiBold.woff2') format('woff2');
+  font-weight:600;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Messina Sans Mono";
+  src:url('./fonts/MessinaSansMono-Bold.woff2') format('woff2');
+  font-weight:700;
+  font-display:swap;
+}

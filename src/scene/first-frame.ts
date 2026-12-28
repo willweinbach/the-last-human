@@ -1,3 +1,9 @@
+// Keep the facility resident across the tail of the film. Leave enough
+// room between draws for the decoder, and the final few frames for the cut.
+export function readyForRehearsal(secondsLeft:number,now:number,previous:number){
+ return secondsLeft>0.16&&secondsLeft<=3&&now-previous>=350
+}
+
 /** The first real frame can still be compiling in the driver after draw()
  * returns. Wait off the main thread's critical path before starting a shift.
  * Avoid a blocking readback or gl.finish(), especially during film playback. */

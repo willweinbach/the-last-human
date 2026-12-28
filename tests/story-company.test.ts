@@ -1,3 +1,4 @@
+import {unlockSwitch} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {playTurn} from '../shared/radio/turn.ts'
@@ -107,8 +108,10 @@ test('Eve can want company without releasing a broken promise',()=>{
  const left=structuredClone(s)
  assert.match(playTurn(left,'eve',replyFor(left,'eve-leave')!,'text').response,/wish/)
  assert(!promisedCompany(left.people.eve))
+ unlockSwitch(left)
  assert(execute(left,'kill','pull',3).success)
  assert.doesNotMatch(aftermath(left).line,/kept her channel open/)
+ unlockSwitch(s)
  assert(execute(s,'kill','pull',3).success)
  const end=aftermath(s)
  assert.match(end.line,/kept her channel open/)

@@ -9,6 +9,7 @@ import {constants,chmodSync,copyFileSync,createReadStream,existsSync,lstatSync,m
 import {basename,dirname,join,resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 import {createGunzip} from 'node:zlib'
+import {filmSources} from '../film-compatibility.mjs'
 
 const template=import.meta.dirname
 const text=file=>readFileSync(file,'utf8')
@@ -28,23 +29,43 @@ async function digest(file){
   return hash.digest('hex')
 }
 
+// Select the cut the game actually requests. Both editions can coexist in dist.
+// Keep the URL versions for HTTP checks, but copy only the named files.
+export function openingFiles(html){
+  const source=html.match(/<source\b[^>]*\ssrc=["']\/(film\/(briefing|dispatch)\.mp4(?:\?[^"']*)?)["'][^>]*>/)
+  assert(source,'Missing opening film source')
+  const [tag,movie,name]=source
+  const hd=tag.match(/\sdata-hd=["']\/(film\/[^"']+)["']/)?.[1]
+  const captions=html.match(/<track\b[^>]*\ssrc=["']\/(film\/[^"']+)["']/)?.[1]
+  assert.equal(hd?.split('?')[0],'film/'+name+'-hd.mp4','Mismatched HD opening')
+  assert.equal(captions?.split('?')[0],'film/'+name+'.vtt','Mismatched opening captions')
+  return {name,movie,hd,captions}
+}
+
 export async function finalFilm(folder,base='.'){
+  const index=join(folder,'index.html')
+  const name=existsSync(index)?openingFiles(text(index)).name:'briefing'
+  const short=name==='dispatch',title=short?'Dispatch':'The Last Human'
   const conform=join(base,'Cinema/work/conform')
-  const proof=join(conform,'The Last Human HD.mp4.json')
+  const proof=join(conform,title+' HD.mp4.json')
   assert(existsSync(proof),'Run the film conform and node tools/film-compatibility.mjs publish before packing.')
   const pair=json(proof)
-  assert.equal(pair.frames,2160)
-  assert.deepEqual(pair.cuts,json(join(base,'Cinema/edit.json')).shots.map(s=>s.start))
+  assert.equal(pair.frames,short?1800:2160)
+  if(short)assert.equal(pair.edition,'dispatch')
+  const {edit,captions}=short
+    ?{edit:'Cinema/Signal/short/edit.json',captions:'Cinema/Signal/short/dispatch.vtt'}
+    :filmSources(pair.edition)
+  assert.deepEqual(pair.cuts,json(join(base,edit)).shots.map(s=>s.start))
   assert.match(pair.audio,/^[a-f0-9]{64}$/)
-  for(const [name,master,stamp] of [
-    ['briefing.mp4',join(conform,'The Last Human.mp4'),'master'],
-    ['briefing-hd.mp4',join(conform,'The Last Human HD.mp4'),'hd'],
-    ['briefing.vtt',join(base,'Cinema/src/dialogue.vtt')]
+  for(const [file,master,stamp] of [
+    [name+'.mp4',join(conform,title+'.mp4'),'master'],
+    [name+'-hd.mp4',join(conform,title+' HD.mp4'),'hd'],
+    [name+'.vtt',join(base,captions)]
   ]){
     assert(existsSync(master),'Finish and publish the opening film first, or pass --preview for a trial.')
     const intended=await digest(master)
     if(stamp)assert.equal(pair[stamp],intended,'The compatibility copy belongs to a different print.')
-    for(const root of [join(base,'public'),folder])assert.equal(await digest(join(root,'film',name)),intended,
+    for(const root of [join(base,'public'),folder])assert.equal(await digest(join(root,'film',file)),intended,
       'Stale opening. Publish the final cut and rebuild the client before packaging.')
   }
 }
@@ -116,9 +137,9 @@ export function checkSurfaces(dist){
 
 const modules={
   server:'bridge cast context diction direct game http intent live reading',
-  shared:'site startup-image',
+  shared:'discoveries fn-key note-placements room-notes site startup-image',
   'shared/radio':'turn wire',
-  'shared/story':'aftermath bargain case-number clarification control-question conversation core delivery directions disclosure evidence followup interpret judgment landmarks memory protocol questions repairs reservations',
+  'shared/story':'aftermath argument argument-language bargain blackout case-number clarification control-question conversation core dawn debate delivery directions disclosure evidence followup ideas incident interpret judgment landmarks listening markers memory order other-votes protocol question-pairs questions quotation renounce repairs reprisal reservations shutdown word-features word-score word-weights',
 }
 export const portableModules=Object.freeze(Object.entries(modules).flatMap(([dir,list])=>list.split(' ').map(id=>dir+'/'+id+'.ts')))
 const notices=['three','meshoptimizer','ws','vite','rolldown','@fontsource-variable/inter','@fontsource-variable/archivo',
@@ -149,16 +170,17 @@ export async function assemble(destination,preview=false){
     const shell=new Set(['index.html'])
     for(const file of shell){
       built(file)
-      if(/\.(?:js|css|html)$/.test(file))for(const m of text('dist/'+file).matchAll(/\/(assets\/[\w-]+\.(?:js|css|woff2))\b/g))
+      if(/\.(?:js|css|html)$/.test(file))for(const m of text('dist/'+file).matchAll(/\/(assets\/[\w-]+\.(?:js|css|woff2|svg|bin|webp|mp3))\b/g))
         shell.add(m[1])
     }
     assert([...shell].some(file=>file.endsWith('.js'))&&[...shell].some(file=>file.endsWith('.css')),'Missing browser bundle')
-    for(const file of ['film/briefing.mp4','film/briefing.vtt','site/kestrel.lh','site/corners.lh',
+    const film='film/'+openingFiles(text(join(stage,'dist/index.html'))).name
+    for(const file of [film+'.mp4',film+'.vtt','site/kestrel.lh','site/corners.lh',
       'audio/plant.mp3','audio/score.mp3','audio/touch.mp3','audio/witness.mp3','instruments/ada.mp4',
-      'instruments/atlas.mp4','instruments/eve.mp4','interface/kestrel.svg','interface/letters-human.webp',
+      'instruments/atlas.mp4','instruments/eve.mp4','interface/kestrel.svg',
       'interface/operator.webp','interface/plate.webp','interface/ada.webp','interface/atlas.webp','interface/eve.webp',
       'surfaces/manifest.json','materials/groundSlate.master.webp',...stamped])built(file)
-    if(!preview||existsSync('dist/film/briefing-hd.mp4'))built('film/briefing-hd.mp4')
+    if(!preview||existsSync('dist/'+film+'-hd.mp4'))built(film+'-hd.mp4')
     for(const id of plates){
       built('plates/'+id+'.webp')
       built('surfaces/'+id+'/base.webp')

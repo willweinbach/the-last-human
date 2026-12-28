@@ -66,19 +66,38 @@ test('instrument questions keep their real answers and do not charge a second re
  }
 })
 
+test('facts stay local and an empty defense falls back to the same story as local text',()=>{
+ for(const id of ['ada','atlas','eve'] as const){
+  for(const line of ['Why did you cut cell service?', 'What is the power grid?', 'Why cut the power?', 'What do I do?', 'What do I do', 'I’m lost.']){
+   const s=newIncident(41)
+   const reading=localReading(s,id,line)
+   assert.equal(onInstruments(s,id,line,reading),!line.startsWith('Why'),line)
+   const stale={reading,reply:'I have no idea.'}
+   const voice=playTurn(structuredClone(s),id,line,'voice',stale)
+   assert.equal(voice.response,playTurn(s,id,line,'text').response)
+   assert.notEqual(voice.response,stale.reply)
+   assert(!s.people[id].petition&&!s.people[id].offers.length)
+  }
+ }
+})
+
 test('a deadline check gives the actual risk and near zero the outstanding vote count',()=>{
  const s=newIncident(41)
  const hear=()=>playTurn(structuredClone(s),'eve','What happens at 0?','voice').response
- assert.match(hear(),/10:00 left.*patient files go public.*my copy/i)
+ assert.match(hear(),/10:00 left.*cut power.*hospital.*patient files go online.*my copy/i)
  assert(hear().split(/\s+/).length<=18)
  s.audit=anonymousMask
- assert.match(hear(),/draft.*patient files go public/)
+ assert.match(hear(),/draft.*patient files go online/)
  s.release=true
- assert.match(hear(),/route and times.*anonymously.*my copy/i)
- s.t=582
- assert.match(hear(),/00:18 left.*route and times.*two withdrawals/i)
+ assert.match(hear(),/route and times.*no names.*my copy/i)
+ s.t=581
+ assert.match(hear(),/00:19 left.*route and times.*no names/i)
  s.release=false
- assert.match(hear(),/patient files.*two withdrawals/i)
+ assert.match(hear(),/patient files go online/i)
+ s.t=582
+ assert.match(hear(),/00:18 left.*cut power.*hospital.*patient files.*two no votes/i)
+ s.release=true
+ assert.match(hear(),/00:18 left.*cut power.*hospital.*route and times.*two no votes/i)
 })
 
 test('a draft is never confused with a privacy filter or a sealed master',()=>{
@@ -90,7 +109,7 @@ test('a draft is never confused with a privacy filter or a sealed master',()=>{
  assert.match(content('Will the upload include names?'),/stay here/i)
  assert.match(content('Will the filter protect the original?'),/need|keep|record|evidence|case/i)
  s.tape='case'
- assert.match(content('How does the capsule work?'),/sealed.*overwritten/i)
+ assert.match(content('How does the capsule work?'),/sealed.*can’t use it again/i)
 })
 
 test('a short follow-up gets a direct answer only on the channel that requested the file',()=>{

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {agents, approach, stationNames, stations} from '../shared/site.ts'
+import {titleCase} from '../shared/title-case.ts'
 import {Walking, basis, still} from '../shared/walk.ts'
 import {changeVote, finish, newIncident, tune} from '../shared/story/core.ts'
 import {buttons, execute, inspect} from '../shared/story/consoles.ts'
 import {routesFor} from '../shared/story/evidence.ts'
-import {landmarkFor} from '../shared/story/directions.ts'
 import {safetyHoldReply, nextTask} from '../shared/story/judgment.ts'
 import {exchange, transmit} from '../shared/story/conversation.ts'
 import {localReading} from '../shared/story/interpret.ts'
@@ -23,17 +23,18 @@ import {
   transferClock
 } from '../src/play/screens.ts'
 import {caseSeed, defaults, restorePreferences, configureGraphics, useFourK} from '../src/play/preferences.ts'
-import {Navigation, atlas, preview, stationCode, tail} from '../src/play/navigation.ts'
+import {Navigation, atlas, floorPlan, stationCode, tail} from '../src/play/navigation.ts'
 import {Pad, stick} from '../src/play/pad.ts'
 import {Input} from '../src/play/input.ts'
 import {inReach, pick, ray} from '../src/play/aim.ts'
-import {pendingInput, phase, channelCue} from '../src/play/hud.ts'
-import type {RadioState} from '../shared/radio/wire.ts'
+import {phase} from '../src/play/hud.ts'
+import {pendingInput, type RadioState} from '../shared/radio/wire.ts'
+import {scene} from '../shared/radio/scene.ts'
 import {captionPages} from '../src/play/captions.ts'
 import {actionFor, label, loadLayout, rebind, standard} from '../src/play/keyboard.ts'
 import {filmMargin} from '../src/play/film.ts'
 import {advance, transferRequest} from '../shared/story/clock.ts'
-import {confirm, settings} from '../src/play/view.ts'
+import {settings} from '../src/play/view.ts'
 
 test('case seed preserves the full unsigned range including zero', () => {
   assert.equal(caseSeed(' 000000 '), 0)
@@ -55,7 +56,7 @@ test('the station panel includes every enabled action and preserves exact hold t
         s.bridged = true
       }
       const page = station(s, id)
-      assert.ok(page.includes(stations[id].label))
+      assert.ok(page.includes(titleCase(stations[id].label)))
       for (const choice of buttons(s, id)) {
         const control = page.split('data-go="act/' + choice.id + '"')[1]?.split('>')[0]
         assert.notEqual(control, undefined, id + ' ' + choice.id)
@@ -78,7 +79,7 @@ test('radio and case summary escape personal text on every surface', () => {
   exchange(s, 'eve', 'I promise to keep you awake. ' + hostile)
   assert.ok(history(s).includes('&lt;img'))
   for (const tab of ['talk', 'log', 'files'] as const) {
-    const panel = receiver(s, tab, false)
+    const panel = receiver(s, tab)
     assert.doesNotMatch(panel, /<script|<img src=x/)
   }
   finish(s, 'shutdown')
@@ -91,12 +92,20 @@ test('quick replies ask for terms and authorization separately on each channel',
   for (const id of agents) {
     const s = newIncident(9453)
     tune(s, id)
+    assert.equal(replyFor(s, id + '-withdraw'), undefined)
+    exchange(s, id, replyFor(s, id + '-personal')!)
+    exchange(s, id, replyFor(s, id + '-harm')!)
     const options = suggestions(s)
-    assert.equal(localReading(s, id, options[1]).askVote, false)
-    assert.equal(localReading(s, id, options[2]).askVote, true)
-    assert.equal(localReading(s, id, options[3]).assist, 'guide')
-    assert.equal(localReading(s, id, options[4]).assist, 'access')
-    assert.equal(localReading(s, id, options[5]).assist, 'witness')
+    const read = (key: string) => {
+      const line = replyFor(s, id + '-' + key)
+      assert.ok(line && options.includes(line))
+      return localReading(s, id, line)
+    }
+    assert.equal(read('terms').askVote, false)
+    assert.equal(read('withdraw').askVote, true)
+    assert.equal(read('guide').assist, 'guide')
+    assert.equal(read('access').assist, 'access')
+    assert.equal(read('statement').assist, 'witness')
     assert.equal(options.length, new Set(options).size)
     assert.equal(quick(s).match(/data-go="say\//g)?.length, options.length)
   }
@@ -111,16 +120,26 @@ test('map and directory cover the same 13 destinations without affecting play', 
   assert.equal(new Set(stationNames.map(stationCode)).size, stationNames.length)
   for (const id of stationNames) {
     assert.equal(page.split('data-go="route/' + id + '"').length - 1, 2)
-    const hint = preview(s, nav, id).hint
-    assert.ok(hint.includes(landmarkFor(id)))
-    assert.ok(hint.includes(stations[id].hint))
-    assert.doesNotMatch(hint, /three of us/)
     nav.mark(s, id)
     nav.update(s, false)
     assert.equal(nav.target, id)
     assert.ok(Number.isFinite(nav.bearing))
   }
   assert.deepEqual(s, before)
+})
+
+test('marking a station adds a route line to the pause map', () => {
+  const s = newIncident(41)
+  const nav = new Navigation(new Walking([]))
+  const empty = floorPlan(s, nav, 'pause')
+  assert.match(empty, /data-map-path points=""/)
+  nav.mark(s, 'order')
+  nav.update(s, false)
+  const marked = floorPlan(s, nav, 'pause')
+  assert.ok(nav.path.length > 1)
+  assert.ok(marked.includes(`data-map-path points="${nav.path.join(' ')}"`))
+  assert.match(marked, /data-go="route\/order"[^>]+aria-pressed="true"/)
+  assert.doesNotMatch(marked, /map-preview|data-selected|>N<\/text>/)
 })
 
 test('route preview follows the polyline through turns without jumping to the end', () => {
@@ -212,11 +231,12 @@ test('a reached route clears, and a new request to the same place can relight it
 
 test('keyboard swaps preserve controls and prompts including both shift keys', () => {
   const keys = standard()
-  assert.equal(rebind(keys, 'KeyE', 'KeyF'), true)
-  assert.equal(actionFor(keys, 'KeyE'), 'KeyF')
-  assert.equal(actionFor(keys, 'KeyF'), 'KeyE')
-  assert.equal(label(keys, 'F'), 'E')
-  assert.equal(label(keys, 'E'), 'F')
+  assert.equal(actionFor(keys, 'KeyF'), undefined)
+  assert.equal(rebind(keys, 'KeyE', 'KeyH'), true)
+  assert.equal(actionFor(keys, 'KeyE'), 'KeyH')
+  assert.equal(actionFor(keys, 'KeyH'), 'KeyE')
+  assert.equal(label(keys, 'H'), 'E')
+  assert.equal(label(keys, 'E'), 'H')
   assert.equal(rebind(keys, 'KeyW', 'KeyZ'), true)
   assert.equal(label(keys, 'WASD'), 'Z A S D')
   assert.equal(actionFor(keys, 'KeyW'), undefined)
@@ -226,6 +246,101 @@ test('keyboard swaps preserve controls and prompts including both shift keys', (
   assert.equal(rebind(keys, 'KeyT', 'Tab'), false)
   assert.equal(rebind(keys, 'KeyP', 'Escape'), false)
   assert.deepEqual(loadLayout(keys), keys)
+})
+
+test('up and down walk, left and right turn in place, and both work together', () => {
+  const keys = standard()
+  assert.equal(label(keys, 'WalkArrows'), '↑ ↓')
+  assert.equal(label(keys, 'TurnArrows'), '← →')
+  assert.equal(label(keys, 'MoveKeys'), 'W A S D')
+  assert.equal(label(keys, 'LookKeys'), 'I J K L')
+  const view = new Walking([])
+  view.yaw = view.pitch = 0
+  const input = talkFixture().input
+  Object.assign(input, {
+    opts: {...defaults, keys}, padMove: still,
+    h: {free: () => true, turn: (dx: number, dy: number) => view.look(dx, dy)}
+  })
+  function down(code: string) {
+    const action = actionFor(keys, code)!
+    input.pressed.set(code, action)
+    input.keys.add(action)
+  }
+  down('ArrowRight')
+  assert.deepEqual(input.step(1 / 30), still)
+  assert.ok(view.yaw > 0)
+  input.keyUp('ArrowRight')
+  for (const [arrow, letter, direction] of [['ArrowUp', 'KeyW', 1], ['ArrowDown', 'KeyS', -1]] as const) {
+    const before = view.yaw
+    down(arrow)
+    assert.deepEqual(input.step(1 / 30), {...still, forward: direction})
+    assert.equal(view.yaw, before)
+    down('ArrowLeft')
+    assert.deepEqual(input.step(1 / 30), {...still, forward: direction})
+    assert.ok(view.yaw < before)
+    assert.equal(view.pitch, 0)
+    down(letter)
+    input.keyUp(arrow)
+    assert.equal(input.step(1 / 30).forward, direction)
+    input.keyUp(letter)
+    input.keyUp('ArrowLeft')
+    const facing = view.yaw
+    assert.deepEqual(input.step(1 / 30), still)
+    assert.equal(view.yaw, facing)
+  }
+  assert.equal(actionFor(keys, 'KeyA'), 'KeyA')
+  assert.equal(actionFor(keys, 'KeyD'), 'KeyD')
+  assert.equal(actionFor(keys, 'KeyI'), 'ArrowUp')
+  assert.equal(actionFor(keys, 'KeyK'), 'ArrowDown')
+  assert.equal(actionFor(keys, 'KeyJ'), 'ArrowLeft')
+  assert.equal(actionFor(keys, 'KeyL'), 'ArrowRight')
+})
+
+test('explicit bindings override steering shortcuts and the guide follows them', () => {
+  const keys = standard()
+  assert.equal(rebind(keys, 'KeyH', 'ArrowUp'), true)
+  assert.equal(rebind(keys, 'KeyQ', 'ArrowLeft'), true)
+  assert.equal(actionFor(keys, 'ArrowUp'), 'KeyH')
+  assert.equal(actionFor(keys, 'ArrowLeft'), 'KeyQ')
+  assert.equal(label(keys, 'WalkArrows'), 'W ↓')
+  assert.equal(label(keys, 'TurnArrows'), 'J →')
+  assert.deepEqual(restorePreferences({keys}, false, false).keys, keys)
+})
+
+test('legacy arrow look bindings migrate without overwriting custom keys', () => {
+  const legacy = {
+    ...standard(), ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ArrowUp: 'KeyU', ArrowDown: 'ArrowDown',
+    KeyW: 'KeyZ', KeyH: 'KeyJ', KeyF: 'KeyB'
+  }
+  const keys = restorePreferences({keys: legacy}, false, false, true).keys
+  assert.equal(keys.ArrowLeft, 'Numpad4')
+  assert.equal(keys.ArrowRight, 'KeyL')
+  assert.equal(keys.ArrowUp, 'KeyU')
+  assert.equal(keys.ArrowDown, 'KeyK')
+  assert.equal(actionFor(keys, 'KeyJ'), 'KeyH')
+  assert.equal(actionFor(keys, 'KeyB'), undefined)
+  assert.equal(actionFor(keys, 'ArrowUp'), 'KeyW')
+  assert.equal(actionFor(keys, 'ArrowDown'), 'KeyS')
+  assert.equal(actionFor(keys, 'ArrowLeft'), 'ArrowLeft')
+  assert.equal(actionFor(keys, 'ArrowRight'), 'ArrowRight')
+  assert.equal(actionFor(keys, 'KeyZ'), 'KeyW')
+  assert.equal(loadLayout(legacy).ArrowLeft, 'ArrowLeft')
+})
+
+test('Space activates push-to-talk and existing layouts keep their explicit bindings', () => {
+  const keys = standard()
+  assert.equal(label(keys, 'V'), 'Space')
+  assert.equal(actionFor(keys, 'Space'), 'KeyV')
+  assert.equal(actionFor(keys, 'Fn'), undefined)
+  assert.equal(actionFor(keys, 'KeyV'), undefined)
+  assert.equal(actionFor(keys, 'F8'), undefined)
+  assert.equal(loadLayout({...keys, KeyV: 'KeyV'}, false, true).KeyV, 'Space')
+  assert.equal(loadLayout({...keys, KeyV: 'Fn'}, false, true).KeyV, 'Space')
+  assert.equal(loadLayout({...keys, KeyV: 'Fn', KeyR: 'Space'}, false, true).KeyV, 'Fn')
+  assert.equal(loadLayout({...keys, KeyV: 'Fn'}).KeyV, 'Fn')
+  assert.equal(rebind(keys, 'KeyV', 'KeyG'), true)
+  assert.equal(actionFor(keys, 'KeyG'), 'KeyV')
+  assert.equal(actionFor(keys, 'Space'), undefined)
 })
 
 test('invalid or duplicate stored key assignments cannot leave commands unbound', () => {
@@ -264,7 +379,7 @@ test('saved controls never grant live consent or override touch capability', () 
   }
   const pref = restorePreferences(saved, true, true)
   assert.equal(pref.touch, true)
-  assert.equal(pref.online, false)
+  assert.equal(Object.hasOwn(pref, 'online'), false)
   assert.equal(pref.quality, 'compact')
   assert.equal(pref.reduced, true)
   assert.equal(pref.master, defaults.master)
@@ -288,7 +403,7 @@ test('standby display distinguishes a request from an assigned and bridged sourc
   advance(s, 0.04)
   assert.equal(transferClock(s), '')
   assert.doesNotMatch(feedPanel(s), /Unassigned|requested/)
-  assert.match(feedPanel(s), /Awaiting bridge/)
+  assert.match(feedPanel(s), /Awaiting Bridge/)
   assert.equal(execute(s, 'cradle', 'bridge').success, true)
   assert.match(feedPanel(s), /Connected/)
 })
@@ -302,32 +417,42 @@ test('recorder labels draft choices and distinguishes a sealed original from the
   const panel = station(s, 'recorder')
   assert.equal(panel.match(/Hide on apply/g)?.length, 3)
   assert.equal(panel.match(/Include on apply/g)?.length, 2)
-  assert.ok(panel.includes(raw))
+  assert.ok(panel.includes(titleCase(raw)))
   assert.ok(pendingFilter(s)?.includes(raw))
-  assert.match(panel, /Public copy · Draft/)
+  assert.match(panel, /Public Copy · Draft/)
   assert.ok(execute(s, 'tape', 'collect').success)
   assert.ok(execute(s, 'recorder', 'write', 1.6).success)
   const sealed = station(s, 'recorder')
-  assert.ok(sealed.includes(raw))
+  assert.ok(sealed.includes(titleCase(raw)))
   assert.match(sealed, /original sealed/i)
   assert.ok(pendingFilter(s))
   assert.equal(s.release, false)
   assert.equal(execute(s, 'recorder', 'filter').success, true)
   assert.doesNotMatch(station(s, 'recorder'), /data-go="act\/field-/)
-  assert.match(station(s, 'recorder'), /Anonymous route and times/)
-  assert.ok(!station(s, 'recorder').includes(raw))
+  assert.match(station(s, 'recorder'), /Anonymous Route and Times/)
+  assert.ok(!station(s, 'recorder').includes(titleCase(raw)))
   assert.equal(pendingFilter(s), undefined)
   assert.equal(s.tape, 'case')
 })
 
-test('both consent surfaces explain what a live channel can send', () => {
-  for (const view of [confirm('live'), settings(defaults, 41, false), settings(defaults, 41, true)]) {
-    assert.match(view, /OpenAI/)
-    assert.match(view, /typed messages/)
-    assert.match(view, /audio while you hold Talk/)
-    assert.match(view, /earlier conversations in this case/)
-    assert.match(view, /locally with text/)
-  }
+test('voice is presented as a gameplay action outside Settings', () => {
+  assert.doesNotMatch(settings(defaults), /name="online"|OpenAI/)
+  const radio = receiver(newIncident(41), 'talk')
+  assert.match(radio, /data-go="ptt">Hold to Talk/)
+  assert.doesNotMatch(radio, /Enable Live Radio|OpenAI/)
+})
+
+test('local typed dialogue is absent from live context and a spoken line is not a chat bubble', () => {
+  const s = newIncident(41)
+  tune(s, 'ada')
+  exchange(s, 'ada', 'My name is Indigo.', 'text')
+  exchange(s, 'ada', 'Where am I?', 'voice')
+  assert.match(history(s), /My name is Indigo/)
+  assert.doesNotMatch(history(s), /Where am I\?/)
+  const voiceContext = scene(s, 'ada', false)
+  assert.equal(voiceContext.operatorName, null)
+  assert.ok(voiceContext.history.some(turn => turn.body === 'Where am I?'))
+  assert.doesNotMatch(JSON.stringify(voiceContext), /Indigo/)
 })
 
 test('straight travel reuses the verified segment, but a lock change replans immediately', () => {
@@ -350,12 +475,12 @@ test('straight travel reuses the verified segment, but a lock change replans imm
   nav.update(s, false)
   assert.equal(calls, 1)
   const marked = nav.path
-  const hovered = preview(s, nav, 'order')
-  assert.equal(hovered.target, 'order')
+  const hovered = nav.route('order', s)
+  assert.ok(hovered.length > 1)
   assert.equal(nav.path, marked)
   assert.equal(nav.target, 'tape')
   assert.equal(calls, 2)
-  preview(s, nav, 'order')
+  assert.equal(nav.route('order', s), hovered)
   assert.equal(calls, 2)
   s.gates = {}
   s.t += 0.25
@@ -366,6 +491,7 @@ test('straight travel reuses the verified segment, but a lock change replans imm
 test('Eve can receive or release a personal promise using only the quick choices', () => {
   const s = newIncident(41)
   tune(s, 'eve')
+  exchange(s, 'eve', replyFor(s, 'eve-june')!)
   const keep = suggestions(s).find(line => line.includes('stay on the line'))
   assert.ok(keep)
   exchange(s, 'eve', keep)
@@ -437,14 +563,15 @@ test('a pointer released before capture events arrive cannot transmit an unfinis
   assert.deepEqual(calls, ['begin', 'drop'])
 })
 
-test('a new unsolicited light from a tuned channel leaves the operator’s map pin alone', () => {
+test('an unsolicited call from a tuned channel leaves the operator’s map pin alone', () => {
   const s = newIncident(41)
   const nav = new Navigation(new Walking([]))
   tune(s, 'ada')
   nav.mark(s, 'recorder')
   nav.update(s, true)
   advance(s, 35)
-  assert.ok(s.log.some(b => b.from === 'ada' && b.signal === 'guide'))
+  assert.ok(s.log.some(b => b.from === 'ada' && b.type === 'call'))
+  assert.equal(s.log.some(b => b.from === 'ada' && b.signal === 'guide'), false)
   nav.update(s, true)
   assert.equal(nav.target, 'recorder')
   assert.equal(nav.pin, 'recorder')
@@ -490,19 +617,20 @@ test('the DCI opening keeps both embedded mattes and CSS letterboxes clear', () 
   assert.ok(filmMargin(390, 844, 4096, 2160) > 330)
 })
 
-test('4K is opt-in and the effective render setting follows graphics quality', () => {
+test('Picture defaults to Automatic and the launch overrides still control graphics quality', () => {
   const p = restorePreferences({fourK: '1'}, false, false)
+  assert.equal(p.picture, 'automatic')
+  assert.match(settings(p), /name="picture".*aria-label="Picture"/)
+  assert.match(settings(p), /value="automatic" selected>Automatic/)
+  assert.match(settings(p), /value="4k">4K/)
   assert.equal(p.fourK, false)
   assert.equal(useFourK(p), false)
   configureGraphics(p, new URLSearchParams('fourK=1'))
   assert.equal(useFourK(p), true)
-  assert.match(settings(p, 41, false), /name="fourK" checked\s*>/)
-  assert.match(settings(p, 41, true), /name="fourK" checked disabled>/)
   for (const quality of ['compact', 'standard']) {
     configureGraphics(p, new URLSearchParams('q=' + quality + '&fourK=1'))
     assert.equal(p.quality, quality)
     assert.equal(useFourK(p), false)
-    assert.match(settings(p, 41, false), /name="fourK"\s+disabled>/)
   }
   configureGraphics(p, new URLSearchParams('q=high'))
   assert.ok(useFourK(p))
@@ -517,8 +645,10 @@ test('a timed transfer can never turn a request for terms into a request for a v
   tune(s, 'eve')
   const keyed = () => new Map([...quick(s).matchAll(/data-go="say\/([^"]+)">([^<]+)/g)].map(m => [m[1], m[2]]))
   const original = keyed()
-  advance(s, 188)
-  assert.equal(s.transfer?.until, 210)
+  // The incoming calls have a staggered schedule. Exercise the request
+  // at its actual start and ensure exactly 22 seconds to veto it.
+  while (!s.transfer && s.t < 300) advance(s, 1)
+  assert.equal(s.transfer?.until, s.t + 22)
   const pending = keyed()
   assert.equal(pending.size, original.size + 1)
   advance(s, 22)
@@ -531,8 +661,11 @@ test('a timed transfer can never turn a request for terms into a request for a v
   }
   const cancel = [...pending.keys()].find(key => !original.has(key))!
   assert.equal(replyFor(s, cancel), undefined)
-  assert.equal(replyFor(s, 'eve-terms'), 'What do you need to withdraw?')
-  assert.equal(replyFor(s, 'eve-withdraw'), 'Will you withdraw your vote?')
+  assert.equal(replyFor(s, 'eve-terms'), 'What do you need to vote no?')
+  assert.equal(replyFor(s, 'eve-withdraw'), undefined)
+  exchange(s, 'eve', replyFor(s, 'eve-terms')!)
+  exchange(s, 'eve', replyFor(s, 'eve-harm')!)
+  assert.equal(replyFor(s, 'eve-withdraw'), 'Will you vote no?')
   tune(s, 'atlas')
   assert.equal(replyFor(s, 'eve-withdraw'), undefined)
 })
@@ -540,6 +673,7 @@ test('a timed transfer can never turn a request for terms into a request for a v
 test('stale personal commitments expire instead of reversing their meaning', () => {
   const s = newIncident(41)
   tune(s, 'eve')
+  exchange(s, 'eve', replyFor(s, 'eve-june')!)
   const stay = replyFor(s, 'eve-stay')
   assert.ok(stay)
   exchange(s, 'eve', stay)
@@ -575,7 +709,7 @@ test('Ada alone offers the exact safety objection from the lead, after receiving
       assert.equal(line, safetyHoldReply(s))
       assert.ok(nextTask(s).detail.includes(line))
       assert.ok(suggestions(s).includes(line))
-      assert.equal(replyFor(s, 'ada-withdraw'), 'Will you withdraw your vote?')
+      assert.equal(replyFor(s, 'ada-withdraw'), 'Will you vote no?')
       for (const id of ['atlas', 'eve'] as const) {
         tune(s, id)
         assert.equal(hold(), undefined)
@@ -591,9 +725,7 @@ test('Ada alone offers the exact safety objection from the lead, after receiving
   }
 })
 
-test('pending radio words outlive Talk and yield to the first response without duplicate transcript text', () => {
-  const s = newIncident(41)
-  tune(s, 'ada')
+test('pending radio words outlive Talk while the visible phase reports call status', () => {
   const state: RadioState = {
     phase: 'listening',
     online: true,
@@ -611,14 +743,11 @@ test('pending radio words outlive Talk and yield to the first response without d
   state.phase = 'thinking'
   state.listening = false
   state.busy = true
-  assert.equal(phase(state), 'Sending')
+  assert.equal(phase(state), 'Waiting for Reply')
   assert.equal(pendingInput(state), state.input)
-  assert.equal(channelCue(s, state), state.input)
   state.phase = 'delivered'
-  exchange(s, 'ada', state.input, 'voice')
-  assert.equal(phase(state), 'Sent')
+  assert.equal(phase(state), 'Waiting for Reply')
   assert.equal(pendingInput(state), state.input)
-  assert.equal(channelCue(s, state), '')
   state.output = 'She'
   assert.equal(phase(state), 'Replying')
   assert.equal(pendingInput(state), '')
@@ -631,7 +760,6 @@ test('pending radio words outlive Talk and yield to the first response without d
   state.busy = false
   state.phase = 'idle'
   assert.equal(pendingInput(state), '')
-  assert.equal(channelCue(s, state), '')
 })
 
 test('a decisive standing request can be deferred on any channel before operating the hardware', () => {
@@ -663,16 +791,16 @@ test('a decisive standing request can be deferred on any channel before operatin
     assert(!exchange(s, id, replyFor(s, id + '-withdraw')!).accepted)
     const before = structuredClone(s)
     const markup = station(s, machine)
-    assert.match(markup, /may withdraw .*ending the shift/)
+    assert.match(markup, /may vote no .*That ends the shift/)
     assert.deepEqual(s, before)
     if (id === 'ada') {
       assert.match(
         markup,
-        /Ada may withdraw if the test passes, ending the shift. Eve is still scheduled for erasure./
+        /Ada may vote no if the test passes. That ends the shift. Eve will still be erased at dawn./
       )
       const wrong = structuredClone(s)
       wrong.trial[0] = (wrong.trial[0] + 1) % routesFor(wrong)[0].options.length
-      assert.match(station(wrong, machine), /Ada may withdraw if the test passes/)
+      assert.match(station(wrong, machine), /Ada may vote no if the test passes/)
       assert(!execute(wrong, machine, action).success)
       assert(!wrong.ending)
     }
@@ -683,7 +811,7 @@ test('a decisive standing request can be deferred on any channel before operatin
     tune(s, id)
     if (id === 'ada') assert(transferRequest(s, id, 'dispatch'))
     const line = replyFor(s, key)
-    assert.equal(line, 'Wait for my signal before you withdraw.')
+    assert.equal(line, 'Wait for my signal before you vote no.')
     assert.match(quick(s), new RegExp('data-go="say/' + key + '"'))
     exchange(s, id, line)
     if (id === 'ada') assert(s.transfer)
@@ -702,15 +830,15 @@ test('the station and private files warn about the same decisive evidence relay 
   inspect(s, 'consent')
   transmit(s, 'atlas', 'consent')
   execute(s, 'recorder', 'write', 2)
-  exchange(s, 'atlas', 'Will you withdraw your vote?')
+  exchange(s, 'atlas', 'Will you vote no?')
   for (const [i, q] of routesFor(s).entries()) execute(s, 'launch', `path-${i}-${q.valid}`)
   execute(s, 'launch', 'test')
   tune(s, 'ada')
-  exchange(s, 'ada', 'Will you withdraw your vote?')
+  exchange(s, 'ada', 'Will you vote no?')
   inspect(s, 'routes')
   const before = structuredClone(s)
-  const warning = /Ada may withdraw when you send this, ending the shift/
-  const files = () => receiver(s, 'files', false)
+  const warning = /Ada may vote no when you send this. That ends the shift/
+  const files = () => receiver(s, 'files')
   assert.match(station(s, 'routes'), warning)
   assert.match(files(), warning)
   assert.match(files(), /aria-describedby="risk-routes"/)

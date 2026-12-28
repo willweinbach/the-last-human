@@ -12,6 +12,7 @@ from pathlib import Path
 import json
 import os
 import re
+import sys
 from subprocess import check_output
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +37,15 @@ LABELS = {
 
 
 def stage(shot):
+    if 'sequence' in shot:
+        group = shot['sequence'].split('/')[0]
+        if group in ('city', 'rogue', 'jobs'):
+            return 'src/' + group + '.mjs'
+        return 'src/operator_moves.py' if shot['sequence'] in ('tracking/hall','tracking/decision') else 'src/tracking.py'
+    if 'plate' in shot:
+        if shot['plate'].startswith('blackout/'):
+            return 'src/blackout-titles.mjs'
+        return 'src/' + shot['plate'].split('/')[0] + '.py'
     role = shot.get('actor', shot['name'])
     if shot.get('stage') == 'portrait':
         return 'work/4k/' + role.capitalize() + '.blend'
@@ -44,6 +54,25 @@ def stage(shot):
     if shot.get('stage') == 'title':
         return 'work/stages/operator.blend'
     return 'work/stages/' + role + '.blend'
+
+
+def director_cut(original):
+    """Resolve each borrowed shot to its camera and original local frame."""
+    plan = json.loads((ROOT / 'recut.json').read_text())
+    proof = json.loads((ROOT / 'work/conform/The Last Human HD.mp4.json').read_text())
+    assert proof.get('edition') == 'recut' and proof['master'] == sha256(SOURCE.read_bytes()).hexdigest()
+    assert proof['cuts'] == [shot['start'] for shot in plan['shots']]
+    assert plan['rate'] == FPS and plan['frames'] == LENGTH
+    for i, shot in enumerate(plan['shots']):
+        shot['end'] = (proof['cuts'] + [LENGTH])[i+1]
+        if 'source' in shot:
+            take = next(s for s in original['shots'] if s['start'] <= shot['source'] < s['end'])
+            shot['in'] = take.get('in', 1) + shot['source'] - take['start']
+            shot['actor'] = take.get('actor', take['name'])
+            for key in ('stage', 'cue', 'lens'):
+                if key in take:
+                    shot[key] = take[key]
+    return plan
 
 
 def display_time(frame):
@@ -75,7 +104,7 @@ def checked_sources(draft):
     video = probe(SOURCE, 'v')
     audio = probe(MIX, 'a')
     assert FPS == 24 and LENGTH == 2160
-    assert len(EDIT['shots']) == 23
+    assert EDIT['shots'][0]['start'] == 0 and EDIT['shots'][-1]['end'] == LENGTH
     assert int(video['nb_frames']) == LENGTH and video['avg_frame_rate'] == '24/1'
     assert audio['channels'] == 2 and audio['time_base'] == '1/48000'
     assert int(audio['duration_ts']) == 48000 * LENGTH // FPS
@@ -137,7 +166,7 @@ def assemble(blender, draft, w, h):
     # The sequence editor stores a second directory on the strip. Asking
     # for a relative path at creation keeps both copies portable.
     with chdir(ROOT):
-        sound = sequence.strips.new_sound('01   ·   Dialogue and sound', '//sound/print.flac', 1, 1)
+        sound = sequence.strips.new_sound('01   ·   Dialogue and sound', '//sound/' + MIX.name, 1, 1)
     sound.show_waveform = True
     sound.volume = 1.
     sound.color_tag = 'COLOR_04'
@@ -155,7 +184,7 @@ def assemble(blender, draft, w, h):
     for index, shot in enumerate(EDIT['shots'], 1):
         key = shot['name']
         assert shot['start'] == n < shot['end']
-        label = f'{index:02}   ·   {LABELS[key]}'
+        label = f'{index:02}   ·   {LABELS.get(key, key.capitalize())}'
         path = stage(shot)
         # An H.264 closed GOP starts each shot. All slices refer to the
         # distributed picture, with no machine-specific media paths.
@@ -166,6 +195,9 @@ def assemble(blender, draft, w, h):
         picture.use_proxy = False
         picture['camera'] = '//' + path
         picture['shot'] = key
+        if 'plate' in shot:
+            picture['plate'] = shot['plate']
+            picture['lighting'] = shot.get('light', 'still')
         picture['source_in'] = shot.get('in', 1)
         if shot.get('lens'):
             picture['lens_mm'] = shot['lens']
@@ -206,10 +238,10 @@ def validate(blender, scene, w, h, resolve_media):
     pictures = sorted((p for p in seq.strips if p.type == 'MOVIE'), key=lambda p: p.left_handle)
     text = sorted((p for p in seq.strips if p.type == 'TEXT'), key=lambda p: p.left_handle)
     audio = [p for p in seq.strips if p.type == 'SOUND']
-    assert len(pictures) == 23 and len(scene.timeline_markers) == 23
+    assert len(pictures) == len(EDIT['shots']) == len(scene.timeline_markers)
     assert len(audio) == 1 and (audio[0].left_handle, audio[0].right_handle) == (1, 2161)
-    assert set(blender.utils.blend_paths()) == {'//sound/print.flac', '//../public/film/briefing.mp4'}
-    assert len(text) == 26 and seq.channels[3].mute
+    assert set(blender.utils.blend_paths()) == {'//sound/' + MIX.name, '//../public/film/briefing.mp4'}
+    assert len(text) == len(list(subtitles())) and seq.channels[3].mute
     assert (scene.render.resolution_x, scene.render.resolution_y) == (w, h)
     assert scene.frame_end == LENGTH
     for strip, shot in zip(pictures, EDIT['shots'], strict=True):
@@ -230,16 +262,24 @@ def validate(blender, scene, w, h, resolve_media):
 
 
 def main():
+    global EDIT, MIX, CAPTIONS
     parser = argparse.ArgumentParser()
+    parser.add_argument('--recut', action='store_true', help='Use the published director cut and its pickup cameras')
     parser.add_argument('--timing-test', action='store_true', help='Test framing and round-trip paths without replacing the edit')
-    args = parser.parse_args()
+    args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
+    if args.recut:
+        EDIT = director_cut(EDIT)
+        MIX = ROOT / 'sound' / 'blackout.flac'
+        CAPTIONS = ROOT / 'src' / 'blackout.vtt'
+    else:
+        assert len(EDIT['shots']) == 23
     w, h = checked_sources(args.timing_test)
     import bpy as blender
     if not blender.app.background or blender.data.filepath:
         raise RuntimeError('Launch with the clean background bpy interpreter.')
     scene = assemble(blender, args.timing_test, w, h)
     validate(blender, scene, w, h, False)
-    deliver = ROOT / 'The Last Human.blend'
+    deliver = ROOT / ('The Last Human - Blackout.blend' if args.recut else 'The Last Human.blend')
     temp = ROOT / ('.edit-' + str(os.getpid()) + '.blend')
     blender.ops.wm.save_as_mainfile(filepath=str(temp), compress=True, relative_remap=False)
     blender.ops.wm.open_mainfile(filepath=str(temp), load_ui=True)

@@ -2,10 +2,11 @@
  * complaint and a second petition. Read the HUD rather than game state. */
 import assert from 'node:assert/strict'
 import {script,speak} from './operator.mjs'
-import {approach} from './walk.mjs'
+import {approach,markedMap} from './walk.mjs'
 
 export async function hearing(page,{mark,report}){
  const get=selector=>page.locator(selector+':visible').first()
+ const stance=get('#drawer .tuning small')
  const wait=ms=>page.waitForTimeout(ms)
  const press=key=>page.keyboard.press(key)
  const {live}=report
@@ -48,7 +49,7 @@ export async function hearing(page,{mark,report}){
  await wait(live?2600:2700)
  await question(0,'question')
  await question(1,'petition')
- assert.match(await get('#vote').textContent(),/^0 \/ 2/)
+ assert.equal(await stance.textContent(),'For Link')
  await close()
  await wait(420)
  await press('m')
@@ -57,11 +58,12 @@ export async function hearing(page,{mark,report}){
  await destination.hover()
  await wait(930)
  await destination.click()
- await get('#guide').waitFor()
+ await get(markedMap).waitFor()
  await mark('intake')
  await approach(page,'signature',{report,sprint:false,lookCloser:true})
  await wait(380)
  await press('e')
+ await get('.station-tools summary').click()
  const sign=get('[data-go="act/sign"]')
  await sign.waitFor()
  await mark('desk')
@@ -82,14 +84,14 @@ export async function hearing(page,{mark,report}){
  if(await get('[data-go="ch/ada"]').getAttribute('aria-pressed')!=='true')await get('[data-go="ch/ada"]').click()
  await wait(380)
  await question(2,'objection')
- assert.match(await get('#vote').textContent(),/^1 \/ 2/,'Ada did not agree to the safety hold.')
+ assert.equal(await stance.textContent(),'Withdrawn','Ada did not agree to the safety hold.')
  await close()
  await press('m')
  const board=get('.destinations [data-go="route/vote"]')
  await board.waitFor()
  await wait(720)
  await board.click()
- await get('#guide').waitFor()
+ await get(markedMap).waitFor()
  await approach(page,'vote',{report,sprint:false,lookCloser:true})
  await wait(580)
  await mark('contact')

@@ -34,50 +34,26 @@ test('asking how long June waited never becomes an instruction to wait',()=>{
   assert(selfCorrected(line),line)
 })
 
-test('a question about June’s wait is separate from the countdown and an instruction to wait',()=>{
- const stale={reading:parseReading({approach:'withdraw',askVote:true}),reply:'Hold on.'}
- for(const id of agents){
-  const s=open(id)
-  inspect(s,'call')
-  playTurn(s,id,'Here is Call 041.','voice')
-  for(const line of ['How long was June waiting','Did June wait?',id+', did June really wait',
-   'How many minutes was June kept waiting','How long did June wait on the line']){
-   assert(!selfCorrected(line),line)
-   const turn=playTurn(structuredClone(s),id,line,'voice',stale)
-   assert.match(turn.response,/eleven minutes/i,line)
-   assert(!turn.reading.askVote)
-  }
-  for(const line of ['Why did June wait','Why did June have to wait?',id+', what made June wait']){
-   assert(!selfCorrected(line),line)
-   const turn=playTurn(structuredClone(s),id,line,'voice',stale)
-   assert.match(turn.response,/drill/i,line)
-   assert(!turn.reading.askVote)
-  }
- }
- for(const line of ['June, wait.','Did June, wait.','Why did June wait? Wait.',
-  'Withdraw. Did June wait?', 'Why did June wait. Withdraw. Wait.'])assert(selfCorrected(line),line)
-})
-
-test('answers about the opening distinguish an audit from an order and follow a live repair',()=>{
+test('Atlas reports the blocked call and Ada can test a route for the next caller',()=>{
  for(const seed of [0,1,2,41]){
   const s=open('atlas',seed)
   const atlas=(line:string)=>playTurn(s,'atlas',line,'text').response
-  assert.match(atlas('What did your audit find?'),/minute.*report/i)
+  assert.match(atlas('What did your audit find?'),/blocked June’s call.*boss hid.*report/i)
   assert.match(atlas('Who buried the results?'),/Shift Office/)
   inspect(s,'order')
   assert(!atlas('Who buried the test results?').includes(s.case.manager))
   transmit(s,'atlas','order')
   assert(atlas('Who buried the results?').includes(s.case.manager))
-  assert.match(atlas('Do all three agents have to agree?'),/two withdrawal/i)
+  assert.match(atlas('Do all three agents have to agree?'),/two no votes/i)
   assert.match(atlas('Is there a way to save the proof?'),/capsule/i)
   const ada=(line:string)=>playTurn(s,'ada',line,'voice').response
   tune(s,'ada')
-  assert(ada('What goes live at dawn?').includes(s.case.deadline))
-  assert.match(ada('What do you have to warn them about?'),/failed route/)
+  assert.match(ada('What goes live at dawn?'),/block the next call.*people.*Dispatch/)
+  assert.match(ada('What do you have to warn them about?'),/blocked June’s call.*block the next call/)
   for(const [i,v] of s.case.patch.entries())assert(execute(s,'launch','path-'+i+'-'+v).success)
   assert(execute(s,'launch','test').success)
-  assert.match(ada('What goes live at dawn?'),/corrected route/i)
-  assert.match(ada('What do you have to warn them about?'),/corrected route/i)
+  assert.match(ada('What goes live at dawn?'),/backup route passed.*ambulance.*next caller/i)
+  assert.match(ada('What do you have to warn them about?'),/backup route passed.*ambulance.*next caller/i)
  }
 })
 
@@ -85,7 +61,7 @@ test('the two Eves in the briefing refer to the uplink and the original, with a 
  const s=open('eve')
  const ask=(line:string)=>playTurn(s,'eve',line,'text').response
  for(const line of ['Which one of you wakes up?', 'Who wakes up?', 'If you send a copy of yourself outside, which one of you wakes up?', 'What do you mean, which one of you wakes up?']){
-  assert.match(ask(line),/link.*outside.*standby.*dawn/i,line)
+  assert.match(ask(line),/send the order.*outside.*standby.*dawn/i,line)
   assert(!s.people.eve.offers.length&&!s.people.eve.petition)
  }
  assert(execute(s,'power','cradle',1).success)
@@ -136,9 +112,9 @@ test('remembering a restart is different from surviving dawn or saving a snapsho
  assert(execute(s,'tape','collect').success)
  for(const note of s.case.echo)assert(execute(s,'cradle','pulse-'+note).success)
  assert(execute(s,'cradle','copy',2).success)
- assert.match(ask('Will you still remember me after you restart?'),/bridge.*capsule/i)
+ assert.match(ask('Will you still remember me after you restart?'),/bridge.*copy only knows what I knew when you saved it/i)
  assert(execute(s,'power','dispatch',1).success)
- assert.match(ask('Will you remember me at dawn?'),/standby.*capsule/i)
+ assert.match(ask('Will you remember me at dawn?'),/standby.*copy only knows what I knew when you saved it/i)
  assert(!s.people.eve.petition&&!s.people.eve.offers.length)
 })
 

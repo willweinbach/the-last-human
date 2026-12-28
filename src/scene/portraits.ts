@@ -1,7 +1,11 @@
 import {agentAt,type Agent,type Room} from '../../shared/site.ts'
 import {filtering,type GL} from './assets.ts'
 
-const width=1024,height=576
+// Accept the original monitor files too. A restored media library can
+// predate the 1440p set and should keep animating during an upgrade.
+function monitorSize(w:number,h:number){
+ return (w===2560&&h===1440)||(w===1024&&h===576)
+}
 
 /** One silent optical loop per *occupied* agent room. The caller keeps the
  * still or relay sheet bound for all other rooms, including through doors
@@ -9,6 +13,7 @@ const width=1024,height=576
 export class Portraits {
  private gl:GL
  private enabled:boolean
+ private readonly textureLimit:number
  private room?:Room
  private video?:HTMLVideoElement
  private texture?:WebGLTexture
@@ -24,6 +29,7 @@ export class Portraits {
  constructor(gl:GL,enabled:boolean){
   this.gl=gl
   this.enabled=enabled
+  this.textureLimit=enabled?gl.getParameter(gl.MAX_TEXTURE_SIZE):0
  }
  // Hold the sheet at the movie's matching first pose during startup.
  get waiting(){return !!this.video&&!this.ready}
@@ -63,7 +69,9 @@ export class Portraits {
   if(!this.dirty)return
   this.dirty=false
   const gl=this.gl,target=gl.TEXTURE_2D
-  if(v.videoWidth!==width||v.videoHeight!==height||gl.isContextLost()){
+  // A decoder may support a larger frame than the GPU can upload. Keep
+  // the relay visible on those devices instead of binding a blank texture.
+  if(!monitorSize(v.videoWidth,v.videoHeight)||v.videoWidth>this.textureLimit||gl.isContextLost()){
    this.close()
    return
   }
@@ -87,7 +95,8 @@ export class Portraits {
  }
  private open(agent:Agent,resume?:number){
   const video=document.createElement('video')
-  if(!video.canPlayType('video/mp4; codecs="avc1.64001f"'))return
+  if(!video.canPlayType('video/mp4; codecs="avc1.640032"')&&
+     !video.canPlayType('video/mp4; codecs="avc1.64001f"'))return
   this.video=video
   video.defaultMuted=video.muted=video.playsInline=video.loop=true
   video.disablePictureInPicture=true

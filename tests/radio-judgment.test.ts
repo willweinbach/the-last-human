@@ -30,7 +30,7 @@ test('the voice knows why Atlas objects without seeing files or statements held 
  const v=parseScene(scene(s,'atlas')),b=brief(v)
  assert.equal(b.yourDecision.reason,'needs evidence')
  assert.match(b.yourDecision.question!,/guardian.*doesn’t prove.*deletion order.*Shift Office/)
- assert.match(direction(v),/could be persuaded/)
+ assert.match(direction(v),/Strong reasons or a discovery could change your mind/)
  inspect(s,'order')
  inspect(s,'call')
  transmit(s,'ada','call')

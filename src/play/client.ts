@@ -1,18 +1,30 @@
 import {choices, commands, glyph, labels, rebind, standard, type Command} from './keyboard.ts'
 import {Film} from './film.ts'
+import {AdaOrbit} from './ada-orbit.ts'
 import {Camera} from '../scene/camera.ts'
-import {firstFrame} from '../scene/first-frame.ts'
+import {firstFrame, readyForRehearsal} from '../scene/first-frame.ts'
 import {Rig} from '../scene/set.ts'
 import {agents, agentName, people, isAgent, stations, type Agent, type StationID} from '../../shared/site.ts'
 import {Walking} from '../../shared/walk.ts'
 import {newIncident, moveRoom, displayTime, remaining, stanceName} from '../../shared/story/core.ts'
 import {shiftResult, type ShiftRecord} from './comparison.ts'
 import {buttons, inspect, execute} from '../../shared/story/consoles.ts'
+import {pickup} from '../../shared/story/discovery.ts'
+import {isNote, type Readable} from '../../shared/room-notes.ts'
+import {clearClue, clearMark} from '../../shared/story/markers.ts'
+import {leverageFor} from '../../shared/story/evidence.ts'
+import {hasAllDigits} from '../../shared/story/shutdown.ts'
 import {isFile, type FileID, type Story, type Act} from '../../shared/story/protocol.ts'
+import {titleCase} from '../../shared/title-case.ts'
 import {Radio, Sound, configure} from './services.ts'
-import {Navigation, atlas, preview} from './navigation.ts'
+import {Navigation, atlas, floorPlan} from './navigation.ts'
+import {clueTarget, destination, type Destination} from './map-targets.ts'
 import {preferences, save, caseSeed, randomSeed, anotherCase, configureGraphics, useFourK} from './preferences.ts'
-import {$, text, show, controls, settings, paused, confirm, bindings, radioConsent} from './view.ts'
+import {pictureSize, PictureTiming, selectPicture} from './picture.ts'
+import {highPixels, pixelRatio} from '../scene/raster.ts'
+import {
+  $, text, show, controls, settings, updateSlider, paused, confirmLeave, bindings, sectionNavigation, pauseNavigation
+} from './view.ts'
 import {
   report,
   receiver,
@@ -25,32 +37,44 @@ import {
   transferClock,
   type RadioTab
 } from './screens.ts'
-import {pick, ray, screenX} from './aim.ts'
+import {aimTilt, nearbyStation, pick, pickDiscovery, ray} from './aim.ts'
+import {viewObject, inspection} from './inspection.ts'
+import {CloseUp} from './close-up.ts'
+import {codeSlots, keypadAction} from './keypad.ts'
 import {Input, focusFirst} from './input.ts'
-import {responses} from './responses.ts'
-import {Instruments, phase, channelCue} from './hud.ts'
+import {FnKey} from './fn-key.ts'
+import {Instruments, phase} from './hud.ts'
+import {emergencyDuration, emergencyLight} from '../audio/emergency.ts'
+import {voiceReady} from '../../shared/radio/wire.ts'
 
 type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'ending'
-type Menu = 'briefing' | 'help' | 'pause' | 'settings' | 'quit' | 'live' | 'bindings'
-type Panel = 'station' | 'map' | 'radio' | 'quick'
+type Menu = 'briefing' | 'help' | 'pause' | 'settings' | 'quit' | 'bindings'
+type Panel = 'view' | 'station' | 'map' | 'radio' | 'quick' | 'inspect'
 const query = new URLSearchParams(location.search)
-const talkHint = 'Hold Talk to speak. Release when you’re done.'
 
 export class Client {
   pref = preferences()
-  private pendingStart?: boolean
-  private choseAudio = false
+  private timing = new PictureTiming()
+  private graphicsOverride = false
   seed = caseSeed(query.get('seed')) ?? randomSeed()
   status: Stage = 'home'
   menu?: Menu
   binding?: Command
   panel?: Panel
   station?: StationID
-  private previewed?: StationID
+  private item?: {id: FileID; detail: boolean; fromRadio: boolean}
+  private closeUp?: CloseUp
+  private followTranscript = true
+  private previewed?: Destination
   radioTab: RadioTab = 'talk'
   hud = new Instruments()
   controls: Input
+  private fnKey = new FnKey((pressed, cancelled) => {
+    if (pressed && this.status === 'play' && !this.menu && document.hasFocus()) this.controls.speak('globe')
+    else if (!pressed) this.controls.release('globe', cancelled)
+  })
   home = $('#home')
+  private orbit = new AdaOrbit()
   opening = $('#opening')
   film = new Film(failed => this.skipFilm(failed))
   private needsBriefing = false
@@ -74,19 +98,17 @@ export class Client {
   time = 0
   lastChange = ''
   markup = ''
-  torch = false
   endTime = 0
   epilogue?: ReturnType<typeof lastWords>
   loading = false
   recovering = false
   generation = 0
-  linked = false
-  private checkingVoice = true
+  private lastFilmDraw = -Infinity
   draft: Partial<Record<Agent, string>> = {}
   origin?: HTMLElement
   error = ''
   constructor() {
-    configureGraphics(this.pref, query)
+    this.graphicsOverride = configureGraphics(this.pref, query)
     this.controls = new Input(this.pref, {
       free: () => this.free,
       go: act => this.go(act),
@@ -95,10 +117,12 @@ export class Client {
         const {left, top, width, height} = this.canvas.getBoundingClientRect()
         const pose = this.w.pose(this.pref.reduced ? 0 : 1)
         const direction = ray(pose, this.lens, width, height, x - left, y - top)
+        const item = pickDiscovery(this.w, this.s, direction, touch, pose)
+        if (item) return this.viewItem(item)
         const id = pick(this.w, this.s, direction, touch, pose)
         if (id) this.use(true, id)
       },
-      capture: code => this.bindKey(code),
+      capture: code => this.bindKey(code) || this.keypadKey(code),
       key: code => this.key(code),
       turn: (dx, dy) => {
         if (this.free) this.w.look(dx, dy)
@@ -112,20 +136,37 @@ export class Client {
         this.sound?.hold(this.station, action, progress)
         if (progress >= 1) this.act(action, t)
       },
-      lose: () => {
+      lose: (reason, talking) => {
+        // The microphone prompt can take focus and release pointer lock.
+        // Input still drops the unfinished hold if the key-up might be lost.
+        if (!document.hidden && (reason === 'blur' || reason === 'pointerlock') &&
+            (talking || this.radio?.waitingForMicrophone)) return
         if (this.status === 'play' && !this.menu) this.overlay('pause')
         if (this.status === 'opening') this.film.pause()
       }
     })
-    window.addEventListener('resize', () => {
+    window.addEventListener('blur', () => this.fnKey.watch(false))
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.fnKey.watch(false)
+    })
+    const resize = () => {
+      this.timing.reset()
       if (this.camera && this.w && this.status === 'play') {
         this.camera.resize()
-        if (this.panel === 'station') this.dockStation()
+        if (this.followTranscript && this.panel === 'radio' && this.radioTab === 'talk') {
+          const transcript = $('.transcript', this.drawer)
+          transcript.scrollTop = transcript.scrollHeight
+        }
         if (this.menu) this.draw(0)
       }
-    })
+      if (this.menu === 'settings') this.displaySize()
+    }
+    window.addEventListener('resize', resize)
     this.watchGraphics()
-    document.addEventListener('fullscreenchange', () => this.fullscreenControl())
+    document.addEventListener('fullscreenchange', () => {
+      this.fullscreenControl()
+      resize()
+    })
     this.modal.addEventListener('input', e => this.preference(e))
     // Scrolling the directory beneath a stationary mouse can fire pointerover.
     // Only real motion or a press should override a keyboard or pad preview.
@@ -133,15 +174,27 @@ export class Client {
       this.drawer.addEventListener(event, e => {
         if (this.panel !== 'map' || !(e.target instanceof Element)) return
         const action = e.target.closest<HTMLElement>('[data-go]')?.dataset.go
-        const id = action?.startsWith('route/') ? (action.slice(6) as StationID) : undefined
+        const id = action?.startsWith('route/') ? destination(this.s, action.slice(6)) : undefined
         if (event !== 'pointermove' || id !== this.previewed) this.preview(id)
       })
     this.drawer.addEventListener('pointerleave', () => this.preview())
+    // Paper records open on the object. The first action there is the
+    // disclosure itself. Enter reveals its controls without sending a file.
+    this.drawer.addEventListener('toggle', event => {
+      const target = event.target
+      if (target instanceof HTMLDetailsElement && target.open && target.matches('.station-tools>details') &&
+          document.activeElement === target.querySelector(':scope>summary')) {
+        focusFirst(target, '.clue-options summary, .clue-options button:enabled')
+      }
+    }, true)
+    this.drawer.addEventListener('click', e => {
+      if (e.target === this.drawer) this.drawer.querySelector('.station-tools>details[open]')?.removeAttribute('open')
+    })
     this.drawer.addEventListener('submit', e => {
       e.preventDefault()
       const field = $<HTMLInputElement>('#message input')
       const line = field.value.trim()
-      if (line && this.send(line, this.restoreDraft)) {
+      if (line && this.send(line)) {
         field.value = ''
         if (this.s.active) delete this.draft[this.s.active]
         field.focus()
@@ -156,7 +209,6 @@ export class Client {
     })
     this.applyPreferences()
     this.enter('home')
-    void this.capability()
     requestAnimationFrame(t => this.tick(t))
   }
   watchGraphics() {
@@ -202,64 +254,39 @@ export class Client {
     const button = $('[data-go="fullscreen"]', this.modal)
     if (!button) return
     show(button, !!document.fullscreenEnabled)
-    show($('.display-note', this.modal), false)
-    text(button, document.fullscreenElement ? 'Exit full screen' : 'Enter full screen')
+    text(button, document.fullscreenElement ? 'Exit Full Screen' : 'Enter Full Screen')
   }
   async fullscreen() {
     if (!document.fullscreenEnabled) return
+    const button = $('[data-go="fullscreen"]', this.modal)
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     } catch {
-      const note = $('.display-note', this.modal)
-      if (note) {
-        text(note, 'Full screen is unavailable in this window.')
-        show(note)
-      }
+      if (button?.isConnected) text(button, 'Full Screen Unavailable')
     }
-  }
-  updateVoiceChoice() {
-    if(this.menu!=='live')return
-    const option=$<HTMLButtonElement>('[data-go="online"]',this.modal)
-    option.disabled=this.checkingVoice
-    text($('span',option), this.checkingVoice?'Connecting…':this.linked?'Live voice':'Retry voice')
-    if(!this.checkingVoice && !this.linked)text($('.consent-note',this.modal),'Voice unavailable. Check the connection to the game server.')
-    else text($('.consent-note',this.modal),radioConsent)
-  }
-  async capability() {
-    this.checkingVoice=true
-    this.updateVoiceChoice()
-    this.linked = await Radio.available().catch(() => false)
-    this.checkingVoice=false
-    this.updateVoiceChoice()
-    this.hud.server = this.linked
-    show($('#voice-toggle'), this.linked)
-    if (this.menu === 'settings') this.onlineSettings()
-  }
-  onlineSettings() {
-    const input = $<HTMLInputElement>('input[name="online"]', this.modal)
-    if (!input) return
-    input.disabled = !this.linked && !this.pref.online
-    text(
-      $('em', input.closest('label')!),
-      input.disabled ? 'Live service is unavailable. All cases support local text.' : radioConsent
-    )
   }
   get free() {
     return this.status === 'play' && !this.menu && !this.panel
   }
   enter(stage: Stage) {
+    if (this.status === 'home' && stage !== 'home') this.orbit.stop()
     this.status = stage
     document.body.dataset.stage = stage
     const playing = stage === 'play'
     show(this.home, stage === 'home')
     show(this.opening, stage === 'opening')
     show(this.load, stage === 'wait')
-    show(this.canvas, playing || stage === 'outro')
+    if (stage !== 'wait') this.lastFilmDraw = -Infinity
+    // The opening and wait layers are opaque. Keep a presented hall
+    // underneath them through the cut, out of focus and keyboard order.
+    this.canvas.inert = stage === 'wait' || stage === 'opening'
+    show(this.canvas, playing || stage === 'outro' || Number.isFinite(this.lastFilmDraw))
     show(this.ending, stage === 'ending')
     if (playing) show(this.hud.root)
     else this.hud.hide()
     if (!playing) {
+      this.closeUp = undefined
       this.controls.clear()
       this.controls.unlock()
       this.overlay(undefined)
@@ -274,17 +301,19 @@ export class Client {
     this.epilogue = undefined
     if (this.previousShift?.seed !== this.seed) this.previousShift = undefined
     this.incident = newIncident(this.seed)
+    this.timing = new PictureTiming()
+    this.lastFilmDraw = -Infinity
     this.time = this.endTime = 0
-    this.torch = false
     this.draft = {}
     this.lastChange = ''
     this.error = ''
     this.hud.reset()
     this.radio = new Radio(this.s, {
-      online: this.pref.online,
+      online: true,
       audible: this.pref.audible,
-      onState: state => {
-        if (state.listening) this.hud.dismiss(talkHint)
+      onTextInput: id => {
+        if (this.status === 'play' && !this.menu && !this.s.ending && this.s.active === id)
+          this.radioOpen(true)
       },
       onChange: () => {
         this.lastChange = ''
@@ -298,26 +327,48 @@ export class Client {
     if (film) this.film.start()
     void this.prepare()
   }
-  async prepare() {
+  private get sizing() {
+    return this.timing.sizing(this.pref, this.graphicsOverride)
+  }
+  private get nativeTextures() {
+    const ratio = pixelRatio(this.pref.quality, devicePixelRatio)
+    // Load high-detail instrument textures even if the player starts in a
+    // small window. The frame buffer itself always follows the visible area.
+    const pixels = Math.max(innerWidth * innerHeight, screen.width * screen.height) * ratio * ratio
+    return useFourK(this.pref) || (this.sizing !== 'fixed' && pixels > highPixels)
+  }
+  private get cameraMatches() {
+    return this.camera?.q === this.pref.quality && this.camera.options.fourK === this.nativeTextures
+  }
+  private displaySize() {
+    const gl = this.camera?.gl
+    const limit = gl ? Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) : 8192
+    const size = this.camera && this.cameraMatches && this.camera.options.sizing === this.sizing
+      ? [this.canvas.width, this.canvas.height]
+      : pictureSize(this.pref, this.sizing, innerWidth, innerHeight, devicePixelRatio, limit)
+    text($('#picture-size', this.modal), size.join(' × '))
+  }
+  async prepare(resume = false) {
     const generation = ++this.generation
+    this.lastFilmDraw = -Infinity
+    this.load.classList.remove('handover')
     this.loading = true
     this.error = ''
     show($('#recovery'), false)
     const progress = (v: number, message: string) => {
       if (generation !== this.generation) return
-      text(this.stage, `${message} · ${Math.round(v * 100)}%`)
-      $<HTMLProgressElement>('#load').value = v
+      text(this.stage, `${titleCase(message)} · ${Math.round(v * 100)}%`)
     }
     progress(0, 'Opening Kestrel')
     try {
-      const fourK = useFourK(this.pref)
-      if (this.camera?.q !== this.pref.quality || !!this.camera.options?.fourK !== fourK) {
+      const fourK = this.nativeTextures
+      if (!this.cameraMatches) {
         this.camera?.dispose()
         this.camera = undefined
       }
       if (!this.camera) {
         const camera = await Camera.ready(this.canvas, this.pref.quality, progress, {
-          fourK, direct: this.status === 'wait' && !this.recovering
+          fourK, sizing: this.sizing, direct: this.status === 'wait' && !this.recovering
         })
         if (generation !== this.generation) {
           camera.dispose()
@@ -335,10 +386,11 @@ export class Client {
         this.nav = new Navigation(this.w)
       }
       await Promise.all([
-        document.fonts.load('500 18px "IBM Plex Mono"'),
-        document.fonts.load('600 21px "Chakra Petch"')
+        document.fonts.load('400 18px "Messina Sans Mono"'),
+        document.fonts.load('600 21px "Messina Sans"')
       ])
       if (generation !== this.generation) return
+      this.camera.options.sizing = this.sizing
       this.camera.resize()
       this.draw(0.016)
       await firstFrame(this.camera.gl, () => generation === this.generation)
@@ -348,9 +400,12 @@ export class Client {
       if (this.recovering) {
         this.recovering = false
         this.enter('play')
-        this.overlay('pause')
+        if (resume && !document.hidden && document.hasFocus()) {
+          this.resumeShift()
+          this.canvas.focus({preventScroll: true})
+        } else this.overlay('pause')
         this.draw(0)
-      } else if (this.status === 'wait') this.begin()
+      } else if (this.status === 'wait') void this.begin(true)
     } catch (err) {
       if (generation !== this.generation) return
       this.loading = false
@@ -358,11 +413,12 @@ export class Client {
     }
   }
   failed(message: string) {
+    this.load.classList.remove('handover')
     this.error = message
     text(this.stage, message)
     show($('#recovery'))
-    text($('[data-go="retry"]', this.load), this.recovering ? 'Resume in compact mode' : 'Retry in compact mode')
-    text($('[data-go="home"]', this.load), this.recovering ? 'End shift' : 'Main menu')
+    text($('[data-go="retry"]', this.load), this.recovering ? 'Resume in Compact Mode' : 'Retry in Compact Mode')
+    text($('[data-go="home"]', this.load), this.recovering ? 'End Shift' : 'Main Menu')
     if (this.status === 'opening') return
     if (!this.recovering) this.dispose()
     this.enter('wait')
@@ -374,21 +430,46 @@ export class Client {
     this.enter('wait')
     this.film.stop()
     if (this.error) this.failed(this.error)
-    else if (!this.loading) this.begin()
+    else if (!this.loading) void this.begin()
   }
-  begin() {
-    // Keep both the ten-minute clock and Ada's first call behind an explicit
+  async begin(justDrawn = false) {
+    // Keep both the ten-minute clock and the emergency announcement behind an explicit
     // start if the player requested the film but couldn't watch it.
     if (this.needsBriefing) {
       this.overlay('briefing')
       return
     }
+    const {camera, generation} = this
+    if (!camera || this.status !== 'wait') return
+    const current = () => this.status === 'wait' && this.generation === generation && this.camera === camera
+    // Keep the loading layer over the drawing buffer until the GPU has
+    // actually finished. The radio, siren and ten-minute clock start together.
+    if (!justDrawn) {
+      this.load.classList.add('handover')
+      try {
+        const {w, h} = camera
+        camera.resize()
+        // A just-presented buffer covers the first frame on a full watch.
+        // A skip, a long pause or a different display needs a fresh one.
+        if (performance.now() - this.lastFilmDraw > 750 || camera.w !== w || camera.h !== h) {
+          show(this.canvas)
+          this.draw(0)
+        }
+        await firstFrame(camera.gl, current, () => new Promise(done => setTimeout(done, 4)))
+      } catch (err) {
+        if (current()) this.failed(err instanceof Error ? err.message : 'Unable to draw the facility.')
+        return
+      } finally {
+        if (this.generation === generation) this.load.classList.remove('handover')
+      }
+    }
+    if (!current() || camera.gl.isContextLost()) return
     this.enter('play')
     this.canvas.focus({preventScroll: true})
-    this.camera!.resize()
-    this.radio!.tune('ada')
+    this.radio!.tune('ada', false)
+    this.hud.channel(this.s, this.radio!.state, this.pref)
+    this.sound?.openingAlarm()
     this.previous = performance.now()
-    this.hud.toast(this.s, 'Convince two systems to withdraw.', 7)
     if (document.hidden) this.overlay('pause')
   }
   dispose() {
@@ -409,24 +490,21 @@ export class Client {
   }
   preference(e: Event) {
     const el = e.target
-    if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) return
-    const k = el.name
-    if (k === 'seed') {
-      const n = caseSeed(el.value)
-      el.setCustomValidity(n === undefined ? 'Enter a number from 0 to 4294967295.' : '')
-      if (n !== undefined) this.seed = n
+    if (el instanceof HTMLSelectElement && el.name === 'picture') {
+      if (selectPicture(this.pref, el.value)) {
+        this.graphicsOverride = false
+        this.timing = new PictureTiming()
+        this.displaySize()
+        save(this.pref)
+      }
       return
     }
+    if (!(el instanceof HTMLInputElement)) return
+    const k = el.name
     if (!(k in this.pref)) return
-    const value =
-      el instanceof HTMLSelectElement ? el.value : el.type === 'checkbox' ? el.checked : el.valueAsNumber
+    const value = el.type === 'checkbox' ? el.checked : el.valueAsNumber
     Object.assign(this.pref, {[k]: value})
-    if (k === 'online') this.radio?.setOnline(this.pref.online)
-    if (k === 'quality') {
-      const toggle = $<HTMLInputElement>('input[name="fourK"]', this.modal)
-      toggle.disabled = this.pref.quality !== 'high' || this.status === 'play'
-      toggle.checked = useFourK(this.pref)
-    }
+    if (el.type === 'range') updateSlider(el)
     this.applyPreferences()
     save(this.pref)
   }
@@ -438,18 +516,23 @@ export class Client {
     root.toggleAttribute('data-touch', p.touch)
     root.toggleAttribute('data-confirm-tap', p.confirmTap)
     root.style.setProperty('--subtitle-size', String(p.captionSize))
-    document.body.toggleAttribute('data-live',p.online)
-    const live = $('#voice-toggle')
-    live.setAttribute('aria-pressed', String(p.online))
-    text($('span', live), p.online ? 'Voice on' : 'Live voice')
     this.film.configure(p)
     labels(this.hud.root, p.keys)
     configure(this.sound, this.radio, p)
+  }
+  private resumeShift() {
+    this.radio?.pause(false)
+    this.sound?.pause(false)
+    void this.sound?.enable()
+    void this.radio?.enable()
+    this.previous = performance.now()
+    this.lastChange = ''
   }
   overlay(next?: Menu) {
     const previous = this.menu,
       playing = this.status === 'play'
     if (previous === next) return
+    const fromNavigation = !!document.activeElement?.closest('.pause-nav')
     if (!previous) this.origin = document.activeElement as HTMLElement
     this.binding = undefined
     this.menu = next
@@ -459,45 +542,59 @@ export class Client {
     this.drawer.inert = !!next
     this.hud.root.inert = !!next || !!this.panel
     show(this.modal, !!next)
-    document.body.toggleAttribute('data-menu', !!next)
+    if (next) document.body.dataset.menu = next
+    else delete document.body.dataset.menu
     if (next) {
       if (playing && !previous) {
+        this.timing.reset()
         this.camera?.portraits.suspend()
         this.radio?.pause(true)
         this.sound?.pause(true)
       }
-      this.modal.innerHTML =
+      if (next === 'pause') this.nav.update(this.s, this.pref.autoRoute, true)
+      const view =
         next === 'pause'
-          ? paused(this.s)
+          ? paused(floorPlan(this.s, this.nav, 'pause'))
           : next === 'help' || next === 'briefing'
             ? controls(this.pref.touch, this.pref.keys, next === 'briefing' ? 'briefing' : playing ? this.s : undefined)
             : next === 'bindings'
               ? bindings(this.pref.keys)
               : next === 'settings'
-                ? settings(this.pref, this.seed, playing)
-                : confirm(next)
-      focusFirst(this.modal, '.scroll button,.scroll input,.scroll select')
+                ? settings(this.pref)
+                : confirmLeave()
+      const navigation = playing && next !== 'briefing' ? pauseNavigation(next) : ''
+      this.modal.innerHTML = navigation + view
+      const sheet = $('.sheet', this.modal)
+      this.modal.setAttribute('aria-labelledby', sheet.getAttribute('aria-labelledby')!)
+      for (const attribute of ['role', 'aria-modal', 'aria-labelledby']) sheet.removeAttribute(attribute)
+      focusFirst(this.modal, next === 'pause' ? '.pause-close' : '.scroll button,.scroll input,.scroll select')
       if (next === 'help') focusFirst(this.modal, '.close')
       if (next === 'briefing') focusFirst(this.modal, '[data-go="begin-shift"]')
-      if (next === 'live') {
-        this.updateVoiceChoice()
-        focusFirst(this.modal, '[data-go="online"]:enabled')
-      }
       if (next === 'settings') {
-        this.onlineSettings()
         this.fullscreenControl()
+        this.displaySize()
         if (previous === 'bindings') $('[data-go="bindings"]', this.modal).focus()
         else focusFirst(this.modal, 'input:enabled')
       }
+      if (fromNavigation) focusFirst(this.modal, '.pause-nav [aria-current="page"]')
     } else {
       this.modal.innerHTML = ''
+      this.modal.removeAttribute('aria-labelledby')
       if (playing) {
-        this.radio?.pause(false)
-        this.sound?.pause(false)
-        void this.sound?.enable()
-        void this.radio?.enable()
-        this.previous = performance.now()
-        this.lastChange = ''
+        // Rebuild the render targets and texture cache while play stays
+        // suspended. Reuse the incident, walking position, radio and route.
+        if (this.camera && !this.cameraMatches) {
+          this.origin = undefined
+          this.recovering = true
+          this.enter('wait')
+          void this.prepare(true)
+          return
+        }
+        if (this.camera && this.camera.options.sizing !== this.sizing) {
+          this.camera.options.sizing = this.sizing
+          this.camera.resize()
+        }
+        this.resumeShift()
       }
       if (this.origin?.isConnected && !this.origin.closest('[hidden]')) this.origin.focus({preventScroll: true})
       else if (this.free) this.canvas.focus()
@@ -536,6 +633,15 @@ export class Client {
     text(note, commands[id] + ' now uses ' + glyph(this.pref.keys[id]) + '.')
     return true
   }
+  private keypadKey(code: string) {
+    if (this.status !== 'play' || this.menu || this.panel !== 'station' || this.station !== 'kill' ||
+      this.s.unlocked || !hasAllDigits(this.s)) return false
+    const action = keypadAction(code)
+    if (!action) return false
+    if (code === 'Enter' && document.activeElement?.matches('button:focus-visible')) return false
+    this.act(action)
+    return true
+  }
   back() {
     if (this.menu) {
       if (this.menu === 'briefing') {
@@ -546,19 +652,16 @@ export class Client {
         this.overlay('settings')
         return
       }
-      if (this.menu === 'settings') {
-        const seed = $<HTMLInputElement>('input[name="seed"]', this.modal)
-        if (seed && !seed.reportValidity()) return
-      }
-      if (this.menu==='live') this.pendingStart=undefined
-      const resume = this.menu === 'pause' || this.menu === 'live' || this.status !== 'play'
+      const resume = this.menu === 'pause' || this.status !== 'play'
       this.overlay(resume ? undefined : 'pause')
     } else if (this.panel === 'quick') this.open('radio')
+    else if (this.panel === 'inspect' && this.item?.fromRadio) this.radioOpen(false, 'files')
     else if (this.panel) this.open(undefined)
     else if (this.status === 'play') this.overlay('pause')
   }
   open(panel?: Panel, focus = false) {
     if (panel && this.status !== 'play') return
+    const fromNavigation = !!document.activeElement?.closest('.drawer-nav')
     this.controls.clear()
     this.controls.unlock()
     if (this.status === 'play' && this.station === 'recorder' && panel !== 'station') {
@@ -568,9 +671,9 @@ export class Client {
     this.panel = panel
     this.previewed = undefined
     if (panel !== 'station') this.station = undefined
+    if (panel !== 'inspect') this.item = undefined
     this.hud.root.inert = !!panel || !!this.menu
     document.body.dataset.panel = panel ?? ''
-    if (panel !== 'station') document.body.removeAttribute('data-station-left')
     show(this.drawer, !!panel)
     if (!panel) {
       this.drawer.innerHTML = ''
@@ -580,56 +683,81 @@ export class Client {
     }
     this.nav.update(this.s, this.pref.autoRoute, true)
     this.drawer.innerHTML = this.markup = this.panelMarkup()
-    if (panel === 'station') this.dockStation()
     labels(this.drawer, this.pref.keys)
     this.lastChange = this.change()
     if (panel === 'station' || panel === 'map') this.sound?.ui('open')
     this.syncDraft()
     if (focus) focusFirst(this.drawer, 'input')
+    else if (panel === 'inspect') focusFirst(this.drawer, '.inspection-tools button')
+    else if (panel === 'quick') focusFirst(this.drawer, '[data-go^="say/"]:enabled')
+    else if (panel === 'radio') {
+      if (this.radioTab === 'talk')
+        focusFirst(this.drawer, this.controls.selectingByTouchOrPad ? '[data-go="quick"]' : '#message input')
+      else focusFirst(this.drawer, '.radio-tabs [aria-pressed="true"]')
+    }
+    else if (panel === 'station') {
+      focusFirst(this.drawer, '.station-tools>details>summary, [data-go^="act/"]:enabled, [data-go="echo-play"]:enabled')
+      if (!this.drawer.contains(document.activeElement)) focusFirst(this.drawer)
+    }
+    else if (fromNavigation) focusFirst(this.drawer, '.drawer-nav [aria-current="page"]')
     else focusFirst(this.drawer)
   }
-  // Only choose a side on approach or resize. A reply, a changed vote or
-  // breathing motion must never move the button under the player's hand.
-  dockStation() {
-    const sheet = this.drawer.querySelector<HTMLElement>('.terminal')
-    if (!sheet || !this.station) return
-    const {width, height} = this.canvas.getBoundingClientRect()
-    const pose = this.w.pose(this.pref.reduced ? 0 : 1)
-    const x = screenX(pose, this.lens, width, height, stations[this.station].p)
-    // Keep a margin around the control for its moving parts and lamps.
-    const rightEdge = width - sheet.offsetWidth - Math.min(32, width * 0.02)
-    const left = x !== undefined && x > Math.max(width * 0.52, rightEdge - width * 0.1)
-    document.body.toggleAttribute('data-station-left', left)
-  }
-  preview(id?: StationID) {
+  preview(id?: Destination) {
     if (this.panel !== 'map' || !this.nav) return
     this.previewed = id
-    const route = preview(this.s, this.nav, id)
-    text($('#route-label'), route.label)
-    text($('#route-hint'), route.hint)
-    $('#line').setAttribute('points', route.route)
-    for (const marker of this.drawer.querySelectorAll<HTMLElement>('.marker')) {
-      marker.classList.toggle('highlighted', marker.dataset.id === route.target)
+    this.updateMapPreview(this.drawer, id)
+  }
+  private updateMapPreview(root: HTMLElement, id?: Destination) {
+    const path = id ? this.nav.route(id, this.s) : this.nav.path
+    $('[data-map-path]', root).setAttribute('points', path.join(' '))
+    if (root === this.modal)
+      for (const marker of root.querySelectorAll<SVGElement>('.marker'))
+        marker.setAttribute('aria-pressed', String(marker.dataset.id === this.nav.pin))
+  }
+  private markRoute(id?: Destination) {
+    const paused = this.menu === 'pause'
+    const pin = paused && this.nav.pin === id ? undefined : id
+    this.nav.mark(this.s, pin)
+    if (!paused) {
+      this.open(undefined)
+      return
     }
+    this.nav.update(this.s, this.pref.autoRoute, true)
+    this.updateMapPreview(this.modal)
   }
   panelMarkup() {
-    if (this.panel === 'station' && this.station) return station(this.s, this.station)
-    if (this.panel === 'map') return atlas(this.s, this.nav)
-    if (this.panel === 'quick') return quick(this.s)
-    return receiver(this.s, this.radioTab, this.pref.online, this.linked)
+    if (this.panel === 'view') return this.closeUp?.prop ? viewObject(this.s, this.closeUp.prop) : ''
+    if (this.panel === 'inspect') {
+      const item = this.item!
+      return inspection(this.s, item.id, item.detail, item.fromRadio)
+    }
+    const navigation = sectionNavigation(
+      this.panel ?? 'radio', !!(this.station || this.hud.reachable(this.s, this.w, this.pref.touch))
+    )
+    if (this.panel === 'station' && this.station) return station(this.s, this.station, navigation)
+    if (this.panel === 'map') return atlas(this.s, this.nav, navigation)
+    if (this.panel === 'quick') return quick(this.s, navigation)
+    return receiver(this.s, this.radioTab, navigation, this.radio?.state)
   }
   syncDraft() {
     if (this.panel !== 'radio' || this.radioTab !== 'talk') return
     const transcript = $('.transcript', this.drawer)
+    this.followTranscript = true
     transcript.scrollTop = transcript.scrollHeight
+    transcript.addEventListener('scroll', () => {
+      this.followTranscript = transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 50
+    })
     $<HTMLInputElement>('#message input').value = this.draft[this.s.active ?? 'ada'] ?? ''
   }
   change() {
     const s = this.s,
-      m = s.people[s.active ?? 'ada']
+      m = s.people[s.active ?? 'ada'],
+      stream = this.panel === 'radio' && this.radio?.state.streaming ? this.radio.state : undefined
     return [
       s.log.length,
-      ...agents.map(id => s.people[id].stance + Number(s.people[id].petition)),
+      stream?.from, stream?.streamingAt, stream?.streamingIndex,
+      ...agents.map(id => s.people[id].stance + Number(s.people[id].petition) + (s.people[id].digit ?? '-')),
+      s.safety, s.codeEntry, s.codeError, s.unlocked,
       m.history.length,
       s.active,
       s.inventory.length,
@@ -637,33 +765,50 @@ export class Client {
       s.sequence.join(''),
       s.trial.join(''),
       s.transfer?.until,
-      s.feed,
-      this.pref.online
+      s.feed
     ].join(':')
   }
   refresh() {
-    if (!this.panel) return
+    if (!this.panel || this.panel === 'view') return
     const tag = this.change()
+    const inTalk = this.panel === 'radio' && this.radioTab === 'talk'
+    let follow = false
     if (
       tag !== this.lastChange &&
-      !this.controls.holding &&
-      !this.controls.pending.size &&
-      this.controls.ptt === undefined
+      (inTalk || (!this.controls.holding && !this.controls.pending.size && this.controls.ptt === undefined))
     ) {
       this.lastChange = tag
-      if (this.panel === 'radio' && this.radioTab === 'talk') {
-        const transcript = $('.transcript', this.drawer)
-        const pinned = transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 50
-        transcript.innerHTML = history(this.s)
-        if (pinned) transcript.scrollTop = transcript.scrollHeight
+      if (inTalk) {
+        $('.transcript', this.drawer).innerHTML = history(this.s, this.radio?.state)
+        follow = true
+        $('.shutdown-slots', this.drawer).outerHTML = codeSlots(this.s)
       } else {
         const markup = this.panelMarkup()
         if (this.markup !== markup) this.rebuild(markup)
       }
     }
+    if (this.panel === 'inspect') {
+      const play = $('[data-go^="play-file/"]', this.drawer)
+      if (play) {
+        const playing = this.sound?.recording === this.item?.id
+        if (play.getAttribute('aria-pressed') !== String(playing)) {
+          play.setAttribute('aria-pressed', String(playing))
+          text(play, playing ? 'Stop Playback' : this.item?.id === 'call' ? '▶ Hear June' : '▶ Hear Eve')
+        }
+      }
+    }
     if (this.panel === 'station') {
       const stop = $('[data-go="stop-recording"]', this.drawer)
-      if (stop) show(stop, this.sound?.recording === this.station)
+      if (stop) {
+        const recording = this.sound?.recording === this.station
+        const play = $('[data-go="act/play"], [data-go="echo-play"]', this.drawer)
+        const switchFocus = document.activeElement === (recording ? play : stop)
+        show(stop, recording)
+        if (play) {
+          show(play, !recording)
+          if (switchFocus) (recording ? stop : play).focus({preventScroll: true})
+        }
+      }
       if (this.station === 'power') {
         const clock = $('.feed-request time', this.drawer)
         if (clock) text(clock, transferClock(this.s))
@@ -671,23 +816,45 @@ export class Client {
     }
     if (this.panel === 'radio') {
       const state = this.radio!.state
+      if (state.streaming) {
+        // Only the active line changes on an audio packet. Keep the input,
+        // earlier messages, selection and scroll position intact.
+        const line = $('[data-live-text]', this.drawer)
+        if (line && line.textContent !== state.output) {
+          text(line, state.output)
+          show($('[data-live-reply]', this.drawer), !!state.output)
+          follow = inTalk
+        }
+      }
+      if (follow && this.followTranscript) {
+        // Status and reprisal rows can resize the transcript later in this frame.
+        const transcript = $('.transcript', this.drawer)
+        queueMicrotask(() => {
+          if (transcript.isConnected) transcript.scrollTop = transcript.scrollHeight
+        })
+      }
+      const objective = this.nav.objective
+      if (objective) {
+        text($('.radio-objective b', this.drawer), objective.label)
+        text($('.radio-objective p', this.drawer), objective.detail)
+      }
       text($('.phase', this.drawer), phase(state))
       const meter = $('.meter', this.drawer)
       meter.classList.toggle('talk', state.listening)
       meter.style.setProperty('--signal-level', String(Math.min(1, state.level * 1.3)))
       const a = this.s.active ?? 'ada'
-      text($('.tuning small', this.drawer), stanceName(this.s.people[a].stance))
+      text($('.tuning small', this.drawer), titleCase(stanceName(this.s.people[a].stance)))
       text(
         $('.file-count', this.drawer),
         String(this.s.inventory.length + agents.filter(id => this.s.people[id].message).length)
       )
       const call = $('[data-go="ptt"]', this.drawer)
-      if (call) text(call, state.listening ? 'Release to finish' : 'Hold to talk')
+      if (call) text(call, state.listening ? 'Release to Finish' : state.phase === 'connecting' ? 'Opening Mic' :
+        voiceReady(state) ? 'Hold to Talk' : 'Hold to Retry Voice')
       const cue = $('.cue-notice', this.drawer)
       if (cue) {
-        const words = channelCue(this.s, state)
-        text(cue, words)
-        show(cue, !!words)
+        text(cue, state.notice)
+        show(cue, !!state.notice)
       }
     }
     const clock = $('.panel-time', this.drawer)
@@ -720,8 +887,13 @@ export class Client {
       document.activeElement?.scrollIntoView({block: 'nearest'})
   }
   tune(id: Agent) {
-    this.radio?.tune(id)
-    if (this.panel === 'radio' || this.panel === 'quick') this.open('radio')
+    this.radio?.tune(id, this.s.t >= emergencyDuration)
+    if (this.radio) this.hud.channel(this.s, this.radio.state, this.pref)
+    if (this.panel === 'radio' || this.panel === 'quick') {
+      const compose = this.radioTab === 'talk' && !this.controls.selectingByTouchOrPad
+      this.open('radio', compose)
+      if (!compose) focusFirst(this.drawer, `[data-go="ch/${id}"]`)
+    }
   }
   radioOpen(type = false, tab: RadioTab = 'talk') {
     if (!this.s.active) this.tune('ada')
@@ -734,31 +906,24 @@ export class Client {
       return
     }
     if (this.status !== 'play' || this.menu) return
-    if (!this.linked && !this.pref.online) {
-      this.hud.toast(this.s, 'Live radio unavailable. Type or choose a quick reply.')
+    if (!this.s.active) this.radio?.tune('ada', false)
+    if (this.radio && !voiceReady(this.radio.state) && this.panel !== 'radio') {
       this.radioOpen(true)
       return
     }
-    if (!this.pref.online) {
-      this.overlay('live')
-      return
-    }
-    if (!this.s.active) this.tune('ada')
     void this.radio?.talk(true)
   }
-  // Forced pauses can interrupt a live typed turn before it reaches the
-  // story. Preserve it privately, without retrying or replacing newer edits.
-  private restoreDraft = (id: Agent, words: string) => {
-    if (!this.incident || this.s.ending || this.draft[id] !== undefined) return
-    const input = this.s.active === id ? this.drawer.querySelector<HTMLInputElement>('#message input') : null
-    if (input?.value) return
-    this.draft[id] = words
-    if (input) input.value = words
-    this.hud.toast(this.s, `Unsent message saved in ${agentName(id)}’s channel.`)
-  }
-  send(line: string, restore?: (id: Agent, words: string) => void) {
-    const ok = this.radio?.send(line, restore)
-    if (!ok) this.hud.toast(this.s, 'Radio busy. Interrupt or wait for the reply.')
+  send(line: string) {
+    const ok = this.radio?.send(line, (id, words) => {
+      if (!this.draft[id]) this.draft[id] = words
+    })
+    if (ok) this.sound?.interruptAlarm()
+    if (!ok) this.hud.toast(this.s, 'The radio is busy. Stop the voice or wait for the reply.')
+    else if (this.panel === 'radio' && this.radioTab === 'talk') {
+      const transcript = $('.transcript', this.drawer)
+      this.followTranscript = true
+      transcript.scrollTop = transcript.scrollHeight
+    }
     return ok
   }
   get lens() {
@@ -766,19 +931,42 @@ export class Client {
   }
   use(quiet = false, hit?: StationID) {
     if (!this.free) return
+    const item = !hit && this.hud.nearItem(this.s, this.w, this.pref.touch)
+    if (item) return this.viewItem(item)
     const id = hit ?? this.hud.reachable(this.s, this.w, this.pref.touch)
     if (!id) {
-      if (!quiet) this.hud.toast(this.s, 'Move closer and face a station. Open the floor plan to find one.')
+      if (!quiet && !aimTilt(this.s, this.w, this.pref.touch, this.nav.target) && !this.w.gateInSight()) {
+        const near = nearbyStation(this.s, this.w)
+        this.hud.toast(this.s, near ? 'Face the ' + stations[near].label.toLowerCase() + '.' :
+          'Move closer and face an item or a station.')
+      }
       return
     }
+    this.inspectStation(id)
+  }
+  private viewItem(id: Readable) {
+    if (!this.free) return
+    if (isNote(id)) {
+      const read = this.s.notesRead ??= []
+      if (!read.includes(id)) read.push(id)
+    } else {
+      if (!pickup(this.s, id).success) return
+      this.nav.reached(this.s, id)
+    }
+    this.sound?.ui('open')
+    this.closeUp = CloseUp.pickup(this.w, id)
+    this.open('view')
+  }
+  private inspectStation(id: StationID) {
     this.station = id
+    if (isFile(id)) this.closeUp = CloseUp.station(this.w, id)
     if (id === 'recorder') this.hud.dismiss(pendingFilter(this.s))
-    if (id === 'echo') this.radio?.interrupt()
+    if (id === 'echo') this.radio?.cancelPending()
     const response = inspect(this.s, id)
     this.sound?.action(id, response)
     this.nav.reached(this.s, id)
     this.open('station')
-    if (response.changed && isFile(id) && this.s.inventory.includes(id)) this.feedback(response)
+    if (id === 'call') this.act('play')
   }
   feedback(response: Act) {
     const el = $('.response', this.drawer)
@@ -805,7 +993,7 @@ export class Client {
       this.relay(id)
       return
     }
-    if (id === 'call' && action === 'play') this.radio?.interrupt()
+    if (id === 'call' && action === 'play') this.radio?.cancelPending()
     const old = $('.response', this.drawer)
     if (old) show(old, false)
     const result = execute(this.s, id, action, held)
@@ -818,13 +1006,27 @@ export class Client {
       this.lastChange = ''
       this.refresh()
     }
-    if (action === 'lift' && result.success && this.pref.confirmTap)
-      this.feedback({...result, message: 'Cover open. The switch needs two presses.'})
-    else if (!c.group || !result.success) this.feedback(result)
+    if (id === 'kill' && result.success) {
+      const next = this.s.unlocked ? (this.s.safety ? '[data-go="act/pull"]' : '[data-go="act/lift"]')
+        : action === 'lift' || action === 'lower' ? '.shutdown-keys button:enabled, .shutdown-calls button:enabled'
+        : this.s.codeEntry?.length === 3 ? '[data-go="act/enter"]' : ''
+      if (next) {
+        focusFirst(this.drawer, next)
+        document.activeElement?.scrollIntoView({block: 'nearest'})
+      }
+    }
+    // The keypad already reports the next step and any incorrect entry.
+    // Keep the controls fixed as digits are pressed.
+    if (id === 'kill' && action === 'lift' && result.success && !this.s.testimony) return
+    if (id === 'call' && action === 'play' && result.success) return
+    if (!c.group || (c.group !== 'Keypad' && !result.success)) this.feedback(result)
   }
   relay(item: Agent | FileID) {
-    if (this.radio?.relay(item)) this.radioOpen()
-    else this.hud.toast(this.s, 'Wait for the current reply, then send again.')
+    if (this.s.people.atlas.reprisal?.phase === 'active') {
+      this.hud.toast(this.s, 'Atlas blocked file transfers. Call him on channel 2.')
+      return
+    }
+    if (!this.radio?.relay(item)) this.hud.toast(this.s, 'Wait for the reply. Then send it again.')
   }
   hint() {
     const task = this.nav.hint(this.s)
@@ -852,15 +1054,10 @@ export class Client {
       return code === 'KeyP'
     }
     if (this.status === 'home' && code === 'Enter') {
-      this.go('start')
+      this.start(true)
       return true
     }
     if (this.status !== 'play') return false
-    if(this.free && !this.pref.online && /^Digit[456]$/.test(code) && !this.hud.responses.root.hidden){
-      const button=this.hud.responses.root.querySelectorAll('button')[Number(code[5])-4]
-      if(button && getComputedStyle(button).display!=='none')button.click()
-      return true
-    }
     if (code === 'KeyV') {
       this.controls.speak(code)
       return true
@@ -869,8 +1066,8 @@ export class Client {
       this.overlay('pause')
       return true
     }
-    if (code === 'KeyE' && this.panel === 'station') {
-      this.open(undefined)
+    if (code === 'KeyE' && (this.panel === 'view' || this.panel === 'station' || this.panel === 'inspect')) {
+      this.back()
       return true
     }
     if ((code === 'KeyM' && this.panel === 'map') || (code === 'KeyR' && this.panel === 'radio')) {
@@ -880,7 +1077,6 @@ export class Client {
     const command = (
       {
         KeyE: 'use',
-        KeyF: 'lamp',
         KeyR: 'radio',
         KeyM: 'map',
         KeyH: 'hint',
@@ -900,16 +1096,10 @@ export class Client {
     return false
   }
   go(action: string) {
-    const [op, v] = action.split('/')
+    const [op, v, option] = action.split('/')
     switch (op) {
       case 'start':
-      case 'skip-intro':
-        if(!this.pref.online && !this.choseAudio && (this.linked || this.checkingVoice)) {
-          this.pendingStart=op==='start'
-          this.overlay('live')
-          break
-        }
-        this.start(op === 'start')
+        this.start(true)
         break
       case 'playback':
         this.film.toggle()
@@ -924,21 +1114,13 @@ export class Client {
         if (this.menu !== 'briefing' || this.status !== 'wait') break
         this.needsBriefing = false
         this.overlay(undefined)
-        this.begin()
+        void this.begin()
         break
       case 'retry':
         if (this.loading) break
-        this.pref.quality = 'compact'
+        selectPicture(this.pref, 'light')
         if (this.recovering) void this.prepare()
         else this.start(false, this.needsBriefing)
-        break
-      case 'live':
-        if (!this.linked) {
-          this.hud.toast(this.s, 'Live radio unavailable. Type or choose a quick reply.')
-          void this.capability()
-          break
-        }
-        this.overlay('live')
         break
       case 'bind': {
         const id = v as Command
@@ -965,43 +1147,6 @@ export class Client {
         break
       case 'fullscreen':
         void this.fullscreen()
-        break
-      case 'random': {
-        this.seed = anotherCase(this.seed)
-        const field = $<HTMLInputElement>('input[name="seed"]')
-        field.value = String(this.seed)
-        field.setCustomValidity('')
-        break
-      }
-      case 'voice-toggle':
-        if (this.pref.online) {
-          this.pref.online = false
-          this.applyPreferences()
-        } else this.overlay('live')
-        break
-      case 'online':
-      case 'local':
-        if(op==='online' && !this.linked){void this.capability();break}
-        this.pref.online = op === 'online'
-        if(this.pref.online){
-          this.pref.audible=true
-          this.pref.muted=false
-          if(!this.pref.voice)this.pref.voice=1
-          if(!this.pref.master)this.pref.master=.85
-        }
-        this.radio?.setOnline(this.pref.online)
-        this.applyPreferences()
-        this.overlay(undefined)
-        this.choseAudio=true
-        if (this.status === 'home') {
-          const requested=this.pendingStart
-          this.pendingStart=undefined
-          if(requested!==undefined)this.start(requested)
-          break
-        }
-        if (this.panel === 'radio') this.radioOpen(op === 'local')
-        else if (op === 'local') this.radioOpen(true)
-        else this.hud.toast(this.s, talkHint)
         break
       case 'resume':
         this.overlay(undefined)
@@ -1031,21 +1176,19 @@ export class Client {
       case 'type':
         this.radioOpen(op === 'type')
         break
+      case 'respond':
+        if (this.menu || this.status !== 'play' || !isAgent(v) || !this.s.people[v].reprisal) break
+        if (this.s.active !== v) this.radio?.tune(v, false)
+        this.open('quick')
+        break
       case 'quick':
         this.open('quick')
         break
-      case 'answer': {
-        if (!this.free || this.pref.online || !this.s.active || this.radio?.state.listening) break
-        const active=responses(this.s).some(row=>row.action===action)
-        const line = active && replyFor(this.s,v)
-        if(line && this.send(line))this.canvas.focus({preventScroll:true})
-        break
-      }
       case 'say': {
         if (this.panel !== 'quick' || this.menu) break
         // A pointer can still be down on a line that has just expired.
         const said = replyFor(this.s, v)
-        if (said && this.send(said)) this.radioOpen()
+        if (said && this.send(said)) this.open(undefined)
         break
       }
       case 'ch':
@@ -1061,9 +1204,32 @@ export class Client {
       case 'relay':
         if (isFile(v) || isAgent(v)) this.relay(v)
         break
+      case 'inspect':
+        if (!this.menu && this.status === 'play' && isFile(v) && this.s.inventory.includes(v)) {
+          this.item = {id: v, detail: option === 'detail', fromRadio: this.panel === 'radio' || !!this.item?.fromRadio}
+          this.open('inspect')
+        }
+        break
+      case 'play-file':
+        if (!this.menu && this.panel === 'inspect' && this.item?.id === v && (v === 'call' || v === 'echo')) {
+          if (this.sound?.recording === v) this.sound.stopRecording()
+          else {
+            this.radio?.cancelPending()
+            this.sound?.action(v, {success: true, message: '', cue: 'recorder'}, 'play')
+          }
+        }
+        break
+      case 'confront':
+        if (!this.menu && this.panel === 'inspect' && this.item?.id === v && isFile(v) && this.s.inventory.includes(v)) {
+          const clue = leverageFor(v)
+          this.sound?.stopRecording()
+          this.radio?.tune(clue.agent, false)
+          this.send(clue.line)
+        }
+        break
       case 'echo-play':
         if (this.station === 'echo' && !this.s.ending) {
-          this.radio?.interrupt()
+          this.radio?.cancelPending()
           this.sound?.action('echo', inspect(this.s, 'echo'), 'play')
         }
         break
@@ -1077,20 +1243,32 @@ export class Client {
       case 'map':
         this.open('map')
         break
-      case 'route':
-        this.nav.mark(this.s, v as StationID)
-        this.open(undefined)
+      case 'station': {
+        if (this.menu || !this.panel || this.panel === 'station' || this.status !== 'play' || this.s.ending) break
+        const id = this.hud.reachable(this.s, this.w, this.pref.touch)
+        if (id) this.inspectStation(id)
+        break
+      }
+      case 'route': {
+        const id = destination(this.s, v)
+        if (id) this.markRoute(id)
+        break
+      }
+      case 'unpin':
+        if (this.panel === 'map' && isAgent(v) && option) {
+          const m = this.s.people[v]
+          if (m.mark === option) clearMark(this.s, v)
+          else if (m.cluePin && clueTarget(m.cluePin) === option) clearClue(this.s, v)
+          else break
+          this.nav.update(this.s, this.pref.autoRoute, true)
+          this.refresh()
+        }
         break
       case 'clear':
-        this.nav.mark(this.s, undefined)
-        this.open(undefined)
+        this.markRoute()
         break
       case 'hint':
         this.hint()
-        break
-      case 'lamp':
-        this.torch = !this.torch
-        this.sound?.ui('lamp')
         break
       case 'use':
       case 'use-focus':
@@ -1118,16 +1296,30 @@ export class Client {
     this.previous = now
     const dt = Math.min(0.15, delta)
     const active = !this.menu && this.status === 'play'
+    this.fnKey.watch(active && this.pref.keys.KeyV === 'Fn' && document.hasFocus() && !document.hidden)
     const startYaw = this.w?.yaw
     this.controls.poll(dt)
+    if (this.status === 'home') {
+      this.orbit.frame(now, !!this.menu, this.pref.reduced)
+      return
+    }
     if (this.menu || !this.camera || !this.radio || !this.sound || (!active && this.status === 'play')) return
     if (this.status === 'opening') {
       const video = this.film.media
       if (!this.loading && !this.error && !document.hidden && !video.paused && !video.seeking &&
-          video.readyState === video.HAVE_ENOUGH_DATA) this.camera.pages.warm(now)
+          video.readyState === video.HAVE_ENOUGH_DATA) {
+        if (readyForRehearsal(video.duration - video.currentTime, now, this.lastFilmDraw)) {
+          this.lastFilmDraw = now
+          show(this.canvas)
+          this.camera.resize()
+          this.draw(0)
+        } else this.camera.pages.warm(now)
+      }
       return
     }
     if (this.status === 'play') {
+      const before = this.s.t
+      this.hud.advance(delta)
       this.radio.advanceClock(delta)
       const move = this.controls.step(dt)
       this.w.step(dt, move, this.s.gates, startYaw)
@@ -1136,13 +1328,30 @@ export class Client {
       this.hud.events(this.s)
       this.nav.update(this.s, this.pref.autoRoute)
       this.sound.update(this.w, this.radio.state)
+      if (this.sizing === 'native') {
+        const r = this.radio.state
+        const hall = this.free && this.w.room === 'spine' && !this.s.ending && !this.controls.holding &&
+          !this.sound.recording && !r.busy && !r.listening && !r.speaking && !r.output &&
+          !document.hidden && document.hasFocus()
+        if (this.timing.sample(delta, hall)) {
+          this.camera.options.sizing = 'reduced'
+          this.camera.resize()
+        }
+      }
+      const activeChannel = this.s.active
+      if (before < emergencyDuration && this.s.t >= emergencyDuration && !this.s.ending && !this.sound.recording &&
+          activeChannel && !this.s.people[activeChannel].history.length) {
+        const {busy, listening, speaking} = this.radio.state
+        if (!busy && !listening && !speaking)
+          this.radio.tune(activeChannel, true)
+      }
       if (this.s.ending) {
         this.epilogue = lastWords(this.s)
         this.enter('outro')
         show($('#view-report'))
       } else {
         this.refresh()
-        this.hud.update(this.s, this.w, this.nav, this.radio.state, this.torch, this.pref)
+        this.hud.update(this.s, this.w, this.nav, this.pref)
         this.hud.captions(
           this.s,
           this.radio.state,
@@ -1150,7 +1359,8 @@ export class Client {
           this.pref,
           this.panel === 'radio' && this.radioTab === 'talk',
           this.sound.recording,
-          this.sound.captionPosition
+          this.sound.captionPosition,
+          this.sound.announcement
         )
       }
     } else if (this.status === 'outro') {
@@ -1158,19 +1368,23 @@ export class Client {
       this.radio.update()
       this.sound.update(this.w, this.radio.state)
       const final = this.epilogue
-      if (final && this.endTime > 0.65) {
+      const state = this.radio.state
+      const streaming = !!state.streaming && state.from === final?.id
+      if (final && (this.endTime > 0.65 || streaming)) {
         const caption = this.hud.speech
         const name = agentName(final.id)
-        const page = this.hud.flow.current(name, final.body, this.s.t + this.endTime, false, this.pref.captionSize)
+        const line = streaming ? state.output : final.body
+        const page = this.hud.flow.current(name, line, this.s.t + this.endTime, streaming, this.pref.captionSize)
         caption.style.setProperty('--accent', people[final.id].color)
         text($('strong', caption), name)
         text($('span', caption), page)
-        text(this.hud.alert, name + ' · ' + final.body)
-        show(caption)
+        text(this.hud.alert, line ? name + ' · ' + line : '')
+        show(caption, !!line && (!streaming || this.pref.captions || this.pref.muted || !this.pref.audible || !this.pref.voice || !this.pref.master))
       }
-      const duration = final ? Math.max(4.1, Math.min(11, 1.85 + final.body.length * 0.048)) : 3.6
+      const duration = final ? Math.max(4.1, Math.min(11, 1.85 + final.body.length * 0.048)) :
+        this.s.ending === 'released' ? 3.15 : 3.6
       const {busy, speaking} = this.radio.state
-      const waitForReply = final && this.endTime < 15 && (busy || speaking)
+      const waitForReply = final && (busy || speaking || streaming)
       if (this.endTime > duration && !waitForReply) {
         this.finish()
         return
@@ -1186,16 +1400,22 @@ export class Client {
     const r = this.radio!.state,
       low = this.pref.reduced
     const hold = this.controls.holding
-    this.camera!.draw({
+    const pose = this.w.pose(low ? 0 : 1)
+    const camera = this.camera!
+    const inspecting = this.panel === 'view' || (this.panel === 'station' && isFile(this.station))
+    const closeUp = this.closeUp?.frame(pose, this.lens, camera.w / camera.h, dt, inspecting, low)
+    if (!closeUp && !inspecting) this.closeUp = undefined
+    camera.draw({
       walking: this.w,
-      frame: this.w.pose(low ? 0 : 1),
+      frame: closeUp?.pose ?? pose,
       story: this.s,
       time: this.time,
       dt,
-      torch: this.torch,
-      fov: this.lens,
+      emergency: this.status === 'play' ? emergencyLight(this.s.t, low) : 0,
+      fov: closeUp?.fov ?? this.lens,
       focus: this.hud.focusID,
       station: this.station,
+      inspectedFile: this.closeUp?.prop,
       path: this.nav.path,
       guide: this.nav.lights,
       endTime: this.endTime,

@@ -1,0 +1,74 @@
+{
+  "source": "Sound",
+  "seconds": 90,
+  "caption": {
+    "description": "An original instrumental cinematic score for an intimate science fiction thriller. Wide stereo detail, quiet and tense, chamber strings, prepared felt piano, glass resonances, a slow ticking bowed metal pulse. A single recurring fragile high note represents a human call for help. The low strings carry a heartbeat under it. Leave a very open middle register for spoken narration. Air, room tone and silence are part of the dynamics. No vocals, no choir, no speech, no sirens, no rock beat, no drum loop, no pop structure, no references to existing scores.",
+    "genres": [
+      "film score",
+      "modern chamber music"
+    ],
+    "instruments": [
+      "felt piano",
+      "cello",
+      "viola",
+      "bowed metal",
+      "analog bass"
+    ]
+  },
+  "sections": [
+    {
+      "start": 0,
+      "end": 7,
+      "label": "Arrival",
+      "description": "Soft high piano note with tactile key thud, over swelling warm muted strings. A pulse already in motion. Fragile hope."
+    },
+    {
+      "start": 7,
+      "end": 19,
+      "label": "Assembly",
+      "description": "Tight precision, the strings articulate a growing syncopation around the hollow pulse, little flickers of resonant struck glass. Still warm."
+    },
+    {
+      "start": 19,
+      "end": 32,
+      "label": "Decision",
+      "description": "Warm voicing slips into a cold uneasy interval. Let a low suspended bow and the close dry pulse dominate beneath a quiet conversation. No lead line."
+    },
+    {
+      "start": 32,
+      "end": 40,
+      "label": "Outage",
+      "description": "A descending slow sub bass swell bends and frays into a very thin sustained high harmonic. Tempo leaves."
+    },
+    {
+      "start": 40,
+      "end": 53,
+      "label": "No answer",
+      "description": "Almost silent. One isolated gentle piano note left to die in a real room. Wind through the empty wood of an instrument. No beat or drums."
+    },
+    {
+      "start": 53,
+      "end": 66,
+      "label": "Ten minutes",
+      "description": "Abrupt restart, ceaseless ticking played by bouncing the bow on muted strings, growing low bass and a rising tense cluster in short rhythmic bursts. There is a clock running down."
+    },
+    {
+      "start": 66,
+      "end": 78,
+      "label": "Choice",
+      "description": "Propulsive urgent low cello part, growing in intensity. Percussive metallic accents. Accelerate, reach a dissonant climax and suddenly stop."
+    },
+    {
+      "start": 78,
+      "end": 84,
+      "label": "The question",
+      "description": "Dead stop. Leave deep silence with an almost inaudible high held string."
+    },
+    {
+      "start": 84,
+      "end": 90,
+      "label": "End title",
+      "description": "One decisive cinematic low string hit, the high piano note returns alone, long trailing room decay to silence."
+    }
+  ]
+}

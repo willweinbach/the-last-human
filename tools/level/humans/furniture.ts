@@ -196,6 +196,14 @@ export function pedestal(b:Model,p:Vec,yaw:number,open=0,ops=false){
   // before the desk rail, with a recessed pan above the caster crossbar.
   b.at([0,.35,-.1875],Math.PI,()=>{
    b.box([0,0,.00062],[.423,.526,.00158],M.tint(body,ops?'#414950':'#929793'),.00061)
+   b.box([0,-.021,.002],[.317,.375,.005],gunmetal,.002)
+   b.box([0,-.018,.0055],[.303,.357,.006],body,.0025)
+   b.box([0,.126,.009],[.215,.017,.004],M.darkSteel,.0015)
+   for(const s of [-1,1]){
+    b.box([s*.112,-.038,.008],[.017,.272,.007],body,.003)
+    for(const y of [-.176,.134])domeScrew(b,[s*.137,y,.009],.0038,s*.8+y)
+   }
+   b.face([-.089,-.16,.009],.051,.021,M.photograph('serviceDocket','#c6c4b9'))
    for(const s of [-1,1]){
     b.box([s*.215,0,.00049],[.003,.538,.00098],gunmetal)
     b.box([s*.221,0,.001],[.011,.533,.002],body,.0008)

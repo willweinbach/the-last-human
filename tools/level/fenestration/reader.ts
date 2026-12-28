@@ -3,7 +3,7 @@
 import type {GateID} from '../../../shared/site.ts'
 import type {Model} from '../geometry.ts'
 import * as M from '../material.ts'
-import {mould,fixing} from './profiles.ts'
+import {drawnCap,mould,fixing} from './profiles.ts'
 import {Z} from '../frame.ts'
 
 const shell=M.surface('#373a3d',.414,.115,'abs')
@@ -13,6 +13,7 @@ const lip=M.surface('#797c7f',.369,.618,'aluminum')
 const film=M.photograph('readerPad','#ffffff',.523,.028)
 const pads=M.surface('#36383b',.586,.012,'pushBoot')
 const lens=M.surface('#717a7c',.311,.016,'frost')
+const antennaFrame=M.surface('#292d2f',.452,.09,'abs')
 
 /** Origin at the front of the jamb. All housings build from that datum. */
 export function reader(b:Model,id:GateID,x:number,z:number){
@@ -36,14 +37,20 @@ export function reader(b:Model,id:GateID,x:number,z:number){
    const cap=M.portion(film,u[i]-.1295,v[j]-.0715,.259,.143)
    mould(b,cx,cy,[[.038,.0204,.0206,.00452],[.0394,.0203,.0205,.00454],
     [.0411,.01965,.01985,.00432],[.0419,.0189,.019,.0041],[.0423,.01716,.01729,.00368]],pads,cap,3)
+   if(i===1&&j===1)drawnCap(b,[cx+.0056,cy-.0049,.04225],Z,
+    [[0,.00118],[.00042,.00112],[.00069,.00076],[.00077,.00036]],pads,12)
   }
   const icon=M.portion(film,.029,.796,.942,.178)
-  mould(b,0,-.0468,[[.038,.0643,.0268,.004],[.03875,.0638,.0263,.0035],[.0392,.0623,.0248,.0032]],ridge,icon)
+  // A recessed antenna cover sits inside the moulded lip. It does not
+  // travel with the raised keys above it.
+  mould(b,0,-.0468,[[.038,.0643,.0268,.004],[.039,.0641,.0266,.0039],
+   [.0392,.0621,.0246,.0033]],antennaFrame)
+  mould(b,0,-.0468,[[.0392,.0621,.0246,.0033],[.03855,.0609,.0234,.0031]],ridge,icon)
   // The working status light remains part of the existing access logic.
   mould(b,0,.0679,[[.037,.049,.0097,.0043],[.0376,.048,.0087,.00385]],M.lacquer,M.obsidian)
-  mould(b,0,.0679,[[.0376,.044,.0059,.0027],[.0385,.042,.0047,.0022]],lens,M.bright('#6ce5bc',1.98,'server'))
+  mould(b,0,.0679,[[.0376,.044,.0059,.0027],[.0385,.042,.0047,.0022]],lens,M.bright('#43c596',1.27,'server'))
   b.act([0,.0679,.0385],{type:'reader',id},()=>{
-   mould(b,0,.0679,[[.0385,.042,.0047,.0022],[.03864,.0418,.00464,.00218]],lens,M.bright('#f43a35',2.39,'server'))
+   mould(b,0,.0679,[[.0385,.042,.0047,.0022],[.03864,.0418,.00464,.00218]],lens,M.bright('#df302c',1.49,'server'))
   })
   // Recessed apertures in the annunciator are separate from the glass.
   for(let i=0;i<7;i++)b.disc([(i-3)*.0033,-.0708,.037093],Z,.00083,M.obsidian,8)

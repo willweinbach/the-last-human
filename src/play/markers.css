@@ -1,0 +1,31 @@
+/* Keep the station number legible. The agent name sits outside the disk. */
+.diagram .marker-agent{pointer-events:none}
+.diagram .marker .marker-agent text{font-family:var(--sans);font-weight:700;fill:#0a0e16}
+.map-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.35rem;margin-bottom:.45rem}
+.map-contact{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  background:#111a26;border:1px solid #ffffff1f;border-left:3px solid var(--contact);
+  border-radius:.35rem;overflow:hidden;container-type:inline-size;
+}
+.map-contact button{
+  text-align:left;border:0;background:transparent;padding:.38rem .6rem;
+  min-height:44px;line-height:1.3;border-radius:0;font:500 .86rem/1.3 var(--sans);
+}
+.map-contact button:first-child{justify-content:flex-start;gap:.62rem;overflow-wrap:anywhere}
+.map-contact button:first-child[aria-pressed="true"]{background:color-mix(in srgb,var(--contact) 11%,transparent)}
+.map-contact b{font:600 .93rem var(--mono);color:var(--contact);white-space:nowrap}
+.map-contact strong{color:var(--contact);font-weight:600}
+.map-nearby{display:block;color:#b5c2d2;font-size:.82rem}
+.diagram .marker-clue:is(:hover,:focus-visible,[data-pad] :focus) path{stroke:#fff}
+.map-contact button:last-child{width:44px;color:#d3dbe7;font-size:1.25rem}
+.map-contact button:is(:hover,:focus-visible){background:#283342;outline-offset:-2px}
+@container (max-width:210px){
+  .map-contact button:first-child{position:relative;padding:.36rem .42rem}
+  .map-contact b{position:absolute;right:.42rem;top:.42rem;font-size:.76rem}
+  .map-contact button:first-child span{max-width:100%}
+  .map-sector{display:none}
+  .map-clue .map-sector{display:inline}
+  .map-clue button:first-child{padding-right:1.3rem}
+}
+.mini-goal{fill:var(--pin-color,#ff566e)}
+#minimap-destination{color:var(--pin-color,#eef0f2)}

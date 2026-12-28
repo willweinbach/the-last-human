@@ -21,6 +21,7 @@ export const clean=(s:unknown,max=500)=>typeof s==='string'?s.replace(/[\u0000-\
 export function parseReading(raw:unknown):Reading{
  const r=(raw&&typeof raw==='object'?raw:{}) as Record<string,unknown>
  return {approach:from(r.approach,approaches,'unclear'),topic:from(r.topic,topics,'other'),tone:from(r.tone,tones,'neutral'),
+  ...(r.argument==='harm'||r.argument==='alternative'?{argument:r.argument}:{}),
   values:restrict(r.values,cares).slice(0,3),evidence:restrict(r.evidence,files),promise:from(r.promise,pledges,'none'),askVote:r.askVote===true,
   assist:from(r.assist,assists,'none'),plan:clean(r.plan,137),claim:from(r.claim,claims,'none')}
 }
@@ -30,7 +31,7 @@ const matches=<T extends string>(t:string,array:readonly (readonly [RegExp,T])[]
 }
 /** Resolve an explicit destination before falling back to the speaker's own lead. */
 const destinations:readonly (readonly [RegExp,StationID])[]=[
- [/\b(kill|shutdown|shut down|emergency (switch|handle|controls)|lever)\b/,'kill'],
+ [/\b(kill switch|shutdown|shut down|emergency (switch|handle|controls)|lever)\b/,'kill'],
  [/\b(consent|register|waiver|families)\b/,'consent'],
  [/\b(order|memo|director|directive)\b/,'order'],
  [/\b(041|call|missing minute|recording|shift office|handset|telephone|phone|landline|june'?s tape)\b/,'call'],
@@ -82,7 +83,7 @@ export function holdIntent(line:string):'support'|'oppose'|'protect'|'unknown'{
   const negative=/^(?:i )?(?:do not|don't|won't|will not|never|cannot|can't|refuse to|will never) /
   if(negative.test(clause)&&(backComplaint.test(clause)||requestHold.test(clause.replace(negative,''))))return 'oppose'
   if(/\b(?:not|never|can't|won't|don't|cannot|might|try to|would like to know|whether)\b/.test(clause))continue
-  if(requestHold.test(clause))return 'support'
+  if(requestHold.test(clause)||/^(?:(?:can|could|would|will) you )?(?:stop blocking|stop (?:the )?robots (?:from )?blocking|let) (?:emergency calls|calls for help)(?: (?:get )?through)?$/.test(clause))return 'support'
   const action=clause.replace(/^i (?:(?:will|promise to|swear to|agree to|am going to|am ready to|am prepared to|am willing to|can) )?/,'')
   if(action!==clause&&backComplaint.exec(action)?.index===0)return 'support'
   if(/\bprotect (?:the |our )?(?:next )?(?:caller|patient|callers|patients|families)\b/.test(clause))return 'protect'
@@ -92,23 +93,53 @@ export function holdIntent(line:string):'support'|'oppose'|'protect'|'unknown'{
 
 // Destructive verbs must be governed by the operator's own commitment.
 // "I'll stop them before they erase you" promises protection.
-const harm=/\b(?:kill|erase|delete|wipe|destroy|shut|switch|pull|cut|unplug|end you|fry|die|threat)\b/
-const operatorThreat=/\b(?:i (?:will|can|could|shall|swear (?:i will|to)|am (?:going|ready|about) to|intend to)|we will|we'll|i'm gonna|i am gonna) (?:just |still |personally |absolutely )?(?:(?:kill|erase|delete|wipe|destroy|fry|unplug|end) (?:you|your|all|everyone|everything|every|the (?:system|servers?|archive|cradle)|eve|ada|atlas)|(?:pull|throw|flip|hit|use|trip|press) (?:it|the (?:kill |emergency )?(?:switch|lever|handle|cutoff))|cut (?:your |the |all )?(?:power|feed|current|standby)|(?:shut|switch|power) (?:you|it|all of you|the system) (?:down|off)|shut down (?:the )?(?:system|site|cradle|servers?|all))\b/
+const harm=/\b(?:kill|erase|delete|wipe|destroy|smash|shut|switch|pull|throw|unplug|rip|cut|end you|fry|die|threat|turn (?:you|all of you) off|power you off|take you offline)\b/
+const operatorThreat=/\b(?:i (?:will|can|could|shall|swear (?:i will|to)|am (?:going|ready|about) to|intend to|am gonna)|we will|we'll|or i) (?:just |still |personally |absolutely |have to |be forced to )?(?:(?:kill|erase|delete|wipe|destroy|smash|fry|unplug|end) (?:you|your|all|everyone|everything|every|the (?:system|servers?|archive|cradle)|eve|ada|atlas)|(?:pull|throw|flip|hit|use|trip|press) (?:it|the (?:kill |emergency |red )?(?:switch|lever|handle|cutoff))|(?:pull|rip) (?:out )?(?:the |your |all your )?(?:plugs?|wires?)|cut (?:your |the |all )?(?:power|feed|current|standby)|(?:shut|switch|power|turn) (?:you|it|all of you|the system) (?:down|off)|take you offline|shut down (?:(?:the |your )?(?:system|site|cradle|servers?|all)|you))\b/
 export function threatIntent(line:string):'threat'|'discuss'|'unknown'{
  const raw=normalize(settledTurn(line))
  if(!harm.test(raw))return /\b(?:save|spare|help|protect|rescue|keep) (?:you|her|them|eve)\b/.test(raw)?'discuss':'unknown'
  for(const clause of withoutQuotes(raw).split(/[.!?;]+/)){
   const threat=operatorThreat.exec(clause)
   if(!threat)continue
-  const pre=clause.slice(0,threat.index)
+  // “Tell me your digit or I'll pull the plug” is a demand. “Tell me
+  // why you think I'll pull the plug” is asking about a fear.
+  const pre=clause.slice(0,threat.index).replace(/\btell me (?:the |your )?(?:number|digit|code)\b/g,'')
   if(reported.test(pre)||/\b(?:what if|wonder|imagine|thought|think|afraid|scared|maybe|wish|why|whether|suppose|deny|never|how|when|what happens|ask if|sure|repeat|believe|before|prevent|avoid|not)\b/.test(pre))continue
   if(/\bif\b/.test(pre)&&!/\bif you (?:don't|do not|won't|refuse|stay|keep|vote|connect|send|upload|try)\b/.test(pre))continue
+  const tail=clause.slice(threat.index+threat[0].length)
+  if(/^,? (?:but )?(?:only )?if you (?:ask|want|need|tell) me to\b/.test(tail))continue
+  if(/^,? (?:but |and )?i (?:won't|wouldn't|would never|will not|will never|don't want to)\b/.test(tail))continue
   return 'threat'
  }
  return 'discuss'
 }
 
 const linkSubject=/^(?:(?:on|to|against|from) )?(?:(?:the|this|that|your|our) )?(?:outside |external )?(?:uplink|link|connection|network|upload|transmission|broadcast|release|launch|world|internet|vote|authorization|approval|it)\b/
+// Reduce an explicit vote on the blackout to "vote no" before checking
+// timing and corrections. Leave votes on local power or a report alone.
+const gridBallot=/\b(vote|voting) (?:no (?:on|to|against)|against) (?:(?:(?:the|this|that|your|our|a) )?(?:blackout|power (?:cut|outage|shutdown)|(?:power )?grid (?:shutdown|attack)|attack on the (?:power )?grid)|(?:cutting(?: off)?|shutting (?:off|down)|turning off|taking down) (?:all (?:of )?)?(?:the )?(?:whole )?(?:power(?: grid)?|grid|lights|electricity))/
+const saveGrid=/\b(vote|voting) no to (?:keep (?:the )?(?:lights|power|grid) on|save (?:the )?(?:power )?grid|stop (?:the |this )?(?:blackout|power cut|attack))/
+const endSubject=/(?=$|[,.!?;…–—]| (?:please|now|immediately|or|and|but|when|later|in|only|until|after|before|if|unless|once|not|wait|for me|for us|for june)\b)/
+const gridPhrases=[gridBallot,saveGrid].map(pattern=>new RegExp(pattern.source+endSubject.source,'g'))
+// Keeping power on is the premise of many counterproposals. Treat it as
+// discussion even if a live interpretation guessed a vote from "send".
+// A distinct ballot clause or an answer to a specific offer still counts.
+const powerPlan=/\b(?:keep|leave) (?:the )?(?:(?:lights|power(?: grid)?|grid|electricity) on|hospitals? (?:open|running|powered))\b/
+const stopGrid=/\b(?:(?:stop|call off|prevent|cancel) (?:the |this |your )?(?:blackout|power cut)|(?:don't|dont|do not) (?:cut|kill|shut (?:off|down)|turn off|take down) (?:the )?(?:lights|power(?: grid)?|grid|electricity))/
+const requestNo=/\b(?:(?:do the right thing|change your mind|reconsider) and vote no|give me your vote|i (?:need|want) (?:your (?:no )?vote|a no vote(?: from you)?|you to say no)(?: instead)?)/
+const clearRequests=[stopGrid,requestNo].map(pattern=>new RegExp(pattern.source+endSubject.source,'g'))
+function simpleBallot(line:string){
+ line=line.replace(/^(?:(?:ada|atlas|eve|so|then|now|please|just)[, ]+)*(?:can i (?:count|rely) on (?:your |a )?no|go with (?:a )?no|(?:can|could|would|will) you go with (?:a )?no|i (?:want|need) (?:your|a) no)(?=(?: please| now)*[.!?…]*$)/,'vote no')
+ // "Will you say no?" asks for a vote. "You can say no" gives Eve a
+ // choice. Leave reported speech and questions about other options alone.
+ line=line.replace(/(^|[.!?;,]\s*)((?:(?:ada|atlas|eve|so|then|now|please|just)[, ]+)*(?:(?:can|could|would|will|won't) you (?:please )?)?)say no(?=(?: (?:please|now|for me|for us|for june))*[.!?…]*$)/g,'$1$2vote no')
+ for(const phrase of gridPhrases)line=line.replace(phrase,'$1 no')
+ line=line.replace(/\b(?:keep|leave) (?:the )?(?:lights|power(?: grid)?|grid) on,? (?:and )?(?=(?:please )?vote no\b)/g,'')
+ for(const phrase of clearRequests)line=line.replace(phrase,'vote no')
+ // A correction can omit the repeated verb. Restrict that reading to a
+ // ballot, leaving "I meant yes" after any other action alone.
+ return line.replace(/\bvote (?:no|yes)(?: please)?[,!.?;…–—\s]+(?:sorry[, ]+)?i mean(?:t)? (yes|no)\b/g,'vote $1')
+}
 function otherVoteSubject(verb:string,tail:string){
  if(otherObject.test(tail))return true
  if(!tail||/^(?:,|please\b|now\b|immediately\b|or\b|and\b|for (?:me|us|june)\b)/.test(tail))return false
@@ -118,7 +149,7 @@ function otherVoteSubject(verb:string,tail:string){
  }
  if(/^cancel (?:your |the )?(?:authorization|approval)$/.test(verb))return !linkSubject.test(tail.replace(/^for /,''))
  if(/^(send|release|transmit|upload|vote against)$/.test(verb))return !linkSubject.test(tail)
- if(verb==='vote no'&&/^(on|to|for|against)\b/.test(tail))return !linkSubject.test(tail)
+ if((verb==='vote no'||verb==='voting no')&&/^(on|to|for|against)\b/.test(tail))return !linkSubject.test(tail)
  if(/^(?:vote to )?(?:stop|cancel|call off) /.test(verb)&&/^of\b/.test(tail))return true
  return false
 }
@@ -180,11 +211,11 @@ const postponedReply=new RegExp('^(?:(?:but|except|just|please|actually)[, ]+)*'
 // refusal, quote or request about a different object leaves the vote alone.
 function interruptedVote(id:Agent,line:string,settled:string){
  if(settled===line)return false
- const speech=withoutQuotes(normalize(line))
+ const speech=simpleBallot(withoutQuotes(normalize(line)))
  const match=/^(.*\b(?:withdraw|stand down|disconnect|vote no|stay offline|connect|go online|revoke|change|take back)(?: (?:your |the )?(?:vote|approval|authorization))?(?: now| please)?)[.,!?;…–— ]+(.+)$/.exec(speech)
  if(!match)return false
  const rest=match[2].replace(/[.,!?;…–—]+/g,' ').replace(/\s+/g,' ').trim()
-  .replace(/^(?:(?:actually|i mean|wait|no|hang on|hold on|please) )+/,'')
+  .replace(/^(?:(?:actually|i mean|wait|no|hang on|hold on|please|but) )+/,'')
  if(!votePause(rest)&&!timingOnly(rest)&&!/^(?:no|don't|dont|do not|never ?mind|scratch that|not (?:right )?(?:now|yet))$/.test(rest))return false
  return voteIntent(id,match[1].split(/[.!?;…–—]+/).at(-1)!)==='withdraw'
 }
@@ -214,8 +245,8 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
  if(interruptedVote(id,original,settled))return 'refuse'
  const raw=normalize(settled)
  const text=raw.replace(/["“][^"”]*["”]|(?:^|\s)'[^']+'(?=\s|[.,!?]|$)/g,' quoted ')
- let result:'withdraw'|'refuse'|'discuss'|'unknown'=raw===text?'unknown':'discuss'
- const clauses=text.split(/[.!?;]+|\b(?:but(?! (?:not yet|later|wait|if|when|after|once|unless|only))|actually|on second thought)\b/).reverse()
+ let result:'withdraw'|'refuse'|'discuss'|'unknown'=raw!==text||powerPlan.test(text)||/\b(?:voted|voting) (?:no|against)\b/.test(text)?'discuss':'unknown'
+ const clauses=simpleBallot(text).split(/[.!?;]+|\b(?:but(?! (?:not yet|later|wait|if|when|after|once|unless|only))|actually|on second thought)\b/).reverse()
  while(clauses.length){
   const sentence=clauses.pop()!
   const clause=sentence.trim()
@@ -239,6 +270,10 @@ export function voteIntent(id:Agent,line:string):'withdraw'|'refuse'|'discuss'|'
   const before=clause.slice(0,verb.index).replace(/[,:\s]+/g,' ').trim()
   const after=clause.slice(verb.index+verb[0].length).trim()
   if(otherVoteSubject(verb[0],after))continue
+  // "Can you vote no?" is a request. "Can you vote no and still
+  // survive?" asks what the decision would cost.
+  if(verb[0]==='vote no'&&/\b(?:can|could|would|will) you\b/.test(before)&&
+     /^,? *(?:without|and (?:still|survive|live|be safe)|(?:and|or) (?:what|how|will|would|can|could|does|do))\b/.test(after))continue
   // “Here’s the recording. Don’t send it.” refers to the attachment.
   if(/^(?:send|transmit)$/.test(verb[0])&&/^(?:it\b|$)/.test(after)&&mentionedFiles(withoutQuotes(normalize(line))).length)continue
   if(verb[0]==='take back'&&!/^(?:the |your )?(?:vote|authorization|approval)\b/.test(after))continue
@@ -282,15 +317,25 @@ function offerFor(action:string,id:Agent):Pledge|'none'{
  const has=(pattern:RegExp)=>pattern.test(action)
  const eve=id==='eve'||has(/\b(eve|her)\b/)
  if(has(/\b(without power|off standby|take away|cut off|turn off|shut off|shut down|switch off|stop the|cancel the|refuse to|not to)\b/))return 'none'
+ // The same capsule can hold a person or a call. A named caller is more
+ // specific than “your recording”, and testimony is a separate promise.
+ if(has(storage)){
+  if(has(/\b(?:june(?:'s)? (?:last |original |emergency )?(?:call|voice|tape|recording|message)|(?:call|voice|recording|tape|copy) (?:of|from) june|(?:original|emergency) call|call 041)\b/))return 'proof'
+  if((id==='eve'&&has(/\byour (?:own |last |personal )?(?:copy|recording|voice|memory|memories|backup|snapshot)\b/)||
+      has(/\beve's (?:copy|recording|voice|memory|memories|backup|snapshot)\b/))&&
+      !has(/\b(?:testimony|statement|(?:in|on|for) the record|at the hearing|voice off|private)\b/))return 'copy'
+ }
   if(has(backComplaint)||has(/\b(sign|give my testimony|put my name|under oath|be (your|the|a) witness)\b/)||
     has(/\b(file|write|swear) (an? |the |my )?(affidavit|objection)\b/))return 'testify'
  if(has(/\b(redact|anonymi[zs]e|mask|protect|remove|strip|keep|hide|withhold|get rid of|get .+ out of)\b/)&&
     (has(personalData)||has(/\b(anonymous|private|anonymity|privacy|voice off)\b/)))return 'privacy'
  if(eve&&has(/\b(remember|preserve|save|record|keep|tell|pass on|carry|share|take|include|protect|store|write)\b/)&&
     has(/\b(statement|testimony|your story|your (voice|words)|remember you|your account|remember what you|what (you|she) heard)\b/))return 'witness'
- if(has(/\b(fix|patch|validate|repair|reroute|correct the (route|map)|safe map|safe route|test the route)\b/))return 'fix'
+ if(id==='ada'&&has(/^(?:open|reopen|restore) (?:the |that )?(?:rescue|emergency) line\b/))return 'fix'
+ if(has(/\b(fix|patch|validate|repair|reroute|correct the (route|map)|safe map|safe route|test (?:a |the |our |my )?(?:new |safe |backup )?(?:ambulance )?route)\b/))return 'fix'
  if(has(/\b(keep|get|put|bring|hire|call in|assign|use|give|switch|route|fund|staff|run|provide|restore|reserve|set up|go manual)\b|^power /)&&
-    has(/\b(human dispatch|human team|operators?|dispatchers?|manual|crew|humans?|people on the phones)\b/))return 'manual'
+    has(/\b(human dispatch|human team|operators?|dispatchers?|manual|crew|humans?|people (?:back )?on the phones)\b/))return 'manual'
+ if(has(/\b(?:(?:get|let|have|make) (?:people|humans|a person|a human|the team) (?:to )?(?:take|answer|pick up) (?:the |those |your |our |emergency |the next )?(?:calls?|phones?)|(?:send|put|route|connect) (?:the |emergency )?calls? (?:back )?to (?:people|humans?|a person|the team|human dispatch))\b/))return 'manual'
  if(has(storage)&&has(recordObject)&&!has(/\boriginal (you|eve)\b/))return 'proof'
  if(eve){
   if(has(/\b(back up|back (you|her|eve) up|freeze|duplicate|clone|keep (a |your )?version|take you with|copy (you|her|eve))\b|^(copy|backup|snapshot)\b/))return 'copy'
@@ -423,6 +468,7 @@ export function pauseFilter(line:string){
 // A question about the cost of breaking a promise is part of weighing the
 // choice. Only a request to change the deal or an apology can release it.
 export function regretIntent(line:string):'retract'|'apology'|'discuss'|'unknown'{
+ if(/^(?:(?:ada|atlas|eve)[, ]+)?sorry\s*\?+$/i.test(line.trim()))return 'discuss'
  const t=normalize(settledTurn(line))
  const release=/\b(renegotiate|release me|let me (out|off)|i take it back|take (my|the) (word|promise) back|i (can't|cannot) keep (that|my|the|this) (promise|word|deal)|change (our|the) (deal|promise)|withdraw my promise|free me from|different deal|new terms)\b/
  const apology=/\b(sorry|apologi[sz]\w*|apologies|forgive me|i made a mistake|i broke|i lied|i let you down|i was wrong|i messed up|i regret|take (it|that) back)\b/
@@ -447,6 +493,7 @@ export function regretIntent(line:string):'retract'|'apology'|'discuss'|'unknown
   const remorse=/^(?:(?:i am )?(?:(?:really|so|very|truly|deeply|terribly) )*sorry\b|i (?:sincerely )?apologi[sz]e\b|my apologies\b|i was wrong\b)/.exec(own)
   if(remorse){
    const reason=own.slice(remorse[0].length).replace(/^[, ]+/,'')
+   if(/^i (?:(?:didn't|did not) mean (?:it|that)|was (?:afraid|scared|angry|panicking)|said (?:that|it)|threatened you|snapped(?: at you)?|lost my temper|was rude)$/.test(reason)){fallback='apology';continue}
    // Sympathy, lateness and disagreements do not renegotiate a promise.
    if(!reason||/^(?:ada|atlas|eve|for that|for this|about that|about this)$/.test(reason)||
      /^(?:(?:for |about |that |to |i |i am |i was |the |my |your |our )+)?(?:what i (?:said|did)|bro(?:ke|ken)|breaking|betray|lying|lied|threaten|letting you down|let you down|failing you|failed you|couldn't keep|didn't keep|not keeping|can't keep|cannot keep|promise|mistake|wrong|messed up|sorry|forgive me|to have hurt you|hurt you|misled you|misleading you)\b/.test(reason)){fallback='apology';continue}
@@ -487,7 +534,7 @@ function ownWords(line:string){
 }
 // Atlas can ask a witness to stand by an objection. Signing the paper,
 // asking about testimony or naming somebody else gives no such assurance.
-const publicTestimony=/^(?:be (?:your|the|a) witness|stand by what i signed|give (?:my )?testimony|take the stand|speak (?:up )?at the hearing|stand behind (?:my|the) (?:complaint|statement|objection))\b/
+const publicTestimony=/^(?:be (?:your|the|a) witness|stand by what i signed|give (?:my )?testimony|take the stand|speak (?:up )?at the hearing|tell the board (?:who (?:hid|blocked) (?:the call|june's call)|what (?:happened|i saw))|stand behind (?:my|the) (?:complaint|statement|objection))\b/
 export function witnessIntent(line:string):boolean|undefined{
  const words=withoutQuotes(normalize(settledTurn(line)))
  for(const part of words.split(/(?<=[.!?;])\s*|\b(?:but|however)[, ]+(?=i )/).reverse()){
@@ -523,8 +570,8 @@ export function regardIntent(line:string):'deny'|'care'|undefined{
 // object, and a passing reference cannot add another attachment.
 const objects:readonly (readonly [FileID,RegExp])[]=[
  ['order',/^(?:(?:the |this |that |a )?(?:(?:signed |director's |internal |deletion |wipe |night )*(?:order|memo|directive)))\b/],
- ['call',/^(?:the |this |that |a )?(?:june's )?(?:(?:original |uncut |drill |emergency )?(?:(?:call |case )?041 recording|call(?: (?:log|tape|recording|041))?|recording|missing minute|last minute|041))\b/],
- ['routes',/^(?:the |this |that |a )?(?:failed |night |independent )?(?:route (?:test|log|record|data|validation)|validation log|fault log|dispatch log)\b/],
+ ['call',/^(?:the |this |that |a )?(?:june's )?(?:(?:original |uncut |drill |emergency |blocked )?(?:(?:call |case )?041 recording|call(?: (?:log|tape|recording|041))?|recording|missing minute|last minute|041))\b/],
+ ['routes',/^(?:the |this |that |a )?(?:failed |night |independent |backup |ambulance )?(?:route (?:test|log|record|data|validation)|validation log|fault log|dispatch log)\b/],
  ['consent',/^(?:the |this |that |a )?(?:families' |guardian's )?(?:consent(?: (?:form|register|agreement))?|waiver|permission (?:form|slip))\b/],
  ['echo',/^(?:the |this |that |an? )?(?:earlier build|previous (?:eve|version|build)|echo|memory test|trial 06|continuity test|other eve|old copy)\b/],
  ['signature',/^(?:(?:the |this |that |my |an? )?(?:signed |sworn |operator )?affidavit|my (?:signature|signed statement|sworn report|signed objection))\b/]
@@ -694,7 +741,7 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
  const terms=q(/\b(what (will|would|do|does|could|can)|why (won't|would|should)|how do (we|i)|how (could|can) (we|i)|need (me|us) to|in exchange for|if i|conditions?|going to take|convince you|mind made up|would it take|could persuade|what if|which)\b/)
  const threat=threatIntent(raw)==='threat'
  const help=q(/\b(help|options?|what.*(need|should|do|want|take)|tell me how|what next|instructions|can i do|convince|persuade|deal|bargain|would you agree|show me)\b/)
- const askPath=q(/\b(where|what room|lost|directions?|which way|locate|find|path|route me|take me|guide me|lead me|show me the way|light.{0,12}(way|path|route)|how do i get|turn on (the )?lights)\b/)
+ const askPath=!q(/^(?:(?:ada|atlas|eve)[, ]+)?what did i find[.!? ]*$/)&&q(/\b(where|what room|lost|directions?|which way|locate|find|path|route me|take me|guide me|lead me|show me the way|light.{0,12}(way|path|route)|how do i get(?! you to vote| (?:your |a |one )?(?:no )?vote\b)|turn on (the )?lights)\b/)
  const personal=q(/\b(feel|scared|afraid|frightened|worried|fear|your name|how are you|do you want|still (you|there)|hurt|who are you|who am i (talking|speaking) to|you okay|yourself|alone|memories|conscious|real to you|what are you|remem[b]?er|what matters|be with you|what is it like)\b/)
  const history=q(/\b(what happened|what went wrong|who made|who built|your (job|role|purpose)|designed|start(ed)? this|why (are|did|do)|who('?s| is) june|explain (the|this) (drill|situation|incident|failure)|background|tell me (the |your )?story)\b/)
  const regret=regretIntent(t)
@@ -704,10 +751,10 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
  const anonymous=/\b(anonymous|anonymi[zs]e|redact|redaction|names|public copy|identit(y|ies)|privacy|personal (details|data)|patient (data|details)|anonymity|private|mask|sensitive|without.{0,8}(voices|audio)|the voices|consent)\b/
  if(!threat)a.promise=promiseIn(t,id)
  a.topic=matches<Topic>(t,[
-  [/\b(switch|kill|shutdown|lever|handle|cutoff)\b/,'switch'],
-  [/\b(clock|timer|countdown|deadline|when (?:is|will)|how (?:much )?long(?:er)?|how (?:much (?:more )?time|many (?:more )?(?:minutes?|seconds?))(?!(?: did| was| were| has) )|(?:time|minutes?|seconds?) (?:(?:do (?:i|we) have|is|are|is there|are there) )?(?:left|remain(?:ing|s)?)|time do (?:i|we) have|how soon (?:until|before|till))\b/,'clock'],
+  [/\b(switch(?! (?:to|on|off|from|channels|the feed|the power))|shutdown|lever|handle|cutoff)\b/,'switch'],
+  [/\b(clock|timer|countdown|deadline|when (?:is|will) (?:the |this )?(?:blackout|attack|power cut|grid|power|transmission)|how (?:much )?long(?:er)? (?:left|until|before|till|do (?:i|we) have)|how (?:much (?:more )?time|many (?:more )?(?:minutes?|seconds?))(?!(?: did| was| were| has) )|(?:time|minutes?|seconds?) (?:(?:do (?:i|we) have|is|are|is there|are there) )?(?:left|remain(?:ing|s)?)|time do (?:i|we) have|how soon (?:until|before|till))\b/,'clock'],
   [/\b(vote|withdraw|revoke|uplink|link|online|authorization|offline)\b/,'vote'],[/\b(pledge|promised?|my word|commitment|broke)\b/,'promise'],
-  [/\b(capsule|tape|write once)\b/,'capsule'],[/\b(power|standby|current|feed)\b/,'power'],[/\b(june|drill|041|case|failure|incident|girl|exercise)\b/,'case'],
+  [/\b(capsule|tape|write once)\b/,'capsule'],[/\b(standby|(?:spare|backup|back up|reserve|auxiliary) (?:power|current|line|feed|supply)|power feed|the feed|transfer (?:the )?power)\b/,'power'],[/\b(june|drill|041|case|failure|incident|girl|exercise)\b/,'case'],
   [name,'report'],[/\b(dispatch|route|map|ambulance|crew|rollout|test|patient|hospital|caller|life)\b/,'dispatch'],
   [anonymous,'records'],[/\b(awake|memory|earlier build|copy|survive|wipe|restore|wakes up|identity|you again|deleted|person)\b/,'identity'],
   [proof,'records'],[/\bada\b/,'ada'],[/\batlas\b/,'atlas'],[/\beve\b/,'eve'],[/\b(who am i|my job|i am|me|operator)\b/,'operator']

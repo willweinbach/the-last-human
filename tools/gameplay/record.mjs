@@ -12,7 +12,7 @@ import {constants} from 'node:fs'
 import assert from 'node:assert/strict'
 import {artSlot} from '../art-slot.mjs'
 import {capture} from './capture.mjs'
-import {approach} from './walk.mjs'
+import {approach,markedMap} from './walk.mjs'
 import {hearing} from './hearing.mjs'
 import {circuit} from './circuit.mjs'
 import {installOperator} from './operator.mjs'
@@ -92,18 +92,16 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
    if(Buffer.isBuffer(m.payload)&&m.payload.length>0)report.packets++
   }))
   page.setDefaultTimeout(10000)
-  await page.goto(server.url+'/?seed=41')
+  await page.goto(server.url+'/?seed=41&fourK='+(fourK?1:0))
   if(spoken)assert(await page.evaluate(()=>window.__caller?.safe()),'No synthetic caller')
   await go('settings')
   const option=key=>visible('input[name="'+key+'"]')
-  assert(!await option('online').isChecked())
-  if(live)await option('online').check()
-  if(fourK)await option('fourK').check()
   assert(await option('audible').isChecked())
   assert(!await option('muted').isChecked())
   await go('back')
   await take.arm()
-  await go('skip-intro')
+  await go('start')
+  await go('skip-film')
   await visible('#hud').waitFor({timeout:90000})
   await wait(670)
   await take.start()
@@ -113,21 +111,22 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   report.canvas=await visible('canvas').evaluate(el=>[el.width,el.height])
   await wait(3600)
   await press('h')
-  await visible('#guide').waitFor()
+  await visible(markedMap).waitFor()
   await mark('route')
   await approach(page,'call',{report,sprint:false,lookCloser:scenario==='hearing'||scenario==='circuit'})
   await mark('console')
   await wait(650)
   await press('e')
-  await visible('#drawer').waitFor()
-  await wait(1400)
-  await go('act/play')
+  await visible('.station-tools summary').click()
+  await visible('[data-go="stop-recording"]').waitFor()
   await mark('june')
   await wait(5750)
   await go('act/send-ada')
+  await mark('sent')
+  await press('e')
+  await press('r')
   const input=visible('#message input')
   await input.waitFor()
-  await mark('sent')
   if(scenario==='circuit')await circuit(page,{mark,report})
   else if(scenario==='hearing')await hearing(page,{mark,report})
   else{
@@ -148,7 +147,8 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   const result=await take.stop()
   report.frames=result.frames.length
   report.sound=result.tracks.map(t=>({samples:t.samples,rate:t.rate,gaps:t.gaps.length}))
-  if(live)assert(report.packets>10&&report.packets>report.marks.find(m=>m.name==='question').packets,'No live reply')
+  if(spoken)assert(report.packets>10&&report.packets>report.marks.find(m=>m.name==='question').packets,'No live reply')
+  else if(live)assert(report.packets>10,'No live radio audio')
   else assert.equal(report.packets,0)
   assert.deepEqual(report.errors,[])
   return report

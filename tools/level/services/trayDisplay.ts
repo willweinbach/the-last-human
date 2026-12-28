@@ -5,15 +5,14 @@ import {Z,O,TAU} from '../frame.ts'
 import * as M from '../material.ts'
 import {form} from './formed.ts'
 import {pair} from './hardware.ts'
-import {domeScrew} from '../wayplates.ts'
 
 const panel=M.surface('#28333a',.386,.13,'abs')
 const lcd=(m:M.Paint,emit=1.18):M.Paint=>({...m,rough:.531,metal:.028,emit,circuit:'read'})
 const tone=(c:string)=>lcd(M.surface(c,.511,.032,'screen',2.21))
-const belt=tone('#24383e'),dense=tone('#153242'),lining=tone('#68858e')
-const cell=tone('#37626e'),fibre=tone('#64817f'),copper=tone('#ac8868')
-const copperFilm=lcd(M.photograph('hubCuTrace','#79c4dd'),1.56)
-const board=lcd(M.photograph('repairMask','#6ca7d1'),1.52)
+const belt=tone('#edf1ee'),dense=tone('#17485a'),lining=tone('#6e9b88')
+const cell=tone('#467d62'),fibre=tone('#a8ad79'),copper=tone('#d58d53')
+const copperFilm=lcd(M.photograph('hubCuTrace','#fac280'),1.56)
+const board=lcd(M.photograph('repairMask','#9fcbbc'),1.52)
 const shine=lcd(M.tint(M.spun,'#a2c1c4'),1.24)
 const daylight=tone('#adc6c5')
 
@@ -85,11 +84,11 @@ function image(b:Model){
 }
 
 export function trayDisplay(b:Model){
- b.at([-.188,0,.147],0,()=>{
-  b.at([0,0,-.011],0,()=>form(b,O,[.503,.036,.306],panel,.021,.009),Math.PI/2)
-  b.at([0,0,.004],0,()=>form(b,O,[.471,.008,.273],M.rubber,.008,.002),Math.PI/2)
-  b.at([0,0,.0086],0,()=>image(b))
-  b.face([0,0,.0123],.458,.26,{...M.clear,rough:.178})
-  for(const s of pair)for(const t of pair)domeScrew(b,[s*.237,t*.138,.0072],.0031,s*.19+t*.78)
- })
+ b.at([0,0,-.011],0,()=>form(b,O,[.503,.036,.306],panel,.005,.003),Math.PI/2)
+ b.at([0,.005,.005],0,()=>form(b,O,[.477,.008,.274],M.rubber,.003,.001),Math.PI/2)
+ b.at([0,.007,.010],0,()=>image(b))
+ b.face([0,.007,.014],.458,.26,{...M.clear,rough:.178})
+ b.face([-.006,-.136,.009],.448,.01,panel)
+ b.disc([.217,-.14,.009],Z,.0018,M.pilot,10)
+ for(const x of [.165,.177,.189,.201])b.face([x,-.14,.01],.007,.004,M.rubber)
 }

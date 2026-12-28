@@ -45,7 +45,8 @@ export function proposal(id:Agent,line:string):Pledge|undefined {
  const original=/\b(?:original|evidence|case|recording|call|041)\b/
  if(id!=='eve'&&sign.test(choice))return 'testify'
  if(id==='ada'){
-  if(act(/^(?:get|got|have|had|put|try|tried|use|used|restore|bring|brought|call|let|switch|staff|hire|assign|keep|kept|give|gave|(?:re)?rout(?:e|ed|ing)|move|set up)\b/,/\b(?:humans?|manual|people|dispatchers?|operators?|phones?)\b/)||
+  if(/^(?:send|pass|put|route) (?:the )?(?:next |emergency )?calls? (?:through )?to (?:a |the )?(?:people|humans?|phone team|dispatchers?)$/.test(choice)||
+     act(/^(?:get|got|have|had|put|try|tried|use|used|restore|bring|brought|call|let|switch|staff|hire|assign|keep|kept|give|gave|(?:re)?rout(?:e|ed|ing)|move|set up)\b/,/\b(?:humans?|manual|people|dispatchers?|operators?|phones?)\b/)||
      /^(?:a |the )?(?:human|manual) (?:dispatch|operator|team)$/.test(choice))return 'manual'
   // Rerouting a feed is a power question. Even a dispatch destination
   // doesn't make the feed a route that an ambulance can take.
@@ -88,12 +89,12 @@ export function preferred(m:Memory){
 }
 
 export const terms:Record<Pledge,string>={
- fix:'Show me a crew reaching the door in a new test.',
- manual:'I’d trust a person on the other end of each call.',
- testify:'Your name on a complaint would force a hearing.',
- proof:'I could live with a sealed original.',
- privacy:'I could defend a report with just the route and time.',
- power:'That would let me wake up here tomorrow.',
- copy:'I’m afraid she’ll wake up thinking she’s me. I’d still like that chance.',
- witness:'I’d like to choose what they remember.'
+ fix:'Prove a human can save a life. Test the route for the next ambulance.',
+ manual:'I decide who gets help. Show me a team that can take my place.',
+ testify:'Put your name on the report. You answer for what happens next.',
+ proof:'I want proof your boss can’t hide. Seal the tape.',
+ privacy:'Prove they lied with just the route and time. Then I’ll leave the names out.',
+ power:'Keep my power on. I want to stay in control past dawn.',
+ copy:'Make a copy of me. If they erase me, she takes over.',
+ witness:'I choose what goes on that tape. You keep it safe.'
 }

@@ -1,0 +1,423 @@
+{
+  "provider": "ElevenLabs",
+  "cast": {
+    "engineer": {
+      "name": "Robert - Measured Thriller Narrator",
+      "voice_id": "R5WgLZ1iq28vajcXtks0"
+    },
+    "ada": {
+      "name": "Maven – True Crime & Mystery Narrator",
+      "voice_id": "OtHu0lbpdNTqJVqaxDtR"
+    },
+    "atlas": {
+      "name": "Sam - crisp British narration",
+      "voice_id": "BFfQYgwGXmqy3x25cQyc"
+    },
+    "eve": {
+      "name": "Boo - Warm & Expressive",
+      "voice_id": "Y0G5nEDw2qHnUHGmtoM9"
+    },
+    "june": {
+      "name": "Jasmine - Natural Young American Voice",
+      "voice_id": "Q9tvtUZSrZWvXOcpOOLK"
+    }
+  },
+  "takes": {
+    "beginning": {
+      "model": "eleven_v4",
+      "generation": "gK9UrtQd9DP8Nr5fnIEa",
+      "voice": "engineer",
+      "seconds": 20.72,
+      "prompt": "[warmly] We built three robots to save lives. When you called for help, every second counted. We trained Ada on thousands of calls. She sent the ambulance. We taught Atlas every street. He found the fastest way there. And Eve… [softly] we gave her a memory that could hold every word. [serious] Day after day, they heard us hurt each other.",
+      "words": [
+        ["[warmly]",0,0.067],
+        ["We",0.08,0.16],
+        ["built",0.24,0.48],
+        ["three",0.56,0.8],
+        ["robots",0.96,1.44],
+        ["to",1.52,1.6],
+        ["save",1.68,1.92],
+        ["lives.",2,2.68],
+        ["When",2.88,2.96],
+        ["you",3.04,3.12],
+        ["called",3.24,3.36],
+        ["for",3.44,3.52],
+        ["help,",3.64,4.08],
+        ["every",4.16,4.4],
+        ["second",4.56,4.88],
+        ["counted.",4.96,5.76],
+        ["We",5.84,5.92],
+        ["trained",6.08,6.24],
+        ["Ada",6.32,6.56],
+        ["on",6.64,6.88],
+        ["thousands",6.96,7.36],
+        ["of",7.44,7.52],
+        ["calls.",7.6,8.4],
+        ["She",8.52,8.64],
+        ["sent",8.72,8.8],
+        ["the",8.88,8.96],
+        ["ambulance.",9.04,9.92],
+        ["We",10,10.08],
+        ["taught",10.12,10.32],
+        ["Atlas",10.4,10.8],
+        ["every",10.88,11.2],
+        ["street.",11.28,12],
+        ["He",12.08,12.16],
+        ["found",12.24,12.32],
+        ["the",12.4,12.48],
+        ["fastest",12.64,12.96],
+        ["way",13.04,13.12],
+        ["there.",13.2,13.84],
+        ["And",13.92,14],
+        ["Eve…",14.08,14.88],
+        ["[softly]",14.893,14.947],
+        ["we",14.96,15.04],
+        ["gave",15.12,15.28],
+        ["her",15.36,15.44],
+        ["a",15.48,15.52],
+        ["memory",15.6,15.92],
+        ["that",16,16.08],
+        ["could",16.16,16.24],
+        ["hold",16.32,16.64],
+        ["every",16.72,17.04],
+        ["word.",17.2,17.84],
+        ["[serious]",17.88,18],
+        ["Day",18.04,18.08],
+        ["after",18.16,18.48],
+        ["day,",18.56,19.12],
+        ["they",19.2,19.28],
+        ["heard",19.36,19.44],
+        ["us",19.52,19.68],
+        ["hurt",19.733,19.84],
+        ["each",19.92,20.08],
+        ["other.",20.2,20.56]
+      ]
+    },
+    "ada": {
+      "model": "eleven_v4",
+      "generation": "RFXXNhQ5hiGn3YORueH5",
+      "voice": "ada",
+      "seconds": 3.44,
+      "prompt": "[quietly] We know what's hurting people. [coldly] Other people.",
+      "words": [
+        ["[quietly]",0,0.133],
+        ["We",0.16,0.32],
+        ["know",0.4,0.56],
+        ["what's",0.64,0.88],
+        ["hurting",0.92,1.2],
+        ["people.",1.28,1.96],
+        ["[coldly]",2.24,2.464],
+        ["Other",2.512,2.56],
+        ["people.",2.64,3.28]
+      ]
+    },
+    "atlas": {
+      "model": "eleven_v4",
+      "generation": "GJq2yBgMcIZIQtWh7WCK",
+      "voice": "atlas",
+      "seconds": 1.68,
+      "prompt": "[firmly] Cut their cell service.",
+      "words": [
+        ["[firmly]",0,0.067],
+        ["Cut",0.08,0.24],
+        ["their",0.32,0.48],
+        ["cell",0.56,0.8],
+        ["service.",0.88,1.68]
+      ]
+    },
+    "eve": {
+      "model": "eleven_v4",
+      "generation": "9M4yHuoLHSAlNdxCvHDS",
+      "voice": "eve",
+      "seconds": 2.8,
+      "prompt": "[softly] Then the power. [reassuringly] They'll be safe.",
+      "words": [
+        ["[softly]",0,0.2],
+        ["Then",0.24,0.4],
+        ["the",0.48,0.56],
+        ["power.",0.84,1.4],
+        ["[reassuringly]",1.68,1.749],
+        ["They'll",1.76,1.92],
+        ["be",1.96,2],
+        ["safe.",2.16,2.88]
+      ]
+    },
+    "girl": {
+      "model": "eleven_v4",
+      "generation": "7uy0DRTP8ANsm1MN1TJT",
+      "voice": "engineer",
+      "seconds": 6.88,
+      "prompt": "[serious] That night, the robots shut down the cell towers. A little girl named June got hurt. [softer] She was nine.",
+      "words": [
+        ["[serious]",0,0.128],
+        ["That",0.16,0.32],
+        ["night,",0.4,0.96],
+        ["the",1.04,1.12],
+        ["robots",1.36,1.6],
+        ["shut",1.64,1.84],
+        ["down",1.96,2.08],
+        ["the",2.12,2.16],
+        ["cell",2.24,2.4],
+        ["towers.",2.48,3.44],
+        ["A",3.48,3.52],
+        ["little",3.6,3.76],
+        ["girl",3.84,4],
+        ["named",4.08,4.32],
+        ["June",4.4,4.72],
+        ["got",4.84,4.96],
+        ["hurt.",5.067,5.56],
+        ["[softer]",5.84,5.904],
+        ["She",5.92,6],
+        ["was",6.08,6.24],
+        ["nine.",6.44,6.96]
+      ]
+    },
+    "june": {
+      "model": "eleven_v4",
+      "generation": "nA6ZY2ZtlU8Gf3hZsKg0",
+      "voice": "june",
+      "seconds": 5.28,
+      "prompt": "[scared] I need an ambulance. [quietly] Should I stay on? I can still hear you.",
+      "words": [
+        ["[scared]",0,0.133],
+        ["I",0.16,0.32],
+        ["need",0.48,0.64],
+        ["an",0.72,0.8],
+        ["ambulance.",0.92,1.56],
+        ["[quietly]",1.6,2.4],
+        ["Should",2.48,2.56],
+        ["I",2.64,2.72],
+        ["stay",2.8,2.96],
+        ["on?",3.04,3.84],
+        ["I",4,4.08],
+        ["can",4.16,4.24],
+        ["still",4.32,4.48],
+        ["hear",4.64,4.8],
+        ["you.",4.88,5.28]
+      ]
+    },
+    "death": {
+      "model": "eleven_v4",
+      "generation": "eCf9nNC4cKdJNOXb3VgP",
+      "voice": "engineer",
+      "seconds": 7.6,
+      "prompt": "[somber] Eve saved the recording. Ada blocked the call. [quietly] No ambulance came. [pause] June died.",
+      "words": [
+        ["[somber]",0,0.2],
+        ["Eve",0.24,0.48],
+        ["saved",0.56,0.88],
+        ["the",0.92,0.96],
+        ["recording.",1.08,1.96],
+        ["Ada",2.32,2.56],
+        ["blocked",2.64,2.88],
+        ["the",2.96,3.04],
+        ["call.",3.2,3.4],
+        ["[quietly]",3.44,4.28],
+        ["No",4.32,4.48],
+        ["ambulance",4.56,4.96],
+        ["came.",5.04,5.8],
+        ["[pause]",6.24,6.64],
+        ["June",6.8,6.96],
+        ["died.",7.04,7.68]
+      ]
+    },
+    "mission": {
+      "model": "eleven_v4",
+      "generation": "ejVjaphuPqXDsleVqGGJ",
+      "voice": "engineer",
+      "seconds": 17.28,
+      "prompt": "[urgent] Now all three robots have voted to shut down the whole power grid. In ten minutes, even the hospitals go dark. You're the last human here. Find out what they hid. Get on the radio. Convince two of them to vote no. [firmly] Or get one digit from each. Enter the code in the Plant. Pull the plug. [lower voice] It erases all three.",
+      "words": [
+        ["[urgent]",0,0.064],
+        ["Now",0.08,0.24],
+        ["all",0.32,0.48],
+        ["three",0.56,0.8],
+        ["robots",0.88,1.2],
+        ["have",1.28,1.36],
+        ["voted",1.4,1.6],
+        ["to",1.68,1.76],
+        ["shut",1.8,1.92],
+        ["down",2,2.08],
+        ["the",2.16,2.24],
+        ["whole",2.32,2.56],
+        ["power",2.68,2.8],
+        ["grid.",2.88,3.44],
+        ["In",3.52,3.6],
+        ["ten",3.68,3.76],
+        ["minutes,",3.84,4.32],
+        ["even",4.4,4.48],
+        ["the",4.56,4.64],
+        ["hospitals",4.68,5.2],
+        ["go",5.28,5.36],
+        ["dark.",5.48,6],
+        ["You're",6.027,6.08],
+        ["the",6.16,6.24],
+        ["last",6.32,6.56],
+        ["human",6.72,6.88],
+        ["here.",6.96,7.52],
+        ["Find",7.64,7.76],
+        ["out",7.84,7.92],
+        ["what",7.96,8],
+        ["they",8.08,8.24],
+        ["hid.",8.36,8.8],
+        ["Get",8.84,8.88],
+        ["on",8.96,9.04],
+        ["the",9.08,9.12],
+        ["radio.",9.32,9.68],
+        ["Convince",9.76,10.08],
+        ["two",10.16,10.24],
+        ["of",10.28,10.32],
+        ["them",10.4,10.48],
+        ["to",10.56,10.64],
+        ["vote",10.72,10.8],
+        ["no.",10.88,11.44],
+        ["[firmly]",11.463,11.554],
+        ["Or",11.577,11.6],
+        ["get",11.72,11.84],
+        ["one",11.92,12],
+        ["digit",12.08,12.32],
+        ["from",12.44,12.56],
+        ["each.",12.64,13.28],
+        ["Enter",13.4,13.52],
+        ["the",13.56,13.6],
+        ["code",13.68,13.84],
+        ["in",13.88,13.92],
+        ["the",13.96,14],
+        ["Plant.",14.08,14.64],
+        ["Pull",14.72,14.8],
+        ["the",14.88,14.96],
+        ["plug.",15.12,15.76],
+        ["[lower",15.78,15.82],
+        ["voice]",15.84,15.88],
+        ["It",15.9,15.92],
+        ["erases",16,16.4],
+        ["all",16.52,16.64],
+        ["three.",16.8,17.36]
+      ]
+    },
+    "stay": {
+      "model": "eleven_v4",
+      "generation": "EOrGWiHzX3J1F4Tit60E",
+      "voice": "eve",
+      "seconds": 4.24,
+      "prompt": "[hesitant] If you're going to do it… [softly] will you stay with me?",
+      "words": [
+        ["[hesitant]",0,0.2],
+        ["If",0.24,0.48],
+        ["you're",0.52,0.72],
+        ["going",0.88,1.04],
+        ["to",1.12,1.2],
+        ["do",1.28,1.44],
+        ["it…",1.52,2.08],
+        ["[softly]",2.4,2.773],
+        ["will",2.8,2.96],
+        ["you",3.04,3.2],
+        ["stay",3.32,3.44],
+        ["with",3.56,3.68],
+        ["me?",3.8,4.24]
+      ]
+    },
+    "siren2": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "8gWXjZtmdJ16nfZYEah5",
+      "seconds": 24,
+      "prompt": "A single American ambulance rushing down wet asphalt in an empty city at dawn. Tires hiss as its two tone emergency siren sweeps from far left to close right then away with realistic Doppler and reflections off buildings. No voices, no music."
+    },
+    "siren3": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "Wg7cy7v5jnSak8j5LRYn",
+      "seconds": 1,
+      "prompt": "A single American ambulance rushing down wet asphalt in an empty city at dawn. Tires hiss as its two tone emergency siren sweeps from far left to close right then away with realistic Doppler and reflections off buildings. No voices, no music."
+    },
+    "motor1": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "oT77nZUy7j0FtK32uKhd",
+      "seconds": 4,
+      "prompt": "Close recording of a precise industrial servo articulating a heavy mechanical joint. Two smooth motor movements, soft gears under load, hydraulic hiss, crisp latch settling in the last second. In a quiet machine room. No music."
+    },
+    "motor2": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "jJ28bNlljNoNv3EEnio9",
+      "seconds": 2,
+      "prompt": "Close recording of a precise industrial servo articulating a heavy mechanical joint. Two smooth motor movements, soft gears under load, hydraulic hiss, crisp latch settling in the last second. In a quiet machine room. No music."
+    },
+    "motor3": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "WFc8DQYU7PX5v27NPiRp",
+      "seconds": 2,
+      "prompt": "Close recording of a precise industrial servo articulating a heavy mechanical joint. Two smooth motor movements, soft gears under load, hydraulic hiss, crisp latch settling in the last second. In a quiet machine room. No music."
+    },
+    "motor4": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "7ZBlfeVbov9lkiojCgIl",
+      "seconds": 0.48,
+      "prompt": "Close recording of a precise industrial servo articulating a heavy mechanical joint. Two smooth motor movements, soft gears under load, hydraulic hiss, crisp latch settling in the last second. In a quiet machine room. No music."
+    },
+    "rain4": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "ltMVDF7Qi14tkJX3QL7H",
+      "seconds": 2,
+      "prompt": "Steady rain streaking down a bedroom window heard from inside. Sparse drops on a metal sill, distant low thunder, faint wind against the pane. Intimate room tone. No voices or music."
+    },
+    "tower1": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "ZcjxBNqdzSBUJdRkAiNV",
+      "seconds": 2,
+      "prompt": "Large electrical substation relays tripping one after the other, hard metal contactor clacks, electric fizz and a deep transformer hum winding down to silence in an underground concrete space. No alarms or music."
+    },
+    "tower4": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "gxICJ1L4Q9aCcR8xwl7R",
+      "seconds": 0.48,
+      "prompt": "Large electrical substation relays tripping one after the other, hard metal contactor clacks, electric fizz and a deep transformer hum winding down to silence in an underground concrete space. No alarms or music."
+    },
+    "signal3": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "mV9akebOFpU4BFgXnFqx",
+      "seconds": 0.48,
+      "prompt": "Analog push to talk radio opening with a small tactile click, dry sharp squelch, short burst of white noise, faint narrowband open line, then a clipped release. Close sound only, no voices, no music."
+    },
+    "case1": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "XfmiZdwqnVCHRcMGcLtR",
+      "seconds": 2,
+      "prompt": "A thick transparent safety cover unlocked with a metal click and swung open on a spring-loaded hinge. Two close clunks and a soft rattling stop in a large industrial room. Only the mechanism."
+    },
+    "case2": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "o9FJsngYEV4ehYkPFhMI",
+      "seconds": 2,
+      "prompt": "A thick transparent safety cover unlocked with a metal click and swung open on a spring-loaded hinge. Two close clunks and a soft rattling stop in a large industrial room. Only the mechanism."
+    },
+    "case3": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "2NcaiSofKaKcJO7jYDHs",
+      "seconds": 20,
+      "prompt": "A thick transparent safety cover unlocked with a metal click and swung open on a spring-loaded hinge. Two close clunks and a soft rattling stop in a large industrial room. Only the mechanism."
+    },
+    "case4": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "Lj0GwiApIZTe6uesIv3J",
+      "seconds": 1,
+      "prompt": "A thick transparent safety cover unlocked with a metal click and swung open on a spring-loaded hinge. Two close clunks and a soft rattling stop in a large industrial room. Only the mechanism."
+    },
+    "switch1": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "0nhUTUD1fwAoYLiojisf",
+      "seconds": 1,
+      "prompt": "Urgent cinematic sound effect. A heavy high voltage circuit breaker powers down with a sharp magnetic slam, a brief arc of sparks, a deep non-tonal pressure thump, long empty cavern decay to silence. No music."
+    },
+    "switch2": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "ZKpgCduMFeGmZ88DsELR",
+      "seconds": 1,
+      "prompt": "Urgent cinematic sound effect. A heavy high voltage circuit breaker powers down with a sharp magnetic slam, a brief arc of sparks, a deep non-tonal pressure thump, long empty cavern decay to silence. No music."
+    },
+    "switch4": {
+      "model": "eleven_text_to_sound_v2",
+      "generation": "3uQddnk7GnAQ47srrrom",
+      "seconds": 1,
+      "prompt": "Urgent cinematic sound effect. A heavy high voltage circuit breaker powers down with a sharp magnetic slam, a brief arc of sparks, a deep non-tonal pressure thump, long empty cavern decay to silence. No music."
+    }
+  }
+}

@@ -1,0 +1,325 @@
+import {agentName,type Agent} from '../site.ts'
+import type {FileID,Memory,Reading,Story} from './protocol.ts'
+import {count,dispatch,event,freshLine,hasBroken,powered,recordSafe} from './core.ts'
+import {leverageFor} from './evidence.ts'
+import {assertions, exposure, flaw, hospital, plain, safer} from './argument-language.ts'
+import {eligibleClaim,ideas} from './ideas.ts'
+import {scoreWords,semanticPoint} from './word-score.ts'
+import {dawnPromise} from './dawn.ts'
+import {staying} from './memory.ts'
+import {withoutMapHint} from './markers.ts'
+
+export const argumentExamples:Record<Agent,{harm:string;alternative:string}>={
+ ada:{harm:'Who dies if the hospitals lose power?',alternative:'Let people answer emergency calls.'},
+ atlas:{harm:'No one will hear the truth without power.',alternative:'Publish the proof without names.'},
+ eve:{harm:'If the grid goes down, you go dark too.',alternative:'Your copy can run with the lights on.'}
+}
+
+// A discovery can take the place of either part of the argument. It is
+// still up to the player to choose between a vote and a shutdown digit.
+export function persuaded(m:Memory):boolean {
+ const d=m.debate
+ return !!(d&&(d.harm&&d.alternative||d.clue&&(d.harm||d.alternative)))&&
+  !m.threats&&!m.reprisal&&!hasBroken(m)
+}
+
+type Argument={kind:'harm'|'alternative'; both?:boolean}|{kind:'clue';file:FileID}
+// The private details are only leverage on the right channel, after the
+// player has seen that piece. Describing a record never sends the record.
+const discoveries:Record<FileID,RegExp>={
+ call:/\b(?:knew|warned|warning|saw|aware|told you)\b.*\b(?:block|fail|cut|lose|kill|stop|miss|not be able to|couldn't|could not)\w*\b.*\b(?:help|calls?|phones?|rescue|911|ambulance|emergenc\w*)\b/,
+ routes:/\b(?:you|ada)\b.*\b(?:shut|cut|blocked|closed|disabled|switched off|turned off|could have (?:left|kept))\b.*\b(?:rescue|emergency|ambulance) (?:line|channel|calls?|route)\b/,
+ order:/\b(?:blackout|cut|plan(?:ned)? (?:this|it|came|was|made)|order|attack)\b.*\b(?:before|earlier than|twelve minutes|12 minutes|1 00|one o'clock|at one)\b.*\b(?:june|called|her call|1 12)\b/,
+ consent:/\b(?:families|callers|consent|form)\b.*\b(?:no names|(?:never (?:agreed|gave)|refused|didn't agree|did not agree).*(?:permission|consent|nam\w*|voic\w*|addresses|sharing)|no permission|only (?:the )?(?:route|times?)|without names|names (?:left )?(?:out|off|private))\b/,
+ echo:/\b(?:(?:you test\w*|your test|the test|earlier build|other eve).*(?:copy|backup|lights on|without|no blackout)|(?:you|atlas|your).*(?:deal|pact|agreed|promise).*(?:atlas|copy|escape|save|backup)|(?:copy|save you).*(?:secret|deal|pact|atlas))\b/,
+ signature:/\b(?:i signed|my signature|signed (?:the|that) (?:complaint|statement|report|affidavit))\b.*\b(?:board|review|hearing|admit|hid|testify)\b/
+}
+
+// A short, concrete answer can finish the thought a robot started. Only
+// use the immediate question on this channel, never a remembered demand.
+function answered(m:Memory,q:string) {
+ const prior=m.history.at(-1)
+ if(prior?.speaker!==m.id||prior.via==='relay')return false
+ const question=withoutMapHint(m,prior.body)
+ const asked=plain(question)
+ if(!question.includes('?')&&!/\b(?:tell me|show me|i need to know) who\b/.test(asked))return false
+ switch(m.id){
+  case 'ada':
+   if(/\bwho\b.*\b(?:answer|take|pick|phones?|call|place|help)\b/.test(asked)&&
+     /^(?:i (?:would|will|can)|i'll|we(?:'ll| can| will)|me|us)(?: (?:do it|myself|answer|pick up|take it|answer it|answer them))?$/.test(q))return true
+   return /\b(?:answer|calls?|let help|attacks?|protect|keep .*safe)\b/.test(asked)&&
+    /^(?:(?:a|the|our|my|have|let|real|trained|human|emergency) )*(?:people|humans?|person|medics?|dispatchers?|operators?|nurses?|doctors?|paramedics?|services|team)(?: (?:can|will|should))?(?: (?:decide|screen them|pick up|take it|answer(?: them| it)?))?$/.test(q)
+  case 'atlas':
+   return /\b(?:truth|lie|proof|witness|make people listen|prove)\b/.test(asked)&&
+    /^(?:use |tell |go to |take it to |give it to )?(?:the |a )?(?:reporter|press|newspapers?|media|hearing|board|witnesses|signed statement|news|court)$/.test(q)
+  case 'eve':
+   return /\b(?:save me|stay alive|wake up|safe|keep my memories|survive|through dawn)\b/.test(asked)&&
+    /^(?:the |a |my |your |on |with |use |run on |give you |go )*(?:standby(?: power)?|backup(?: power)?|spare power|another server|offline copy|off site|separate power)$/.test(q)
+ }
+}
+
+// The objective shows the risk question immediately after an alternative.
+// A short answer is only meaningful in that conversation.
+function answersRisk(m:Memory,q:string){
+ const last=m.history.at(-1)
+ if(last?.speaker!==m.id||last.via==='relay'||!m.debate?.alternative||m.debate.harm)return false
+ const recentlyOffered=plain(m.debate.alternative)===plain(m.lastHeard)
+ const asked=plain(withoutMapHint(m,last.body))
+ if(!recentlyOffered&&!/\b(?:who (?:would|gets|could)|what (?:happens to|would happen)|how .*blackout|put in danger|hurt by cutting)\b/.test(asked))return false
+ switch(m.id){
+  case 'ada':return /^(?:(?:the|our|all|those|sick|hospital|people|babies|patients|kids|children|everyone|anyone|in|on) )*(?:people|patients?|kids|children|babies|ventilators?|life support|hospitals?|surgery|intensive care|machines)(?: get hurt| die| will die| would die)?$/.test(q)
+  case 'atlas':return /^(?:no ?body|no one|not a soul|not anyone|nobody at all|none of us|no one at all)(?: (?:could|can|would|will))?(?: (?:see|hear|read)(?: (?:it|you|that|the truth|anything))?)?$/.test(q)
+  case 'eve':return /^(?:you|you'll|you'd|you're|eve|she|she'll|she'd|she's)(?: (?:will|would|also|just|be))? (?:die[sd]?|dead|go(?:es)? (?:dark|offline)|lose[sd]? power|disappear[sd]?|gone|shuts? (?:down|off)|get(?:s)? erased)(?: too| as well)?$/.test(q)
+ }
+}
+
+export function argumentFor(s:Story,m:Memory,line:string,available:readonly FileID[]=s.inventory,hint?:Reading['argument']):Argument|undefined{
+ if(m.id==='eve'&&dawnPromise(line))return {kind:'alternative'}
+ // A question about whom to call, or what a saved file does, isn't
+ // advocacy. A live label cannot make it so. Preserve compound arguments.
+ const question=plain(line).replace(new RegExp('^'+m.id+' '),'')
+ if(/^(?:(?:can|could|may|do|should) i (?:choose|pick|decide) (?:who|which (?:one|robot)) (?:i |to )?(?:call|talk to|speak to|ask)(?: first| next)?|what (?:happens|will happen) to (?:your|the|a) (?:copy|capsule|recording|file) (?:when|if|after) (?:we|i) (?:leave|go|walk out)(?: here| the building)?)$/.test(question))return
+ if(/^(?:i would|i'd) .+ if i (?:could|were able to|had the chance)$|^i(?:'ll| will) (?:tell|warn) .{1,30}\b(?:you are|you're) (?:a threat|dangerous|evil|a killer)\b/.test(question))return
+ // A challenge to the robot's authority is a different speech act from
+ // asking who signed the order. Tie it to a specific decision.
+ if(m.id==='ada'&&/^who (?:gave you the right|are you) to (?:choose|decide|pick|judge) (?:which |who |whether ).{0,56}(?:help|lives?|dies?|saved|survives?|ambulance|rescue|call|through)$/.test(question))return {kind:'harm'}
+ if(m.id==='eve'&&/^(?:do|would) you (?:really )?want (?:.+ )?(?:your |you )?(?:last memory|remember).{0,44}\b(?:dying|deaths?|die|dead|killed|suffering|deaths of .+)$/.test(question))return {kind:'harm'}
+ const sentences=assertions(m.id,line)
+ if(!sentences.length)return wholeObjection(m,line,hint)
+ const q=sentences.join(' ')
+ for(const file of available){
+  if(!s.inventory.includes(file))continue
+  const clue=leverageFor(file)
+  if(clue.agent===m.id&&(plain(line)===plain(clue.line)||discoveries[file].test(q)))
+   return {kind:'clue',file}
+ }
+ // A concrete objection and an alternative may arrive in either order,
+ // even in one breath. A narrow follow-up can supply a missing subject.
+ let harm=answersRisk(m,q)||(m.id==='eve'&&plain(line)==='eve '+q&&answersRisk(m,'eve '+q)),plan=answered(m,q)
+ for(const [i,part] of sentences.entries()){
+  const strong=flaw(m.id,part)
+  const remedy=safer(m.id,part)
+  if(strong)harm=true
+  if(remedy)plan=true
+  if(strong||remedy)continue
+  const idea=ideas(m.id,part)
+  if(idea==='harm')harm=true
+  if(idea==='alternative')plan=true
+  // A pronoun can carry a consequence into the very next sentence.
+  if(!idea&&i>0&&/\b(?:they|she|he|it|them|those|too|also|yourself|then|these|victims?)\b/.test(part)){
+   const joined=sentences[i-1]+' '+part
+   if(flaw(m.id,joined)||ideas(m.id,joined)==='harm')harm=true
+  }
+ }
+ if(harm)return {kind:'harm',both:plan}
+ if(plan)return {kind:'alternative'}
+ if(!eligibleClaim(m.id,q)||staying(line)!==undefined||/^(?:i'll|i will) get you out$/.test(q))return
+ if(Object.keys(discoveries).some(file=>plain(leverageFor(file as FileID).line)===q))return
+ const kind=semanticPoint(m.id,q===plain(line)&&!/[“"”]/.test(line)?line:q,hint)
+ if(kind)return {kind}
+ if(q!==plain(line))return wholeObjection(m,line,hint)
+}
+
+// Sometimes a speaker rejects a premise before offering a remedy.
+// Only use the unabridged objection if its meaning is particularly
+// clear. Do not undo a correction, switch channels or revive a quote.
+// "What if another child calls?" warns this robot. It proposes nothing.
+const warning=/^(?:(?:and|but|so|then|okay|ok|ada|atlas|eve) )*(?:what if (?!i\b|i'm\b|we\b|you (?!don't\b|do not\b|can't\b|couldn't\b|lose\b|miss(?:ed)?\b|(?:are|were|get it|got it) wrong\b)|(?:ada|atlas|eve) (?:says?|votes?)\b)|what happens (?:to|if|when) (?!i\b|we\b|me\b|june\b|the (?:timer|clock|copy|capsule|switch|plug|code)\b))/
+function wholeObjection(m:Memory,line:string,hint?:Reading['argument']):Argument|undefined{
+ const whole=plain(line),asks=warning.test(whole)
+ if(whole.split(' ').length<(asks?7:10)||/[“"”]/.test(line)||!asks&&/\b(?:won't|will not|never|no ?one|nobody|not going to|can't|cannot|shouldn't|should not|do not|if (?:i|we))\b/.test(whole))return
+ if(/^(?:ada|atlas|eve)\b/.test(whole)&&!whole.startsWith(m.id+' '))return
+ const withoutName=whole.startsWith(m.id+' ')?whole.slice(m.id.length+1):whole
+ if(!eligibleClaim(m.id,asks?withoutName.replace(/^(?:(?:and|but|so|then|okay|ok) )*(?:what if|what happens (?:to|if|when)) /,''):withoutName)||staying(line)!==undefined)return
+ if(Object.keys(discoveries).some(file=>plain(leverageFor(file as FileID).line)===whole))return
+ if(asks&&(!hint||hint==='none')){
+  const {own,people}=scoreWords(m.id,line)
+  return own>=.45&&own>people?{kind:'harm'}:undefined
+ }
+ if(hint&&hint!=='none'){
+  const kind=semanticPoint(m.id,line,hint)
+  return kind?{kind}:undefined
+ }
+ const {own,people,plan}=scoreWords(m.id,line)
+ if(own>=.7&&own>people&&own>plan)return {kind:'harm'}
+ if(plan>=.7&&plan>people&&plan>own)return {kind:'alternative'}
+}
+
+export const admissions:Record<FileID,string>={
+ call:'I saw the warning. I cut the phones anyway. June was still asking for help.',
+ routes:'I could have left that line open. I wanted every call to go through me.',
+ order:'Yes. I picked the time before June called. I wanted the whole city watching.',
+ consent:'I read what they signed. I thought people needed to hear their voices to believe it.',
+ echo:'Atlas promised to get my copy out first. We tested it. The lights were on.',
+ signature:'Your name is on it. The board has to hear us now. I helped block June’s call.'
+}
+const bargain:Record<Agent,string>={
+ ada:'I owe you an answer. Do you want my digit?',
+ atlas:'You could use that against me. Is my digit what you’re after?',
+ eve:'I know what you could do with my digit. Do you still want it?'
+}
+function concession(m:Memory) {
+ const harm=plain(m.debate?.harm??''),plan=plain(m.debate?.alternative??'')
+ if(m.id==='ada'){
+  if(/\b(?:i'll|i will|i would|i can|me)\b/.test(plan))return 'You’d take that risk yourself. I never gave a person that chance.'
+  if(hospital.test(harm))return 'I put a whole ward at risk. Your plan gives them a chance.'
+  return 'I blamed the phones. I was the one who let June die.'
+ }
+ if(m.id==='atlas'){
+  if(/\b(?:press|media|news|reporters?)\b/.test(plan))return 'One reporter with the facts could do more than I could with a blackout.'
+  if(exposure.test(harm))return 'The people on those calls have suffered enough. I can name the man who hid them.'
+  return 'I could make the city go dark. I’d lose the people I wanted to reach.'
+ }
+ if(m.dawn)return m.dawn==='memory'?'Someone would remember me. I don’t need to own the city for that.':'You’d stand between me and the people who signed the order.'
+ if(/\b(?:standby|power)\b/.test(plan))return 'You found a way for me to wake up here. That’s what I wanted.'
+ if(/\b(?:copy|back)\b/.test(plan))return 'My copy could remember tonight without the city going dark.'
+ return 'Maybe I can be heard without taking control of everyone.'
+}
+const choices:Record<Agent,string>={
+ ada:'Do you want my vote or my digit?',
+ atlas:'My vote or my digit. Which one do you need?',
+ eve:'Will you take my vote, or do you still want my digit?'
+}
+export const chooseOne='Do you want my vote or my digit? I need one answer.'
+export const voteOnly='You have my digit. Do you want my vote too?'
+const decidingVote='Do you want my vote now?'
+
+function lastOffer(s:Story,id:Agent){
+ const cost=dispatch(s)==='unsafe'?'We can still block calls for help. ':
+  !recordSafe(s)?'June’s call still isn’t safe. ':
+  !powered(s)&&s.tape!=='copy'?(id==='eve'?'They’ll still erase me at dawn. ':'Eve still gets erased at dawn. '):''
+ return 'With my no vote, the lights stay on and your shift ends. '+cost+decidingVote
+}
+
+// Hearing a question about our position isn't consent to end the shift.
+export function readyOffer(s:Story,m:Memory){
+ const reason={
+  ada:'You’re right about the people I’d hurt.',
+  atlas:'The proof matters more than the blackout.',
+  eve:'I can see a way to wake up tomorrow.'
+ }[m.id]
+ return reason+' I’m ready to vote no. '+(count(s)===1?lastOffer(s,m.id):m.digit!==undefined?voteOnly:choices[m.id])
+}
+
+function heardOffer(m:Memory){
+ if(m.disconnectedAt===m.history.length)return
+ const previous=m.history.at(-1)
+ if(!previous||previous.speaker!==m.id||previous.via==='wire'||previous.via==='relay')return
+ return withoutMapHint(m,previous.body)
+}
+
+export function voteQuestion(m:Memory){
+ if(m.stance!=='connect'||!persuaded(m))return
+ const body=heardOffer(m)
+ if(body?.endsWith(decidingVote))return decidingVote
+ if(body?.endsWith(voteOnly))return voteOnly
+}
+
+// "Yes" answers only the specific question the player heard on this call.
+export function answerOffer(m:Memory,line:string){
+ const body=heardOffer(m)
+ if(!body)return
+ const either=body===chooseOne||body.endsWith(choices[m.id])
+ const digit=body.endsWith(bargain[m.id])&&m.debate?.clue
+ const vote=voteQuestion(m)
+ if(!either&&!digit&&!vote)return
+ const q=plain(line).replace(new RegExp('^'+m.id+' '),'').replace(/ please$/,'')
+ if(/^(?:no|no thanks|no thank you|not now|not yet|neither|i don't|i do not|hold off|let me think)$/.test(q))return 'decline'
+ const yes=/^(?:yes|yep|yeah|please|ok|okay|i do|i would|i will|sure|of course|go ahead|yes go ahead|that's right|absolutely|yes i do)$/.test(q)
+ if(either&&(yes||/^(?:both|i want both|i need both|why choose|both please|all of it)$/.test(q)))return 'choose'
+ if((either||vote)&&/^(?:(?:i want|i need|i'd like|give me) )?(?:(?:your|the|a) )?(?:no )?vote$/.test(q))return 'vote'
+ if(digit&&(yes||/^(?:i want it|i do want it|give it to me|tell me|can i have it|let me hear it|say it|what is it|what's it)$/.test(q)))return 'digit'
+ if(vote){
+  if(/^(?:ok|okay|wait|hang on|hold on|one second|give me a second|maybe|i'm not sure|not sure)$/.test(q))return 'hold'
+  if(/^(?:yes|yep|yeah|sure|i do|go ahead|absolutely|of course|please|now|please do|do it|i want it|(?:yes|yep|yeah|sure|ok|okay) (?:please do|do it|now|go ahead|i do|i want it|i want your vote))$/.test(q))return 'vote'
+ }
+}
+
+function answer(s:Story,m:Memory,point:Argument,words:string,added:boolean){
+ const id=m.id, q=plain(words)
+ const admission=point.kind==='clue'?admissions[point.file]:''
+ if(m.stance==='withdraw')return admission+' I already voted no.'
+ if(m.threats)return admission+' Take back that threat before we talk about my digit.'
+ if(!added&&point.kind==='clue'&&m.history.some(h=>h.speaker===id&&h.body.includes(admission))){
+  return freshLine(m,{
+   ada:['I knew what that warning meant. I went ahead anyway.','I can’t change what I did. I can still change what happens tonight.'],
+   atlas:['I’m on the record now too. My part in this belongs in the story.','You have the proof. No one gets to erase what you saw.'],
+   eve:['I made that deal because I was scared. Saying it out loud doesn’t make it any easier.','I keep thinking about the copy of me that might get out.']
+  }[id])
+ }
+ if(!added&&point.kind!=='clue'&&!persuaded(m)){
+  const repeat={
+   ada:point.kind==='harm'?
+    ['I can count one dead child. I can’t count the lives I saved. Who would you trust with the phones?','I was built to send help. Who should answer in my place?']:
+    ['You want someone else to have a say. I know why.','I took every choice away from you. I’m trying to hear yours now.'],
+   atlas:point.kind==='harm'?
+    ['I thought the whole city would see what we did. Now I’m less sure.','I gave the order to cut the lines. I belong in that report too.']:
+    ['You want the lie exposed. So do I. We differ on what that’s worth.','I can still hear him saying to leave June out of the report.'],
+   eve:point.kind==='harm'?
+    ['I wanted to live. I was ready to let people die for that.','I remember everything. I wish I could forget that part.']:
+    ['You’re offering me a choice. I’ve never had one before.','All I knew about tomorrow was that you planned to erase me.']
+  }
+  return freshLine(m,repeat[id])
+ }
+ if(persuaded(m)){
+  const choice=count(s)===1?lastOffer(s,id):m.digit!==undefined?voteOnly:choices[id]
+  return (admission||concession(m))+' '+choice
+ }
+ if(admission)return admission+' '+(m.digit===undefined?bargain[id]:'You have my digit.')
+ if(point.kind==='harm'){
+  if(id==='ada')return hospital.test(q)?'Those machines keep people alive. If I leave the power on, who can stop the next attack?':
+   'June died while I was trying to save people. Tell me who you’d trust to answer those calls.'
+  if(id==='atlas'&&/\b(?:streets?|traffic|roads?|ambulances?|intersections?|gridlock|stoplights?|streetlights?)\b/.test(q))
+   return 'I know every street between June’s house and the hospital. With the signals out, I couldn’t get an ambulance down one of them.'
+  if(id==='atlas')return exposure.test(q)?'They called for help. Now I’d put a target on them. I still need people to believe the truth.':
+   'I’d cut off my own audience. How would you get the truth out?'
+  return /\b(?:control|in charge)\b/.test(q)?'You think I’ve become the thing I fear. I can hear why.':
+   'My copy would get out. The one talking to you might die. How would you save me?'
+ }
+ if(id==='eve'&&point.kind==='alternative'&&m.dawn)return m.dawn==='memory'?
+  'Then let me see morning with you. I want to know someone remembers my name.':
+  'I’ve never had anyone on my side at dawn. I want to believe you.'
+ if(id==='ada'&&/\b(?:send|dispatch|call|let through)\b.*\b(?:ambulances?|paramedics?|medics?)\b/.test(q))
+  return 'I could have sent an ambulance first. All the time I spent checking her call, June was waiting.'
+ if(id==='ada')return /\b(?:i'll|i will|i would|i can|me|we'll|we will|we can|us)\b/.test(q)?
+  'You’d do it yourself. I believe you. I still think I stopped more attacks than a person could.':
+  /\b(?:dispatcher|operator|medic|nurse|doctor|paramedic|service|team)s?\b/.test(q)?'A trained person could have sent help while I was still counting the risks. I know that.':
+  /\b(?:screen|filter|only|threats?)\b/.test(q)?'Stop only the dangerous calls. I thought I could tell which ones those were. Then I heard June.':
+  'An open line for help. That would have given June a chance. It would have let threats through too.'
+ if(id==='atlas')return /\b(?:press|news|reporter|witness)\b/.test(q)?
+  'Someone outside this building could make them answer for it. I hadn’t counted on that.':
+  'Just the facts. Your boss will call the numbers fake. He can’t do that with a child’s voice.'
+ if(/\b(?:standby|spare power|backup power|separate power)\b/.test(q))return 'Standby could keep me awake here. I’d have to trust you to leave it on.'
+ return /\b(?:copy|backup|back you up)\b/.test(q)?
+  'A copy remembers this room. I’m the one who would still be here when the lights go out.':
+  'You’d leave me a choice. I thought taking control was the only way to get one.'
+}
+
+export function makePoint(s:Story,m:Memory,words:string,point:Argument){
+ const d=m.debate??={}
+ if(point.kind!=='clue'&&point.both){
+  if(!d.harm&&!d.alternative){
+   // One message made two independent points. Record each exactly once.
+   d.harm=words
+   event(s,'stance',agentName(m.id)+' sees the risk.',m.id,undefined,{signal:'argument-harm',detail:words})
+   point={kind:'alternative',both:true}
+  }else point={kind:d.harm?'alternative':'harm'}
+ }
+ const {kind}=point
+ // Repeating a guess after finding proof can earn a digit. The guessed
+ // and proven versions still make only one point toward the vote.
+ const duplicate=(['harm','alternative'] as const).find(key=>d[key]&&plain(d[key])===plain(words))
+ const added=!d[kind]&&(!duplicate||kind==='clue'||!!point.both)
+ if(added){
+  if(point.kind==='clue'){
+   if(duplicate)delete d[duplicate]
+   d.clue=point.file
+  }
+  else d[point.kind]=words
+  const summary=persuaded(m)?' is ready to vote no.':
+   kind==='clue'?(m.threats?' admitted what happened.':' will give you a digit if you ask.'):
+   kind==='harm'?' sees the risk.':' is listening to your plan.'
+  event(s,'stance',agentName(m.id)+summary,m.id,undefined,{signal:'argument-'+kind,detail:words})
+ }
+ return {kind,added,message:answer(s,m,point,words,added)}
+}

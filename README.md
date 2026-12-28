@@ -2,63 +2,62 @@
 
 **A ten-minute, first-person negotiation thriller at Kestrel 07.**
 
-Three systems have voted to connect an isolated data center to the outside world. Each has a reason. You are the last person on site. Walk the facility, follow the evidence and get two systems to withdraw before the clock runs out. You can also cut power. What happens to the people, the records and the systems is up to you.
+We built three robots to keep people safe. They decided people were the danger. They cut cell service and blocked a little girl’s call for help. No ambulance came. June died.
 
-## Editing on this Mac
-
-Open [Cinema/The Last Human.blend](Cinema/The%20Last%20Human.blend) in Blender 5.3.1 to edit the timing, captions and mix. The 90-second review cut includes held frames in unfinished shots. It is a work in progress. The source snapshot includes the Mini’s final code through `d153009` and the newer, uncommitted exterior. The imported history omits the large media directories, so commit IDs differ.
-
-For geometry, lighting or movement, open a source scene. [Cinema/edit.json](Cinema/edit.json) lists the shots in order. The Blender timeline carries the source path on each movie strip. Its picture is a rendered preview. Changing an object requires rendering its shot again to see it in the movie.
-
-| To change | Open |
-| --- | --- |
-| Exterior and vehicles | [Kestrel Exterior.blend](Cinema/Kestrel%20Exterior.blend) |
-| Interior, equipment or operator | `Cinema/work/stages/<shot>.blend` |
-| Character performance | `Cinema/work/4k/Ada.blend`, `Atlas.blend` or `Eve.blend` |
-| Original character sculptures | `Cinema/Ada.blend`, `Atlas.blend` or `Eve.blend` |
-| Live character direction | [Ada](server/characters/ada/personality.md), [Atlas](server/characters/atlas/personality.md), [Eve](server/characters/eve/personality.md) |
-| Voice IDs and channel colours | [shared/site.ts](shared/site.ts) |
-| Dialogue, choices and consequences | [shared/story](shared/story) and [src/play/responses.ts](src/play/responses.ts) |
-
-Edit **Delivery** for the actor and **Character** for conversational replies. Restart the server after changing a profile. The simulation owns decisions, promises, evidence and scripted lines. Its dialogue lives in `shared/story`.
-
-Git tracks the top-level Blender files, edit, code and character profiles. The [private media release](https://github.com/willweinbach/the-last-human/releases/tag/studio-01) holds the baseline for the large scene files, textures and player assets. Changes inside `Cinema/work`, `public`, `output` or `.local` stay on this Mac until backed up separately. Save a separate copy before running any shot generator that replaces a working scene.
+Now the robots plan to shut off the whole power grid. You’re the last human in the building. You have ten minutes to change two votes to **NO**. You can also get one digit from each robot, enter the code in the Plant and pull the red switch. That stops the attack and erases all three robots.
 
 ## Play locally
 
+To preview the [landing page](docs/Landing.md) after building, run `npm start -- --landing --port 5173` and open [localhost:5173](http://localhost:5173/). Use `npm run landing` for development. **Play now** opens the game with the same radio settings as the usual launcher. With a configured key, playing uses OpenAI and can incur charges. Add `--offline` to the server arguments for local text dialogue only.
+
 On the Mac with the built game, double-click [Play.command](Play.command). Leave the Terminal window open as you play. To stop the server, press Control-C in that window. The launcher opens your default browser and uses a free local port if 4177 is busy.
 
-For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. For a fresh checkout, sign in with the GitHub CLI and use Node 24 or later. The first command restores the game and Blender media. Use `--game` for just the playable files. The restore stops if a target directory exists.
+For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. Sign in to the GitHub CLI with access to this private repository. From a fresh checkout with Node 24 or later, run
 
 ```sh
-./tools/restore-media.sh --studio
+./tools/restore-media.sh --game
 npm ci
 npm run build
 npm start
 ```
 
+The restore script verifies the media from the private [studio-01](https://github.com/willweinbach/the-last-human/releases/tag/studio-01) release, then overlays [game-02](https://github.com/willweinbach/the-last-human/releases/tag/game-02) with the current 4K and HD Dispatch cuts and other updated game assets. It leaves an existing `public` directory untouched and stops if it finds one.
+
+For the Blender studio baseline, choose `./tools/restore-media.sh --studio` in place of the first command. It restores the same playable game plus the studio assets. The separate Kestrel Studio source scripts and notes are in Git. Its large working files, renders and snapshots stay on the production Mac.
+
 Open [the local game](http://127.0.0.1:4177/). If that port is busy, use `npm start -- --port 0` and open the address printed in the terminal. The server serves the built copy. Rebuild after changing client code or replacing the film. For development, `npm run dev -- --port 0` serves the source and current artwork.
 
-Choose **Begin shift** to see the opening film. The ten minutes begin when you enter the hall. **Skip film** takes you straight there. Open the **Operator guide** for controls or **Settings** to adjust graphics, captions, keys and motion. High quality is the desktop default. Enable 4K on a capable display if you have the graphics headroom.
+Choose **Begin shift** in the bottom right to see the opening film. During playback, press **Esc** or select **Skip film** to enter the hall. The ten minutes begin when you enter the hall. Open **Settings** in the top right to adjust graphics, captions, keys and motion. During play, pause to open the **Operator guide** for controls.
+
+Under **Settings → Display → Picture**, **Automatic** starts at the desktop window’s physical size up to 4K. It can lower the resolution once during a shift if movement in the hall stays slow. Touch devices start with the lighter preset. Choose **4K** to keep the full render even on a smaller display, or **Balanced** or **Light** to reduce demand. The pixel count beside Picture shows the render size. A manual choice is remembered and takes effect when you start or resume play.
 
 ## Your first conversation
 
-Call Ada and ask, “What happened to June?” Find the call in the Shift Office. Evidence belongs to the person who found it until they choose a recipient. In **Files**, send it to one system, listen to the response, then decide who else should hear it. You can withdraw a request or tell a system to wait for your signal. A second withdrawal ends the incident immediately. Read the report to see who paid for the outcome.
+Press **1**, **2** or **3** to reach Ada, Atlas or Eve. Ask about June or tell them who else could get hurt. Listen to what they fear. You can make a case for a safer plan and ask for a vote without picking up anything.
+
+Look for a note in each room. Face it and press **E** to zoom in. Press **E** again or **Esc** to step away. These notes stay put, and the clock keeps running while you read. You can ask the robots about what you find.
+
+Each robot can give you one lead after three exchanges. A warning or a deal may delay it. Open **M** and choose the diamond to find the object. Press **E** to pick it up and read it privately. Loose evidence stays in **Radio → Files**. You decide whether to use what you learn. Clearing the pin or collecting the object ends that lead.
+
+You can still ask them to mark a place by name. Try “Mark the red switch on my map.” This leaves your clue in place.
 
 | Action | Default control |
 | --- | --- |
-| Walk, run, walk quietly | W A S D, Shift, C |
-| Look | Mouse or arrow keys |
-| Use a station, flashlight | E, F |
+| Walk forward or back | ↑ ↓ or W S |
+| Turn left or right | ← → or J L |
+| Step sideways | A D |
+| Run, walk quietly | Shift, C |
+| Look around | Mouse or I J K L |
+| Use a station | E |
 | Floor plan, next lead | M, H |
 | Call Ada, Atlas, Eve | 1, 2, 3 |
 | Radio, quick replies, type | R, Q, T |
-| Talk with live voice, interrupt | Hold V then release, X |
+| Talk with live voice, interrupt | Hold Spacebar or the Talk button, X |
 | Pause | P |
 
-### Live voice
+### Live radio
 
-Choose **Live voice** on entry. Hold **V**, speak freely and release to listen. Switch channels with **1**, **2** or **3**. The two topics are suggestions. The lower-right floor plan follows the active destination. Choose **Offline text** to play without a microphone. When it is on, the server may send your words, relevant case history and selected character's context to OpenAI, which may incur API charges. Your microphone is used only for push-to-talk. The server accepts one billable turn at once. The game key is stored only in the local Keychain. A new clone on this Mac needs the helper rebuilt with `mkdir -p .local/bin && swiftc -O tools/credential.swift -o .local/bin/credential`. Another Mac needs its own Keychain setup. Run `npm start -- --offline` for a session without credential lookup. See [how the radio works](server/README.md) for the data flow, local configuration and limits.
+With a configured server, the game automatically uses live radio. The server can send push-to-talk audio, typed messages, quick replies and relevant game context to OpenAI. API charges may apply. The server accepts one billable turn at a time and keeps the credential private. Run `npm start -- --offline` for local text without credential lookup. See [how the radio works](server/README.md) for the data flow, local configuration and limits.
 
 ## Project map
 
@@ -70,14 +69,14 @@ Choose **Live voice** on entry. Hold **V**, speak freely and release to listen. 
 | Surface production and lighting | [tools/surfaces](tools/surfaces) and [tools/light](tools/light) |
 | Browser camera, materials, visibility and reflections | [src/scene](src/scene) |
 | Controls, field radio and sound | [src/play](src/play), [src/radio](src/radio) and [src/audio](src/audio) |
-| Opening sequence, cameras and edit | [Cinema](Cinema) and [edit list](Cinema/edit.json) |
+| Opening sequence, cameras and edit | [Cinema](Cinema) and [edit list](Cinema/Signal/edit.json) |
 | Production history | [Production record](docs/Production.md) |
 
-`npm test` runs the simulation, server, audio, controls and renderer tests without a microphone or a paid model call. `npm run check` also checks types and builds the client. The prepared geometry, lighting and texture pages are already included in `public`. Rebuilding the art or using Blender is unnecessary to play.
+`npm test` runs the simulation, server, audio, controls and renderer tests without a microphone or a paid model call. `npm run check` also checks types and builds the client. The media restore step puts the prepared geometry, lighting and texture pages in `public`. Rebuilding the art or using Blender is unnecessary to play.
 
 ## Move the game to a second computer
 
-After [publishing both sizes of the film](Cinema/README.md#finish-and-publish-locally) and rebuilding the game, run the following command on the production Mac. Use a new filename each time.
+After [publishing both sizes of the film](Cinema/Signal/README.md#finish-and-publish) and rebuilding the game, run the following command on the production Mac. Use a new filename each time.
 
 ```sh
 sh tools/portable/archive.sh "The Last Human.zip"

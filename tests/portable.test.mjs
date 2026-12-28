@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {assemble,checkSurfaces,finalFilm,sceneFiles,portableModules} from '../tools/portable/build.mjs'
+import {assemble,checkSurfaces,finalFilm,openingFiles,sceneFiles,portableModules} from '../tools/portable/build.mjs'
 
 function scratch(t){
   // On macOS /var is an alias for /private/var. Check the physical file path.
@@ -67,10 +67,64 @@ test('packing refuses an HD print from a different cut and a stale alternate in 
     for(const dir of ['public','dist'])writeFileSync(join(root,dir,'film',name),content)
   }
   await finalFilm(folder,root)
+  const recut={...pair,edition:'recut',cuts:[0,25,56]}
+  writeFileSync(join(root,'Cinema/recut.json'),JSON.stringify({shots:recut.cuts.map(start=>({start}))}))
+  writeFileSync(join(conform,'The Last Human HD.mp4.json'),JSON.stringify(recut))
+  writeFileSync(join(root,'Cinema/src/blackout.vtt'),'new captions')
+  await assert.rejects(finalFilm(folder,root),/Stale opening/)
+  for(const dir of ['public','dist'])writeFileSync(join(root,dir,'film/briefing.vtt'),'new captions')
+  await finalFilm(folder,root)
+  writeFileSync(join(conform,'The Last Human HD.mp4.json'),JSON.stringify({...recut,cuts:pair.cuts}))
+  await assert.rejects(finalFilm(folder,root),{code:'ERR_ASSERTION'})
+  const signal={...pair,edition:'signal',cuts:[0,96,156]}
+  mkdirSync(join(root,'Cinema/Signal'))
+  writeFileSync(join(root,'Cinema/Signal/edit.json'),JSON.stringify({shots:signal.cuts.map(start=>({start}))}))
+  writeFileSync(join(root,'Cinema/Signal/briefing.vtt'),'Signal captions')
+  writeFileSync(join(conform,'The Last Human HD.mp4.json'),JSON.stringify(signal))
+  await assert.rejects(finalFilm(folder,root),/Stale opening/)
+  for(const dir of ['public','dist'])writeFileSync(join(root,dir,'film/briefing.vtt'),'Signal captions')
+  await finalFilm(folder,root)
+  writeFileSync(join(conform,'The Last Human HD.mp4.json'),JSON.stringify({...signal,edition:'unknown'}))
+  await assert.rejects(finalFilm(folder,root),/Unknown opening/)
+  writeFileSync(join(conform,'The Last Human HD.mp4.json'),JSON.stringify(pair))
   writeFileSync(join(folder,'film/briefing-hd.mp4'),'older')
   await assert.rejects(finalFilm(folder,root),/Stale opening/)
   writeFileSync(join(conform,'The Last Human.mp4'),'re-cut')
   await assert.rejects(finalFilm(folder,root),/different print/)
+})
+
+test('the built game selects the 75-second dispatch print, HD and captions as one set',async t=>{
+  const root=scratch(t),folder=join(root,'dist'),conform=join(root,'Cinema/work/conform')
+  const html=`<source src="/film/dispatch.mp4?cut=aa" type="video/mp4" data-hd="/film/dispatch-hd.mp4?cut=bb">
+    <track label="English" kind="captions" src="/film/dispatch.vtt?cut=cc">`
+  assert.deepEqual(openingFiles(html),{name:'dispatch',movie:'film/dispatch.mp4?cut=aa',
+    hd:'film/dispatch-hd.mp4?cut=bb',captions:'film/dispatch.vtt?cut=cc'})
+  assert.equal(openingFiles(html.replaceAll('dispatch','briefing')).name,'briefing')
+  assert.throws(()=>openingFiles(html.replace('dispatch-hd','briefing-hd')),/Mismatched HD/)
+  assert.throws(()=>openingFiles(html.replace('dispatch.vtt','briefing.vtt')),/Mismatched opening captions/)
+  for(const dir of ['public/film','dist/film','Cinema/work/conform','Cinema/Signal/short'])
+    mkdirSync(join(root,dir),{recursive:true})
+  writeFileSync(join(folder,'index.html'),html)
+  const digest=value=>createHash('sha256').update(value).digest('hex')
+  const pair={edition:'dispatch',frames:1800,cuts:[0,40,90],master:digest('master'),hd:digest('small'),audio:digest('sound')}
+  const proof=join(conform,'Dispatch HD.mp4.json')
+  writeFileSync(join(root,'Cinema/Signal/short/edit.json'),JSON.stringify({shots:pair.cuts.map(start=>({start}))}))
+  for(const [name,content,file] of [
+    ['dispatch.mp4','master','work/conform/Dispatch.mp4'],
+    ['dispatch-hd.mp4','small','work/conform/Dispatch HD.mp4'],
+    ['dispatch.vtt','text','Signal/short/dispatch.vtt']
+  ]){
+    writeFileSync(join(root,'Cinema',file),content)
+    for(const dir of ['public','dist'])writeFileSync(join(root,dir,'film',name),content)
+  }
+  for(const mismatch of [{frames:2160},{edition:'signal'},{cuts:[0,50,90]}]){
+    writeFileSync(proof,JSON.stringify({...pair,...mismatch}))
+    await assert.rejects(finalFilm(folder,root),{code:'ERR_ASSERTION'})
+  }
+  writeFileSync(proof,JSON.stringify(pair))
+  await finalFilm(folder,root)
+  writeFileSync(join(folder,'film/dispatch.vtt'),'old captions')
+  await assert.rejects(finalFilm(folder,root),/Stale opening/)
 })
 
 test('a same-length 4K page swap cannot pass the original surface manifest',t=>{

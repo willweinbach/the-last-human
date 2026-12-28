@@ -1,9 +1,11 @@
 import {newIncident} from '../../shared/story/core.ts'
 import {standard, loadLayout} from './keyboard.ts'
 import type {Quality} from '../scene/camera.ts'
+import {selectPicture, type Picture} from './picture.ts'
 
 export const defaults = {
   keys: standard(),
+  picture: 'automatic' as Picture,
   quality: 'high' as Quality,
   fourK: false,
   sensitivity: 1,
@@ -13,7 +15,6 @@ export const defaults = {
   contrast: false,
   reduced: false,
   autoRoute: true,
-  mapVersion: 1,
   confirmTap: false,
   toggleRun: false,
   touch: false,
@@ -24,7 +25,6 @@ export const defaults = {
   effects: 1,
   music: 0.78,
   voice: 1,
-  online: false,
   audible: true
 }
 export type Preferences = typeof defaults
@@ -33,26 +33,29 @@ export function configureGraphics(pref: Preferences, query: URLSearchParams) {
   if (quality === 'compact' || quality === 'standard' || quality === 'high') pref.quality = quality
   const fourK = query.get('fourK')
   if (fourK === '1' || fourK === '0') pref.fourK = fourK === '1'
+  return fourK === '1' || fourK === '0' || quality === 'compact' || quality === 'standard' || quality === 'high'
 }
 export const useFourK = (pref: Preferences) => pref.quality === 'high' && pref.fourK
 
-const storage = 'kestrel.controls.v2'
+const storage = 'kestrel.controls.v4'
+const previousStorage = 'kestrel.controls.v3'
+const legacyStorage = 'kestrel.controls.v2'
 const bounds: Partial<Record<keyof Preferences, [number, number]>> = {
   sensitivity: [0.25, 2.5],
   fov: [52, 90],
   captionSize: [0.85, 1.6]
 }
-export function restorePreferences(raw: unknown, touch: boolean, reduced: boolean): Preferences {
+export function restorePreferences(raw: unknown, touch: boolean, reduced: boolean, legacyArrowLook = false, legacyTalk = false): Preferences {
   const pref: Preferences = {...defaults, keys: standard(), touch, reduced, quality: touch ? 'compact' : 'high'}
   if (!raw || typeof raw !== 'object') return pref
   const saved = raw as Record<string, unknown>
   for (const key of Object.keys(pref) as (keyof Preferences)[]) {
     const value = saved[key]
     if (key === 'keys') {
-      pref.keys = loadLayout(value)
+      pref.keys = loadLayout(value, legacyArrowLook, legacyTalk)
       continue
     }
-    if (key === 'online' || key === 'touch' || typeof pref[key] !== typeof value) continue
+    if (key === 'touch' || key === 'picture' || typeof pref[key] !== typeof value) continue
     if (key === 'quality' && value !== 'high' && value !== 'standard' && value !== 'compact') continue
     if (typeof value === 'number') {
       const [min, max] = bounds[key] ?? [0, 1]
@@ -60,26 +63,35 @@ export function restorePreferences(raw: unknown, touch: boolean, reduced: boolea
     }
     Object.assign(pref, {[key]: value})
   }
+  if (typeof saved.picture === 'string' && selectPicture(pref, saved.picture)) return pref
+  if (pref.quality === 'high' && pref.fourK) pref.picture = '4k'
+  else if (pref.quality === 'standard') pref.picture = 'balanced'
+  else if (pref.quality === 'compact' && !touch) pref.picture = 'light'
   return pref
 }
 export function preferences(): Preferences {
   let saved: unknown
+  let legacyArrowLook = false
+  let legacyTalk = false
   try {
-    saved = JSON.parse(localStorage.getItem(storage) ?? '{}')
+    const current = localStorage.getItem(storage)
+    const previous = current === null ? localStorage.getItem(previousStorage) : null
+    legacyArrowLook = current === null && previous === null
+    legacyTalk = current === null
+    saved = JSON.parse(current ?? previous ?? localStorage.getItem(legacyStorage) ?? '{}')
   } catch {
     /* Private sessions can decline local storage. */
   }
-  // Enable the new navigation aid once, while preserving all prior bindings.
-  if (saved && typeof saved === 'object' && !('mapVersion' in saved))
-    Object.assign(saved, {autoRoute: true})
   return restorePreferences(
     saved,
     matchMedia('(pointer: coarse)').matches,
-    matchMedia('(prefers-reduced-motion: reduce)').matches
+    matchMedia('(prefers-reduced-motion: reduce)').matches,
+    legacyArrowLook,
+    legacyTalk
   )
 }
 export function save(pref: Preferences) {
-  const {online, touch, ...rest} = pref
+  const {touch, ...rest} = pref
   try {
     localStorage.setItem(storage, JSON.stringify(rest))
   } catch {

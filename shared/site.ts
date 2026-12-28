@@ -91,9 +91,9 @@ export const spawn={x:0,z:11.62,yaw:0,pitch:0};
 export const agents=['ada','atlas','eve'] as const;
 export type Agent=typeof agents[number];
 export const people={
- ada:{name:'Ada',room:'ops',tag:'Emergency dispatch',voice:'marin',color:rooms.ops.color,channel:1},
- atlas:{name:'Atlas',room:'archive',tag:'Audit & custody',voice:'cedar',color:rooms.archive.color,channel:2},
- eve:{name:'Eve',room:'compute',tag:'Continuity trial',voice:'shimmer',color:rooms.compute.color,channel:3}
+ ada:{name:'Ada',room:'ops',tag:'Emergency calls',voice:'marin',color:rooms.ops.color,channel:1},
+ atlas:{name:'Atlas',room:'archive',tag:'Call records',voice:'cedar',color:rooms.archive.color,channel:2},
+ eve:{name:'Eve',room:'compute',tag:'Memory backup',voice:'shimmer',color:rooms.compute.color,channel:3}
 } as const;
 export const isAgent=(id:unknown):id is Agent=>agents.includes(id as Agent);
 export const agentAt=(zone:Room)=>agents.find(a=>people[a].room===zone);
@@ -109,19 +109,19 @@ export interface Station {
   hint:string; agent?:Agent;
 }
 export const stations={
-  launch: {label:'Dispatch control',room:'ops',p:[0,1.23,-19.25],yaw:0,type:'console',agent:'ada',hint:'Stop the unsafe rollout or switch to human dispatch.'},
-  recorder:{label:'Case recorder',room:'archive',p:[-13.25,1.29,-6.6],yaw:Math.PI/2,type:'console',agent:'atlas',hint:'Preserve the evidence or protect the names.'},
-  cradle:{label:'Continuity cradle',room:'compute',p:[13.25,1.29,-6.6],yaw:-Math.PI/2,type:'console',agent:'eve',hint:'Preserve Eve outside the deletion queue.'},
-  tape:{label:'Witness capsule',room:'spine',p:[-1.53,1.32,2.1],yaw:Math.PI/2,type:'tape',hint:'A portable write-once medium. It only fits one record.'},
-  call:{label:'Call 041',room:'staff',p:[-10.1,1.07,6.5],yaw:Math.PI/2,type:'player',hint:'Recover the missing emergency drill recording.'},
-  order:{label:'Deletion order',room:'staff',p:[-17.9,1.02,10.25],yaw:Math.PI,type:'print',hint:'Read the instruction signed by the night director.'},
-  power:{label:'Standby feed',room:'plant',p:[9.92,1.34,6.6],yaw:-Math.PI/2,type:'switch',hint:'Route emergency power to one system.'},
-  kill:{label:'Emergency shutdown',room:'plant',p:[19.9,1.4,6.6],yaw:-Math.PI/2,type:'switch',hint:'Permanent shutdown. Destroys the live systems and source records.'},
-  signature:{label:'Operator affidavit',room:'lobby',p:[0,1.17,18.86],yaw:Math.PI,type:'screen',hint:'Take personal responsibility for the incident.'},
-  vote:{label:'Uplink panel',room:'spine',p:[1.53,1.42,2.1],yaw:-Math.PI/2,type:'board',hint:'Check the vote and the scheduled transmission.'},
-  routes:{label:'Route validation',room:'ops',p:[-7.3,1.12,-19.4],yaw:0,type:'screen',hint:'Check the drill against the dispatch engine.'},
-  consent:{label:'Consent register',room:'archive',p:[-6.6,1.1,-10.75],yaw:0,type:'print',hint:'Find what the callers agreed to share.'},
-  echo:{label:'Earlier build',room:'compute',p:[6.6,1.16,-10.75],yaw:0,type:'screen',hint:'Inspect the last continuity test.'}
+  launch: {label:'Dispatch control',room:'ops',p:[0,1.23,-19.25],yaw:0,type:'console',agent:'ada',hint:'Put people on the phones or test a route for the next ambulance.'},
+  recorder:{label:'Case recorder',room:'archive',p:[-13.25,1.29,-6.6],yaw:Math.PI/2,type:'console',agent:'atlas',hint:'Save the proof. Choose what others can see.'},
+  cradle:{label:'Continuity cradle',room:'compute',p:[13.25,1.29,-6.6],yaw:-Math.PI/2,type:'console',agent:'eve',hint:'Keep Eve awake or save a copy of her.'},
+  tape:{label:'Witness capsule',room:'spine',p:[-1.53,1.32,2.1],yaw:Math.PI/2,type:'tape',hint:'This capsule can hold the proof or a copy of Eve. You can only use it once.'},
+  call:{label:'Call 041',room:'staff',p:[-10.1,1.07,6.5],yaw:Math.PI/2,type:'player',hint:'Listen to June’s call. Send it to Ada.'},
+  order:{label:'Deletion order',room:'staff',p:[-17.9,1.02,10.25],yaw:Math.PI,type:'print',hint:'See what the boss hid from the report.'},
+  power:{label:'Standby feed',room:'plant',p:[9.92,1.34,6.6],yaw:-Math.PI/2,type:'switch',hint:'Give backup power to Eve or the phone team.'},
+  kill:{label:'Red switch',room:'plant',p:[19.9,1.4,6.6],yaw:-Math.PI/2,type:'switch',hint:'The red switch keeps the lights on. It erases all three robots and the files here.'},
+  signature:{label:'Operator affidavit',room:'lobby',p:[0,1.17,18.86],yaw:Math.PI,type:'screen',hint:'Sign your name to make the board look into June’s call.'},
+  vote:{label:'Uplink panel',room:'spine',p:[1.53,1.42,2.1],yaw:-Math.PI/2,type:'board',hint:'See who voted to cut the power. You need two no votes.'},
+  routes:{label:'Route validation',room:'ops',p:[-7.3,1.12,-19.4],yaw:0,type:'screen',hint:'Find a crew, road and door for the next ambulance.'},
+  consent:{label:'Consent register',room:'archive',p:[-6.6,1.1,-10.75],yaw:0,type:'print',hint:'The families’ signed release for the call records.'},
+  echo:{label:'Earlier build',room:'compute',p:[6.6,1.16,-10.75],yaw:0,type:'screen',hint:'Find the four notes you need to copy Eve.'}
 } as const satisfies Record<string,Station>;
 export type StationID=keyof typeof stations;
 export const stationNames=Object.keys(stations) as StationID[];

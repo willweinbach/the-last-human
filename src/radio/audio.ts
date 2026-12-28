@@ -42,6 +42,12 @@ export class Headset {
  get ready(){return this.context?.state==='running'&&!this.disposed}
  get waitingForInput(){return this.requesting}
  get playing(){return this.queue.size>0&&this.ready}
+ private scheduled=0
+ get playedMs(){
+  // Counting scheduled samples keeps captions still during a network gap.
+  if(!this.context||!this.scheduled)return
+  return (this.scheduled-Math.max(0,this.until-this.context.currentTime))*1000
+ }
  // Measure the waveform actually reaching the player, independently of
  // network packet timing. This drives the in-world speaker's light.
  get signal() {
@@ -83,6 +89,7 @@ export class Headset {
   }
   const start=this.until>ctx.currentTime?this.until:ctx.currentTime+.07
   this.until=start+audio.duration
+  this.scheduled+=audio.duration
   source.start(start)
   return true
  }
@@ -99,6 +106,7 @@ export class Headset {
   this.bus=undefined
   this.meter=undefined
   this.until=0
+  this.scheduled=0
  }
  // Browsers can leave permission pending indefinitely. Detach the canceled
  // hold immediately, suppress duplicate prompts and close a late grant.

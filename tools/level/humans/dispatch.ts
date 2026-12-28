@@ -174,8 +174,8 @@ function voteFlag(b:Model,p:Vec){
     sides:8,rolls:5,draft:.00076,holes:[lightSlot(0,.059,.006,hot)]
    })
   })
-  b.text([.044,.518,-.00494],.116,.022,'CONNECT',K.one,'label')
-  b.text([.044,.297,-.00494],.116,.022,'WITHDRAW',K.one,'label')
+  b.text([.044,.518,-.00494],.116,.022,'VOTE YES',K.one,'label')
+  b.text([.044,.297,-.00494],.116,.022,'VOTE NO',K.one,'label')
   for(let j=0;j<12;j++){
    const x=.005+(j%3)*.034,y=.351+Math.floor(j/3)*.033
    push(b,[x,y,.00025],[.026,.023,.0115],.00337,.00135,gunmetal,{sides:4,rolls:3})

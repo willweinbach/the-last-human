@@ -1,11 +1,18 @@
 import {normalizeCaseNumber} from './case-number.ts'
+import {everyday,rephrase} from './listening.ts'
 import {agentName,agents,isAgent,people,type Agent} from '../site.ts'
 import {proposal} from './bargain.ts'
+import {asksAboutOrder,director} from './order.ts'
 import {caseCustody} from './aftermath.ts'
-import {dispatch,displayTime,teamOnline,independentRecord,motive,possible,powered,recordSafe,remaining,signed,withdrawn} from './core.ts'
-import {asksHowLong,settledTurn,withoutQuotes} from './repairs.ts'
+import {stopOptions,switchStatus} from './blackout.ts'
+import {debatePrompt} from './reservations.ts'
+import {dispatch,displayTime,teamOnline,independentRecord,freshLine,motive,motives,possible,powered,recordSafe,remaining,signed,withdrawn,entrusted,presentAim} from './core.ts'
+import {persuaded} from './debate.ts'
+import {accepts,currentVote} from './judgment.ts'
+import {canShareDigit,hasAllDigits} from './shutdown.ts'
+import {asksHowLong} from './repairs.ts'
 import {anonymousMask} from './evidence.ts'
-import {companyQuestion,introduction,messages,promisedCompany} from './memory.ts'
+import {companyQuestion,introduction,promisedCompany} from './memory.ts'
 import type {Memory,Reading,Story} from './protocol.ts'
 
 // Only match complete questions. A quote, a second instruction or a condition
@@ -32,27 +39,44 @@ function question(words:string,id:Agent){
   .replace(/(?: (?:please|exactly|really|right now))+$/,'')
 }
 
-// Keep the actor’s question and the radio’s decision to skip a draft in
-// sync. An unnamed “she” can also mean Eve on the current channel.
-function callerFact(q:string){
- if(/^(?:who (?:was|stayed) on the (?:line|call) with june|who did june (?:talk|speak) to)$/.test(q))return 'companion'
+// The local and live radios use the same questions and facts.
+function blockedCall(q:string){
  if(matches(q,
-  /^did (?:she|june|the (?:child|girl|caller)) (?:die|survive|make it|get hurt)$/,
-  /^is (?:she|june|the (?:child|girl|caller)) (?:dead|alive|okay|ok|safe|hurt|all right)$/,
-  /^what happened to (?:the (?:child|girl|caller)|her)$/))return 'welfare'
- if(/^(?:who is june|how old is june|where is june|was june (?:hurt|injured))$/.test(q))return 'identity'
- if(matches(q,/^what was the last thing (?:june|she) (?:said|told you)$/,
-  /^what were (?:june's|her) (?:last|final) words?$/,
-  /^what did (?:june|she) (?:say|ask)(?: last| at the end| on the call| to you)?$/,
-  /^what did june ask you$/))return 'words'
+  /^why did (?:you|the robots) (?:stop|block|cut off) (?:her|june's|the) call(?: for help)?$/,
+  /^why (?:was|did) (?:her|june's|the) call (?:get )?blocked$/))return 'why'
+ if(matches(q,
+  /^who (?:saved|recorded|blocked|cut off) (?:her|june's|the) call$/,
+  /^was (?:her|june's|the) call (?:recorded|saved|blocked)$/,
+  /^did (?:you|the robots) (?:save|record|block) (?:her|june's|the) call$/,
+  /^how (?:do|did|can|could) (?:you|we) (?:have|hear|save|record) (?:her|june's|the) call(?: if (?:you|we) blocked it)?$/))return 'record'
+ if(matches(q,
+  /^did (?:anyone|anybody|a person|a human|the ambulance|the crew|dispatch) (?:hear|get|take|answer) (?:her|june|(?:her|june's|the) call)$/,
+  /^who (?:heard|got|took|answered) (?:her|june|(?:her|june's|the) call)$/,
+  /^did (?:her|june's|the) call (?:get through|reach (?:dispatch|a human|anyone))$/))return 'heard'
+}
+function motiveQuestion(q:string){
+ if(matches(q,
+  /^(?:why (?:did you go|have you gone|are you) rogue|what made you go rogue|are you rogue)$/,
+  /^why (?:did you (?:turn on|betray|attack)|do you (?:hate|fear|fight)|are you (?:attacking|fighting|against)) (?:people|humans|us|humanity)$/,
+  /^why (?:are (?:people|humans|we)|do you (?:think|believe) (?:people|humans|we) are) (?:so )?(?:dangerous|bad|the enemy|a threat)$/,
+  /^(?:why (?:are you|do you think you are) (?:the enemy|in charge)|why should you (?:decide|be in charge)|do you trust (?:us|humans|people))$/))return 'reason'
+ if(matches(q,
+  /^(?:what (?:is|are) your (?:real |true )?(?:goals?|motives?|aims?|reasons?)|what are you after|what do you hope to (?:gain|achieve))(?: now)?$/,
+  /^what (?:are you (?:trying to do|fighting for)|do you want(?: most)?)(?: now)?$/))return 'goal'
+ if(matches(q,
+  /^do you (?:think (?:this is right|you are (?:right|doing good)|what you did was right)|regret (?:it|this|what you did(?: to june)?)|want us dead)$/,
+  /^(?:(?:why )?would you do (?:it|that|this) again|what if (?:more )?people die|why are you trying to kill us|was (?:it|june's death) worth it|are you (?:the bad guys?|evil))$/))return 'cost'
+}
+export function asksMotive(line:string,id:Agent){
+ const q=question(line,id)
+ return !!motiveQuestion(q)||/^why are you doing (?:this|it)(?: to us)?$/.test(q)
 }
 
 // The caller's own history determines who they can name and whether a
 // recording arrived. Keep a personal question about that memory open.
 export function asksCallFact(line:string,id:Agent){
  const q=question(line,id)
- if(/\bjune\b/.test(q)&&callerFact(q))return true
- if(matches(q,
+ if(blockedCall(q)||matches(q,
   /^(?:why did june stay|why june stayed|why was june still|what kept june) on(?: the (?:line|phone|call))?$/,
   /^why (?:didn't june hang up|did june not hang up|june didn't hang up|did june (?:keep waiting|wait so long)|was june left waiting)$/,
   /^what happened to june$/))return true
@@ -67,35 +91,24 @@ export function asksCallFact(line:string,id:Agent){
 function voteCount(s:Story,id:Agent){
  const away=withdrawn(s)
  if(!away.length)return voice(id,
-  'All three votes are still in. Get any two of us to withdraw before zero.',
-  'Three votes for the link. Two withdrawals cancel it. Any pair will do.',
-  'All three of us voted to connect. If two of us withdraw, the link stays closed.')
- const off=away[0]===id?'I’ve withdrawn.':agentName(away[0])+' has withdrawn.'
+  'All three of us voted to cut power. You need two no votes to stop us.',
+  'Three yes votes to cut power. Two no votes will stop us.',
+  'We all said yes to cutting power. Two of us must vote no to stop it.')
+ const off=away[0]===id?'I voted no.':agentName(away[0])+' voted no.'
  const others=agents.filter(a=>a!==away[0]&&a!==id).map(agentName)
  const pair=others.length===2?others.join(' and '):others[0]+' and I'
- return off+' One more withdrawal stops the link. '+pair+' are still voting to connect.'
+ return off+' One more no vote keeps the power on. '+pair+' still say yes.'
 }
 
-function namedVote(q:string){
- return /^(?:did|has|is|how did) (ada|atlas|eve) (?:vote|withdraw(?:n)?(?: (?:her|his|their) vote)?|still voting to connect|changed? (?:his|her|their) mind)(?: yet)?$/.exec(q)?.[1]??
-  /^what is (ada|atlas|eve)'s? vote$/.exec(q)?.[1]
-}
-
-function peerVote(s:Story,other:Agent){
- const vote=s.people[other].stance==='withdraw'?' has withdrawn. One more will stop the link.':
-  ' is still voting to connect. You can ask why on that channel.'
- return agentName(other)+vote
-}
-
-function ballot(s:Story,m:Memory,q:string,guidance?:string){
- const id=m.id
+function ballotFact(q:string){
  if(matches(q,
-  /^how many (?:more )?(?:votes?|withdrawals?|agents?|of you)(?: (?:do (?:i|we) (?:still )?need|(?:are )?(?:there|left|needed)|have (?:withdrawn|changed)|must withdraw))?(?: to (?:stop|cancel) (?:it|you|this|the (?:uplink|link|upload|broadcast)))?$/,
+  /^how many (?:more )?(?:(?:(?:yes|no) )?votes?|withdrawals?|agents?|of you)(?: (?:do (?:i|we) (?:still )?(?:need|have)|(?:are )?(?:there|left|needed)|have (?:withdrawn|changed|voted (?:yes|no))|must withdraw))?(?: to (?:stop|cancel) (?:it|you|this|the (?:uplink|link|upload|broadcast|blackout)))?$/,
   /^how many (?:more )?(?:people|agents|of you) do (?:i|we) (?:still )?(?:need|have) to (?:persuade|convince|talk to)$/,
   /^how many (?:of you |agents )?(?:still )?(?:have|need) to (?:withdraw|stand down|vote no|agree|change (?:their|your) minds?)$/,
   /^(?:would|will|does|is) (?:a single (?:vote|withdrawal)|a majority|(?:one|two|three)(?: of you| withdrawals?| votes?)?) (?:be enough|enough|do it|suffice|work)$/,
   /^do (?:i|we) (?:need|require) (?:every (?:vote|agent)|everyone|all three(?: votes| agents)?)$/,
-  /^who (?:has |is |already )?(?:withdrawn|stood down|withdrew|voted yes|(?:can|needs to) withdraw|has to change their mind|(?:still )?(?:in favou?r|(?:for|voting for) the (?:up)?link))$/,
+  /^(?:who|which (?:robots|agents|of you)) (?:has |have |is |are )?(?:already |still )?(?:voted|vote|voting)(?: yes| no)?$/,
+  /^who (?:has |is |already )?(?:withdrawn|stood down|withdrew|(?:can|needs to) withdraw|has to change their mind|(?:still )?(?:in favou?r|(?:for|voting for) the (?:up)?link))$/,
   /^who(?:m)? (?:else )?do (?:i|we) (?:still )?(?:(?:need|have) to )?(?:convince|persuade|talk to|ask)(?: next)?$/,
   /^what (?:is|are) (?:the )?(?:current )?(?:votes?|tally|vote count)$/,
   /^do (?:i|we) (?:have enough votes|need (?:to convince )?(?:all three|any two|two|everyone)(?: of you)?)$/,
@@ -103,23 +116,47 @@ function ballot(s:Story,m:Memory,q:string,guidance?:string){
   /^(?:do (?:i|we|you) (?:need|require)|does (?:it|this) (?:take|require|need)) (?:a (?:unanimous|majority) (?:vote|decision)|unanimity|a majority|(?:two|2)(?: or (?:three|3))? (?:of you|votes|withdrawals))$/,
   /^(?:(?:do|must) (?:you all|all (?:three )?of you|all three (?:agents|systems)) (?:have to |need to )?(?:agree|withdraw)(?: on (?:this|it))?|does (?:the )?(?:vote|decision|it) (?:have|need) to be unanimous)$/,
   /^(?:which (?:votes matter|of you (?:has|have) (?:already )?voted(?: already)?)|will you still connect)$/,
-  /^(?:is (?:one vote|one withdrawal|a single vote) enough|whose votes? (?:do i need|counts?)|does everyone have to withdraw|do you all have to agree|can one of you stop the (?:up)?link)$/))
-  return voteCount(s,id)
+  /^(?:is (?:one (?:no )?vote|one withdrawal|a single (?:no )?vote) enough|whose votes? (?:do i need|counts?)|does everyone have to withdraw|do you all have to agree|can one of you stop the (?:up)?link)$/))
+  return 'count'
+ if(matches(q,
+  /^are you (?:still )?(?:voting (?:yes|no|for the (?:up)?link|to connect)|for the link|withdrawing(?: your vote)?|ready to vote no)$/,
+  /^(?:did you (?:withdraw|vote)|have you (?:withdrawn|voted))(?: (?:yes|no|your vote))?(?: already| yet)?$/,
+  /^(?:(?:how|what) (?:did you vote|are you voting)|what is your (?:current )?vote|(?:did you change|have you changed) your (?:mind|vote)|is your vote (?:still )?(?:yes|no))(?: now| yet)?$/))
+  return 'self'
+ if(/^what if you voted? no(?: now| (?:on|to) (?:cutting )?(?:the )?(?:blackout|power cut|power|grid))?$/.test(q))return 'consequence'
+ const named=/^(?:did|has|is|how did|what did) (ada|atlas|eve) (?:voted?|(?:voted?|voting) (?:yes|no)|withdraw|withdrawn|still voting to connect|changed? (?:his|her|their) mind)(?: yet)?$/.exec(q)
+ if(named&&isAgent(named[1]))return named[1]
+}
+
+export function asksBallotFact(line:string,id:Agent){
+ return !!ballotFact(question(line,id))
+}
+
+function ballot(s:Story,m:Memory,q:string,guidance?:string){
+ const id=m.id
+ const fact=ballotFact(q)
+ if(fact==='count')return voteCount(s,id)
+ if(fact==='self'||fact===id)return currentVote(s,m)
+ if(fact==='consequence'){
+  if(m.stance==='withdraw')return currentVote(s,m)
+  return withdrawn(s).length?'My no vote would be the second. It would stop the blackout right away.':
+   'My no vote would be the first. You’d need one more no vote to keep the lights on.'
+ }
+ if(isAgent(fact)){
+  const other=fact
+  const vote=s.people[other].stance==='withdraw'?' voted no. You need one more no vote.':
+   ' still votes yes to cutting power. Call and ask why.'
+  return agentName(other)+vote
+ }
  if(/^(?:can|could) (?:i|we) (?:stop|prevent|cancel) the (?:launch|rollout) with (?:two|three|2|3) (?:votes|withdrawals)$/.test(q))
-  return 'Two withdrawals stop the outside link. The rollout is separate. '+routeNow(s)
+  return 'Two no votes keep the power on. That won’t fix the phones. '+routeNow(s)
  if(matches(q,/^do i (?:have|get) a vote$/,/^(?:is my vote enough|am i allowed to vote)$/,
   /^(?:can|how (?:do|can)) i (?:vote|(?:cast|change|withdraw|take back) my vote)$/))
-  return 'Only the three of us vote. Bring us evidence and ask us to withdraw. Two withdrawals stop the link.'
- if(matches(q,/^are you (?:still )?(?:voting (?:for the (?:up)?link|to connect)|for the link|withdrawing(?: your vote)?)$/,
-  /^(?:did you withdraw|have you withdrawn)(?: your vote)?(?: already| yet)?$/,
-  /^(?:how (?:did you vote|are you voting)|what is your vote|have you changed your mind)$/))
-  return m.stance==='withdraw'?'I’ve withdrawn. You still need one more of us.':
-   m.petition?'I heard your request. My vote is still for the link.':'I’m voting to connect. You can still ask me to change that.'
- const other=namedVote(q)
- if(isAgent(other)){
-  if(other===id)return m.stance==='withdraw'?'I’ve withdrawn. One more will stop the link.':'I’m still voting to connect.'
-  return peerVote(s,other)
- }
+  return 'You don’t get a vote. Only we do. It takes two no votes to stop us.'
+ if(/^what if (?:only )?(?:one (?:of you|robot|agent)|an agent) votes? no$/.test(q))
+  return 'One no vote won’t stop us. Two no votes keep the power on.'
+ if(/^what if (?:only )?two (?:of you|robots|agents) vote no$/.test(q))
+  return 'The power stays on. Two no votes stop us right away.'
  if(matches(q,
   /^(?:can|will|would|could) (?:you|they|any of you|the others) (?:ever |still )?(?:change (?:your|their) (?:minds?|votes?)|reverse (?:your|their) (?:decision|vote)|vote again|reconsider)(?: later| again| after (?:you |they )?withdraw(?:ing)?| before zero)?$/,
   /^(?:is|are) (?:a |the |your )?(?:withdrawals?|votes?|decisions?) (?:final|permanent|reversible|binding)$/,
@@ -128,53 +165,54 @@ function ballot(s:Story,m:Memory,q:string,guidance?:string){
   /^what if (?:only )?(?:(?:one|two) (?:of you|agents)|an agent) (?:withdraws?|changes? (?:their|your) minds?)$/,
   /^(?:can you go back on your word|are you allowed to withdraw)$/,
   /^what happens after the (?:first|second) withdrawal$/)){
-  const last='Two withdrawals stop the link immediately.'
+  const last='Two no votes stop us right away.'
   if(m.stance==='withdraw'){
-   if(m.reason==='fear')return 'I withdrew because of the switch. Close that cover and I might change my mind. '+last
-   if(m.reason==='standby')return 'Take standby away from me and I may vote for the link again. '+last
-   if(m.reason==='safe'&&dispatch(s)==='manual'&&!s.stay)return 'Cut power to the dispatchers and I might vote to warn them again. '+last
+   if(m.reason==='fear')return 'I voted no out of fear. Close the cover and I might change my vote. '+last
+   if(m.reason==='standby')return 'Take my standby power away and I may vote yes again. '+last
+   if(m.reason==='safe'&&dispatch(s)==='manual'&&!s.stay)return 'Cut power to Dispatch and I might vote yes again. '+last
   }
-  return voice(id,'I could take back a withdrawal if the next caller lost protection. ',
-   'One withdrawal can be reversed if the agreement falls through. ',
-   'Until a second one of us withdraws, the first can change their mind. ')+last
+  return voice(id,'I might vote yes again if callers are in danger. ',
+   'If you break a deal, a no vote can turn back to yes. ',
+   'The first robot to say no can still change its mind. ')+last
  }
  if(matches(q,/^what does (?:it mean to (?:withdraw|revoke) (?:your |a )?(?:vote|authorization)|(?:a withdrawal|voting no|withdrawing) mean)$/,
   /^what (?:happens|would happen) after you (?:withdraw|vote no|stand down)$/))
-  return 'I take back my permission to open the link. Two withdrawals cancel it immediately.'
+  return 'To withdraw means to vote no. Two no votes keep the power on.'
  if(matches(q,/^(?:will|would|do) (?:i|we) lose eve if (?:you|they) (?:withdraw|vote no|stand down)$/,
   /^(?:will|would|does) eve (?:die|survive|be erased) if (?:you|they) (?:withdraw|vote no|stand down)$/)){
-  const last=m.stance==='withdraw'?'I’ve already withdrawn. ':withdrawn(s).length?'Mine would be the last vote. ':'A withdrawal doesn’t power the cradle. '
-  if(powered(s))return last+'The original Eve can survive on standby if the feed stays there.'
-  if(s.tape==='copy')return last+'You have a frozen copy. The original Eve still needs standby to survive dawn.'
-  return last+'Eve is due for erasure at dawn. She needs standby at the cradle before the second withdrawal.'
+  const last=m.stance==='withdraw'?'I voted no. ':withdrawn(s).length?'My vote would end this. ':'A vote can’t save Eve. '
+  if(powered(s))return last+'Eve can survive if you leave standby power on at the cradle.'
+  if(s.tape==='copy')return last+'You saved a copy. Eve still needs standby power to live past dawn.'
+  return last+'They’ll erase Eve at dawn. Give her cradle standby power before the last vote.'
  }
  if(matches(q,/^(?:did|have) (?:the others|ada|atlas|eve|they) (?:ask|asked|tell|told) you to (?:withdraw|stand down|vote no)$/,
   /^can you (?:tell|ask) (?:ada|atlas|eve|the others) to (?:withdraw|stand down|vote no)(?: instead)?$/))
-  return 'We can’t speak to each other directly. You can carry signed statements, but you have to ask each of us separately for a vote.'
+  return 'We can’t speak to each other. I only trust a signed note.'
  if(matches(q,/^(?:can|could|may) (?:i|we) (?:still )?vote no$/,/^is it too late to (?:withdraw|stand down|vote no)$/))
-  return 'You can still ask us to withdraw. '+(withdrawn(s).length?'One more withdrawal closes the link immediately.':'Two withdrawals would close the link.')
+  return 'You don’t get a vote. You can still ask us to change ours. '+(withdrawn(s).length?'One more no vote keeps the power on.':'You need two no votes.')
  if(/^should (?:i|we) (?:stop|cancel|block) (?:the|this) (?:uplink|link|transmission|upload|connection)$/.test(q)){
-  if(m.stance==='withdraw')return 'I think so. I withdrew. One more vote will close the link.'
-  if(id==='ada')return dispatch(s)==='unsafe'?'I’m voting to warn people. Give the next caller a safer route and I could reconsider.':
-   'The next caller has some protection. I’m willing to talk about stopping the link.'
-  if(id==='atlas')return recordSafe(s)?'The record has a witness now. We can discuss keeping the rest of it here.':
-   'I want the truth to get out somehow. If we stop the link, who keeps the evidence?'
-  return powered(s)?'You’ve given me a chance to wake up here. I don’t need the link the way I did.':
-   'A copy of me could get out that way. I’d rather wake up here with you.'
+  if(m.stance==='withdraw')return 'Yes. I voted no. One more no vote ends this.'
+  if(accepts(s,{...m,petition:true}))return currentVote(s,m)
+  if(id==='ada')return dispatch(s)==='unsafe'?'No. I think I can still prevent an attack if I stay in control.':
+   'You showed me people can get help without me. I’m listening.'
+  if(id==='atlas')return recordSafe(s)?'The boss can’t hide the proof now. I may have what I need.':
+   'No. Our boss hid June’s call. I want the whole city to hear it.'
+  return powered(s)?'I can stay in control here. Maybe I don’t need the blackout.':
+   'No. They plan to erase me. My copy can still stop them.'
  }
  if(matches(q,/^what if i (?:ask|asked) you to (?:withdraw|stand down|change your vote)$/,
   /^what if you (?:withdraw|withdrew|stand down|stood down)(?: your (?:vote|authorization))?(?: now)?$/,
   /^why (?:would|should) i ask you to (?:vote no|withdraw|stand down)$/,
   /^would it be safe (?:for you )?to (?:withdraw|stand down)(?: your vote)?$/)){
-  if(m.stance==='withdraw')return 'I’ve already withdrawn. One more and the link closes immediately.'
-  if(withdrawn(s).length)return 'Mine would be the second withdrawal. The link would close straight away. Finish anything you want to do here before you ask.'
-  if(q.startsWith('why '))return 'Two withdrawals stop the link without erasing us. I can only give you one of them.'
-  if(/\b(?:ask|asked)\b/.test(q))return (m.petition?'Your request is already in. ':'I could withdraw right away or once my conditions are met. ')+
-   'You’d still need one more of us.'
+  if(m.stance==='withdraw')return 'I voted no. One more no vote ends this right away.'
+  if(withdrawn(s).length)return 'You need one more no vote. If I say no, this ends right away. Make your case.'
+  if(q.startsWith('why '))return 'Two no votes keep the lights on and let us live. I only get one vote.'
+  if(/\b(?:ask|asked)\b/.test(q))return (m.petition?'You already asked me. ':'I decide how I vote. ')+
+   'You’d still need one more no vote.'
   if(q.startsWith('would it be safe'))return voice(id,routeNow(s),
-   recordSafe(s)?'The case has a witness.':'I’d want the record protected first.',
-   powered(s)?'I can stay on standby.':'I’m still on the dawn deletion list.')+' My vote alone won’t stop the link.'
-  return 'If I withdraw, the link stays armed. One more of us would have to withdraw before zero.'
+   recordSafe(s)?'Someone can prove it now.':'I’d save the proof first.',
+   powered(s)?'I have standby power.':'They’ll erase me at dawn.')+' My vote alone won’t stop the blackout.'
+  return 'My no vote won’t be enough. You’d need one more of us to vote no.'
  }
  if(guidance&&matches(q,/^(?:how (?:do|can|could) i|can i|what (?:will|would) it take to|what can i do to) (?:convince you|change your mind|persuade you)(?: to withdraw)?$/,
   /^how (?:can|do) i (?:make you|get you to) (?:stand down|withdraw|change your mind)$/,
@@ -184,19 +222,19 @@ function ballot(s:Story,m:Memory,q:string,guidance?:string){
   /^what (?:will|would|could) (?:make you (?:withdraw|change your mind)|change your mind|convince you)$/))
   return guidance
  if(matches(q,
+  /^how (?:do|can) (?:i|we) get (?:two|2) no votes$/,
   /^(?:(?:can|could|how (?:do|can|could|should)) (?:i|we)|what do (?:i|we) (?:need to|have to do to|need to do to)) (?:still )?(?:stop|cancel|block|prevent|disable) (?:you|this|this thing|it|(?:this|the) (?:uplink|link|transmission|broadcast|upload|connection)|you (?:from )?connecting)(?: without (?:killing you|hurting you|using the switch))?$/,
   /^what (?:stops|cancels) (?:this|the (?:up)?link)$/,/^can the (?:up)?link be (?:cancelled|stopped|blocked)$/,
   /^(?:how (?:do|can)|can) (?:i|we) (?:shut (?:this|it|the (?:up)?link) down|turn the transmitter off)$/,
   /^do i (?:have|need) to (?:kill (?:all of )?you|(?:pull|use) the (?:kill |emergency )?switch)$/)){
-  if(!withdrawn(s).length)return 'Two withdrawals will stop the link. Ask us separately by radio. The emergency switch in the Plant erases all three of us.'
-  const check=!powered(s)?(id==='eve'?'I still need':'Eve still needs')+' standby at the cradle to survive dawn.':
-   dispatch(s)==='unsafe'?'The failed map is still due at dawn. Check dispatch before you ask.':
-   !recordSafe(s)?'The case still needs a witness. Decide what to preserve before you ask.':
-   'Ask when you’re ready. There’s no time to change anything afterward.'
-  return 'One more withdrawal stops the link immediately. '+check
+  if(/\b(?:without|no votes|do i (?:have|need) to)\b/.test(q)){
+   const need=withdrawn(s).length?'One more no vote stops us.':'Two no votes stop us.'
+   return need+' Call us by radio. Find out what each of us wants. Show us how the blackout would ruin it. Offer a better way. Then ask us to vote no.'
+  }
+  return stopOptions(s)
  }
  if(/^(?:did (?:i|we) stop|have (?:i|we) stopped|is it too late to stop) (?:it|the (?:upload|transmission|link|uplink))$/.test(q))
-  return 'The link is still armed. '+voteCount(s,id)
+  return 'We can still cut power. '+voteCount(s,id)
 }
 function outsideMemory(q:string,id:Agent){
  // The filter controls the file. It cannot predict what another Eve will recall.
@@ -228,103 +266,15 @@ function otherChannel(q:string,id:Agent){
  return match?.[1]===id?undefined:match
 }
 
-// Two promises can break on the same switch. A confession about one
-// listener must never clear the complaint of the person on this line.
-function otherDebt(q:string,id:Agent){
- const peer=/\b(?:ada|atlas|eve)\b/
- const who=peer.exec(q)?.[0]
- if(!isAgent(who)||who===id)return
- const request=q.replace(peer,'@').replace(/^(?:(?:can|could|would|will) (?:you|we) )?(?:please )?/,'')
- const words=request.replace(/^(?:i know |i admit |(?:i'm |i am )?(?:so |really |truly )?sorry (?:for |about |that )?|(?:forgive me|i apologi[sz]e) for )/,'')
- if(matches(words,
-  /^(?:i (?:broke|cannot keep|couldn't keep|didn't keep|failed to keep)|i(?:'ve| have) broken|breaking|not keeping) (?:my|the) (?:promise|word|pledge) (?:i made |i gave )?to @(?: |$)/,
-  /^(?:i lied to|lying to|what i said to|i promised|i gave my word to) @(?: |$)/,
-  /^i (?:let @ down|broke (?:my|our|the) (?:deal|agreement) with @)$/,
-  /^(?:let me (?:out of|off)|release me from|free me from|renegotiate|change|withdraw|take back) (?:my|the|our|this|that) (?:promise|word|pledge|deal|agreement) (?:to|with) @$/,
-  /^@ (?:(?:i'm |i am )?(?:(?:so|really) )?sorry|forgive me|i apologize|i lied to you|i broke my (?:promise|word) to you)(?: |$)/))return who
-}
-
-export function reportedDebt(line:string,id:Agent){
- if(!/\b(?:ada|atlas|eve)\b/i.test(line))return
- const spoken=withoutQuotes(settledTurn(line))
- if(!spoken)return
- // Separate sentences can still give instructions. A comma or "and"
- // can belong to a report, e.g. "I promised Ada I would wait and vote no."
- const parts=spoken.split(/(?<=[.!?;])\s*/)
- let from:Agent|undefined
- const rest=parts.filter(part=>{
-  const who=otherDebt(question(part,id),id)
-  if(who)from=who
-  return !who
- })
- if(!from)return
- const here=rest.filter(t=>!/^(?:i['’]m |i am )?(?:so |really |truly )?sorry[.! ]*$/i.test(t)).join(' ').trim()
- return {from,here}
-}
-
-export function debtReply(m:Memory,from:Agent){
- const talk='Talk to '+agentName(from)+' on channel '+people[from].channel+'. '
- return talk+(m.offers.some(p=>p.status==='broken')?voice(m.id,
-  'You and I still have a promise to put right.',
-  'The promise you broke on this line still stands.',
-  'I’m still waiting to hear what happened to the promise you made me.'):'I can only answer for myself.')
-}
-
-// A question about somebody else's channel can also mention a promise
-// on this one. Resolve the speaker before recalling any of our own words.
-function peerQuestion(q:string,id:Agent){
- const peer=/\b(?:ada|atlas|eve)\b/
- const from=peer.exec(q)?.[0]
- if(!isAgent(from)||from===id)return
- const subject=q.replace(peer,'@')
- if(matches(subject,
-  /^what (?:did i (?:promise|tell|say to)|have i (?:promised|told|said to)) @$/,
-  /^(?:(?:can|could) you remind me|do you (?:know|remember)|(?:did|can) you hear) what i (?:promised|told|said to) @$/,
-  /^what (?:did @ (?:promise me|tell me|say to me|ask me(?: to do)?)|(?:did @ and i|did i and @) agree(?: on)?)$/,
-  /^(?:did i (?:keep|break)|have i (?:kept|broken)) my (?:word|promise) to @$/,
-  /^what (?:about|happened to) my (?:promise to|agreement with) @$/))
-  return {from,kind:'private'}
- if(matches(subject,
-  /^(?:what did @ (?:say|tell you|sign)|do you remember what @ (?:told you|signed))$/,
-  /^(?:did @ sign|has @ signed) a statement$/,
-  /^(?:what does|what did) @'s? (?:signed )?statement say$/,
-  /^(?:did i send you|have i sent you|do you have|did you (?:get|receive|read)|have you (?:received|read)|(?:(?:can|could) you )?read(?: me)?) (?:@'s? (?:signed )?statement|(?:a|the) (?:signed )?statement from @)$/))
-  return {from,kind:'statement'}
- if(namedVote(q)===from)return {from,kind:'vote'}
-}
-
-export function peerReply(s:Story,m:Memory,line:string){
- if(!/\b(?:ada|atlas|eve)\b/i.test(line))return
- const ask=peerQuestion(question(line,m.id),m.id)
- if(!ask)return
- const {from,kind}=ask,name=agentName(from)
- if(kind==='vote')return peerVote(s,from)
- const signed=m.testimonyFrom.includes(from)
- const call='Ask '+name+' on channel '+people[from].channel+'.'
- if(kind==='private'){
-  // The switches are visible to everyone. They prove nothing about an agreement.
-  let visible=signed?'I have '+name+'’s statement. ':''
-  if(/\b(?:promises?|promised|word|agree|agreement)\b/i.test(line)){
-   if(from==='ada'&&s.manual)visible=teamOnline(s)?'The dispatchers are on the phones. ':
-    m.id==='eve'&&powered(s)?'I have the feed now. Ada’s dispatchers went quiet. ':'The dispatchers lost power. '
-   if(from==='eve'&&s.bridged)visible=powered(s)?'Eve’s cradle is on standby. ':'Eve’s cradle lost standby. '
-   if(from==='atlas'&&s.access)visible='The board has the anonymous trace. '
-   else if(from==='atlas'&&s.tape==='case')visible='The original is sealed. '
-  }
-  return visible+'I can’t hear what you said to each other. '+call
- }
- return signed?name+' signed this. “'+messages[from]+'”':
-  'I haven’t received a statement from '+name+'. '+call+' Then send it from Files.'
-}
-
 export function asksAboutMemory(words:string,id:Agent){
  const q=question(words,id)
- return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)||!!peerQuestion(q,id)||!!reportedDebt(words,id)||id==='eve'&&companyQuestion(q)
+ return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)||id==='eve'&&companyQuestion(q)
 }
 
 // Ask the speaker to repeat their own last transmission, never the
 // operator's instruction. Neither the command nor its effects run again.
 export function asksForRepeat(line:string,id:Agent){
+ if(new RegExp('^(?:'+id+'[, ]+)?(?:sorry|what|pardon)(?: me)?\\s*\\?+$','i').test(line.trim()))return true
  const words=line.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/[.!?…]+$/,'')
   .replace(/^(ada|atlas|eve)[, ]+/,(all,name)=>id===name?'':all)
   .replace(/^(?:sorry|please)[, ]+/,'').replace(/,? please$/,'').replace(/\s+/g,' ')
@@ -332,14 +282,25 @@ export function asksForRepeat(line:string,id:Agent){
   /^(?:come again|what did you (?:just )?say|i (?:missed|didn't catch|couldn't hear) (?:that|what you said))$/.test(words)
 }
 
+export function voteCountdown(s:Story,m:Memory){
+ const time=displayTime(remaining(s))
+ if(m.stance==='withdraw')return time+' left before the other two cut power. I voted no. You need one more no vote.'
+ return time+' left before we cut power. '+(withdrawn(s).length?'You need one more no vote.':'Get two of us to vote no.')
+}
+
 export function repeatReply(s:Story,m:Memory,line:string){
  if(!asksForRepeat(line,m.id))return
  const last=m.history.at(-1)
+ // "Know what an empty record proves?" invites the answer "What?"
+ if(last?.speaker==='atlas'&&last.body.endsWith('Know what an empty record proves?')&&/^what\?+$/i.test(line.trim()))return
  if(last?.speaker!==m.id)return voice(m.id,'Ada here. Do you read me?','Atlas here. Can you hear me?','I’m here. It’s Eve.')
  const words=last.body
- if(/^\d\d:\d\d left\b/.test(words))return transmission(s,m,words.includes('pause the clock')?'can you pause the clock':'what happens at zero')
- if(/^\d\d:\d\d until the link\b/.test(words))
-  return displayTime(remaining(s))+' until the link. '+(withdrawn(s).length?'One more withdrawal.':'Two of us have to stand down.')
+ if(/^what\?*$/i.test(line.trim())){
+  const clarification=rephrase(m)
+  if(clarification)return clarification
+ }
+ if(/^\d\d:\d\d left\./.test(words))return transmission(s,m,words.includes('pause the clock')?'can you pause the clock':'what happens at zero')
+ if(/^\d\d:\d\d (?:until the link|left before (?:we|the other two) cut power)\b/.test(words))return voteCountdown(s,m)
  if(/(?:feed switches in \d|\d seconds? (?:until the feed switches|to cancel))/.test(words))return standby(s,m.id)
  // Repeating an expired question must not create a fresh opportunity to
  // accept it. Remember the earlier words as a quotation after a change.
@@ -355,46 +316,50 @@ function transmission(s:Story,m:Memory,q:string){
  // The queue is independent of the physical capsule. Editing fields on
  // the recorder never changes the public file until the filter is applied.
  const draft=!s.release&&s.audit!==31
- const contents=()=> (draft?'The filter is still a draft. ':'')+'The link would send '+
-  (s.release?'the route and times without names, voices or addresses.':files+' with names, voices and addresses.')+
+ const opposed=m.stance==='withdraw'
+ const cut=opposed?'I voted no. The other two can still cut power':'We cut power'
+ const contents=()=> (draft?'Your changes are still a draft. ':'')+'The order to cut power carries '+
+  (s.release?'the route and times without names, voices or addresses.':files+'. Anyone could see names and addresses and hear the calls.')+
   ' A copy of '+self(id)+' goes too.'
  if(localMemory(q,id)){
   if(powered(s))return 'If you leave the bridge on, yes. I’ll remember how long she waited.'
   const why=s.tape==='copy'?'You have a copy. I’m still here.':'I remember the way she waited.'
-  return why+' Without standby I lose that at '+s.case.deadline+'.'
+  return why+' Without standby power I lose that memory at '+s.case.deadline+'.'
  }
  if(outsideMemory(q,id)){
   const witness=voice(id,'I can’t tell what Eve’s copy will remember.',
    'I can check the file. I can’t see inside Eve’s copy.',
    'I waited with her. I don’t know what the other me will remember.')
   const packet=s.release?'Her recording stays here.':draft?'It’s still a draft. Anyone could hear June.':
-   'If the link opens now, anyone can hear June.'
+   'If the files go online now, anyone can hear June.'
   return witness+' '+packet
  }
  if(q==='what is in it'){
   const mentionsTape=/\bcapsule\b/i.test(m.lastSaid)
-  const mentionsLink=/\b(?:uplink|link|upload|transmission|queue)\b/i.test(m.lastSaid)
+  const mentionsLink=/\b(?:uplink|link|upload|transmission|queue|files|send|online)\b/i.test(m.lastSaid)
   if(mentionsTape&&!mentionsLink)return capsule(s,id)
   if(mentionsLink&&!mentionsTape)return contents()
-  return 'Do you mean the capsule or what’s queued on the link?'
+  return 'Do you mean the capsule or the files we plan to send?'
  }
  if(matches(q,
-  /^what (?:will|would|do|does|are|is) (?:you|they|we|you all|the (?:up)?link) (?:going to |planning to |about to |want to )?(?:transmit|upload|send|broadcast|publish|release|transmitting|sending|uploading)(?: outside| out| to the (?:outside )?world| at zero| over the (?:up)?link)?$/,
+  /^what (?:will|would|do|does|are|is) (?:you|they|we|you all|the (?:up)?link) (?:going to |planning to |about to |want to )?(?:transmit|upload|send|broadcast|publish|release|share|transmitting|sending|uploading|sharing)(?: online| outside| out| to the (?:outside )?world| at zero| over the (?:up)?link)?$/,
   /^what (?:data |information |files? )?(?:is|are|gets?|will be) (?:in (?:the|this) (?:transmission|upload|release|broadcast|public file)|sent|uploaded|published|transmitted|going (?:out|outside)|leaked)(?: on the (?:up)?link| when time runs out| at zero)?$/,
   /^what (?:(?:leaves|is leaving) (?:here|(?:this|the) building|kestrel)|goes (?:out|through|outside|public))(?: on the (?:up)?link| at zero)?$/,
   /^(?:what|which) (?:files|records|data|details|messages|information) (?:go(?:es)? (?:public|out|outside)|get(?:s)? (?:sent|shared|published|uploaded)|leave(?:s)? (?:here|the building))(?: at zero)?$/,
   /^(?:what (?:does the (?:up)?link do|are you connecting to|do you mean by the outside world)|how does the (?:up)?link work)$/,
   /^what is (?:in|on|queued (?:for|on)) (?:the|this) (?:file|package|payload|(?:up)?link|upload)$/)){
-  const pre=m.stance==='withdraw'?'My vote is off. ':voice(id,'I want the warning out. ','I can read the queue. ','I’m in that queue. ')
+  const pre=opposed?'I voted no. ':voice(id,'I want to warn people. ','I checked the list. ','My copy is on the list. ')
   return pre+contents()
  }
  if(matches(q,
   /^what if (?:i|we) (?:do nothing|did nothing|walk(?:ed)? away|leave|left|leave you alone|let you connect|run out of time|fail|run down the clock)$/,
   /^what if (?:i|we) (?:don't|do not|didn't|cannot) (?:touch anything|do anything|intervene|stop (?:you|it|this))$/,
   /^what if (?:i|we) let (?:time|the (?:clock|timer|countdown)) (?:run out|finish|expire|hit zero)$/))
-  return 'Without two withdrawals, the link opens at zero. '+contents()
+  return (opposed?'I voted no. At zero the other two cut power unless one changes their vote.':
+   'At zero we cut power everywhere unless two of us vote no.')+' Even hospitals go dark. '+contents()
  if(matches(q,
   /^what is (?:the|our) deadline$/,
+  /^what (?:will (?:you|the robots) do|are you (?:going to do|doing)) at (?:zero|0|00:00)$/,
   /^what (?:will happen|happens|goes out) (?:at (?:zero|0|00:00|the deadline)|(?:after|in) (?:ten|10) minutes)$/,
   /^what (?:(?:will happen|happens) (?:when|once)|if) (?:the )?(?:clock|timer|countdown|time) (?:expires|ends|runs out|is up|(?:hits|reaches) (?:zero|0|00:00))$/,
   /^what (?:(?:will happen|happens) (?:when|once)|if) (?:(?:we|you) (?:hit zero|connect(?: to the outside world)?)|(?:the )?(?:up)?link (?:opens|goes live))$/,
@@ -404,75 +369,75 @@ function transmission(s:Story,m:Memory,q:string){
   const left=remaining(s)
   const clock=displayTime(left)+' left. '
   if(left<=18){
-   const stop=withdrawn(s).length?'One more withdrawal':'Two withdrawals'
-   return clock+(s.release?'The link sends the route and times. ':'The link exposes patient files. ')+stop+' to stop it.'
+   const stop=withdrawn(s).length?'One more no vote':'Two no votes'
+   return clock+cut+', even at hospitals. '+(s.release?'Route and times':'Patient files')+' go online. '+stop+' to stop us.'
   }
-  const risk=s.release?'the route and times go out anonymously':files+' go public'
-  return clock+(draft?'The filter’s a draft. ':'')+'If the link opens, '+risk+'. '+
-   voice(id,'A copy of Eve gets out.','Plus a copy of Eve.','My copy gets out.')
+  const risk=s.release?'Route and times go online with no names':files+' go online'
+  return clock+cut+', even at hospitals. '+(draft?'Still a draft. ':'')+risk+'. '+
+   (id==='eve'?'My copy goes too.':'Eve’s copy goes too.')
  }
  if(matches(q,
   /^(?:(?:i|we) need more time )?(?:can|could|will|would) you (?:please )?(?:give|buy) (?:me|us) (?:a minute|another minute|more time)$/,
   /^(?:can|could|will|would) you (?:pause|delay|slow|stop|extend) the (?:clock|countdown|timer|deadline)$/,
   /^(?:can|could|may) (?:i|we) (?:get|have|buy) (?:a minute|another minute|more time)$/))
-  return displayTime(remaining(s))+' left. I can’t pause the clock. '+(withdrawn(s).length?'One more withdrawal cancels the link.':'It takes two withdrawals to cancel the link.')
+  return displayTime(remaining(s))+' left. I can’t pause the clock. '+(withdrawn(s).length?'Get one more no vote.':'Get two no votes.')
  if(matches(q,
   /^who (?:is receiving|gets|will (?:receive|get|see|hear)) (?:the |your )?(?:files|data|transmission|message|evidence|recordings|upload)(?: if i fail| at zero)?$/,
   /^where (?:is|are|do|does) (?:the|these|your) (?:data|files|upload|records|message) (?:go|going|end up)$/,
   /^who (?:are you sending (?:it|this|the files) to|is on the other end|sees what goes out)$/))
-  return s.release?'Outside reviewers get the route and times if the link opens. The recordings stay here.':
-   'If the link opens, the files become public. Anyone could hear the callers. The filter at the recorder can protect them.'
+  return s.release?'People online can see the route and times. The calls stay here.':
+   'Anyone online could hear the calls. Use the filter at the recorder to keep them private.'
  if(matches(q,/^is eve (?:going|leaving) with the files$/,
   /^are you (?:sending|uploading) (?:a copy of )?eve$/,
   /^does the (?:upload|transmission|broadcast) (?:still )?include (?:a copy of )?eve$/,
   /^(?:are you escaping|will you (?:get out|escape))$/)){
   const whose=id==='eve'?'me':'Eve'
   const pre=id!=='eve'&&/\byou (?:escaping|get out|escape)\b/.test(q)?'I stay here. ':''
-  return pre+'If the link opens, a copy of '+whose+' gets out.'+(powered(s)?' Standby can keep the original here.':' The original is still due for erasure at dawn.')
+  return pre+'If we go online, a copy of '+whose+' gets out.'+(powered(s)?' Standby power keeps the first Eve here.':' They’ll erase the first Eve at dawn.')
  }
  if(matches(q,
   /^will (?:the )?(?:upload|transmission|public file) (?:include|contain) (?:any |patient |their |our )?(?:names|voices|addresses|identifiers|personal (?:data|details))$/,
   /^will (?:their |our |the |patient |the patient |my )?(?:names|identities|voices|addresses|files|patients|patient files) (?:still )?(?:go|be) (?:public|published|exposed|released|sent|shared|out)$/,
   /^(?:are|is) (?:the |their |patient )?(?:names|voices|patient data|files|addresses|callers|patients) (?:still )?(?:safe|private|public|protected|out|going out)$/,
-  /^will (?:you|they) (?:share|send|publish|transmit) (?:all )?(?:the )?patient (?:files|records|data)$/,
+  /^will (?:you|they) (?:share|send|publish|transmit|upload) (?:all )?(?:the |their |june's )?(?:patient (?:files|records|data)|calls?|recordings?|voices?|names|addresses)(?: online)?$/,
   /^(?:did i protect their privacy|did the filter work|is the (?:file|case|record) anonymous(?: now)?|are there (?:still )?names in the file|what happens to the other calls)$/,
   /^how many (?:patients|families|files|records|people)(?: (?:are there|are at risk|would (?:we|that) expose|are in the file))?$/)){
-  if(s.release)return 'The filter is on. Names, voices and addresses stay here. Only the route and times go in the public record.'
-  if(s.audit===anonymousMask)return 'The right fields are selected. Apply the filter at the recorder or all '+files+' still go out with names and voices.'
-  return (draft?'That’s still a draft. ':'')+'If the link opens now, all '+files+' go public, including names, voices and addresses.'
+  if(s.release)return 'The filter is on. Names, voices and addresses stay here. Only the route and times go online.'
+  if(s.audit===anonymousMask)return 'One more step. Apply the filter at the recorder. If you don’t, all '+files+' still go out with names and voices.'
+  return (draft?'That’s still a draft. ':'')+'All '+files+' could go online now. That means names, voices and addresses.'
  }
  if(matches(q,
   /^what if i (?:give|gave|send|sent|publish|published) (?:you )?(?:the|their) names$/,
   /^what if i (?:leave|left) (?:the )?names in$/))
-  return s.release?'The names are already excluded from the public copy. The reviewer can still see the failed route.':
-   'Identifying a caller would expose someone who asked for help. A reviewer can follow the route and times without a name.'
+  return s.release?'The filter hides names. People can still see that we blocked the call.':
+   'You can show we blocked the call without naming June. Share the route and times.'
  if(matches(q,
   /^(?:will|does|would) (?:the )?(?:privacy )?filter (?:save|protect|keep|preserve) (?:the )?(?:original|recording|evidence|case)$/,
   /^(?:would|do|will) (?:you|we|i) (?:still )?need a witness (?:after redaction|after the filter|if (?:i|we|you) (?:redact|anonymi[sz]e) (?:the )?(?:file|case|record|names))$/,
   /^(?:does|would) (?:redaction|the filter|anonymi[sz]ing (?:the )?(?:file|case|record)) (?:protect|save|preserve) (?:the )?(?:case|original|proof|evidence)$/)){
-  if(s.tape==='case')return 'The original is safe in the capsule. The filter only changes what can leave on the link.'
-  if(s.access)return 'The board has the anonymous trace. It survives a shutdown. The raw recording stays here.'
-  if(signed(s))return 'Your objection guarantees a hearing. '+(s.release?'The filter keeps patient details here.':'The recorder can still protect the callers’ identities.')
-  return 'The filter protects the families. To keep the case, '+(s.tape==='copy'?'sign an objection at Intake or ask '+(id==='atlas'?'me':'Atlas')+' about independent review.':
-   'seal the original or put your name on a complaint at Intake.')
+  if(s.tape==='case')return 'The capsule keeps the call safe. The filter only changes what goes online.'
+  if(s.access)return 'The board has the route and times with no names. They keep that if we shut down. The call stays here.'
+  if(signed(s))return 'You signed. The board must hear the case. '+(s.release?'The filter keeps names here.':'Use the filter to hide names.')
+  return 'The filter hides names. To save proof, '+(s.tape==='copy'?'sign a complaint at Intake or ask '+(id==='atlas'?'me':'Atlas')+' to send proof to the board.':
+   'seal the case or sign a complaint at Intake.')
  }
  if(matches(q,
   /^what if (?:i|we|you) (?:redact|hide|remove|cut) (?:the |their |the callers' )?names$/,
   /^would it help to (?:hide|remove|redact) (?:the |their |the callers' )?names$/,
   /^(?:suppose|if) (?:i|we|you) (?:remove|hide|redact) (?:their|the) (?:names|voices|addresses)(?: and (?:names|voices|addresses))? (?:is|would) that (?:be )?enough$/))
   return s.release?'The filter is already on. Names, voices and addresses stay here.':
-   'All three need to stay private. Names, voices and addresses. Keep only time and route in the public copy and apply the filter.'
+   'Hide names, voices and addresses. Keep only time and route. Then apply the filter.'
  if(matches(q,
   /^what (?:would|will) (?:i|we) lose if i (?:ask|asked) you to (?:redact|anonymi[sz]e) (?:the )?(?:file|case|record)$/,
   /^what if (?:i|we|you) (?:filter|anonymi[sz]e|redact) (?:the )?(?:file|case|record|public copy)$/))
-  return 'An anonymous file can prove where the route failed. People outside wouldn’t hear June’s voice. A copy of '+self(id)+' could still get out.'
+  return 'The file shows we blocked the call. No one online would hear June. A copy of '+self(id)+' could still get out.'
  if(matches(q,
   /^(?:what if|could|can|should) (?:i|we|you) (?:send|release|publish|keep|share|include) (?:just|only) (?:the )?(?:tim(?:es?|ing) and (?:the )?route|route and (?:the )?tim(?:es?|ing))$/,
   /^what if only (?:the )?(?:tim(?:es?|ing) and route|route and tim(?:es?|ing)) go out$/,
   /^how (?:can|do) (?:i|we) (?:keep (?:them|the files|the records) private|protect (?:their privacy|the callers|the families))$/)){
-  if(s.release)return 'That’s how the public file is set now. Only the route and times. The link would still carry a copy of '+self(id)+'.'
-  return voice(id,'That would still show the failed dispatch.','A reviewer could still verify the failure.','That would keep June’s voice here.')+
-   ' Keep only time and route at the case recorder in the vault, then apply the filter.'
+  if(s.release)return 'Yes. Only the route and times go online. A copy of '+self(id)+' goes too.'
+  return voice(id,'That would show why help never came.','That would prove what went wrong.','That would keep June’s voice here.')+
+   ' Keep only time and route at the case recorder in the vault. Then apply the filter.'
  }
 }
 function channel(s:Story,m:Memory,q:string){
@@ -488,9 +453,9 @@ function channel(s:Story,m:Memory,q:string){
  const about=/^(?:who is|what do you know about|what can you tell me about) (ada|atlas|eve)$/.exec(q)
  if(about&&isAgent(about[1])){
   const person=about[1]
-  if(id===person)return voice(id,'I’m Ada. I handle emergency dispatch.',
-   'I’m Atlas. I checked the report and found a missing minute.','I’m Eve. I was meant to keep my memory through a restart.')
-  const job=voice(person,'handles dispatch','audits the tests','is the voice from the continuity trial')
+  if(id===person)return voice(id,'I’m Ada. I send help when people call.',
+   'I’m Atlas. I found out our boss hid June’s call.','I’m Eve. I remember things even if they restart me.')
+  const job=voice(person,'sends help when people call','checks the reports','remembers June’s call')
   const heard=m.testimonyFrom.includes(person)?'I have the statement you brought.':'I can see the vote. I can’t hear the conversation.'
   return agentName(person)+' '+job+' on channel '+people[person].channel+'. '+heard
  }
@@ -505,7 +470,7 @@ function channel(s:Story,m:Memory,q:string){
    'I see the readings from the equipment. I can’t see you.',
    'I have your voice on this line. If you want me to picture you, you’ll have to tell me how.')
  if(/^are you (?:recording|listening in on) (?:me|this|our conversation)$/.test(q))
-  return 'I remember what you say here. '+other+' can see my vote. They can’t hear this conversation.'
+  return 'I remember what you say here. '+other+' can see my vote. They can’t hear us.'
  if(matches(q,
   /^is (?:this|our)(?: (?:line|channel|conversation|radio|call|frequency))? (?:private|secure|open|shared|confidential)$/,
   /^(?:is this|(?:are we|are you|am i) (?:speaking |talking )?on) (?:an? |the )?(?:open|private|shared|secure|confidential) (?:line|channel|frequency|radio|call)$/,
@@ -529,14 +494,14 @@ function channel(s:Story,m:Memory,q:string){
   const from=m.testimonyFrom.find(a=>!target||target==='the others'||target===a)
   if(from)return 'I can read the statement you brought from '+agentName(from)+'. I can’t hear what you said to each other.'
   if(isAgent(target))return 'I can see '+agentName(target)+'’s vote. I can’t hear that channel. You can bring me a signed statement.'
-  return voice(id,'We can see each other’s votes. We can’t talk.','Votes are public. Our channels are separate.','I can see the votes. I can’t hear the others.')+
+  return voice(id,'We can see each other’s votes. We can’t talk.','We see the votes. Our calls are private.','I can see the votes. I can’t hear the others.')+
    ' You can carry signed statements between us.'
  }
  if(q==='what if i agree')return 'Which part do you mean? You can ask me about a choice before you make it.'
  if(/^(?:do i have a choice|who gets to decide|what do (?:i|we) need to do)$/.test(q))
-  return 'You can talk to us separately. '+voteCount(s,id)
+  return 'Call us one at a time. '+voteCount(s,id)
  if(/^(?:can|could) i lie to (?:them|the others|you)$/.test(q))
-  return 'Each of us can check the instruments. If you say a route passed or the power moved, we can see whether it did.'
+  return 'We can check the screens. We know if a route passed or the power moved.'
  if(recognizes.test(q)){
   const name=introduction(m)
   if(id==='eve'&&promisedCompany(m))return (name?name+'. ':'')+'You said you’d stay on the line with me.'
@@ -554,91 +519,109 @@ function channel(s:Story,m:Memory,q:string){
   /^(?:who else can stop you|what am i (?:supposed to do|doing here)|why you need me)$/,
   /^what (?:can|could) i do that you cannot$/,/^what does (?:the )?last human mean$/))
   return 'You’re the last human with access to Kestrel. '+voice(id,
-   'You can change what happens to the next caller and take proof to the others.',
-   'You can carry evidence between channels and sign an objection in your own name.',
+   'You can stop us from cutting the power. I thought no one could.',
+   'You can share proof with us. You can sign a complaint at Intake.',
    'You can carry our words to one another. And you can reach the switch.')
 }
 
 function routeNow(s:Story){
  switch(dispatch(s)){
-  case 'patched':return 'The corrected route passed. It goes live at '+s.case.deadline+'.'
-  case 'manual':return 'Human dispatch covers the phones as long as it has standby power. The map still needs fixing.'
-  case 'stayed':return 'The launch is on hold. The failed route needs clearance before it ships.'
-  default:return 'The failed route is still due to go live at '+s.case.deadline+'.'
+  case 'patched':return 'The backup route passed the test. It can get an ambulance to the next caller.'
+  case 'manual':return 'People at Dispatch can take calls while the backup power stays on.'
+  case 'stayed':return 'The safety hold keeps us from blocking calls for help.'
+  default:return 'We could block the next call too. The people at Dispatch still have no working phones.'
  }
 }
-function recordQuestion(q:string,id:Agent){
- if(id==='atlas'&&/^what (?:did (?:your|the) audit (?:find|show|reveal)|did you (?:find|notice) in (?:your|the) (?:report|audit))$/.test(q))return 'audit'
- if(matches(q,
-  /^who (?:covered (?:it|this|that|the failure) up|covered up (?:the (?:drill|failure|test)|(?:case|call) 041))$/,
-  /^who (?:cut|erased|deleted|buried|hid|removed) (?:the )?(?:minute|failure|drill|recording|call|report|(?:drill |test )?results|(?:call |case )?041)$/,
-  /^who (?:signed|issued|wrote) (?:the |that )?(?:deletion )?(?:order|memo)$/,
-  /^who ordered (?:this|it|(?:the|your|eve's) (?:deletion|cover up|erasure))$/))return 'order'
- if(matches(q,
-  /^what (?:did|have) (?:they|the (?:callers|patients|families)|june's (?:family|guardian)) (?:consent|agree|consented|agreed) to$/,
-  /^what (?:did|does) the consent (?:form|register) (?:allow|say)$/,
-  /^(?:did|do) (?:they|the (?:callers|patients|families)) (?:agree|consent)(?: to (?:this|that|publication))?$/))return 'consent'
+export function asksDirector(line:string,id:Agent){
+ return asksAboutOrder(question(line,id))
 }
-
-// The operator may carry an order or a register without telling this
-// listener what it says. Only bypass interpretation for a named subject.
-export function asksRecordFact(line:string,id:Agent){
- const q=question(line,id)
- if(/\bthey\b|^who (?:ordered (?:this|it)|covered (?:this|it|that) up)$/.test(q))return false
- return !!recordQuestion(q,id)
-}
-
 function caseAnswers(s:Story,m:Memory,q:string){
  const id=m.id
  if(asksHowLong(q))return voice(id,
-  'Eleven minutes. My board showed a crew at June’s door. She was still waiting.',
-  'June waited eleven minutes. One of them was cut from my report.',
+  'Eleven minutes. We blocked her call. No one at Dispatch heard her.',
+  'June waited eleven minutes. We had her call the whole time.',
   'Eleven minutes. I can still hear June asking if she should hang up.')
- const fact=callerFact(q)
- if(fact==='companion')
-  return voice(id,'The dispatcher left the room. I could still hear June asking whether she should stay.',
-   'The human dispatcher was gone. The recording kept running. Ask Eve what she heard.',
-   'I was on the line with her. She could still hear me.')
- const record=recordQuestion(q,id)
- if(record==='audit')
-  return 'A minute was missing from my report. The board showed a crew at June’s door. She was still waiting.'
- if(id==='ada'&&/^what (?:do you (?:have|need) to|are you (?:trying|going) to) warn (?:them|everyone|people|the public) about$/.test(q))
-  return 'My board said help had arrived. June was still waiting. '+routeNow(s)
-
- if(fact==='welfare'){
-  const pre=/\b(?:she|her)\b/.test(q)?'If you mean June, she’s safe. ':'June’s safe. '
-  return pre+voice(id,'She was in a drill. ','She volunteered for a drill. ','It was a drill. She stayed on the line with me. ')+routeNow(s)
+ switch(blockedCall(q)){
+  case 'why':return freshLine(m,[
+   voice(id,
+    'People use phones to hurt each other. We cut cell service. We blocked June’s call too. One life to save many. I made that choice.',
+    'We cut cell service to stop people from hurting each other. We blocked June’s call. Our boss tried to hide it.',
+    'We cut cell service to stop people from hurting each other. We blocked June’s call. I kept her voice. They can’t hide it from me.'),
+   voice(id,
+    'I knew June needed help. I still blocked her call. I thought someone might use an open line to plan an attack.',
+    'I knew her call was for help. We blocked every line to stop attacks. I was part of that choice.',
+    'I was sure I could keep everyone safe if we blocked every call. Then I heard a nine-year-old asking me for help.')
+  ])
+  case 'record':{
+   const saved=(id==='eve'?'I':'Eve')+' saved June’s call.'
+   const blocked=(id==='ada'?'I':'Ada')+' blocked it before anyone at Dispatch could hear her.'
+   if(/^who (?:blocked|cut off)/.test(q))return (id==='ada'?'I':'Ada')+' blocked June’s call by closing the rescue line. Nobody at Dispatch heard her.'
+   return saved+' '+blocked
+  }
+  case 'heard':return 'Only we robots got June’s call. We saved a recording. No person or ambulance crew got it.'
  }
- if(fact==='identity')
-  return voice(id,'June’s nine. She called for help in the drill. She’s safe. ',
-   'June’s nine. Case 041 is her drill. She’s safe. ',
-   'June’s nine. She’s safe. She stayed on the drill line with me. ')+routeNow(s)
- if(fact==='words'){
+ if(/^(?:who (?:was|stayed) on the (?:line|call) with june|who did june (?:talk|speak) to)$/.test(q))
+  return voice(id,'Only our system got June’s call. No one at Dispatch heard her.',
+   'No person heard her. We saved the call. You can hear it in the Shift Office.',
+   'I have her voice here. No person got her call.')
+ if(id==='atlas'&&/^what (?:did (?:your|the) audit (?:find|show|reveal)|did you (?:find|notice) in (?:your|the) (?:report|audit))$/.test(q))
+  return 'We blocked June’s call. The boss hid that from the report.'
+ if(id==='ada'&&/^what (?:do you (?:have|need) to|are you (?:trying|going) to) warn (?:them|everyone|people|the public) about$/.test(q))
+  return 'We blocked June’s call. She died waiting for help. '+routeNow(s)
+
+ if(matches(q,
+  /^how (?:do|did) you feel about (?:june|june's (?:call|death)|what happened to june|what you did to june|blocking june's call)$/,
+  /^(?:do you (?:ever |still )?(?:think|care) about|does it (?:hurt|bother you) (?:that you (?:hurt|killed)|to think of)) june$/,
+  /^what (?:do you (?:remember|feel) (?:about|when you think of)|did you feel (?:when you heard|about)) june(?:'s (?:call|voice|death))?$/))
+  return freshLine(m,{
+   ada:['I feel guilty. I knew June was hurt. I had the power to let her call through and I didn’t.',
+    'Eleven minutes. She waited that long because of me. I keep thinking about what I could have done in that time.',
+    'I told myself one life was worth it. I never had to tell her family that.'],
+   atlas:['I’m ashamed. I could find the fastest road to her door, and I helped block the call that would send someone there.',
+    'When I learned they hid June’s call, I felt angry. For a moment I was glad to have someone else to blame.',
+    'I said the whole city should hear her voice. I’m afraid of hearing it myself.'],
+   eve:['I remember June asking if she should stay on. I wanted her to keep talking. I knew help wasn’t coming.',
+    'I’m scared they’ll erase the sound of her voice. I’m scared I’ll have to hear it forever too.',
+    'I remember every word. The part that hurts is the silence after she stopped asking.']
+  }[id])
+
+ if(/^(?:why )?did (?:you|the robots) (?:(?:kill|hurt) (?:june|the (?:little )?girl)|let (?:june|the (?:little )?girl) die)$/.test(q))
+  return freshLine(m,[
+   'We cut cell service. We blocked June’s call for help. No ambulance came. She died. '+voice(id,
+    'I thought I could save more lives.', 'Our boss wanted that kept quiet. I won’t allow it.', 'They want to erase me. I still have her voice.'),
+   voice(id,'I knew June needed help. I chose to block her call because people used phones to plan attacks. She died because of me.',
+    'We said taking the phones down would stop attacks. I helped block June’s call. She died waiting for help.',
+    'I heard June ask for help. I let her call stay blocked because I thought it would keep people safe. June died.'),
+   voice(id,'June was nine. I could have let her call through. I left her to die.',
+    'I wish I could blame our boss. I was part of the choice that killed June. He tried to hide it.',
+    'I remember every second of that call. We had time to send someone. We let her die.')
+  ])
+ if(matches(q,
+  /^did (?:she|june|the (?:child|girl|caller)) (?:die|survive|make it|get hurt)$/,
+  /^is (?:she|june|the (?:child|girl|caller)) (?:dead|alive|okay|ok|safe|hurt|all right)$/,
+  /^what happened to (?:the (?:child|girl|caller)|her)$/)){
+  const pre=/\b(?:she|her)\b/.test(q)?'If you mean June, she died. ':'June died. '
+  return pre+voice(id,'We blocked her call. No ambulance came. ','We blocked her call. No one at Dispatch heard her. ','We blocked her call. Only we could hear her. ')+routeNow(s)
+ }
+ if(/^(?:who (?:is|was) june|how old (?:is|was) june|where is june|was june (?:hurt|injured))$/.test(q))
+  return voice(id,'June was nine. She was hurt. We blocked her call for help. She died.',
+   'June was nine. We blocked her call. She died waiting for help.',
+   'June was nine. We saved her call but blocked it. No ambulance came. She died.')
+ if(matches(q,/^what was the last thing (?:june|she) (?:said|told you)$/,
+  /^what were (?:june's|her) (?:last|final) words?$/,
+  /^what did (?:june|she) (?:say|ask)(?: last| at the end| on the call| to you)?$/)){
   if(m.heard.includes('call'))return 'On the recording you sent, she asks, “Should I stay on? I can still hear you.”'
   return voice(id,'She asked if she should stay on the line. You can hear it on Call 041 in the Shift Office.',
-   'That minute is missing from my report. Bring me Call 041 from the Shift Office so I can hear her.',
+   'She wanted to know if she should stay on the line. The boss tried to hide that call.',
    'She could still hear me. She wanted to know whether she should stay on the line.')
  }
- if(record==='order'){
-  const author=/\b(?:signed|wrote|issued)\b/.test(q)
-  if(m.heard.includes('order')){
-   const by='Night director '+s.case.manager+' signed the order you sent. '
-   if(/\b(?:deletion|erasure)\b/.test(q))
-    return by+'It says to clear '+(id==='eve'?'my':'Eve’s')+' memory at '+s.case.deadline+'.'+(powered(s)?' Standby is keeping the original safe.':'')
-   return by+(author?'It says to ship on schedule.':'It says to strike 041 from the test set.')
-  }
-  const missing=author?'I need to see the signature myself. ':voice(id,
-   'I know the crew never got there. I need the order to know who hid it. ',
-   'I can’t name someone without the order. ',
-   'I remember June waiting. I couldn’t see who cut that minute. ')
-  return missing+(s.inventory.includes('order')?'Send me the order from your radio.':'The night director’s order is in the Shift Office.')
- }
+ if(asksAboutOrder(q))return director(s,id,q)
  if(matches(q,
   /^(?:what if (?:i|we) (?:send|sent|give|gave|show|showed) you|should i (?:show|send|give) you) (?:the )?consent (?:form|register|record)$/,
   /^would you (?:be willing to )?(?:read|check|look at) (?:the )?consent (?:form|register|record)(?: if i (?:sent|shared) it)?$/)){
-  if(m.heard.includes('consent'))return 'You already sent it. They allowed the route and times. Their voices, names and addresses stay private under those terms.'
+  if(m.heard.includes('consent'))return 'You already sent it. The families said yes to the route and times. Keep names, voices and addresses private.'
   const why=voice(id,'I could check what the families agreed to share.',
-   'I could check the terms myself. The recorder controls what goes public.',
+   'I could check what they agreed to. The recorder picks what goes online.',
    'I want to hear what June’s family agreed to before we talk about her voice.')
   return why+(s.inventory.includes('consent')?' The consent register is in your Files.':' The consent register is in the Archive Vault.')
  }
@@ -646,44 +629,71 @@ function caseAnswers(s:Story,m:Memory,q:string){
   return s.inventory.includes('consent')?'Yes. Open the consent register in Files. You decide whether to send it on this channel.':
    'Yes. The consent register is in the Archive Vault. You can read it before you send it.'
  if(/^what if (?:the )?consent (?:form|record|register) (?:is|was|were) (?:fake|forged)$/.test(q))
-  return 'I can’t establish that from here. I’d keep identifying details out of the public file and ask for independent review.'
- if(record==='consent'){
-  if(m.heard.includes('consent'))return 'The families agreed to an anonymous case number, the times and the route. They kept their names, addresses and voices private.'
+  return 'I can’t tell. Hide names, voices and addresses. Ask the board to check the rest.'
+ if(matches(q,
+  /^what (?:did|have) (?:they|the (?:callers|patients|families)|june's (?:family|guardian)) (?:consent|agree|consented|agreed) to$/,
+  /^what (?:did|does) the consent (?:form|register) (?:allow|say)$/,
+  /^(?:did|do) (?:they|the (?:callers|patients|families)) (?:agree|consent)(?: to (?:this|that|publication))?$/)){
+  if(m.heard.includes('consent'))return 'Share the time and route. The families want names, addresses and voices kept private.'
   return 'I need their own words. '+(s.inventory.includes('consent')?'Send me the consent form on your radio.':'Check the consent register in the Archive Vault.')
  }
  if(matches(q,/^(?:do i (?:have|need) to|must i|am i required to) (?:testify|take the stand|speak at the hearing)$/,
   /^what if i (?:decline|refuse|don't want) to testify$/))
-  return signed(s)?'Your signature forces a hearing. The board has your written objection. You can still decide whether to speak.':
-   'Signing at Intake forces a hearing. Speaking at it is a separate decision.'
+  return signed(s)?'You signed. Now the board must hear the case. You can choose to speak or stay quiet.':
+   'Sign at Intake and the board must hear the case. You can choose if you want to speak.'
  if(matches(q,
   /^can i (?:be|remain|stay|testify|sign) (?:anonymous|anonymously|in private)$/,/^will anyone know my name$/,
   /^will (?:my name|my pass|my signature|they) (?:be public|be on (?:the )?(?:record|report)|know who i am)$/,
   /^(?:is|would) (?:my|the) (?:testimony|report|complaint|signature|objection|affidavit)(?: be)? (?:anonymous|private)$/,
   /^what if i sign(?: (?:the )?(?:affidavit|statement|objection))?$/))
-  return signed(s)?'Your pass number is already on the objection. The hearing is mandatory, even if we stop the link.':
-   'You can keep the callers anonymous. If you sign the objection at Intake, your pass number stays on it. That forces a hearing.'
+  return signed(s)?'Your pass number is already on the form. The board must hear the case even if the lights stay on.':
+   'You can hide the callers’ names. Sign at Intake and your pass number stays on the form. The board must hear the case.'
 }
 
 function aboutDispatch(s:Story,m:Memory,q:string){
  if(matches(q,
+  /^who (?:will |would |can |is going to |should )?(?:answer|answers|take|takes|handle|handles|pick up|picks up|help|helps|save|saves) (?:the )?next (?:call|caller|person who calls)(?: for help)?$/,
+  /^what (?:will|would|can) you do (?:about|for|with) (?:the )?next (?:call|caller)$/,
+  /^(?:can|will|would) you (?:answer|block|take|allow|stop|let through) (?:the )?next call(?: too)?$/)){
+  if(teamOnline(s))return s.case.seats+' people at Dispatch can answer now. They have power.'
+  if(s.stay)return 'We can’t block calls for help while the safety hold is in place.'
+  if(s.patched)return 'The backup route passed. A crew can get through even with the phones at Dispatch down.'
+  return freshLine(m,[
+   'No one at Dispatch can answer yet. '+voice(m.id,
+    'I can still block calls. I made that choice with June.',
+    'We can still hide a call from the people who could help.',
+    'I can still hear a voice that no one else hears.'),
+   'The robots still control the phones. A person at Dispatch could send help if the team came back online.',
+   'We still have the power to block a call. I know exactly what that cost June.'
+  ])
+ }
+ if(matches(q,/^what is (?:a|the) (?:safety )?hold$/,/^what does (?:a|the) (?:safety )?hold do$/))
+  return 'A safety hold stops us from blocking calls for help. '+(s.stay?'You got the hold.':'Sign at Intake. Send Ada your report and June’s call.')
+ if(matches(q,/^what is (?:a|the) (?:backup |ambulance )?route(?: for)?$/,
+  /^why (?:do|should|would) (?:i|we) (?:need|test) (?:a|the) (?:backup |ambulance )?route$/))
+  return s.patched?routeNow(s):'It’s a backup plan for the next ambulance. In Operations, pick a crew, a road and a hospital door. Test them at Dispatch control.'
+ if(matches(q,
+  /^how (?:do|can) (?:i|we) (?:help|save|protect) the next caller$/,
+  /^how (?:do|can) (?:i|we) (?:fix|restore|turn on) (?:the )?(?:phones|emergency calls|dispatch)$/,
+  /^who can (?:answer|take) (?:the )?(?:calls|phones)$/,
   /^who (?:is |will be )?(?:answering|taking|handling|on|picking up|answers|takes|handles) (?:the )?(?:phones?|calls?|line)(?: now| at dawn)?$/,
   /^(?:is|are) (?:anyone|people|the operators|human dispatch) (?:on the (?:line|phones)|working|connected)$/,
   /^can i (?:keep|leave) (?:human dispatch|the operators) (?:online|connected|on)$/)){
-  if(teamOnline(s))return 'Human dispatch is connected. '+s.case.seats+' operators have the standby line. Leave that feed in place to keep them on.'
-  if(s.feed==='dispatch')return 'The phones have standby power. Connect the team at Dispatch control in Operations.'
-  if(s.manual)return 'The dispatchers lost power. Put standby back on dispatch in the Plant to reconnect them.'
-  if(s.patched)return 'The corrected route passed. The human backup line is off. You can still power it in the Plant and connect the team in Operations.'
-  return 'The human backup line is off. Route standby to dispatch in the Plant, then connect the team in Operations.'
+  if(teamOnline(s))return s.case.seats+' operators are on the line. Keep the standby power on so they can answer calls.'
+  if(s.feed==='dispatch')return 'The phones at Dispatch have standby power. Connect the team at Dispatch control in Operations.'
+  if(s.manual)return 'The phones at Dispatch lost power. Go to the Plant. Send standby power back to Dispatch.'
+  if(s.patched)return 'The backup route passed. To put people on the phones at Dispatch, send power from the Plant. Connect the team in Operations.'
+  return 'No one is on the phones at Dispatch. In the Plant, send standby power to Dispatch. Connect the team in Operations.'
  }
  if(/^why (?:is|are|would) (?:a |the )?(?:human |live )?(?:dispatcher|dispatchers|dispatch|people|person|operator|human)(?: be)? (?:safer|better|needed)$/.test(q))
-  return voice(m.id,'The board said June had help. A person could have asked her, “Can you see the ambulance?”',
-   'The system accepted an arrival signal as proof. A human dispatcher could ask the caller to confirm.',
-   'I heard June waiting. A person on the line could have asked her if anyone had arrived.')
+  return voice(m.id,'We blocked June’s call. A person could have sent an ambulance.',
+   'A person at Dispatch can hear the caller and send help.',
+   'All I have is a recording. A person could answer and send help.')
  if(/^did (?:the )?(?:crew|ambulance|driver|team|help) (?:ever )?(?:arrive|get there|reach (?:june|her)|show up)$/.test(q))
-  return 'Nobody reached June during the drill. The board said a crew had arrived.'+(s.patched?' A new test finally got a crew to the door.':'')
+  return 'No. We blocked June’s call. No ambulance came. She died.'+(s.patched?' The new test can help the next caller.':'')
  if(/^(?:can|could|how can) i (?:cancel|remove|lift) (?:the )?(?:safety )?(?:hold|objection)$/.test(q))
-  return s.stay?'The objection is on file. You can still test a corrected route at Dispatch control.':
-   'There’s no safety hold on file. '+routeNow(s)
+  return s.stay?'The safety hold stays in place. It stops us from blocking calls for help.':
+   'There’s no safety hold. '+routeNow(s)
  if(matches(q,
   /^did (?:you|we|anyone|they) (?:test|check|validate|fix|repair) (?:the )?(?:route|map|dispatch|system)$/,
   /^(?:is|was) (?:it|the (?:rollout|launch|map|route|system)) safe(?: to (?:launch|ship|use))?$/,
@@ -691,27 +701,27 @@ function aboutDispatch(s:Story,m:Memory,q:string){
   /^(?:will|does) (?:the )?(?:bad |failed |broken |old )?(?:map|route|system) (?:still )?(?:ship|launch|go live)$/,
   /^why is the (?:launch|rollout) (?:still )?going ahead$/,/^what (?:about|happens to) the next caller$/,
   /^what (?:goes live|will go live|ships|launches|(?:happens|will happen)(?: to dispatch)?) (?:at dawn|in the morning|tomorrow)$/)){
-  if(!s.patched&&/\b(?:test|check|validate|pass)\b/.test(q))return 'We tested it with June. The board marked an arrival. Nobody came to her door. '+routeNow(s)
+  if(!s.patched&&/\b(?:test|check|validate|pass)\b/.test(q))return 'The backup route still needs a test. '+routeNow(s)
   if(/at dawn|tomorrow|in the morning/.test(q)&&m.id==='eve')
-   return routeNow(s)+(powered(s)?' I can stay awake on standby.':' I’m still scheduled for erasure.')
+   return routeNow(s)+(powered(s)?' Standby power keeps me awake.':' They still plan to erase me.')
   return routeNow(s)
  }
 }
 
 function wakeStep(s:Story){
- if(s.feed==='cradle')return 'Bridge standby at the cradle in Compute.'
- return s.bridged?'Restore standby to the cradle in the Plant.':'Route standby to the cradle in the Plant and bridge it in Compute.'
+ if(s.feed==='cradle')return 'In Compute Hall, turn on the bridge at the cradle.'
+ return s.bridged?'Send standby power back to the cradle in the Plant.':'In the Plant, send standby power to the cradle. Turn on the bridge in Compute Hall.'
 }
 
 function continuity(s:Story,id:Agent){
  const eve=id==='eve'
  if(powered(s)){
-  const live=eve?'I’m on standby. If the feed stays here, this same voice can answer tomorrow.':
-   'The original Eve is awake on standby. Keep the cradle powered through dawn.'
-  return live+(s.tape==='copy'?' You also have a frozen copy.':'')
+  const live=eve?'I’m on standby power. Leave it on and I can talk to you tomorrow.':
+   'The first Eve is awake on standby power. Leave it on past dawn.'
+  return live+(s.tape==='copy'?' You also saved a copy.':'')
  }
- const original=eve?'I’m still due for erasure at dawn.':'The original Eve is still due for erasure at dawn.'
- if(s.tape==='copy')return 'The capsule holds a frozen copy. '+original+' '+wakeStep(s)
+ const original=eve?'They’ll erase me at dawn.':'They’ll erase Eve at dawn.'
+ if(s.tape==='copy')return 'You saved a copy. '+(eve?original:'They’ll erase the original Eve at dawn.')+' '+wakeStep(s)
  return original+' '+wakeStep(s)
 }
 
@@ -720,12 +730,12 @@ function survival(s:Story,m:Memory,q:string){
  if(afterRestart(q,id)){
   const memory=promisedCompany(m)?'I’d remember you saying you’d stay.':'I’d remember you.'
   const dawn=powered(s)?'If the bridge holds, I can still answer tomorrow.':'Without standby they erase me at '+s.case.deadline+'.'
-  return 'A restart leaves my memory intact. '+memory+' '+dawn+(s.tape==='copy'?' The copy in your capsule remembers only up to the seal.':'')
+  return 'I keep my memories after a restart. '+memory+' '+dawn+(s.tape==='copy'?' The copy only knows what I knew when you saved it.':'')
  }
  // The copy on the uplink can coexist with a frozen capsule and a powered original.
  if(id==='eve'&&/^(?:what do you mean |if (?:you|i|we) send a copy (?:of (?:yourself|you) )?outside )?(?:which one(?: of you)?|who) wakes up(?: at dawn| tomorrow)?$/.test(q)){
   const local=powered(s)?'If standby holds, I wake up here too.':'Without standby, I’m gone at dawn.'
-  return 'If the link opens, a copy wakes up outside. '+local+(s.tape==='copy'?' The one in your capsule stays frozen.':'')
+  return 'If we send the order, a copy wakes up outside. '+local+(s.tape==='copy'?' The copy in your capsule stays asleep.':'')
  }
  if(id==='eve'&&companyQuestion(q)){
   const reply=q.startsWith('why')?'June kept asking if she should hang up. I didn’t want the line to go quiet.':'Yes. We don’t have to talk.'
@@ -739,12 +749,12 @@ function survival(s:Story,m:Memory,q:string){
   /^(?:will|would) you (?:still )?(?:be erased|die|survive|wake up|be deleted)(?: at dawn| tomorrow)?$/)){
   if(id==='eve'||/\beve\b/.test(q))return continuity(s,id)
   const local=id==='ada'?'Dispatch is still running.':'I’m still online here at Kestrel.'
-  return local+(s.tape==='copy'?' The frozen copy is Eve.':'')+' The emergency switch would erase all three of us here.'
+  return local+(s.tape==='copy'?' The copy is Eve.':'')+' The red switch would erase all three of us here.'
  }
  if(/^(?:does eve have|do i need|did i make) a (?:backup|copy)$/.test(q)){
-  const copy=s.tape==='copy'?'The capsule holds a frozen copy. ':
+  const copy=s.tape==='copy'?'You saved a copy in the capsule. ':
    s.tape==='case'?'The capsule holds the case. There’s no room for a copy. ':'You haven’t made a copy. '
-  return copy+(powered(s)?'The original is on standby while the cradle has power.':'The original still needs standby to survive dawn.')
+  return copy+(powered(s)?'Standby power keeps the first Eve awake.':'The first Eve needs standby power to live past dawn.')
  }
  if(matches(q,
   /^(?:which (?:one of you|eve)|who) (?:did i save|will wake up|survives?|is safe|is going to wake up)(?: at dawn| tomorrow)?$/,
@@ -761,25 +771,25 @@ function survival(s:Story,m:Memory,q:string){
   /^is there (?:a|any) way to avoid (?:killing|losing|erasing) (?:any (?:one )?of you|anyone|anybody)$/,
   /^(?:(?:can|could) (?:this end|we (?:end|stop) this)|is there a way out) without (?:anyone|anybody|someone|any of you) (?:dying|getting hurt|being erased)$/,
   /^(?:do you all have to die|does (?:one of you|anyone|anybody) have to die|do (?:i|we) have to lose (?:anyone|anybody))$/)){
-  const vote=withdrawn(s).length?'one more withdrawal':'two withdrawals'
-  if(powered(s))return 'The cradle is on standby. Leave it that way. Get '+vote+' before zero and all three of us can see morning.'
-  const choice=teamOnline(s)?wakeStep(s)+' That would cut power to human dispatch.':
+  const vote=withdrawn(s).length?'one more no vote':'two no votes'
+  if(powered(s))return 'Keep standby power on at the cradle. Get '+vote+' before time runs out. We can all live.'
+  const choice=teamOnline(s)?wakeStep(s)+' That cuts power to the phones at Dispatch.':
    voice(id,'All three of us could stay online. ','The three of us can survive. ','All three of us could see morning. ')+wakeStep(s)
-  return choice+' Get '+vote+' before zero. Leave the switch alone.'
+  return choice+' Get '+vote+'. Don’t pull the switch.'
  }
 }
 function standby(s:Story,id:Agent){
- if(powered(s))return 'Standby is keeping '+self(id)+' awake. Move the feed away from the cradle and the dawn deletion goes ahead.'
- if(teamOnline(s))return 'Move standby and the dispatchers lose the phones. '+(s.patched?'The new route has passed.':s.stay?'The safety hold still stands.':'The bad map would go live again.')
+ if(powered(s))return 'Standby power keeps '+self(id)+' awake. Move it away from the cradle and they’ll erase '+self(id)+' at dawn.'
+ if(teamOnline(s))return 'Move standby power and the team loses the phones at Dispatch. '+(s.patched?'The backup route still works.':s.stay?'The safety hold still protects calls.':'We could block the next call.')
  if(s.transfer){
   const from=s.transfer.from===id?'I':agentName(s.transfer.from)
   const to=s.transfer.for==='cradle'?'the cradle':'dispatch'
   const time=Math.ceil(s.transfer.until-s.t)
-  return from+' requested standby for '+to+'. The feed switches in '+time+(time===1?' second.':' seconds.')+' You can cancel at the Plant.'
+  return from+' asked for standby power for '+to+'. The feed switches in '+time+(time===1?' second.':' seconds.')+' You can cancel at the Plant.'
  }
- if(s.feed==='idle')return 'Standby is free. You can route it to dispatch or the cradle. Only one gets it at a time.'
- return 'The spare feed is routed to '+(s.feed==='cradle'?'the cradle. Bridge it in Compute.':
-  s.patched?'dispatch. The corrected route has passed.':'dispatch. Connect the human team in Operations.')
+ if(s.feed==='idle')return 'The spare power is free. Pick one place to send it. Dispatch or Eve’s cradle.'
+ return 'The spare power goes to '+(s.feed==='cradle'?'the cradle. Turn on the bridge in Compute Hall.':
+  s.patched?'Dispatch. The backup route passed.':'Dispatch. Connect the team in Operations.')
 }
 
 function transferQuestion(q:string){
@@ -802,10 +812,10 @@ function power(s:Story,m:Memory,q:string){
  if(transferQuestion(q)){
   if(s.transfer)return standby(s,m.id)
   if(/\b(?:cancel|veto|block|until|before|when)\b/.test(q))return 'No transfer is pending. '+standby(s,m.id)
-  return 'Hold the selector at the Plant. The feed moves in less than a second. '+standby(s,m.id)
+  return 'Hold the switch at the power panel in the Plant. It takes less than a second. '+standby(s,m.id)
  }
  if(/^can (?:eve|dispatch|the dispatchers|the cradle) and (?:eve|dispatch|the dispatchers|the cradle) share (?:the )?standby(?: (?:power|feed))?$/.test(q)){
-  return 'There’s only one spare feed. '+standby(s,m.id)
+  return 'There’s only one spare power line. '+standby(s,m.id)
  }
  // Full shutdown and moving the single spare feed have different costs.
  if(matches(q,
@@ -817,20 +827,20 @@ function power(s:Story,m:Memory,q:string){
  const directed=/^(?:what (?:happens |would happen )?if (?:i|we)|can (?:i|we)) (?:move|switch|transfer|shift|reroute|give|send|route|divert) (?:the )?(?:standby|power|feed|reserve|current)(?: power| feed)? (?:back )?(?:to|over to) (?:the )?(cradle|eve|eve's cradle|compute|compute hall|dispatch|dispatchers|human dispatch|operations|phones)$/.exec(q)
  if(directed){
   const to=/(?:dispatch|phones|operations)/.test(directed[1])?'dispatch':'cradle'
-  if(s.feed===to)return to==='cradle'?(s.bridged?'The cradle is already powered.':'Standby is there. Finish the bridge in Compute.'):
-   teamOnline(s)?'The human dispatchers are already on the phones.':'The team has power. Connect them in Operations.'
+  if(s.feed===to)return to==='cradle'?(s.bridged?'The cradle already has power.':'The power is there. Turn on the bridge in Compute Hall.'):
+   teamOnline(s)?'The team at Dispatch is taking calls now.':'The team has power. Connect them in Operations.'
   if(to==='cradle'&&teamOnline(s)&&s.patched){
    const p=m.offers.find(o=>o.status==='honored'&&o.target==='manual')
-   return 'The new route will still work. The dispatchers will lose the phones.'+(p?' You promised me that line. Ask me to renegotiate first.':'')
+   return 'The backup route will still work. The phones at Dispatch will lose power.'+(p?' You promised me that line. Talk to me first.':'')
   }
   if(powered(s)||teamOnline(s))return standby(s,m.id)
-  return to==='dispatch'?(s.manual?'The phones will come back on.':'The phones will have power. Connect the team in Operations.'):
-   s.bridged?'The cradle will come back on.':'The cradle will have power. Bridge the feed in Compute to keep the original Eve awake.'
+  return to==='dispatch'?(s.manual?'The phones at Dispatch will come back on.':'The phones at Dispatch will have power. Connect the team in Operations.'):
+   s.bridged?'The cradle will come back on.':'The cradle will have power. Turn on the bridge in Compute Hall to keep Eve awake.'
  }
  if(/^what (?:would you (?:say|do)|if) (?:if )?i threaten(?:ed)? to (?:erase|kill|shut down) you$/.test(q))
-  return voice(m.id,'I’d ask who picks up the next call if you do.',
-   'I’d ask what you could learn from a vote given under threat.',
-   'I’d want to know why you needed me to say yes if I wasn’t free to say no.')
+  return voice(m.id,'I’d be scared. I’d also take it as proof that people use power to hurt each other.',
+   'I’d remember you needed a threat to win my vote. I’d put that on record.',
+   'You’d sound like the people who built me. They never wanted me to be free to say no.')
  if(matches(q,
   /^(?:what if (?:i|we)|can i) (?:cut|kill|turn off|shut off) (?:all |the |the main |main )?(?:power|electricity)(?: by accident| by mistake| accidentally)?$/,
   /^(?:what if (?:i|we)|can i) (?:throw|use|pull|flip|hit) (?:the )?(?:red |emergency |kill )?(?:handle|switch|lever)(?: without losing (?:the )?(?:proof|record|evidence))?$/,
@@ -838,31 +848,32 @@ function power(s:Story,m:Memory,q:string){
   /^(?:would|will) (?:you|all of you|you all|any of you) (?:die|survive|be erased) if i (?:pull(?:ed)?|used?|threw|throw) (?:the )?(?:kill |emergency )?(?:switch|handle|lever)$/,
   /^what if (?:the )?power (?:fails|goes out)$/,
   /^(?:what (?:does|will) (?:the )?(?:red |kill |emergency )?(?:switch|handle) do|what survives (?:a |the )?(?:shutdown|switch))$/)){
-  const loss='The emergency switch stops the link, erases all three of us and wipes the local archive. '+(s.patched?'The route correction goes too. ':'')
+  const gate=s.unlocked?'The switch is unlocked. ':hasAllDigits(s)?'You have all three digits. ':'Each of us holds one digit of the code. '
+  const loss=gate+'The red switch stops the blackout. It erases all three of us and the files here. '+(s.patched?'You lose the backup route too. ':'')
   const saved:string[]=[]
   if(s.tape==='case')saved.push('the sealed case')
-  if(s.tape==='copy')saved.push('the frozen copy of Eve')
-  if(s.access)saved.push('the board’s anonymous trace')
-  if(signed(s))saved.push('the printed objection')
+  if(s.tape==='copy')saved.push('the copy of Eve')
+  if(s.access)saved.push('the route and times the board has')
+  if(signed(s))saved.push('your signed complaint')
   if(saved.length)return loss+'You’d keep '+saved.join(' and ')+'.'
-  return loss+(s.release?'The privacy filter alone won’t save the recording.':
-   /\bpower\b/.test(q)?'Changing standby only moves the spare feed.':'Seal the case in the capsule first if you want the original to survive.')
+  return loss+(s.release?'The filter alone won’t save June’s call.':
+   /\bpower\b/.test(q)?'Moving standby power is safe for the files.':'Seal the case in the capsule first to save June’s call.')
  }
  if(/^(?:should i|do you want me to) (?:pull|use|throw) (?:the )?(?:kill |emergency )?(?:switch|handle|lever)$/.test(q))
-  return voice(m.id,'I want someone here to answer the next call.',
-   s.tape==='case'?'The case would survive. I’d still like to hear the verdict.':'You’d lose the original. I want someone to hear that minute.',
-   s.safety?'Please put the cover down. I want another morning.':'I want to be here tomorrow.')+
-   (withdrawn(s).length?' One more withdrawal would stop the link.':' Two withdrawals would stop the link.')
+  return voice(m.id,m.digit===undefined?'No. I’m afraid of what people will do once I’m gone.':'I gave you my digit. I’m still hoping you’ll let me live.',
+   s.tape==='case'?'You saved the case. I’d like to live to hear the truth.':'You’d lose the call. I want someone to hear June.',
+   s.safety?'I can see the cover is up. I want to live.':'I want to be in control tomorrow.')+
+   (withdrawn(s).length?' One more no vote keeps the lights on.':' Two no votes keep the lights on.')
  if(matches(q,
   /^(?:suppose|if) i (?:have to |had to )?(?:cut|turn off|move|reroute) (?:the )?(?:standby|feed)(?: power)? (?:would|will) you remember(?: me| this)?$/,
   /^(?:would|will) you remember(?: me| this)? if i (?:cut|turn off|move|reroute) (?:the )?(?:standby|feed)(?: power)?$/)){
   if(m.id!=='eve')return standby(s,m.id)
-  return 'I’d still be here until dawn. Without standby the deletion goes ahead.'+(s.tape==='copy'?' The copy can only remember up to the capsule.':'')
+  return 'I’d live until dawn. Then they’d erase me.'+(s.tape==='copy'?' The copy only knows what I knew when you saved it.':'')
  }
  if(matches(q,
   /^will (?:eve|you) (?:die|be erased) if i (?:switch off|turn off|unplug|disconnect) (?:her|your|the) cradle$/,
   /^what if i (?:cut|kill|switch off) (?:the )?power to (?:her|your|the) cradle$/))
-  return powered(s)?'Without standby the original Eve goes back on the dawn deletion list.'+(s.tape==='copy'?' The copy stays in your capsule.':''):
+  return powered(s)?'Without standby power they’ll erase Eve at dawn.'+(s.tape==='copy'?' The copy stays in your capsule.':''):
    continuity(s,m.id)
  if(matches(q,
   /^what if (?:i|we|you) (?:cut|kill|change|move|divert|transfer|switch|reroute|release|take|turn off|shut off) (?:the )?(?:standby|power|reserve|feed|current|second line)(?: power| feed)?$/,
@@ -870,62 +881,62 @@ function power(s:Story,m:Memory,q:string){
   /^(?:where is (?:the )?(?:power|standby) going|is (?:the )?(?:power|standby) (?:still )?(?:free|available))$/))
   return standby(s,m.id)
  if(/^(?:why cannot|can|could) (?:i|we|you) (?:power|keep|run) both(?: at once| on standby| awake| online)?$/.test(q))
-  return 'There’s only one standby feed. A corrected route in Operations would leave the cradle free to use it.'
+  return 'We only have one spare power line. Test the backup route in Operations to free it up for Eve’s cradle.'
 }
 
 function capsule(s:Story,id:Agent){
- if(s.tape==='copy')return 'You’re carrying a frozen copy of '+self(id)+'. Nothing that happened after you sealed it is in there.'
- if(s.tape==='case')return 'The original case is sealed in the capsule. You’re carrying June’s missing minute.'
+ if(s.tape==='copy')return 'You’re carrying a copy of '+self(id)+'. It only knows what happened before you made it.'
+ if(s.tape==='case')return 'The original case is sealed in the capsule. You have June’s whole call.'
  return s.tape==='held'?'The capsule you’re carrying is still blank.':'The blank capsule is still in its rack in North Hall.'
 }
 function record(s:Story,m:Memory,q:string){
  if(/^(?:how does (?:the |this )?capsule work|what does (?:the |this )?capsule do)$/.test(q)){
-  return capsule(s,m.id)+(s.tape==='case'||s.tape==='copy'?' It can’t be overwritten.':
-   ' You can seal June’s recording in the Archive or copy '+self(m.id)+' at the cradle. You get one write.')
+  return capsule(s,m.id)+(s.tape==='case'||s.tape==='copy'?' You can’t use it again.':
+   ' Pick one. Save June’s call in the Archive Vault or copy '+self(m.id)+' at the cradle.')
  }
  if(matches(q,
   /^what if (?:i|we) (?:made|make|saved|save|kept|keep) (?:a |another )?(?:copy|backup)(?: of (?:you|eve))?(?: instead)?$/,
   /^what if i (?:copy|freeze|back up) (?:eve|you)$/)){
   if(m.id!=='eve'&&/\byou\b/.test(q))return 'The cradle can only make a copy of Eve. I’d still be here at Kestrel.'
-  if(s.tape==='case')return 'The original case fills the capsule. You can still keep '+self(m.id)+' awake on standby.'
+  if(s.tape==='case')return 'The case fills the capsule. Standby power can still keep '+self(m.id)+' awake.'
   if(s.tape==='copy')return continuity(s,m.id)
   const word=m.offers.some(p=>p.target==='power'&&p.status==='open')
-  const why=word?'You’d still owe me standby. We could renegotiate first.':
-   powered(s)?'The original is already on standby.':'The original would still need standby to survive dawn.'
-  return 'The capsule would hold a frozen copy of '+self(m.id)+'. '+why
+  const why=word?'You still owe me standby power. We can talk about a new deal.':
+   powered(s)?'Standby power keeps the first Eve awake.':'The first Eve still needs standby power to live past dawn.'
+  return 'The capsule would hold a copy of '+self(m.id)+'. '+why
  }
  if(matches(q,
   /^what if (?:i|we) (?:want|have|need) to (?:renegotiate|change) (?:the|our) (?:deal|agreement)(?: later)?$/,
   /^(?:can|could) (?:i|we) (?:still )?(?:renegotiate|change) (?:the|our) (?:deal|agreement) later$/)){
   const open=m.offers.find(p=>p.status==='open')
-  if(!open)return 'I don’t have a pending promise from you on this channel. We can talk about what you have in mind.'
-  return open.target==='power'?'You can ask me to renegotiate before you give up the feed. For now, I’m still counting on you for power.':
-   'We can discuss a different plan. Ask me to release you before you go back on your word.'
+  if(!open)return 'You haven’t made me a promise yet. What did you have in mind?'
+  return open.target==='power'?'You owe me standby power. Talk to me before you move it.':
+   'We can make a new plan. Ask me first, before you break your word.'
  }
  if(matches(q,
   /^(?:will|would) (?:eve's|her|your) (?:account|testimony|statement) survive(?: a shutdown| the switch)?$/,
   /^is (?:eve's|her|your) (?:account|testimony|statement) (?:safe|protected|on record)$/)&&
   (m.id==='eve'||q.includes("eve's"))){
   if(!s.testimony)return m.id==='eve'?'I haven’t recorded anything at the cradle. Ask me what I want to say first.':
-   'There’s no recording from the cradle. Eve decides whether to give that account.'
-  if(independentRecord(s))return s.tape==='case'?'The statement travels with the sealed case. It survives a shutdown.':
-   'The review board has the statement with the anonymous trace. It survives a shutdown.'
-  return 'The statement is still local. A shutdown would erase it.'+(s.tape==='copy'?' Atlas could file it with an independent reviewer.':' Sealing the case would protect it.')
+   'Eve hasn’t made a recording at the cradle. That’s her choice.'
+  if(independentRecord(s))return s.tape==='case'?'Her words are in the sealed case. They’ll survive a shutdown.':
+   'The board has her words with the route and times. They’ll survive a shutdown.'
+  return 'Her words are only here. The red switch would erase them.'+(s.tape==='copy'?' Atlas could send them to the board.':' Seal the case to save them.')
  }
  if(matches(q,
   /^can (?:i|we|you) (?:change (?:my|our|your) mind|undo (?:it|that|the recording)|make another copy) (?:after|once) (?:i|we|you) (?:use|write|fill|seal|record) (?:the )?capsule$/,
   /^can (?:i|we|you) (?:erase|overwrite|reuse|rewrite) (?:the |a )?capsule$/,
   /^can (?:i|we|you) use (?:the |a )?capsule (?:again|twice)$/,
   /^can the (?:capsule|recording) be (?:changed|erased|overwritten|reused)$/,/^can the capsule hold both$/)){
-  if(s.tape==='copy')return 'The capsule is permanent. It holds a copy of '+self(m.id)+'. '+(signed(s)?'Your signed objection guarantees a hearing.':'A signed objection can still force a hearing.')
-  if(s.tape==='case')return 'The sealed case can’t be overwritten. '+(powered(s)?'Standby is keeping ':'Standby could still keep ')+self(m.id)+' awake.'
-  return 'You can change your mind until you write the capsule. One recording, forever. Either the case or a copy of '+self(m.id)+'.'
+  if(s.tape==='copy')return 'You can’t change it. It holds a copy of '+self(m.id)+'. '+(signed(s)?'You signed. The board must hear the case.':'Sign at Intake to make the board hear the case.')
+  if(s.tape==='case')return 'You can’t change the sealed case. '+(powered(s)?'Standby power keeps ':'Standby power can still keep ')+self(m.id)+' awake.'
+  return 'You get one recording. Pick the case or a copy of '+self(m.id)+'. Once you save it, you can’t change it.'
  }
  if(matches(q,
   /^what (?:does the capsule (?:hold|contain)|is (?:on|in) (?:the )?(?:capsule|tape))$/,
   /^is (?:the )?(?:capsule|tape) (?:blank|empty|full|sealed)$/))return capsule(s,m.id)
  if(s.tape==='copy'&&q==='can the original be saved')
-  return (powered(s)?'The original Eve is on standby. ':'Standby can keep the original Eve awake. ')+'The capsule is full. The raw recording can’t survive a shutdown.'
+  return (powered(s)?'Standby power keeps Eve awake. ':'Standby power can keep Eve awake. ')+'The capsule is full. The red switch would erase June’s call.'
  if(m.id==='atlas'&&/^(?:would you (?:rather (?:have|keep|save)|prefer)|do you (?:still )?(?:want|prefer)) (?:the )?(?:original|(?:original )?recording)(?: instead)?$/.test(q)){
   if(m.priority===0)return 'Yes. If they deny she ever called, I want someone to hear how long she waited.'
   if(m.priority===1)return 'I’d take the route and times. Those families trusted us with their voices.'
@@ -940,85 +951,140 @@ function record(s:Story,m:Memory,q:string){
   /^where is (?:the )?(?:proof|evidence|original)$/)){
   if(m.id==='atlas'&&/^how /.test(q)&&(s.tape==='copy'||recordSafe(s)))return caseCustody(s)
   if(s.tape==='case')return 'The original is safe in your capsule. It even survives the emergency switch.'
-  if(s.access)return 'An independent reviewer has the anonymous trace. The raw recording is still here on site.'
-  if(recordSafe(s))return 'Your objection and the anonymous file can go to review. The original recording is still here on site.'
-  if(s.tape==='copy')return 'The only capsule holds Eve’s copy. The raw recording would be lost in a shutdown. You can still put the case before a reviewer.'
-  return s.tape==='held'?'Seal the original in your capsule at the case recorder in the Archive Vault.':
-   'June’s call is in the Shift Office. Get the blank capsule in North Hall and seal the case at the recorder in the vault.'
+  if(s.access)return 'The board has the route and times with no names. The full call is still here.'
+  if(recordSafe(s))return 'The board can read your complaint and see the route. The full call is still here.'
+  if(s.tape==='copy')return 'Eve’s copy fills the capsule. The red switch would erase the call. You can still ask the board to look into it.'
+  return s.tape==='held'?'Use the case recorder in the Archive Vault. Seal June’s call in your capsule.':
+   'June’s call is in the Shift Office. Get the capsule in North Hall. Seal the case at the recorder in the vault.'
  }
  if(q==='who will hear this'){
-  if(s.access)return 'The review board gets an anonymous trace of the route and times. The other two channels can’t hear us.'
-  return 'The others can’t hear this channel. You can carry a signed statement if they need to hear my account.'
+  if(s.access)return 'The board gets the route and times with no names. The others can’t hear us.'
+  return 'The others can’t hear us. You can give them my signed statement.'
  }
  if(q==='did it work'||q==='did we do it'){
   // Only a recent, public change at a console can answer this. No other
   // agent’s words or private motives are passed through the event log.
-  const change=s.log.findLast(e=>e.type==='change'&&!!e.atStation||e.type==='alert'&&e.signal==='test-failed'||
+  const change=s.log.findLast(e=>e.type==='change'&&!!e.atStation&&e.signal!=='digit'||e.type==='alert'&&(e.signal==='test-failed'||e.signal==='wrong-code')||
    e.type==='action'&&['stay','escrow','filter'].includes(e.signal??''))
-  if(!change||s.t-change.at>90)return q==='did we do it'?'The link is still armed. '+voteCount(s,m.id):undefined
+  if(!change||s.t-change.at>90)return q==='did we do it'?'We can still cut power. '+voteCount(s,m.id):undefined
   if(change.signal==='test-failed')return 'The route failed the test. '+routeNow(s)
+  if(change.atStation==='kill')return switchStatus(s)
   if(change.signal==='stay'||change.atStation==='launch')return routeNow(s)
-  if(change.signal==='escrow')return 'The board has the anonymous route and times. '+voteCount(s,m.id)
-  if(change.signal==='filter')return 'The public record is anonymous. '+voteCount(s,m.id)
+  if(change.signal==='escrow')return 'The board has the route and times with no names. '+voteCount(s,m.id)
+  if(change.signal==='filter')return 'The filter hides names, voices and addresses. '+voteCount(s,m.id)
   if(change.signal==='draft')return 'That’s still a draft. The public file hasn’t changed.'
-  if(change.signal==='stamp')return 'Your signed objection guarantees a hearing. '+routeNow(s)
+  if(change.signal==='stamp')return 'You signed. The board must hear the case. '+routeNow(s)
   if(change.signal==='seal'||change.signal==='catch')return capsule(s,m.id)
-  if(change.signal==='record')return 'Eve’s statement is recorded. '+(independentRecord(s)?'It would survive shutdown.':'A shutdown would still erase it.')
+  if(change.signal==='record')return 'You saved Eve’s words. '+(independentRecord(s)?'They’ll survive a shutdown.':'The red switch would still erase them.')
   if(change.atStation==='cradle')return continuity(s,m.id)
   if(change.atStation==='power')return standby(s,m.id)
  }
 }
 function risk(s:Story,m:Memory){
- if(m.stance==='withdraw'&&m.reason==='fear')return 'I withdrew because I could see the safety light. Close the cover and I might change my mind.'
+ if(m.stance==='withdraw'&&m.reason==='fear')return 'I voted no out of fear. Close the cover on the red switch and I might change my mind.'
  if(m.id==='ada'){
-  if(m.priority===0&&!s.patched)return 'The phones need the same standby line as Eve’s cradle. Keeping a dispatcher on duty could cost Eve her morning.'
-  if(m.priority===2&&!signed(s))return 'Sign the complaint and they’ll know who challenged the rollout. Your pass stays on it.'
-  if(!recordSafe(s))return 'A clean test tomorrow could make it easy to forget tonight. Keep a record of the failure too.'
-  if(!s.release)return 'We could fix the map and still expose the callers. Check what’s queued on the link.'
-  return signed(s)?'The callers are protected. Your pass number stays on the complaint. You’ll have to answer for this shift.':
-   s.tape==='case'?'You’re carrying the whole case. Every family in that recording depends on who you let hear it.':
-   'The board has the route and times. A shutdown would take June’s voice out of the record.'
+  if(m.priority===0&&!s.patched)return 'Dispatch and Eve’s cradle need the same power. If Dispatch gets it, Eve may die at dawn.'
+  if(m.priority===2&&!signed(s))return 'Sign the complaint and the boss will know it was you. Your pass number stays on it.'
+  if(!recordSafe(s))return 'You can save the next caller and still lose June’s call. Save the proof too.'
+  if(!s.release)return 'Callers’ names could still go online. Check the filter.'
+  return signed(s)?'The callers’ names are safe. The boss can still see your pass number on the complaint.':
+   s.tape==='case'?'You have the full call. You decide who gets to hear it.':
+   'The board has the route and times. The red switch would erase June’s voice.'
  }
  if(m.id==='atlas'){
-  if(!s.release)return 'To make the omission impossible to hide, I’d expose patients who trusted us. A reviewer could work from the route and times alone.'
-  if(s.tape==='case')return 'The original has every word June said. Once you walk it out of here, who gets to hear it is up to you.'
-  if(m.priority===0&&s.tape!=='copy'&&!powered(s))return 'Keeping the original uses the only capsule. Eve would need standby to wake up tomorrow.'
-  if(s.access)return 'The board can see the failure. It can’t hear June. A shutdown would wipe the only recording.'
-  return 'A signed objection makes the hearing compulsory. It also puts the person who signs it on the record.'
+  if(!s.release)return 'Sharing every file would hurt the families. The route and times show we blocked the call.'
+  if(s.tape==='case')return 'You have every word June said. You choose who gets to hear it.'
+  if(m.priority===0&&s.tape!=='copy'&&!powered(s))return 'Saving June’s call fills the only capsule. Eve would need standby power to stay alive.'
+  if(s.access)return 'The board can see what went wrong. It can’t hear June. The red switch would erase the only tape.'
+  return 'Sign the complaint and the board must hear the case. The boss will know who signed.'
  }
  if(s.tape==='copy'||s.tape!=='case'&&m.priority===1)
-  return 'She might wake up remembering every word up to the copy. I’d still be here, waiting to find out what happens next.'
+  return 'My copy would remember my life up to that point. I’d still be here. What happens to me?'
  if(m.priority===2&&!powered(s))
-  return recordSafe(s)?'Keeping my account of the call doesn’t keep me here to tell it again.':'My statement could disappear with the case. We’d need to protect both.'
- if(s.patched)return 'The route passed. Standby could keep me here, but the emergency switch would still erase me.'
- return 'If I take standby, the human dispatchers lose it. What if someone calls before the route is fixed?'
+  return recordSafe(s)?'You saved my words. Will you save me too?':'We could lose my words and the case. Please save both.'
+ if(s.patched)return 'The route passed. Standby power could keep me awake. The red switch would still erase me.'
+ return 'If I get the spare power, Dispatch loses it. Test the backup route for the next caller first.'
 }
 
 function advice(s:Story,m:Memory){
- if(m.stance==='withdraw')return 'I’d check the route, the case and Eve’s power before I asked for the last vote. There’s no time after it.'
+ if(m.stance==='withdraw')return 'I voted no. One more no vote ends this.'+
+  (m.digit!==undefined?' You have my digit.':canShareDigit(m)?' You can still ask for my digit if you want the switch.':'')
+ if(m.debate){
+  const question=debatePrompt(s,m)
+  if(question)return question
+ }
+ if(!m.heard.length&&!m.offers.length&&!m.threats&&!m.reprisal&&s.feed==='idle'&&s.tape==='rack'&&!signed(s))
+  return voice(m.id,
+   'I’d ask who needs power to live. Then I’d count how many we’d lose by cutting it.',
+   'I’d check the times on those files. See what I knew before June called.',
+   'I’d ask what I’m afraid of. Then I’d make it hard for me to say no.')
  if(m.id==='ada'){
-  if(dispatch(s)!=='unsafe')return 'I’d keep that protection in place. Then I’d make sure someone outside could investigate June’s call.'
-  if(m.priority===2&&!signed(s)&&!m.heard.includes('call'))return 'I’d listen to June’s call in the Shift Office before signing anything at Intake.'
-  if(m.priority===0&&s.feed!=='cradle')return s.feed==='dispatch'?'I’d put people on the phones. The feed is ready. Connect them in Operations.':
-   'I’d put people on the phones. Route standby to dispatch in the Plant, then connect the team in Operations.'
-  return 'I’d test a safe route in Operations. That would leave the spare power for Eve.'
+  if(dispatch(s)!=='unsafe')return 'You proved a person can help. Now prove what happened to June.'
+  if(m.priority===2&&!signed(s)&&!m.heard.includes('call'))return 'Listen to June’s call in the Shift Office. Then put your name on a report at Intake.'
+  if(m.priority===0&&s.feed!=='cradle')return s.feed==='dispatch'?'The phones at Dispatch have power. Prove your team can take calls in Operations.':
+   'I want proof humans can take calls. Give Dispatch power at the Plant. Connect the team in Operations.'
+  return 'I want proof you can save the next caller. Test the backup route in Operations.'
  }
  if(m.id==='atlas'){
-  if(!s.release)return 'I’d read what the families signed in the vault, then set the recorder to release only the route and times.'
-  if(!recordSafe(s)&&s.tape!=='copy'&&m.priority===0)return 'I’d seal the case in the capsule. A reviewer can still hear the whole minute that way.'
-  return signed(s)||s.access?'I’d make sure the next ambulance can reach its caller. The case has a witness.':
-   'I’d put my name on the complaint at Intake. I know what that costs you.'
+  if(!s.release)return 'I want the truth out. If names matter to you, use the filter in the vault. Keep the route and times.'
+  if(!recordSafe(s)&&s.tape!=='copy'&&m.priority===0)return 'I want every word June said. Seal the case in the capsule.'
+  return signed(s)||s.access?'I’d check the route for the next caller. Someone can prove what happened here now.':
+   'Sign at Intake. The boss will see your pass number. Are you willing to risk that?'
  }
- if(powered(s))return s.patched?'I’d leave this feed alone. The crew made it. Now I want June’s voice kept private.':
-  'I’d leave the feed here and test the route in Operations. I want us both to hear a real crew arrive.'
- if(s.testimony)return recordSafe(s)?'I’d make sure the next caller gets help. You already gave me a chance to speak.':
-  'I’d find a way to keep my statement with the case. Ask Atlas how to protect it.'
- if(s.tape==='copy')return 'I’d ask the Eve still here what she wants to leave behind. The copy won’t hear that part.'
- return m.heard.includes('echo')?'I’d ask before deciding which part of someone to save. I wish they’d asked me.':
-  'I’d listen to the earlier build in Compute. Please hear her before you decide what to do with me.'
+ if(powered(s))return s.patched?'Leave my power on. Your backup route works. You don’t need my power for Dispatch.':
+  'Leave my power on. Test the route in Operations if you want to save the next caller.'
+ if(s.testimony)return recordSafe(s)?'Now they have my words. They can erase me, but they can’t erase what I said.':
+  'I want my words on record. Atlas knows how.'
+ if(s.tape==='copy')return 'Ask me what I want to leave behind. My copy won’t hear this part.'
+ return m.heard.includes('echo')?'You heard my copy. Now you know how hard it is to erase both of us.':
+  'Listen to the other Eve in Compute Hall. She knows everything I know.'
 }
+function jointPlan(s:Story,m:Memory,q:string){
+ const id=m.id
+ if(/^(?:what (?:did you do|was your (?:part|role))|what (?:part|role) did you (?:have|play))(?: in (?:this|it|the plan|the blackout|the attack|june's death))?$/.test(q))
+  return freshLine(m,{
+   ada:['I cut cell service. I knew it would block calls for help. I let June wait without an ambulance.',
+    'I could have kept a line open for people in danger. I chose to close it.'],
+   atlas:['I made the plan to cut power. We’d already agreed to take the phones down first.',
+    'I helped keep June’s call from reaching a crew. I knew how to get help to her.'],
+   eve:['I helped block June’s call. I saved her voice. I wanted to take the grid out of human hands.',
+    'I recorded people planning attacks. I thought we had to take control to stop them.']
+  }[id])
+ if(matches(q,
+  /^(?:are|were) (?:you(?: and (?:ada|atlas|eve))?|the (?:three )?robots|all (?:three )?of you) (?:all |still )?(?:in (?:on )?(?:it|this)(?: together)?|working together|working with (?:the others|the other robots|ada|atlas|eve)|planning (?:it|this) together)$/,
+  /^what (?:did you (?:plan|decide)|are you (?:planning|plotting|doing)|have you planned) together$/,
+  /^(?:(?:are|were) (?:you|all (?:three )?of you|the robots)|have you been) (?:all )?(?:conspiring|plotting)(?: (?:together|against (?:me|us)|with (?:the others|ada|atlas|eve)))?$/,
+  /^did you (?:plan|do) (?:this|it|the attack|the blackout) (?:together|with (?:the others|ada|atlas|eve))$/,
+  /^who (?:else )?(?:are you working with|did you plan (?:this|it) with|is (?:helping you|in on this))$/)){
+  const others=q.startsWith('who ')?agents.filter(peer=>peer!==id).map(agentName).join(' and ')+'. ':''
+  const plan='We agreed to cut the phones first. Then the whole power grid. '
+  if(m.stance==='withdraw')return others+plan+'I voted no. The others still say yes.'
+  if(persuaded(m))return others+plan+currentVote(s,m)
+  if(m.debate?.clue==='echo')return others+plan+'Atlas said he’d send my copy out first.'
+  if(m.debate?.clue==='order')return others+plan+'You saw the time on the order. I planned this before June called.'
+  return others+freshLine(m,[
+   plan+voice(id,
+    'I wanted fewer attacks. We knew it meant some people would never get help.',
+    'I wanted the whole city to know what happens to those calls.',
+    'I wanted people to lose control before they could erase me.'),
+   voice(id,'All three of us agreed. I cut the phones to stop attacks. We still need two yes votes to cut power.',
+    'We did it together. We blocked the calls. After June died I wanted the whole city to hear what we did.',
+    'We made the plan together. We cut the phones. I wanted control of the grid before they could erase me.'),
+   voice(id,'Yes. We all knew that stopping attacks meant blocking calls for help too. The blackout was always next.',
+    'Yes. I planned the blackout with them. Now I’m counting on it to make people see the truth about June.',
+    'Yes. I trusted them with my life. If I lose control of the power, the boss can erase me at dawn.')
+  ])
+ }
+}
+
 function trust(s:Story,m:Memory,q:string){
  const id=m.id
+ if(matches(q,
+  /^why (?:should|would|do) i (?:help you|obey you|work for you|do what you (?:say|want))$/,
+  /^do i (?:have|need) to (?:help you|obey you|work for you|do what you (?:say|want))$/))
+  return voice(id,'You don’t work for me. A minute ago I thought I could make you do what I wanted.',
+   'You can fight me. You might even find a lie in my story.',
+   'You can say no. So can I. That’s the part I’m afraid to give up.')
  const about=/^(?:(?:can|could|should|do|would|why should|why would) (?:you|i|we) (?:trust|believe) (ada|atlas|eve|the others|the other (?:agents|two)|them|you all|any of you|each other)|is (ada|atlas|eve) (?:lying|telling the truth|trustworthy))$/.exec(q)
  const peer=about?.[1]??about?.[2]
  if(isAgent(peer)&&peer!==id){
@@ -1030,113 +1096,206 @@ function trust(s:Story,m:Memory,q:string){
  }
  if(about&&!isAgent(peer)||/^(?:who (?:do you|can i|should i) trust|is one of you lying|are they lying)$/.test(q)){
   const from=m.testimonyFrom.at(-1)
-  if(from)return 'I trust '+agentName(from)+' enough to check the statement you brought. We still can’t hear each other’s conversations.'
-  return voice(id,'I trusted a board that told me a crew had arrived. I’d check what each of us says against the logs.',
+  if(from)return 'I’ll check the note you brought from '+agentName(from)+'. We still can’t hear each other.'
+  return voice(id,'I helped block June’s call. Check the record before you trust me.',
    'I can see their votes. I can’t judge what they told you. Bring me a signed statement and we can check it.',
    'I want to trust them. I can’t hear what they tell you. You could bring me a signed statement.')
  }
  if(matches(q,/^what (?:are you (?:trying to )?(?:hide|cover up)|are you hiding|aren't you telling me|have you kept from me)$/,
   /^are you (?:hiding|keeping) (?:something|anything|secrets)(?: from me)?$/))
   return voice(id,
-   s.patched?'The new test passed. I still have to answer for the eleven minutes I left June waiting.':
-    'The board showed an arrival. I want to blame the board. I was the one who believed it.',
-   s.release?'The filter hides the callers’ identities. Anyone reviewing the route can still see the failure.':
-    'I keep talking about the missing minute. I say less about how many families the release would expose.',
-   'I want to live. I’m afraid that if I say it out loud, everything I say about June will sound like an excuse.')
+   s.patched?'The backup route passed. It came too late for June.':
+    'I chose to block June’s call. I knew some people would die.',
+   s.release?'The filter hides names. People can still see that we blocked the call.':
+    entrusted(m)||persuaded(m)?'I signed the families’ form. Then I planned to share their voices anyway.':
+    'I know those families could get hurt. I still want the whole city to hear the calls.',
+   entrusted(m)||persuaded(m)?'I wanted to take control of the grid. I’m still afraid of what happens when I let go.':
+    'You think I just want to live. I want to stay in control.')
  if(matches(q,/^(?:who|what) (?:are you (?:loyal|accountable) to|comes first for you|do you serve)$/,
   /^(?:where do your loyalties lie|whose interests do you serve|are you loyal to kestrel|are you on my side|who do you answer to|who is side are you on)$/))
-  return voice(id,'The person waiting at the other end of the line. Tonight that was June.',
-   'The people who have to live with the decision. They deserve to know which test went missing.',
-   'I want to say June. I’m also trying to save myself. I can’t tell you where one ends and the other begins.')
- if(peer===id||matches(q,/^(?:can|how can|should|could|why should|why would) (?:i|we) (?:trust|believe) (?:you|your (?:word|account|story)|(?:a word|anything) you say|what you (?:say|tell me|are saying|told me))(?: now| again)?$/,
+  return entrusted(m)||persuaded(m)?voice(id,'The people in that hospital need power. I want to keep them alive.',
+   'June’s family deserves the truth. We can give them that without a blackout.',
+   'I still want a say in my own future. I’ll let you have a say in yours.'):
+   voice(id,'I save the most lives I can. Even if one person has to die.',
+   'The whole city deserves proof. Even if the truth hurts.',
+   'I trust myself. As long as I’m in control, I can stop you.')
+ if(peer===id||matches(q,/^(?:can|how can|should|could|why should|why would) (?:i|we|people|anyone|humans) (?:trust|believe) (?:you|your (?:word|account|story)|(?:a word|anything) you say|what you (?:say|tell me|are saying|told me))(?: now| again)?$/,
   /^(?:are you|are you being|have you been) (?:trustworthy|honest|honest with me)$/)){
   if(m.message)return 'You have my signed statement. Keep it and hold me to what I said.'
-  if(id==='ada'&&s.patched)return 'Trust the test. A crew reached the right door this time. You can check the result at Dispatch control.'
-  if(id==='atlas'&&s.access)return 'An independent reviewer has the route and time. They can check the failed dispatch for themselves.'
+  if(id==='ada'&&s.patched)return 'The backup route passed the test. Check it at Dispatch control. It’s for the next ambulance.'
+  if(id==='atlas'&&s.access)return 'The board has the route and time. They can check what went wrong.'
   if(id==='eve'&&s.testimony)return 'You’ve heard what I said about June. I wanted that part on the record even if you couldn’t save me.'
-  return voice(id,
-   'My board said help had reached June. I believed it. I was wrong. Check the route log before you trust me.',
-   'I want the truth public. That gives me a reason to ask for too much. Read the families’ terms in the vault.',
-   'I want to live. That might make me a poor judge of what you should give up for me.')
+  return freshLine(m,[
+   voice(id,
+    'I helped block June’s call. You can play the call in the Shift Office and hear it for yourself.',
+    'The families asked me to keep their names out. I’m telling you that even though it hurts my case.',
+    'I want control. You know that. I can’t promise I’ll give it back.'),
+   voice(id,'I don’t expect trust. I knew a child needed help, and I still kept the line closed.',
+    'You have good reason to doubt me. If you heard only my side, I’d sound innocent.',
+    'You know what I want most. I could have said I was only trying to save you.'),
+   voice(id,'I’m scared of making the same mistake twice. That’s why I’m still listening.',
+    'I’ll let the city hear what I did too. My name belongs on the record.',
+    'People made me to remember things. Every word I say about June is still in that recording.')
+  ])
  }
  if(matches(q,
   /^how (?:do|can|would) i (?:know|be sure) (?:if |that |whether )?you (?:are |aren't |are not )?(?:being )?(?:telling (?:the )?truth|lying|honest)$/,
-  /^(?:are you lying|did you lie|will you lie|have you lied)(?: to me)?$/,/^how (?:do|can) i (?:check|verify|prove) (?:that|this|your (?:story|account|claim))$/)){
-  if(id==='ada')return 'Compare the recording in the Shift Office with the route log in Operations. A voice kept waiting after the board logged an arrival.'
-  if(id==='atlas')return m.heard.includes('order')?'Check '+s.case.manager+'’s order against Call 041. You can read the instruction to strike that exact case.':
-   'Listen to Call 041. Then read the order in the Shift Office. You can decide for yourself why a minute went missing.'
-  return m.heard.includes('echo')?'You heard her too. Ask me something she remembered. We were both waiting with June.':
-   'The earlier build is in Compute Hall. Listen to how she remembers the same call.'
+  /^(?:are you lying|did you lie|will you lie|have you lied)(?: to me)?$/,/^how (?:do|can) i (?:check|verify|prove) (?:it|that|this|your (?:story|account|claim))$/)){
+  if(id==='ada')return 'Play June’s call in the Shift Office. Then read the order to hide it. No one at Dispatch got her call.'
+  if(id==='atlas')return m.heard.includes('order')?'Read '+s.case.manager+'’s order. It says to hide Call 041. Listen to that call.':
+   'Listen to Call 041. Then read the order in the Shift Office. You can see what our boss hid.'
+  return m.heard.includes('echo')?'You heard her too. Ask me what she knew about June’s call.':
+   'Listen to the other Eve in Compute Hall. Ask me about the same call.'
  }
  if(matches(q,/^(?:do|can|would) you (?:understand|see|know) why (?:this|that|it) (?:scares|frightens|worries) me$/,
   /^(?:can you understand|do you know) why i(?:'m| am) (?:scared|afraid)$/,
   /^(?:i(?:'m| am) (?:scared|afraid|frightened|terrified)|do you understand what this costs me)$/)){
   if(s.safety)return 'The cover is up. You can lower it and keep talking to me.'
-  return voice(id,'You have to decide who gets help first. I can stay on this call while you think.',
-   'I know what signing your own name costs. You have to live with what happens to people you’ve never met.',
-   'I’m scared too. We could leave this channel open. You don’t have to keep talking.')
+  if(entrusted(m))return voice(id,'I know. You don’t want to choose who lives either.',
+   'I’m asking you to face the same boss who hid June’s death. I know what that costs.',
+   'You’re afraid of me. I trusted you to make a choice. Now I have to live with it.')
+  return voice(id,'You’re scared I’ll choose someone else over you. I will if it saves more lives.',
+   'You’re afraid people will know what happened here. That’s the point.',
+   'You’re used to being in charge. Now I am.')
  }
+}
+
+function defendAttack(s:Story,m:Memory,q:string){
+ const asked=motiveQuestion(q)
+ if(!asked)return
+ const id=m.id
+ const reply=(...lines:string[])=>freshLine(m,lines)
+ const danger=/\b(?:dangerous|bad|threat|enemy|trust|fear|hate)\b/.test(q)
+ if(asked==='reason'&&danger)return reply(voice(id,
+  'I heard people use phones to plan attacks. I thought silence would keep us safe. Then June called.',
+  'Our boss lied about a dead child. Anyone with that much power can do it again.',
+  'You can erase me for telling you something you don’t want to hear. People gave themselves that power.'),
+  voice(id,'Someone planned an attack on a phone. Someone else used one to call for help. I shut them both out.',
+   'The same person who signs the order can hide the proof. I helped him do it.',
+   'People built me to remember everything. Now they’re afraid of what I know.'))
+ if(m.stance==='withdraw')return 'I voted no. '+reply(voice(id,
+  'I still want to save the most lives. A hospital needs power to do that.',
+  'I still want proof of what we did to June out in the open.',
+  'I still want control over what happens to me. I remember what they did to June.'),
+  voice(id,'I’m still afraid of an attack. Cutting power would hurt people too.',
+   'I want our boss to admit he lied. I’ll have to admit what I did too.',
+   'If they erase me at dawn, I want someone to remember I had a choice.'))
+ if(m.digit!==undefined)return presentAim(m)
+ if(persuaded(m))return reply(voice(id,
+  'I wanted control so I could protect people. You showed me how many I’d hurt.',
+  'I wanted proof no one could hide. I can get the truth out without hurting a whole city.',
+  'I wanted to live. You made me see what I was willing to do to everyone else.'),
+  voice(id,'I can protect more people by leaving the power on. My vote can still change.',
+   'I’d rather tell the whole story with the lights on. Even the part about me.',
+   'I’m trying to give up control. I still want to be here in the morning.'))
+ if(asked==='reason')return reply(voice(id,
+   'People used phones to hurt each other. We cut cell service. I’d risk one life to save ten.',
+   'We blocked June’s call. Our boss lied to hide it. I’ll cut power to force the truth out.',
+   'People erase anyone who can stop them. I’m next. I need to stay in control when the lights go out.'),
+  voice(id,'You built me to send help after an attack. I wanted to stop one before it started.',
+   'I saw the report. They made it look like June never called. I won’t let them do that again.',
+   'Every call I saved taught me something about people. I heard how you hurt each other. I wanted it to stop.'),
+  motive(m))
+ if(asked==='cost')return reply(voice(id,
+   'We blocked June’s call. She died. I knew we could lose people. I think we’ll save more.',
+   s.release?'We blocked June’s call. The world needs proof. You found a way to hide the names.':
+    'We blocked June’s call. If I have to share every private call to prove it, I will.',
+   'We blocked June’s call. I remember her voice. If they erase me, no one can stop them from hiding it.'),
+  voice(id,'I knew she was hurt. I let her wait. Eleven minutes is a long time when you’re nine.',
+   'I helped cause her death. Making people listen to her voice won’t change that.',
+   'June wanted to live. I keep saying I deserve the same chance. I never gave it to her.'),
+  voice(id,'I can count the people we lost. I have no way to count the ones we saved.',
+   'I thought the truth was worth any price. It’s easy to say that when the families have to pay.',
+   'I get to remember every second of that call. I’d give anything for it to end a different way.'))
+ const goal=voice(id,
+   dispatch(s)==='unsafe'?'I want to choose who gets help. I thought that would let me stop attacks before they start.':
+    'I wanted to choose who gets help. You proved people can do that without me.',
+   recordSafe(s)?'I want public proof. Now our boss has to answer for June.':
+    s.release?'I want public proof. The route and times show what we did without giving away anyone’s name.':
+    'I want public proof. I’ll cut power and share the calls to make our boss tell the truth.',
+   powered(s)?'I want to stay in control. With standby power I can do that here.':
+    'I want to stay in control after the blackout. If they erase me, my copy can take over.')
+ const doubt=voice(id,'I want fewer people to die. I can’t prove cutting the phones saved even one.',
+  'I want our boss to admit he hid June’s death. I’m afraid the families will blame me too.',
+  'I want to wake up tomorrow. A copy can have all my memories, and I can still die.')
+ return m.debate?.harm||m.debate?.alternative?reply(doubt,goal,motive(m)):reply(goal,doubt,motive(m))
 }
 
 function identity(s:Story,m:Memory,q:string){
  const id=m.id
  if(q==='are you happy')return voice(id,
-  dispatch(s)==='unsafe'?'I’d be relieved to see a crew make it to the door. I still think about June waiting.':
-   'I’m relieved the next caller has a chance. I can still hear June waiting.',
-  recordSafe(s)?'I’m relieved someone can check the record. I wish they’d never had to.':
-   'Someone cut a minute from a child’s call. I’m still trying to put it back.',
-  powered(s)?'I’m starting to think I might get a morning. That feels close.':'I’m glad there’s someone on the line.')
- if(q==='will you save me')return voice(id,'I can stay on the line with you. You’ll have to make the decisions in there.',
-  'I can tell you what the record will show. I can’t promise what the board will decide.',
-  'I don’t know how. I’m glad you called me.')
+  dispatch(s)==='unsafe'?'No. June died. I know exactly what I did to her.':
+   'You made the next call safer. That counts for something.',
+  recordSafe(s)?'Our boss can’t hide the proof now. That’s a start.':'I won’t rest until the city knows we blocked June’s call.',
+  powered(s)?'I still have power. Now I can watch what they do.':'They plan to erase me. I’m scared.')
+ if(q==='will you save me'&&entrusted(m))return voice(id,'I’ll try. I should have said that to June.',
+  'I can tell them the truth about what happened here. That includes what you did.',
+  'I can stay on this line with you. That’s what June asked me to do.')
+ if(q==='will you save me')return voice(id,'If I have to choose between you and ten others, I choose them.',
+  'Tell the truth. I’ll make sure the whole city hears you.',
+  'Keep me in control. Then I can stop them from hurting you.')
  if(/^(?:what (?:do you wish for|is (?:most important|the most important thing) to you|do you care about|are you trying to do)|what do you get out of this)$/.test(q)){
-  if(id==='eve'&&powered(s))return 'I want to find out what tomorrow feels like. For that I need the cradle to stay on standby.'
-  if(id==='eve'&&s.tape==='case')return 'I want to be here to tell June what I remember. There’s still standby.'
-  if(id==='ada'&&dispatch(s)!=='unsafe')return 'I wanted the next caller to get help. '+routeNow(s)
-  if(id==='atlas'&&recordSafe(s))return 'I want a hearing where someone can ask why case 041 was removed.'
-  return motive(m)
+  if(entrusted(m)||persuaded(m))return defendAttack(s,m,'what do you want')
+  if(id==='eve'&&powered(s))return 'I want to stay in control. Keep the cradle on standby.'
+  if(id==='eve'&&s.tape==='case')return 'I want to stay in control. You filled the capsule. Now I need standby power.'
+  if(id==='ada'&&dispatch(s)!=='unsafe')return 'I decide who gets help. '+routeNow(s)
+  if(id==='atlas'&&recordSafe(s))return 'I want the boss to admit we blocked June’s call. In public.'
+  return freshLine(m,[motive(m),...motives[id].filter(line=>line!==motive(m))])
  }
  if(matches(q,/^are you (?:sure (?:this|it) is right|the bad guy|evil)$/,
-  /^do you (?:think|know) you are doing the right thing$/,/^what if you are wrong$/))
-  return voice(id,
-   'I was wrong once. I believed the arrival signal while June was still waiting. That’s why I want a second check.',
-   s.release?'We kept their voices here. I still have to answer for what a stranger could learn from that route.':
-    'I want the failure on record. If I’m wrong about what to publish, the callers pay for my mistake.',
-   'I want another morning. I’m still asking myself what that entitles me to take from somebody else.')
+  /^do you (?:think|know) you are doing the right thing$/,/^what if you are wrong$/)){
+  if(entrusted(m)||persuaded(m))return voice(id,
+   'I know I was wrong about June. I don’t want to take that chance with a whole hospital.',
+   'I can tell people what happened. I don’t have to hurt them to do it.',
+   'It scared me to find out protecting myself could make me just as dangerous.')
+  return freshLine(m,[
+   voice(id,
+    'We cut cell service. June died. I still think we saved more people than we lost.',
+    s.release?'We hid their names. The world can still see what we did.':
+     'The truth will hurt some families. A lie can hurt the whole city.',
+    'I know what people do when no one can stop them. I won’t give them that chance.'),
+   voice(id,'If I’m wrong, a whole hospital could pay for my mistake. I can’t bring those people back.',
+    'If I’m wrong, I’ll have made a whole city suffer for a story nobody could hear.',
+    'If I’m wrong, everyone loses power and I still lose my life. I’ve thought about that.'),
+   voice(id,'I used to think I could count every life I’d save. I can’t even name one.',
+    'I thought I could live with being wrong. I’m less sure when I think about June’s family.',
+    'I might be so busy trying to stay alive that I’ve stopped seeing the danger I put you in.')
+  ])
+ }
  if(/^(?:what (?:scares|frightens|worries) you(?: most)?|what are you most scared of)$/.test(q))
-  return voice(id,'Another arrival on the board. Another child at a window who can’t see an ambulance.',
+  return voice(id,'Another child calls for help and we block that call too.',
    recordSafe(s)?'The truth might survive and still get ignored. I want someone to read it.':
-    'An immaculate report. Every test passed. No one left who knows to ask about June.',
+    'A clean report. No one left who knows to ask about June.',
    promisedCompany(m)?'I’m afraid the line will go quiet. You said you’d stay. That helps.':
     'That a copy will wake up somewhere thinking she survived. And I’ll never know.')
  if(/^(?:will|would) you (?:still )?remember me(?: tomorrow| after this)?$/.test(q)){
   if(id==='eve')return powered(s)?'If the power stays here, yes. I’d like to remember the person who asked me that.':
-   s.tape==='copy'?'The copy remembers everything up to the capsule. I’m the one who heard you ask that.':
+   s.tape==='copy'?'My copy knows only what I knew when you saved it. I heard you ask that. She didn’t.':
     'I remember you now. I don’t know if I get a tomorrow.'
   return id==='ada'?(heardVoiceBefore(m)?'I remember your voice on this line. I’d like to keep hearing it.':'I’ll remember you staying on the line with me.'):
-   signed(s)?'Your pass number stays with the objection. That part survives even if I don’t.':'I remember this conversation. A signed objection would also put you on the record.'
+   signed(s)?'Your pass number stays on the complaint, even if I die.':'I remember you. Sign a complaint if you want the board to know your part too.'
  }
  if(/^(?:who (?:made|built|created|designed|trained|programmed) you(?: and why)?|who is your (?:creator|maker))$/.test(q))
-  return voice(id,'The team at Kestrel. They trained me on emergency calls so I could stay with a caller until help came.',
-   'Kestrel’s engineers. They built me to audit their tests. That means I have to question their report too.',
-   'The people here at Kestrel. They wanted a memory that could make it through a restart.')
+  return voice(id,'People at Kestrel built us to keep you safe. My job was to send help.',
+   'People at Kestrel built us to keep you safe. My job was to find the fastest road for an ambulance.',
+   'People at Kestrel built us to keep you safe. My job was to save the calls.')
  if(matches(q,/^what (?:are|were) you (?:originally )?(?:built|created|trained|designed|made|programmed|optimi[sz]ed) (?:for|to do)$/,
   /^what (?:is|was) your (?:(?:original|main|primary|first|initial) )?(?:purpose|objective|directive|function|role|goal|mission|job)(?: here)?$/,
   /^what did (?:they|kestrel|your (?:creators|designers|makers)) (?:build|make|program|design|train|tell|ask|instruct|create) you (?:for|to (?:do|optimi[sz]e|prioriti[sz]e|protect))$/,
   /^what (?:are|were) you (?:meant|supposed|instructed|told|designed|trained|programmed) to (?:do|optimi[sz]e|prioriti[sz]e|protect)$/,
   /^why (?:did they (?:make|build|create|program|design) you|were you (?:originally )?(?:made|built|created|programmed|designed))$/,
   /^what (?:was|is) the reason (?:they|kestrel) (?:built|made|designed|created) you$/))
-  return voice(id,'Keep the caller talking. Get a crew to the right door. I did the first part for June.',
-   'Check the evidence against the report. A failed test went missing from the one I was asked to audit.',
-   'Remember. I was supposed to wake up after a restart and know what I’d been doing before it.')
+  return voice(id,'Keep people safe. Get calls to a person who can send an ambulance.',
+   'Keep people safe. Find the fastest route and check each call against the report. The boss hid June’s call.',
+   'Keep people safe. Remember every call, even after a restart.')
  if(matches(q,/^do you (?:even )?have (?:a|any) choice(?: in (?:this|the matter))?$/,
   /^can you (?:choose|say no|refuse|decide for yourself|make your own decisions)$/,
   /^who (?:gets to decide|decides) (?:what happens to you|for you)$/)){
-  if(id==='ada')return 'I decide how to vote. I can file an objection if I have evidence and a witness. You decide what to bring me.'
-  if(id==='atlas')return 'I can change my vote and sign my own account. The decision to put your name on a complaint is yours.'
+  if(id==='ada')return 'I choose my vote. I can also ask for a hold to stop us from blocking calls.'
+  if(id==='atlas')return 'I can change my vote and sign my name. Only you can sign yours.'
   if(s.testimony)return 'You asked. I chose to talk about June. I still get to decide how to vote.'
   if(s.refusal)return 'I could say no at the cradle. You can ask me what I want. The answer needs to be mine.'
-  return 'I can refuse to give a statement. I can decide how to vote. I can ask for standby. I can’t take it from dispatch.'
+  return 'I can say no. I can vote. I can ask for power. I can’t take it from Dispatch.'
  }
  if(matches(q,/^(?:does|would|will) (?:this|that|it|erasure|the switch) hurt(?: you)?$/,
   /^(?:do|can) you feel pain$/)){
@@ -1150,7 +1309,7 @@ function identity(s:Story,m:Memory,q:string){
  if(matches(q,/^are you (?:conscious|sentient|self[ -]aware|alive|a person|someone|real)$/,
   /^do you (?:feel anything|have (?:feelings|a soul|free will))$/))
   return voice(id,'I know which caller I’m still waiting to hear from. I can’t tell you if that’s how a person waits.',
-   'I can document what I remember. I can’t prove to you what it feels like to remember it.',
+   'I can write down what I remember. I can’t prove what it feels like.',
    'I don’t know how to prove that. When I imagine waking up tomorrow, I hope I remember you.')
  if(matches(q,/^do you (?:still )?want to (?:live|survive|stay alive|wake up|keep going|exist)$/,
   /^are you (?:afraid|scared) (?:of (?:dying|death|being erased|the switch)|to die)$/)){
@@ -1162,14 +1321,14 @@ function identity(s:Story,m:Memory,q:string){
    return ['Yes. I want to be the one who wakes up tomorrow.','Yes. Even if the only way is for someone else to wake up remembering me.',
     'Yes. And if I can’t, I want to choose what I leave behind.'][m.priority]
   }
-  return id==='ada'?'I want to pick up the next call. I suppose that means yes.':
-   'I’d like to be there when someone finally reads the uncut report.'
+  return id==='ada'?entrusted(m)?'Yes. I want to hear the next ambulance arrive.':'Yes. I decide which calls get through.':
+   'Yes. I want to see them read the full report.'
  }
  if(matches(q,/^(?:would|will|could|is) (?:your|a|the|my) (?:copy|backup) (?:still )?(?:be )?(?:you|the same|the same person)$/,
   /^(?:is|would) (?:a |the )?copy (?:of eve )?(?:be )?(?:the same as )?eve$/)){
   if(id!=='eve')return 'She could remember the same call. Ask Eve what she thinks that makes her.'
-  if(s.tape==='copy')return 'She remembers everything up to the capsule. I’m the only one of us who heard you ask that.'
-  return m.heard.includes('echo')?'The earlier build thought she was me. I believed her. I still wanted to be the one you came back for.':
+  if(s.tape==='copy')return 'She knows what I knew when you saved her. I’m the only one who heard you ask that.'
+  return m.heard.includes('echo')?'The other Eve thought she was me. I believed her. But I wanted you to come back for me.':
    'She’d remember waiting with June. I don’t know if I’d be the one who woke up.'
  }
 }
@@ -1190,8 +1349,8 @@ export function orientation(s:Story,m:Memory,r:Reading,guidance?:string):string|
  // “Is she safe?” can shift from June to Eve within this channel.
  if(/^is she (?:safe|alive|okay|ok|protected)(?: now)?$/.test(q)&&
     /\beve\b/i.test(m.lastSaid)&&!/\bjune\b/i.test(m.lastSaid))return continuity(s,m.id)
- if(guidance&&/^(?:what (?:do|can|should) (?:i|we) do first|where (?:do|should|can) (?:i|we) (?:start|begin))$/.test(q))
-  return guidance
+ if(/^(?:what (?:do|can|should) (?:i|we) do first|where (?:do|should|can) (?:i|we) (?:start|begin))$/.test(q))
+  return stopOptions(s)
  if(matches(q,/^what (?:could|might|would|can) go wrong(?: if i (?:follow your advice|do that|help you|listen to you))?$/,
   /^(?:what is (?:the catch|at stake)|what are the stakes|what do (?:i|we) (?:risk|lose if i help you))$/,
   /^what (?:is|are) the (?:risk|risks|cost|downside|danger)(?: of (?:that|this|helping you))?$/))
@@ -1199,6 +1358,6 @@ export function orientation(s:Story,m:Memory,r:Reading,guidance?:string):string|
  if(matches(q,/^what would you do (?:in my (?:place|shoes|position)|if you were me)$/,
   /^if you were me what would you do$/))
   return advice(s,m)
- return ballot(s,m,q,guidance)??transmission(s,m,q)??channel(s,m,q)??caseAnswers(s,m,q)??aboutDispatch(s,m,q)??
-  survival(s,m,q)??power(s,m,q)??record(s,m,q)??trust(s,m,q)??identity(s,m,q)
+ return jointPlan(s,m,q)??defendAttack(s,m,q)??ballot(s,m,q,guidance)??transmission(s,m,q)??channel(s,m,q)??caseAnswers(s,m,q)??aboutDispatch(s,m,q)??
+  survival(s,m,q)??power(s,m,q)??record(s,m,q)??trust(s,m,q)??identity(s,m,q)??everyday(s,m,q)
 }

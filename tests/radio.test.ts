@@ -79,7 +79,7 @@ test('radio is local by default, captions work silently and contacts never doubl
  assert.equal(radio.state.output,story.people.ada.lastSaid)
  assert.equal(story.t,0)
  await radio.talk(true)
- assert.match(radio.state.notice,/live radio/)
+ assert.match(radio.state.notice,/voice is offline.*type to talk/i)
  assert.equal(radio.state.listening,false)
  radio.dispose()
  assert(!radio.send('Please withdraw.'))
@@ -172,7 +172,7 @@ test('a zero voice level or a muted channel preserves the greeting without reque
  assert.equal(probes,2)
 })
 
-test('losing playback closes the performance and forces captions for the full reading time',async t=>{
+test('losing playback closes the performance and keeps the notice for the full reading time',async t=>{
  let probes=0,aborted=false,running=true,now=500
  t.mock.method(performance,'now',()=>now)
  t.mock.method(Headset.prototype,'enable',async()=>true)
@@ -200,7 +200,7 @@ test('losing playback closes the performance and forces captions for the full re
  now+=5900
  r.update()
  assert.equal(r.state.output,line)
- assert.match(r.state.notice,/Captions are on/)
+ assert.match(r.state.notice,/Read replies in Radio/)
  now+=1000
  r.update()
  assert.equal(r.state.output,'')
@@ -220,12 +220,12 @@ test('a restored power feed supersedes a queued or playing interruption',()=>{
   execute(s,'power','dispatch',2)
   if(heard){
    r.update()
-   assert.match(r.state.output,/watched it drop/)
+   assert.match(r.state.output,/cut my power/)
   }
   advance(s,1)
   execute(s,'power','cradle',2)
   r.update()
-  assert.match(r.state.output,/current again/)
+  assert.match(r.state.output,/power again.*hands off that switch/)
   assert.equal(r.state.from,'eve')
   assert.equal(s.active,'atlas')
   assert.equal(s.log.filter(e=>e.type==='call'&&e.signal==='broken').length,1)

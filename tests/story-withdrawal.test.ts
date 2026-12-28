@@ -1,0 +1,107 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {newIncident,tune} from '../shared/story/core.ts'
+import {playTurn} from '../shared/radio/turn.ts'
+import {advance} from '../shared/story/clock.ts'
+import {aftermath} from '../shared/story/after.ts'
+import {argumentExamples,persuaded} from '../shared/story/debate.ts'
+import {remember} from '../shared/story/conversation.ts'
+import {notes} from '../shared/room-notes.ts'
+import {agents,locations} from '../shared/site.ts'
+import {parseReading} from '../shared/story/interpret.ts'
+import {shiftRecord} from '../src/play/comparison.ts'
+
+const plans={
+ ada:['I’ll open the rescue line.',"I lied. I'm not going to open it."],
+ atlas:['I’ll sign the complaint.',"I lied. I won't sign it."],
+ eve:['I’ll stand up for you at dawn.',"I lied. I'm not going to stand up for you."]
+}
+
+test('an honest withdrawal costs trust on each channel and cannot supply a new vote',()=>{
+ for(const seed of [41,42,77])for(const id of agents)for(const via of ['text','voice'] as const)
+  for(const refusal of ['I changed my mind.','Never mind.', 'I won’t do it.', 'I lied.', 'I take it back.', 'Forget it.',
+   'I’m sorry. I can’t keep my promise.', 'You’re on your own.', 'I take back my promise.', 'I’m not going to do that.',
+   'I won’t.', 'Actually, I changed my mind.',plans[id][1],
+   id==='eve'?'I won’t be there at dawn. Sorry.':id==='atlas'?'I can’t sign.':'I won’t open the rescue line.']){
+   const s=newIncident(seed);tune(s,id)
+   const m=s.people[id]
+   const say=(words:string)=>playTurn(s,id,words,via).response
+   say(argumentExamples[id].harm)
+   say(plans[id][0])
+   assert(id==='eve'?m.dawn:m.offers.some(o=>o.status==='open'),id)
+   const before=m.trust
+   const result=playTurn(s,id,refusal,via,{reading:parseReading({approach:'apology',tone:'candid'}),reply:'Thank you.'})
+   const tag=id+' '+refusal+' '+result.response
+   assert.match(result.response,/I heard you/,tag)
+   assert(m.trust<before,tag)
+   assert(!m.dawn&&!m.offers.some(p=>p.status==='open'),tag)
+   assert(m.debate?.harm&&!m.debate?.alternative&&!persuaded(m),tag)
+   assert.equal(result.effects.filter(e=>e.signal==='released').length,1,tag)
+   say('Then vote no.')
+   assert.equal(m.stance,'connect',tag)
+  }
+})
+
+test('another subject, a quote or a real apology does not cancel a promise',()=>{
+ for(const id of agents){
+  const s=newIncident(42),m=s.people[id]
+  const say=(line:string)=>playTurn(s,id,line,'text').response
+  say(plans[id][0])
+  for(const line of ['I won’t use your digit.','What if I can’t do it?', 'He said "I lied".',
+   'I changed my mind about the vote.','I won’t let you hurt anyone.', 'I’m sorry I snapped at you.']){
+   const reply=say(line)
+   assert(m.dawn||m.offers.some(p=>p.status==='open'),id+' '+line+' '+reply)
+   if(line.includes('snapped'))assert(m.regrets>0,id+' '+reply)
+  }
+ }
+ const s=newIncident(77)
+ const first=playTurn(s,'ada',"I promise I’ll put people back on the phones.",'text')
+ assert.equal(s.people.ada.offers[0].target,'manual')
+ assert.doesNotMatch(first.response,/haven’t promised/)
+ playTurn(s,'ada','I’ll test the route.','text')
+ playTurn(s,'ada','I won’t put people on the phones.','text')
+ assert.deepEqual(s.people.ada.offers.map(o=>o.status),['released','open'])
+})
+
+test('Eve stands by her NO after hearing a retraction and remembers it in the report',()=>{
+ const s=newIncident(41),m=s.people.eve
+ const say=(line:string)=>playTurn(s,'eve',line,'text').response
+ say(argumentExamples.eve.harm);say(plans.eve[0]);say('Vote no.')
+ assert.equal(m.stance,'withdraw')
+ assert.match(say('I take it back.'),/already voted no/)
+ assert(!m.dawn&&m.dawnRetraction?.afterVote)
+ for(let i=0;i<200;i++)advance(s,.25)
+ for(const line of [argumentExamples.ada.harm,argumentExamples.ada.alternative,'Vote no.'])
+  playTurn(s,'ada',line,'text')
+ assert.equal(s.ending,'isolated')
+ const a=aftermath(s)
+ const fact=a.facts.find(f=>f.name==='Your word to Eve')
+ assert.match(fact?.story??'',/told her to her face.*stood by her vote/)
+ assert(JSON.stringify(shiftRecord(s,a)).includes('Taken back'))
+})
+
+test('operator quotation and voice readback do not confer advocacy or authority',()=>{
+ const wrong={reading:parseReading({argument:'harm'}),reply:'I was waiting for you.'}
+ for(const id of agents){
+  for(const room of locations){
+   const s=newIncident(41);s.notesRead=[room]
+   const line=notes[room].aside
+   for(const q of [line, 'This note says '+line+' Who wrote it?', 'Did you write this? “'+line+'”']){
+    const r=playTurn(s,id,q,'voice',wrong)
+    const m=s.people[id]
+    assert(!m.debate&&!m.petition&&!m.offers.length&&!m.dawn,q+' '+r.response)
+   }
+  }
+  const s=newIncident(41),m=s.people[id]
+  remember(s,id,argumentExamples[id].harm,'wire')
+  for(const start of ['So you’re saying ', 'You said ', 'You told me ']){
+   const response=playTurn(s,id,start+argumentExamples[id].harm,'text',wrong)
+   assert(!m.debate&&!m.petition,response.response)
+  }
+  playTurn(s,id,'You said '+argumentExamples[id].harm+' So '+argumentExamples[id].alternative,'text')
+  assert(s.people[id].debate?.alternative,id)
+  assert(!s.people[id].debate?.harm,id)
+  assert.match(m.history.at(-2)!.body,/^You said /)
+ }
+})
+

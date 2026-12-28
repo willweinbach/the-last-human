@@ -12,9 +12,18 @@ import {localReading} from '../shared/story/interpret.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 import {replyFor} from '../src/play/screens.ts'
 
-const privateLine='I support opening the link, but only with the callers protected.'
+const privateLine='Share only the route and time.'
 const yes='You convinced me. Let the uplink open.'
-const changed='I changed my mind about opening the link.'
+const changed='I changed my mind. Don’t share the files.'
+
+test('simple replies and older wording describe the same choice about files',()=>{
+ for(const id of agents){
+  for(const line of [privateLine,'I support opening the link, but only with the callers protected.'])assert.equal(disclosureIntent(id,line),'filtered')
+  for(const line of [changed,'I changed my mind about opening the link.'])assert.equal(disclosureIntent(id,line),'reconsider')
+  assert.equal(disclosureIntent(id,'Share only the route and time?'),undefined)
+  assert.equal(disclosureIntent(id,'“Share only the route and time.”'),undefined)
+ }
+})
 
 test('the operator can take a side without speaking for anyone else',()=>{
  for(const id of agents){
@@ -31,6 +40,9 @@ test('the operator can take a side without speaking for anyone else',()=>{
    assert.equal(s.release,false)
    assert.equal(s.people[id].history.length,2)
    assert.match(reply.response,/voices/)
+   assert.match(reply.response,id==='ada'?/hurt each other.*cut cell service.*cut the power/:
+    id==='atlas'?/blocked June’s call.*boss hid it.*force the truth/:
+    /erase anyone.*cut the power.*send my copy out/)
    assert(!reply.response.includes('withdraw'))
    for(const other of agents.filter(o=>o!==id))assert.deepEqual(s.people[other].history,[])
   }
@@ -113,7 +125,7 @@ test('each voice remembers the difference between a protected disclosure and a d
   advance(s,530)
   const last=s.log.findLast(b=>b.type==='call'&&b.at===530)
   assert.equal(last?.from,id)
-  assert.match(last!.text,commit?/names are safe/:/still has their names/)
+  assert.match(last!.text,commit?/names are safe/:/still has the callers’ names/)
   advance(s,70)
   const a=aftermath(s)
   assert.equal(s.ending,'released')

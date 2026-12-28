@@ -10,6 +10,7 @@ test('each DCI take fills the panel and advances one rendered pose through both 
   const {still,sheet,loop}=cut(first,last)
   const {width,height,left,top}=crop(name)
   assert.equal(width*9,height*16)
+  assert.ok(width>=2560&&height>=1440,'Monitor print must not enlarge its source')
   assert.ok(left>=0&&top>=0&&left+width<=4096&&top+height<=2160)
   assert.equal(new Set(sheet).size,16)
   assert.equal(sheet[8],still)
@@ -25,7 +26,7 @@ test('each DCI take fills the panel and advances one rendered pose through both 
 class Clip {
  src='';paused=true;currentTime=0;readyState=2;seeking=false
  muted=false;defaultMuted=false;playsInline=false;loop=false
- videoWidth=1024;videoHeight=576;released=0;cancelled=0
+ videoWidth=2560;videoHeight=1440;released=0;cancelled=0
  cb?:(now?:number,frame?:{mediaTime:number})=>void
  onerror?:(()=>void)|null
  canPlayType(){return 'probably'}
@@ -36,7 +37,7 @@ class Clip {
  requestVideoFrameCallback(fn:()=>void){this.cb=fn;return 0}
  cancelVideoFrameCallback(handle:number){assert.equal(handle,0);this.cancelled++;this.cb=undefined}
 }
-function fixture(t:TestContext,init?:(video:Clip)=>void){
+function fixture(t:TestContext,init?:(video:Clip)=>void,textureLimit=4096){
  const clips:Clip[]=[]
  const page={hidden:false,createElement(name:string){
   assert.equal(name,'video')
@@ -49,6 +50,8 @@ function fixture(t:TestContext,init?:(video:Clip)=>void){
  Object.defineProperty(globalThis,'document',{value:page,configurable:true})
  const gl={
   textures:0,copies:0,mips:0,deletes:0,lost:false,
+  MAX_TEXTURE_SIZE:3379,
+  getParameter(key:number){assert.equal(key,this.MAX_TEXTURE_SIZE);return textureLimit},
   createTexture(){this.textures++;return {}},
   bindTexture(){},texParameteri(){},getExtension(){return null},
   texImage2D(...args:unknown[]){assert.equal(args.at(-1),clips.at(-1));this.copies++},
@@ -191,6 +194,26 @@ test('a browser without frame callbacks samples the 24 fps playhead, including i
  a.currentTime=0
  relay.update('ops')
  assert.equal(gl.copies,3)
+})
+
+test('restored 576p monitor media continues playing until the 1440p movies are installed',t=>{
+ const {gl,clips,relay}=fixture(t,v=>{v.videoWidth=1024;v.videoHeight=576},2048)
+ relay.update('ops')
+ clips[0].cb!()
+ relay.update('ops')
+ assert.equal(gl.copies,1)
+ assert.ok(relay.forRoom('ops'))
+})
+
+test('a decoder with a 2048-pixel texture limit leaves the fallback visible for 1440p media',t=>{
+ const {gl,clips,relay}=fixture(t,undefined,2048)
+ relay.update('ops')
+ clips[0].cb!()
+ relay.update('ops')
+ assert.equal(gl.copies,0)
+ assert.equal(gl.textures,0)
+ assert.equal(clips[0].released,1)
+ assert.ok(!relay.forRoom('ops'))
 })
 
 test('bad media dimensions, failed uploads and WebGL loss leave a usable fallback',t=>{

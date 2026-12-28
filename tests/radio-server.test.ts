@@ -355,7 +355,6 @@ test('a barge-in cancels classification and releases the turn even when its back
 test('connection leases count short exchanges, cancel idempotently and throttle bursts',()=>{
  const short=new Budget(1500,20)
  const noStop=()=>assert.fail('Unexpected timeout')
- assert.equal(short.begin(noStop,performance.now()-1),'limit')
  const release=short.begin(noStop)
  assert.equal(short.begin(noStop),'busy')
  assert.equal(typeof release,'function')
@@ -392,6 +391,43 @@ test('an unfinished hold has a hard lease deadline and closes its own upstream s
  assert.deepEqual(await fetch(g.url+path,{headers}).then(res=>res.json()),{online:false})
 })
 
+test('a quiet voiced phrase keeps its lead-in and reaches recognition at an audible level',async t=>{
+ const model=fake(),v=scene(newIncident(41),'ada')
+ const received:Buffer[]=[]
+ model.voice=(_v,h)=>({
+  append:pcm=>received.push(pcm),
+  release:()=>{h.final('');h.end()},
+  say:()=>assert.fail('Unexpected cue'),
+  close:()=>{},
+ })
+ const g=await createGame({port:0,model})
+ t.after(g.close)
+ const c=await connection(g.url)
+ c.send({type:'voice',scene:v,audible:false,duplex:true})
+ const packet=Buffer.alloc(1920)
+ c.ws.send(packet)
+ // Microphone speech with a changing envelope below the old 200-count gate.
+ for(let n=0;n<9;n++){
+  const voice=Buffer.alloc(1920)
+  for(let i=0;i<960;i++){
+   const j=n*960+i
+   const y=(.6+.38*Math.sin(.0018*j))*(90*Math.sin(.052*j)+39*Math.sin(.104*j))
+   voice.writeInt16LE(Math.round(y),2*i)
+  }
+  c.ws.send(voice)
+ }
+ c.send({type:'release',scene:v})
+ await c.ended
+ assert.deepEqual(c.frames,[{type:'stream'},{type:'done'}])
+ assert.equal(received.length,10)
+ assert.deepEqual(received[0],packet)
+ for(const b of [received[1],received.at(-1)!]){
+  let peak=0
+  for(let i=0;i<b.length;i+=2)peak=Math.max(peak,Math.abs(b.readInt16LE(i)))
+  assert(peak>1000&&peak<32767)
+ }
+})
+
 test('silent holds, button taps and a single click do not start a paid model',async t=>{
  const model=fake()
  let opened=0
@@ -401,7 +437,15 @@ test('silent holds, button taps and a single click do not start a paid model',as
  t.after(g.close)
  const click=Buffer.alloc(12000)
  click.writeInt16LE(32000,8000)
- for(const packet of [Buffer.alloc(9000),click,signal().subarray(0,2400)]){
+ const hum=Buffer.alloc(12000),noise=Buffer.alloc(12000),steady=Buffer.alloc(12000)
+ let seed=42
+ for(let i=0;i<6000;i++){
+  hum.writeInt16LE(Math.round(140*Math.sin(Math.PI*i/200)),2*i)
+  steady.writeInt16LE(Math.round(120*Math.sin(Math.PI*i/40)),2*i)
+  seed=Math.imul(seed,1664525)+1013904223|0
+  noise.writeInt16LE(seed>>24,2*i)
+ }
+ for(const packet of [Buffer.alloc(9000),click,signal().subarray(0,2400),hum,noise,steady]){
   const c=await connection(g.url)
   c.send({type:'voice',scene:v,audible:false})
   c.ws.send(packet)
@@ -465,54 +509,4 @@ test('instrument readback skips interpretation and reads the changed clock at co
  assert.equal(reads,0)
  assert.deepEqual(c.frames.slice(-4),[{type:'result',words:line},{type:'output',words:s.people.eve.lastSaid},4800,{type:'done'}])
  assert.match(s.people.eve.lastSaid,/08:22/)
-})
-
-test('only an unheard voice reply may use one new, metered output session',async t=>{
- for(const mode of ['recover','heard','twice','budget','silent','typed'] as const){
-  const line='Where am I?',s=preview(v),model=fake(line)
-  const captures:boolean[]=[],scripts:string[]=[]
-  const budget=new Budget(35_000,mode==='budget'?1:2)
-  let appended=0,closed=0
-  model.live=(_,capture,h)=>{
-   captures.push(capture)
-   return {
-    append:()=>appended++,
-    release:()=>h.final(line),
-    say:words=>{
-     scripts.push(words)
-     if(scripts.length===1){
-      if(mode==='heard')h.audio(Buffer.alloc(240))
-      h.fail(mode==='silent'?'silent':'unavailable')
-      h.audio(Buffer.alloc(600))
-      h.end()
-     }else if(mode==='twice')h.fail('unavailable')
-     else setImmediate(()=>{h.output(words);h.audio(Buffer.alloc(4800));h.end()})
-    },
-    close:()=>{closed++;h.fail('unavailable')}
-   }
-  }
-  const game=await createGame({port:0,model,budget})
-  t.after(game.close)
-  const c=await connection(game.url),type=mode==='typed'?'text':'voice'
-  c.ws.on('message',(raw,binary)=>{
-   if(binary||JSON.parse(raw.toString()).type!=='result')return
-   playTurn(s,v.id,line,type)
-   c.send({type:'perform',scene:scene(s,v.id)})
-  })
-  if(type==='voice'){
-   c.send({type,scene:v,audible:true})
-   c.ws.send(signal())
-   c.send({type:'release',scene:v})
-  }else c.send({type,scene:v,words:line,audible:true})
-  await c.ended
-  const retry=mode==='recover'||mode==='twice'
-  assert.equal(s.people.eve.turns,1)
-  assert.equal(appended,type==='voice'?1:0)
-  assert.deepEqual(captures,retry?[true,false]:[type==='voice'])
-  assert.equal(closed,captures.length)
-  assert.deepEqual(scripts,captures.map(()=>s.people.eve.lastSaid))
-  assert.equal(budget.available,!retry&&mode!=='budget')
-  assert.deepEqual(c.frames.map(x=>typeof x==='number'?x:x.type),mode==='recover'?
-   ['result','output',4800,'done']:mode==='heard'?['result',240,'error']:['result','error'])
- }
 })

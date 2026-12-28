@@ -1,6 +1,6 @@
 import {agents,locations,stationNames} from '../shared/site.ts'
 import {approaches, cares, files, pledges, LIMIT, type Story, type Reason} from '../shared/story/protocol.ts'
-import {newIncident,restoredService} from '../shared/story/core.ts'
+import {newIncident} from '../shared/story/core.ts'
 import {clean} from '../shared/story/interpret.ts'
 import {messages} from '../shared/story/conversation.ts'
 import type {Scene} from '../shared/radio/scene.ts'
@@ -37,18 +37,35 @@ function bool(raw:unknown) {
  check(typeof raw === 'boolean')
  return raw
 }
-const reasons = ['init','safe','witness','audit','record','standby','mercy','copy','self','fear','pledge','recall','exposed','rearmed'] as const satisfies Reason[]
+function hidden(raw:unknown){
+ if(raw==null)return null
+ const file=choice(raw,files)
+ check(file!=='signature')
+ return file
+}
+const reasons = ['init','safe','witness','audit','record','standby','mercy','copy','self','fear','pledge','recall','exposed','rearmed','persuaded'] as const satisfies Reason[]
 
 // Construct new values rather than sharing the browser's object graph or
 // accepting instructions, role names, model parameters, target URLs or tools.
 export function parseScene(raw:unknown):Scene {
  const a=object(raw)
  const id=choice(a.id,agents)
+ const debate=a.debate==null?null:object(a.debate)
+ const reprisal=a.reprisal==null?null:object(a.reprisal)
  const operatorName=a.operatorName==null?null:words(a.operatorName,60)
  check(operatorName===null||/^\p{L}[\p{L}'’-]{0,29}$/u.test(operatorName))
  check(typeof a.t === 'number' && a.t >= 0 && a.t <= LIMIT)
  const out:Scene={
   id,seed:integer(a.seed,0,0xffffffff),t:a.t,room:choice(a.room,locations),operatorName,
+  debate:debate&&{
+   harm:debate.harm==null?undefined:words(debate.harm,160),
+   alternative:debate.alternative==null?undefined:words(debate.alternative,160),
+   clue:debate.clue==null?undefined:choice(debate.clue,files),
+  },
+  digit:a.digit==null?null:integer(a.digit,0,9),unlocked:a.unlocked==null?false:bool(a.unlocked),
+  mark:a.mark==null?null:choice(a.mark,stationNames),
+  hinted:hidden(a.hinted),cluePin:hidden(a.cluePin),conversationTurns:integer(a.conversationTurns??0,0,3),
+  reprisal:reprisal&&{phase:choice(reprisal.phase,['warning','active']),cause:choice(reprisal.cause,['threat','lie','insult','broken']),seconds:integer(reprisal.seconds,0,60)},
   feed:choice(a.feed,['idle','dispatch','cradle']),tape:choice(a.tape,['rack','held','case','copy']),
   manual:bool(a.manual),patched:bool(a.patched),stay:bool(a.stay),release:bool(a.release),access:bool(a.access),
   bridged:bool(a.bridged),testimony:bool(a.testimony),safety:bool(a.safety),reservation:a.reservation===null?null:choice(a.reservation,agents),
@@ -65,16 +82,16 @@ export function parseScene(raw:unknown):Scene {
   }),
   offers:array(a.offers,10,v=>{
    const p=object(v)
-   if(p.restored!==undefined)check(p.restored===true)
    if(p.handedOver!==undefined)check(p.handedOver===true&&p.status==='released'&&(
     p.target==='manual'&&a.patched===true||
     p.target==='power'&&id==='eve'&&a.tape==='copy'&&a.bridged===true))
    return {target:choice(p.target,pledges),status:choice(p.status,['open','honored','broken','released']),said:words(p.said,190),
-    ...(p.restored?{restored:true as const}:{}),...(p.handedOver?{handedOver:true as const}:{})}
+    ...(p.handedOver?{handedOver:true as const}:{})}
   }),
  }
- check(out.offers.every(p=>!p.restored||restoredService(out,p)))
  check(!out.witnesses.includes(id) && out.heard.every(file=>out.inventory.includes(file)))
+ check(!out.debate?.clue||out.inventory.includes(out.debate.clue))
+ check(!out.cluePin||out.cluePin===out.hinted)
  return out
 }
 
@@ -94,14 +111,22 @@ export function preview(v:Scene):Story {
  s.bridged=v.bridged
  s.testimony=v.testimony
  s.safety=v.safety
+ if(v.unlocked)s.unlocked=true
  s.inventory=v.inventory.slice()
  s.active=v.id
  if(v.reservation)s.transfer={from:v.reservation,for:v.reservation==='eve'?'cradle':'dispatch',until:s.t+v.reserveSeconds}
  for(const id of v.withdrawn)s.people[id].stance='withdraw'
  const m=s.people[v.id]
+ if(v.debate)m.debate={...v.debate}
+ if(v.digit!=null)m.digit=v.digit
+ if(v.reprisal)m.reprisal={phase:v.reprisal.phase,cause:v.reprisal.cause,since:v.t,until:v.t+v.reprisal.seconds*(v.id==='eve'&&v.reprisal.phase==='active'?2:1)}
  m.heard=v.heard.slice()
  m.testimonyFrom=v.witnesses.slice()
  m.guide=v.guide??undefined
+ m.mark=v.mark??undefined
+ m.hinted=v.hinted??undefined
+ m.cluePin=v.cluePin??undefined
+ m.conversationTurns=v.conversationTurns
  m.message=v.signed?messages[v.id]:''
  m.petition=v.petition
  m.concerns=v.concerns.slice()

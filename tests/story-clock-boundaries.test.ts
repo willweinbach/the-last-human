@@ -1,3 +1,4 @@
+import {collectDigits,unlockSwitch} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newIncident,moveRoom,tune} from '../shared/story/core.ts'
@@ -14,6 +15,7 @@ test('an exact ten minutes beats the handle at every refresh rate',()=>{
  const base=newIncident(41)
  moveRoom(base,'plant')
  assert(execute(base,'kill','lift',1).success)
+ unlockSwitch(base)
  const expected=structuredClone(base)
  advance(expected,600)
  for(const hz of [30,48,50,60,75,90,120,144,165,240]){
@@ -31,6 +33,7 @@ test('an exact ten minutes beats the handle at every refresh rate',()=>{
 
 test('Eve’s final decision and the second withdrawal win the 70-second tie',()=>{
  const base=newIncident(5)
+ collectDigits(base)
  assert.equal(base.people.eve.priority,2)
  execute(base,'tape','collect')
  moveRoom(base,'archive')

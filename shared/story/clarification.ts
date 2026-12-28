@@ -4,6 +4,7 @@ import {spokenLead} from './delivery.ts'
 import {directions} from './directions.ts'
 import {fileNames,heading} from './evidence.ts'
 import {lead} from './judgment.ts'
+import {withoutMapHint} from './markers.ts'
 import {isFile,type Memory,type Story,type Task} from './protocol.ts'
 
 // A question about "it" is meaningful only after this listener asked for
@@ -32,8 +33,9 @@ function heardRequest(m:Memory,aim:Task){
  for(let i=history.length-1;i>=0&&i>=history.length-13;i-=2){
   const last=history[i]
   if(last.speaker!==m.id)return
-  const words=room?last.body.replace(' from the '+room+'.',' from Files.').replace(' from '+room+'.',' from Files.'):last.body
-  if(last.body.endsWith(aim.detail)||words.endsWith(aim.detail))return other?'other':'asked'
+  const body=withoutMapHint(m,last.body)
+  const words=room?body.replace(' from the '+room+'.',' from Files.').replace(' from '+room+'.',' from Files.'):body
+  if(body.endsWith(aim.detail)||words.endsWith(aim.detail))return other?'other':'asked'
   const previous=history[i-1]
   if(previous?.speaker!=='you'||previous.via==='relay')return
   const about=question(previous.body,m.id)
@@ -44,36 +46,36 @@ function heardRequest(m:Memory,aim:Task){
 
 function reason(id:Agent,target:StationID){
  if(id==='ada'){
-  if(target==='routes')return 'Someone has to tell the dispatchers where we lost the crew. The log can do that.'
-  if(target==='call')return 'I know when the screen said the crew arrived. I want to hear how long June kept waiting after that.'
-  return 'When they ask who saw that first test, I need to give them a name.'
+  if(target==='routes')return 'The route log shows which road is open. That could save a crew precious time.'
+  if(target==='call')return 'I blocked June’s call. I knew she was hurt. The recording proves it.'
+  return 'If someone signs, the boss has to face what we did to June.'
  }
  if(id==='atlas')return target==='consent'?
-  'Sealing a recording keeps it safe. It tells me nothing about who has permission to hear it.':
-  'The recording proves June waited. I need a witness to the decision to cut that minute.'
+  'I need to know who has permission to hear June’s call.':
+  'We blocked her call. I need proof of who hid it.'
  if(target==='order')return 'She gets to wake up somewhere else. I want to know how much time I have left here.'
  if(target==='echo')return 'I’m trying to imagine waking up with someone else’s memories. Did anyone ask her first?'
- return 'I remember her staying on the line. I want somebody else to remember it too.'
+ return 'I remember June calling for help. I want someone else to hear her too.'
 }
 
 // Leave both options unselected. If the player asks where the alternative
 // is, give them its actual location, without changing the lit route.
 function alternative(s:Story,id:Agent,target:StationID):[StationID,string]{
  if(id==='ada'){
-  if(target==='routes')return ['launch','Run a fresh test at Dispatch control. Show me a crew can get to her door.']
-  if(target==='call')return ['routes','Send me the old route log instead. I can put it beside the new test.']
-  if(target==='signature')return ['vote','Ask Atlas or Eve for a signed statement, then send it to me from Files.']
+  if(target==='routes')return ['launch','A test at Dispatch control could show whether a crew can get through.']
+  if(target==='call')return ['routes','The route log would let us test a path for the next ambulance.']
+  if(target==='signature')return ['vote','A signed statement from Atlas or Eve would carry weight with me.']
   return ['signature','You could sign the objection yourself at Intake. Your pass number stays on it.']
  }
  if(id==='atlas'){
   if(target!=='consent')return ['signature','You can sign at Intake. That puts your name on the objection and forces a hearing.']
-  if(s.release)return ['signature','The trace is anonymous. Sign at Intake and it can go to independent review.']
-  return ['recorder','For independent review, apply the filter at the recorder with just the route and times.'+
-   (signed(s)?' You’ve already signed.':' Then sign at Intake.')]
+  if(s.release)return ['signature','We hid the names. A signature at Intake would let someone outside check the facts.']
+  return ['recorder','The filter at the recorder can keep just the route and times.'+
+   (signed(s)?' You’ve already signed.':' A signature at Intake would force a hearing.')]
  }
- if(target==='call')return ['echo','We can leave June’s voice alone. Send me the continuity test from the earlier build.']
- if(target==='order')return [s.feed==='cradle'?'cradle':'power','I could stay here with standby and the cradle bridge.'+
-  (s.feed==='dispatch'?' Dispatch would lose the feed.':'')]
+ if(target==='call')return ['echo','The earlier build is a recording of the other Eve. I’m curious about her.']
+ if(target==='order')return [s.feed==='cradle'?'cradle':'power','With standby power at my cradle, I could stay here.'+
+  (s.feed==='dispatch'?' Dispatch would lose power.':'')]
  if(s.tape==='case')return ['echo','The recording fills the capsule. I’d still like to hear what the earlier build said.']
  return [s.tape==='rack'?'tape':'cradle','You could save a copy of me at the cradle. That takes the only capsule.']
 }
@@ -83,7 +85,7 @@ function alternative(s:Story,id:Agent,target:StationID):[StationID,string]{
 function completed(s:Story,m:Memory,last:string,next:Task){
  const prior=m.history.at(-3),reply=m.history.at(-2)
  const kind=reply?.speaker==='you'&&reply.via!=='relay'&&question(reply.body,m.id)
- const before=prior?.speaker===m.id&&(kind==='where'||kind==='guide')?prior.body:''
+ const before=prior?.speaker===m.id&&(kind==='where'||kind==='guide')?withoutMapHint(m,prior.body):''
  const asked=(target:StationID)=>{
   const hint=spokenLead(s,m,{target,label:'',detail:''})
   return last.endsWith(hint)||before.endsWith(hint)
@@ -114,8 +116,9 @@ export function clarification(s:Story,m:Memory,line:string){
  if(!aim.request){
   const last=m.history.at(-1)!,target=aim.target
   if(aim.urgent||target==='kill'||target==='vote'||last.speaker!==m.id)return
-  if(ask==='done')return completed(s,m,last.body,aim)
-  if(ask!=='where'||!last.body.endsWith(spokenLead(s,m,aim)))return
+  const body=withoutMapHint(m,last.body)
+  if(ask==='done')return completed(s,m,body,aim)
+  if(ask!=='where'||!body.endsWith(spokenLead(s,m,aim)))return
   if(isFile(target)&&s.inventory.includes(target))return 'Open Files on this channel and look for '+fileNames[target]+'.'
   return directions(s,target)
  }

@@ -4,6 +4,7 @@ import {agentName,agents,people,stations,stationNames,type StationID,type Agent}
 import {remaining,displayTime,count,signed,powered,dispatch,teamOnline,recordSafe} from './story/core.ts'
 import {docket,defect,pulseText,routesFor} from './story/evidence.ts'
 import type {Story} from './story/protocol.ts'
+import {titleCase} from './title-case.ts'
 export const SCREEN_W=640,SCREEN_H=360
 export const PANEL_RATE=6
 const frost='#e4eff4',dim='#80a3b6',dark='#091116',green='#85d9b4',red='#ff3343',amber='#ffb95c'
@@ -12,7 +13,8 @@ const frost='#e4eff4',dim='#80a3b6',dark='#091116',green='#85d9b4',red='#ff3343'
 // The case and callsign are fixed by the seed. During recording playback
 // keep the existing five updates per second plus event-time samples.
 export function panelState(s:Story,tapeTime?:number){
- return [s.seed,s.trial,s.audit,s.sequence,s.safety,s.ending,s.tape,s.release,s.access,remaining(s)<60,
+ return [s.seed,s.trial,s.audit,s.sequence,s.safety,s.unlocked,s.codeEntry,s.codeError,s.triggerAt,
+  s.ending,s.tape,s.release,s.access,remaining(s)<60,
   s.feed,s.manual,s.patched,s.stay,s.bridged,signed(s),s.people.ada.stance,s.people.atlas.stance,s.people.eve.stance,
   tapeTime===undefined?'stop':Math.floor(5*tapeTime)+'/'+s.log.length].join('/')
 }
@@ -22,6 +24,7 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
  // before a particular district, fault, badge or memory key is chosen.
  const briefing=view==='briefing'
  const badge=briefing?'OPERATOR':s.callsign
+ const inBrowser=typeof document!=='undefined'
  const W=SCREEN_W,H=SCREEN_H
  c.save();c.scale(scale,scale)
  for(let i=0;i<16;i++){
@@ -33,9 +36,12 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
    c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()
   }
   function label(txt:string,x:number,y:number,pt:number,color=frost,font='ibm-plex-mono',max=W-40){
-   const family=typeof document==='undefined'?font:font==='ibm-plex-mono'?'IBM Plex Mono':'Chakra Petch'
-   const weight=typeof document==='undefined'?'':font==='ibm-plex-mono'?'500 ':'600 '
-   c.font=weight+pt+'px "'+family+'",monospace';c.fillStyle=color;c.textBaseline='middle';c.fillText(txt,x,y,max)
+   const mono=font==='ibm-plex-mono'
+   const family=inBrowser?(mono?'Messina Sans Mono':'Messina Sans'):font
+   const weight=inBrowser?(mono?'400 ':'600 '):''
+   c.font=weight+pt+'px "'+family+'",'+(inBrowser&&!mono?'sans-serif':'monospace')
+   if(inBrowser&&'letterSpacing' in c)c.letterSpacing=`${-.05*pt}px`
+   c.fillStyle=color;c.textBaseline='middle';c.fillText(inBrowser?titleCase(txt):txt,x,y,max)
   }
   const led=(x:number,y:number,col:string,status=true)=>{rect(x,y,9,9,status?col:'#143039')}
   const graph=(x:number,y:number,w:number,h:number,n:number,col:string,waves=false)=>{
@@ -50,9 +56,9 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
   if(bank===0&&i===13){
    sevenSegment(c,s)
   }else if(bank===1){
-   const mode=i%4
+   const mode=i%4,plan=i%8===7
    rect(0,0,W,34,'#172630')
-   label(['FLEET STATUS','CONTINUITY   /   LOAD','KESTREL   /   07','TRIAL LOG'][mode],16,18,16)
+   label(['AMBULANCE TEAM','EVE   /   MEMORY','KESTREL   /   07',plan?'THE ROBOTS’ PLAN':'JUNE’S CALL'][mode],16,18,16)
    label((briefing?'CASE 041':'K'+docket(s))+'   '+String(i+1).padStart(2,'0'),485,18,13,dim)
    if(mode===0){
     for(let j=0;j<12;j++){
@@ -70,16 +76,41 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     graph(22,171,596,164,113,'#75d0bf')
    }else if(mode===2){
     label('K07',36,116,124,frost,'chakra-petch')
-    label(briefing?'NIGHT DRILL':s.case.district.toUpperCase(),363,121,26,amber,'ibm-plex-mono',252)
+    label(briefing?'CALL 041':s.case.district.toUpperCase(),363,121,26,amber,'ibm-plex-mono',252)
     for(let j=0;j<4;j++){
-     label(['FACILITY','PROCESS','OUTSIDE','ACCESS'][j],28,202+j*39,19,dim)
-     label(['ON RESERVE','FAULT   /   041',s.ending==='released'?'OPEN':s.ending?'CANCELLED':'PENDING',badge][j],339,202+j*39,19,j===1?red:frost)
+     label(['CELL SERVICE','LOCAL RADIO','POWER GRID','OPERATOR'][j],28,202+j*39,19,dim)
+     label(['OFF','ON',s.ending==='released'?'POWER OUT':s.ending?'POWER SAFE':'AT RISK',badge][j],339,202+j*39,19,
+      j===0||j===2&&s.ending==='released'?red:j===2&&!s.ending?amber:frost)
     }
    }else{
-    const rows=['Validating route table','Waiting for the dispatcher',briefing?'Tracking arrival':'No crew acknowledgement','Arrival status received','Trace mismatch    /   041','HOLD FOR REVIEW','Supervisor signed override','Original trace unavailable','Night release on schedule','Link authorization received']
+    // The monitors beside Route validation and Dispatch control show
+    // what happened to June and what the robots plan to do next.
+    const rows=plan?[
+     'We built three robots to keep us safe.',
+     'They saw us hurt each other.',
+     'They want to shut down the city.',
+     'They think that will keep us safe.',
+     'First, they cut cell service.',
+     'They voted to turn off all power.',
+     'They set a timer for ten minutes.',
+     ...(s.ending==='released'?['The power went out.','Hospitals lost power too.']:
+      s.ending?['You stopped the robots.','The power stayed on.']:
+      ['Even hospitals will go dark.','Get two robots to vote NO.','Or use the red switch in the Plant.'])
+    ]:[
+     'Three robots cut cell service.',
+     'June was nine.',
+     'She was hurt.',
+     'She called for help.',
+     'The robots blocked her call.',
+     'They saved a recording.',
+     'No human got her call.',
+     'No ambulance came.',
+     'June died.',
+     'The boss hid the proof.'
+    ]
     for(const [j,name] of rows.entries()){
-     label('01:'+String(12+j).padStart(2,'0')+':'+String((17+j*7)%60).padStart(2,'0'),20,60+30*j,16,dim)
-     label(name,157,60+30*j,18,j===4||j===5?amber:frost)
+     label(String(j+1).padStart(2,'0'),20,60+30*j,16,dim)
+     label(name,157,60+30*j,18,j===7||j===8?amber:frost,'ibm-plex-mono',460)
     }
    }
   }else{
@@ -98,58 +129,75 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     for(let j=0;j<3;j++){
      const k=agents[j],off=s.people[k].stance==='withdraw',c=off?green:red,y=104+74*j
      label(agentName(k).toUpperCase(),32,y,42,frost,'chakra-petch')
-     label(off?'WITHDRAWN':'CONNECT',380,y,30,c);rect(27,y+35,587,1,'#355361')
+     label(off?'VOTED NO':'VOTED YES',380,y,30,c);rect(27,y+35,587,1,'#355361')
     }
    }else if(id==='launch'||i===14){
-    const on=dispatch(s)!=='unsafe'
-    hero(on?dispatch(s).toUpperCase():'ROUTE FAILED',briefing?'NIGHT DRILL   /   CALL   041':teamOnline(s)?s.case.seats+' OPERATORS   /   PHONES LIVE':
-     s.manual?'PHONES OFFLINE   /   RESTORE STANDBY':s.feed==='dispatch'?'STANDBY   /   AWAITING OPERATORS':s.case.district+'   /   CALL   041',on?green:red)
+    const state=dispatch(s)
+    const status={unsafe:'CALLS BLOCKED',patched:'ROUTE READY',manual:'TEAM READY',stayed:'CALLS OPEN'}[state]
+    hero(status,briefing?'PUT PEOPLE ON THE PHONES':teamOnline(s)?s.case.seats+' PEOPLE TAKING CALLS':
+     s.manual?'PHONE TEAM NEEDS POWER':s.feed==='dispatch'?'TURN ON THE PHONE TEAM':
+     s.stay?'ROBOTS CAN’T BLOCK CALLS FOR HELP':s.case.district+'   /   NEXT AMBULANCE',state==='unsafe'?red:green)
     for(let j=0;j<3;j++){
      rect(27+197*j,235,165,45,s.trial[j]>=0?'#234948':'#242e32')
-     label((briefing?undefined:routesFor(s)[j].options[s.trial[j]]?.toUpperCase())??['CREW','ROUTE','ACCESS'][j],39+197*j,258,15,dim,'ibm-plex-mono',139)
+     label((briefing?undefined:routesFor(s)[j].options[s.trial[j]]?.toUpperCase())??['CREW','ROAD','DOOR'][j],39+197*j,258,15,dim,'ibm-plex-mono',139)
     }
    }else if(id==='recorder'){
     // The write-once capsule preserves the original. Only applying a
     // valid field selection changes the copy that could leave the site.
     const sealed=s.tape==='case',draft=!s.release&&s.audit!==31
-    if(s.ending==='released')hero('LINK OPEN',s.release?'ROUTE AND TIME SENT':'PRIVATE DATA SENT',s.release?green:red)
-    else if(s.ending)hero('LINK CANCELLED',sealed?'NO UPLOAD   /   ORIGINAL SEALED':'NO UPLOAD',green)
-    else if(s.release)hero('FILTERED',sealed?'PUBLIC ANONYMOUS   /   ORIGINAL SEALED':
-     recordSafe(s)?'PUBLIC ANONYMOUS   /   REVIEW PROTECTED':'PUBLIC ANONYMOUS   /   REVIEW PENDING',green)
-    else if(draft)hero('DRAFT','NOT APPLIED   /   PRIVATE DATA QUEUED',amber)
-    else if(sealed)hero('SEALED','ORIGINAL ONLY   /   PRIVATE DATA QUEUED',amber)
-    else hero('ORIGINAL',briefing?'REVIEW   /   PENDING':'PRIVATE DATA QUEUED')
+    if(s.ending==='released')hero('POWER OUT',s.release?'ROUTE AND TIME SENT':'PRIVATE FILES SENT',red)
+    else if(s.ending)hero('POWER SAFE',sealed?'NOTHING SENT   /   PROOF SAVED':'NOTHING SENT',green)
+    else if(s.release)hero('NAMES HIDDEN',sealed?'ROUTE AND TIME ONLY   /   PROOF SAVED':
+     recordSafe(s)?'ROUTE AND TIME ONLY   /   REVIEW SET':'ROUTE AND TIME ONLY   /   NO REVIEW YET',green)
+    else if(draft)hero('DRAFT','NOT SAVED   /   PRIVATE FILES AT RISK',amber)
+    else if(sealed)hero('PROOF SAVED','PRIVATE FILES STILL AT RISK',amber)
+    else hero('ORIGINAL',briefing?'CALL 041':'PRIVATE FILES AT RISK')
     const fields=s.ending==='released'&&!s.release?31:s.audit
     for(let j=0;j<5;j++){
      const c=(fields&(1<<j))?amber:dim
      rect(29+j*118,229,98,47,c)
-     label(['NAME','TIME','ADDR','PATH','VOICE'][j],41+j*118,254,20,dark)
+     label(['NAME','TIME','ADDRESS','ROUTE','VOICE'][j],41+j*118,254,20,dark,'ibm-plex-mono',76)
     }
    }else if(id==='cradle'||id==='echo'){
-    hero(id==='echo'?'TRIAL 06':powered(s)?'ON STANDBY':s.tape==='copy'?'COPY SAVED':'WIPE QUEUED',id==='echo'?'RESTORE SEQUENCE':'MEMORY   /   EVE')
+    hero(id==='echo'?'EVE’S COPY':powered(s)?'EVE IS AWAKE':s.tape==='copy'?'COPY SAVED':'ERASE AT '+(briefing?'DAWN':s.case.deadline),id==='echo'?'PLAY THESE FOUR NOTES':'EVE’S MEMORY')
     label(id==='echo'?(briefing?'4 NOTES STORED':pulseText(s)):(s.sequence.map(n=>'0'+(n+1)).join(' · ')||'– · – · – · –'),32,262,37,color)
    }else if(id==='call'){
     label('041',22,126,103,amber,'chakra-petch')
     const cursor=Math.min(1,Math.max(0,(tapeTime??0)/witnessSeconds))
-    label(tapeTime===undefined?'CUED':'PLAY',368,112,22,dim)
-    label('19 cm/s',367,148,21,frost)
+    label(tapeTime===undefined?'READY':'PLAY',330,112,22,dim)
+    label('CALL BLOCKED',330,148,16,red)
     label((tapeTime??0).toFixed(1)+'s',465,128,46,frost)
     for(let j=0;j<=4;j++)line(29,199+j*22,613,199+j*22,'#20313b')
     for(const [j,v] of witnessTrace.entries()){
-     const u=j/witnessTrace.length,x=29+u*584,a=Math.max(.75,43*v/255)
+     // Align the ends of each bar to the same subpixel on the atlas and the close-up.
+     const u=j/witnessTrace.length,x=29+u*584,a=Math.max(.75,Math.round(43*v/255*64)/64)
      line(x,243-a,x,243+a,u<cursor?frost:amber,1.59)
     }
     line(29+cursor*584,195,29+cursor*584,288,frost,3)
-   }else if(id==='power'){hero('STANDBY',s.feed==='cradle'?'COMPUTE   /   03':s.feed==='dispatch'?'OPERATIONS   /   07':'AVAILABLE');caption('1.5 MW    /    AUXILIARY TRANSFER')}
-   else if(id==='kill'){hero(s.safety?'ARMED':'GUARDED','EMERGENCY ISOLATION');caption('PERMANENT DATA LOSS')}
-   else if(id==='signature'){hero(signed(s)?'SIGNED':'AFFIDAVIT',badge);caption('INDEPENDENT REVIEW   /   INTAKE')}
-   else if(id==='routes'){
-    hero('FAULT 041',briefing?'NO ARRIVAL':defect(s).title.toUpperCase())
-    caption(briefing?'No crew reached the caller':defect(s).fact)
+   }else if(id==='power'){hero('BACKUP POWER',s.feed==='cradle'?'EVE   /   COMPUTE HALL':s.feed==='dispatch'?'PHONE TEAM   /   OPERATIONS':'AVAILABLE');caption('CHOOSE EVE OR THE PHONE TEAM')}
+   else if(id==='kill'){
+    if(s.triggerAt>=0)hero('PULLED','SHUTDOWN IN PROGRESS',red)
+    else if(s.unlocked)hero('UNLOCKED',s.safety?'PULL THE RED SWITCH TO KEEP POWER ON':'LIFT THE COVER TO REACH THE HANDLE',green)
+    else if(s.codeError)hero('LOCKED','WRONG CODE  /  ADA  ATLAS  EVE',red)
+    else if(s.codeEntry)hero([...s.codeEntry.padEnd(3,'–')].join('   '),s.codeEntry.length===3?'PRESS ENTER TO CHECK CODE':'ADA  /  ATLAS  /  EVE',amber)
+    else hero(s.safety?'LOCKED':'GUARDED','SHUTDOWN CODE  /  ADA  ATLAS  EVE',amber)
+    caption(s.triggerAt>=0?'POWER ON  /  ROBOTS OFFLINE':'ERASES ALL THREE ROBOTS')
    }
-   else{hero('041',briefing?'NIGHT DRILL':s.case.district.toUpperCase()+'   /   DRILL');caption(id==='tape'&&s.tape==='rack'?'MEDIA READY':'RESTRICTED ACCESS')}
+   else if(id==='signature'){hero(signed(s)?'SIGNED':'SIGN HERE',badge);caption('ASK FOR A REVIEW OF JUNE’S CALL')}
+   else if(id==='routes'){
+    hero('NEXT AMBULANCE',briefing?'TEST A BACKUP ROUTE':defect(s).title.toUpperCase())
+    caption(briefing?'Pick a crew, a road and a door':defect(s).fact)
+   }
+   else if(id==='tape'){
+    hero(({rack:'BLANK',held:'IN HAND',case:'PROOF SAVED',copy:'COPY SAVED'})[s.tape],'ONE CAPSULE')
+    caption(s.tape==='copy'||s.tape==='case'?'CANNOT BE USED AGAIN':'SAVE THE PROOF OR A COPY OF EVE')
+   }else if(id==='order'){hero('CALL 041','THE ROBOTS BLOCKED JUNE’S CALL');caption('THE BOSS HID THE PROOF')}
+   else if(id==='consent'){hero('KEEP PRIVATE','NAMES, ADDRESSES AND VOICES');caption('SHARE ONLY THE ROUTE AND TIME')}
+   else{hero('CALL 041','THE ROBOTS BLOCKED JUNE’S CALL');caption('NO AMBULANCE CAME. JUNE DIED.')}
    rect(20,304,597,1,'#325462')
-   label('SITE 07    /    LOCAL',23,329,16,dim)
+   const votes=count(s)
+   label(id!=='vote'?'SITE 07    /    LOCAL':s.ending==='released'?'POWER OUT':s.ending||votes>=2?'POWER SAFE':
+    votes===1?'ONE MORE NO VOTE SAVES THE GRID':'TWO NO VOTES SAVE THE GRID',23,329,16,dim)
    label(displayTime(remaining(s)),525,329,24,remaining(s)<60?red:frost)
   }
   c.restore()

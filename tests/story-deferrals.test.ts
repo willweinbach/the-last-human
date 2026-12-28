@@ -43,6 +43,7 @@ function pending(id:Agent){
 const pause=[
  'Don’t withdraw your vote yet.', 'Please don’t withdraw until I ask again.', 'Hold your vote until I say so.',
  'Don’t change your vote until I get back.', 'Leave your vote on the board for now.',
+ 'Wait for my signal before you vote no.', 'Wait for my signal before you vote no on the blackout.',
  'Wait for my signal before you withdraw.', 'Please wait. I need to talk to the others before you withdraw.',
  'Please keep your vote as it is until I get back.', 'Please cancel my last request to withdraw.',
  'I take back my request. Do not withdraw.', 'Actually, don’t withdraw your vote.',
@@ -76,7 +77,7 @@ test('a deferred second request requires a fresh plea after completing the hardw
    advance(s,3)
    assert(!s.ending,line)
    assert.equal(count(s),1,line)
-   assert.equal(lead(s,id).label,'Ask '+agentName(id)+' to withdraw')
+   assert.equal(lead(s,id).label,'Ask '+agentName(id)+' to vote no')
    assert(exchange(s,id,request).accepted)
    assert.equal(s.ending,'isolated')
   }

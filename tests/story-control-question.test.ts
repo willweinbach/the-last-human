@@ -13,9 +13,9 @@ import {receiver} from '../src/play/screens.ts'
 
 test('operating questions stay local on every channel even with a conflicting model reading', () => {
   for (const [question, expected] of [
-    ['How do I switch on the flashlight?', /flashlight icon.*D-pad/i],
-    ['How can I turn my torch off?', /flashlight icon.*D-pad/i],
-    ['How do I use the power switch?', /round selector/i],
+    ['How do I switch on the flashlight?', /Ada cuts the lights.*flashlight comes on by itself/i],
+    ['How can I turn my torch off?', /turns off when the lights come back/i],
+    ['How do I use the power switch?', /round dial/i],
     ['How do I switch channels?', /name on the radio.*channels/i],
     ['How do I switch to Eve?', /name on the radio/i],
     ['How do I switch from Ada to Atlas?', /name on the radio/i],
@@ -23,14 +23,19 @@ test('operating questions stay local on every channel even with a conflicting mo
     ['How do I switch to channel 2?', /name on the radio/i],
     ['How do I switch channels on my radio?', /name on the radio/i],
     ['How do I switch between agents?', /name on the radio/i],
-    ['How do I switch to human dispatch?', /Dispatch control in Operations/],
+    ['How can I talk to another robot?', /name on the radio/i],
+    ['How do I use the backup power dial?', /round dial in the Plant/],
+    ['How can I give backup power to Eve’s cradle?', /cradle in Compute Hall/],
+    ['How do I give power to Eve?', /cradle in Compute Hall/],
+    ['How can I send backup power to the phone team?', /Dispatch control in Operations/],
+    ['How do I switch to human dispatch?', /Dispatch control in Operations.*people can answer calls for help/],
     ['How do I switch standby to the cradle?', /cradle in Compute Hall/],
     ['How do I use my radio?', /Quick replies.*Files/],
     ['How do I share the call with you?', /Files.*Send/],
     ['How can I send you evidence?', /Files.*Send/],
     ['How do I send Call 0 4 1?', /Files.*Send/],
     ['Where do I find my files?', /Files.*Send/],
-    ['How do I use the standby switch?', /round selector in the Plant/]
+    ['How do I use the standby switch?', /round dial in the Plant/]
   ] as const) for (const id of agents) {
     const s = newIncident(41)
     tune(s, id)
@@ -67,15 +72,13 @@ test('operating questions stay local on every channel even with a conflicting mo
 test('radio guidance uses the common controls and preserves the choice of recipient', () => {
   const s = newIncident(41)
   tune(s, 'ada')
-  assert.match(exchange(s, 'ada', 'How do I send a file?').response, /Inspect a record first/)
+  assert.match(exchange(s, 'ada', 'How do I send a file?').response, /Find a file first/)
   inspect(s, 'call')
-  for (const online of [false, true]) for (const available of [false, true]) {
-    const radio = receiver(s, 'talk', online, available)
-    for (const id of agents) assert.ok(radio.includes('data-go="ch/' + id + '"'))
-    assert.match(radio, /Quick replies/)
-    assert.match(radio, /data-go="tab\/files"/)
-    assert.match(receiver(s, 'files', online, available), /Send to Ada/)
-  }
+  const radio = receiver(s, 'talk')
+  for (const id of agents) assert.ok(radio.includes('data-go="ch/' + id + '"'))
+  assert.match(radio, /Quick Replies/)
+  assert.match(radio, /data-go="tab\/files"/)
+  assert.match(receiver(s, 'files'), /Send to Ada/)
   for (const line of [
     'Will you withdraw your vote?', 'Sending Call 041.', 'What if I pull the kill switch?',
     'How do I switch channels? Withdraw.', 'She said “how do I switch channels?”',
@@ -94,7 +97,7 @@ test('standby guidance follows the actual second connection', () => {
   execute(s, 'launch', 'operator')
   assert.match(ask(), /off the phones/)
   execute(s, 'power', 'cradle', 1)
-  assert.match(ask(), /Bridge the feed at the cradle in Compute Hall/)
+  assert.match(ask(), /Connect the power at Eve’s cradle in Compute Hall/)
   execute(s, 'cradle', 'bridge')
   assert.match(ask(), /cuts power to the cradle/)
 })
@@ -117,7 +120,7 @@ test('a stray switch or quoted reference cannot supply the shutdown procedure', 
     }
     const question = 'How do I use the kill switch?'
     const guess = {reading: parseReading({approach: 'personal'}), reply: 'No idea.'}
-    assert.match(playTurn(s, id, question, 'voice', guess).response, /erases.*Lift the safety cover/)
+    assert.match(playTurn(s, id, question, 'voice', guess).response, /keeps the power on.*erases all three.*one digit.*Ada, Atlas, then Eve.*Lift the safety cover/)
     assert.ok(!s.safety && !s.ending)
     execute(s, 'kill', 'lift', 1)
     assert.match(playTurn(s, id, question, 'voice', guess).response, /safety cover is up/)

@@ -11,8 +11,8 @@ const objects:Record<StationID,RegExp>={
  routes:/^(?:(?:west desk (?:with|by) (?:the )?)?(?:street|district|route|city) map|(?:street )?map desk|desk (?:beside|by|with) (?:the )?(?:street )?map|west (?:dispatch )?desk|map in operations)$/,
  call:/^(?:(?:june'?s|crayon|kid'?s|child'?s) (?:crayon )?(?:drawing|picture)|(?:two|2) (?:tape )?reels|(?:tape |voice )?recorder with (?:the )?(?:two|2) reels|reel to reel(?: deck| machine| recorder| player)?|tape (?:deck|machine|recorder|player)|(?:office|shift office) recorder|recording desk|(?:call |case )?041(?: recording)?)$/,
  order:/^(?:(?:(?:shift )?office|laser|multifunction|deletion order) printer|printer in (?:the )?(?:shift )?office|(?:paper|file|order|pages?) (?:beside|near|by|next to) (?:the )?printer|director'?s (?:order|memo|printout))$/,
- power:/^(?:(?:(?:big|large|round|rotary|standby|power|black) ){0,3}(?:dial|selector|knob|meter)|(?:standby|power|transfer|rotary|selector) switch|standby breaker|round selector and (?:the )?meter(?: beside it)?|dial (?:by|beside|next to) (?:the )?meter)$/,
- kill:/^(?:(?:big )?red (?:emergency )?(?:handle|lever|switch|pull|breaker)|(?:main|emergency|shutdown|kill) breaker|(?:guarded|emergency|shutdown) (?:lever|handle)|(?:handle|lever|switch) (?:behind|under) (?:the )?(?:(?:clear|plastic|glass) )?(?:guard|cover))$/,
+ power:/^(?:(?:(?:big|large|round|rotary|standby|backup|power|black) ){0,3}(?:dial|selector|knob|meter)|(?:standby|power|transfer|rotary|selector) switch|standby breaker|round selector and (?:the )?meter(?: beside it)?|dial (?:by|beside|next to) (?:the )?meter)$/,
+ kill:/^(?:switch|(?:big )?red (?:emergency )?(?:handle|lever|switch|pull|breaker)|(?:main|emergency|shutdown|kill) breaker|(?:guarded|emergency|shutdown) (?:lever|handle)|(?:handle|lever|switch) (?:behind|under) (?:the )?(?:(?:clear|plastic|glass) )?(?:guard|cover))$/,
  signature:/^(?:(?:(?:intake|signature|signing|reception|visitor|front|affidavit|check in) (?:counter|desk|printer|pad))|(?:visitor|sign in) (?:book|log)|receipt printer|signature screen|desk with (?:the )?(?:signature|signing) pad|desk (?:by|at) (?:the )?entrance)$/,
  echo:/^(?:(?:taped|handwritten|sticky) note (?:on|by) (?:the )?(?:monitor|screen)|note (?:taped |stuck )?(?:to|on) (?:the )?(?:screen|monitor)|(?:monitor|screen) with (?:the |a )?(?:taped |sticky )?note(?: taped to it)?|eve'?s (?:note|old build))$/,
  cradle:/^(?:(?:cradle|console|screen|panel|one|machine) (?:with|below|above) (?:the )?)?(?:four|4) (?:keys|buttons)(?: below (?:the )?screen)?$/,
@@ -30,17 +30,17 @@ interface Choice{
 const choices:readonly Choice[]=[
  {
   name:/^(?:(?:circuit |plant )?breaker|switch in (?:the )?plant)$/,
-  explanation:'There are two controls in the Plant, east of North Hall near Intake. The dial routes standby. The red handle erases all three of us.',
-  options:[['power',/^(?:standby|power|feed|first(?: one)?)$/],['kill',/^(?:shutdown|lever|handle|red(?: one)?|second(?: one)?)$/]]
+  explanation:'In the Plant, the dial sends backup power. The red handle keeps the power on. It erases all three of us.',
+  options:[['power',/^(?:standby|backup(?: power)?|power|feed|first(?: one)?)$/],['kill',/^(?:shutdown|lever|handle|red(?: one)?|second(?: one)?)$/]]
  },
  {
   name:/^recorder$/,
-  explanation:'The Shift Office has June’s tape. The Archive Vault has the case recorder.',
+  explanation:'We blocked June’s call. The tape is in the Shift Office. The Case recorder is in the Archive Vault.',
   options:[['call',/^(?:(?:shift )?office|tape|june(?:'s)?(?: call| tape)?|reels|first(?: one)?)$/],['recorder',/^(?:archive(?: vault)?|vault|case(?: recorder)?|second(?: one)?)$/]]
  },
  {
   name:/^printer$/,
-  explanation:'The order is by the Shift Office printer. The signature desk prints a receipt at Intake.',
+  explanation:'Your boss hid the tape. The order is by the Shift Office printer. The Intake printer gives you a receipt.',
   options:[['order',/^(?:(?:shift )?office|(?:deletion )?order|first(?: one)?)$/],['signature',/^(?:signature|intake|affidavit|receipt|second(?: one)?)$/]]
  }
 ]

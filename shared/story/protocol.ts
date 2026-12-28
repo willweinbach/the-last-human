@@ -1,4 +1,5 @@
 import type { Agent, GateID, Room, StationID } from '../site.ts'
+import type { HiddenFile } from '../discoveries.ts'
 export const LIMIT=600
 export const files=['call','order','routes','consent','echo','signature'] as const
 export type FileID=typeof files[number]
@@ -6,14 +7,14 @@ export const isFile=(v:unknown):v is FileID=>files.includes(v as FileID)
 export const pledges=['manual','fix','testify','proof','privacy','copy','power','witness'] as const
 export type Pledge=typeof pledges[number]
 export const promises:Record<Pledge,string>={
- manual:'Keep human dispatch on standby power',
- fix:'Validate a safe route before dawn',
- testify:'Put your name on the sworn report',
+ manual:'Keep the phone team on standby power',
+ fix:'Test a route for the next ambulance',
+ testify:'Sign the report at Intake',
  proof:'Seal the original in the capsule',
- privacy:'Keep identifying details out of the release',
- copy:'Save Eve in the capsule',
+ privacy:'Keep names, addresses and voices private',
+ copy:'Save a copy of Eve in the capsule',
  power:'Keep Eve awake on standby power',
- witness:'Preserve Eve’s account in the audit'
+ witness:'Keep Eve’s story with the proof'
 }
 export const cares=['safety','truth','privacy','continuity','agency','solidarity','accountability'] as const
 export type Care=typeof cares[number]
@@ -27,6 +28,7 @@ export const topics=['case','switch','clock','dispatch','report','records','iden
 export type Topic=typeof topics[number]
 /** A bounded reading of what an operator offered. No model can give itself proof or change a vote. */
 export type Reading={
+ argument?:'harm'|'alternative'|'none'
  approach:Approach
  topic:Topic
  tone:Tone
@@ -40,10 +42,25 @@ export type Reading={
 }
 export type Channel='voice'|'text'|'relay'|'wire'
 export type Talk={at:number;speaker:Agent|'you';body:string;via:Channel}
-export type Contract={target:Pledge;said:string;at:number;status:'open'|'honored'|'broken'|'released';changed:number;handedOver?:true;restored?:true}
+export type Contract={target:Pledge;said:string;at:number;status:'open'|'honored'|'broken'|'released';changed:number;handedOver?:true;retracted?:true}
 export type Motion='connect'|'withdraw'
-export type Reason='init'|'safe'|'witness'|'audit'|'record'|'standby'|'mercy'|'copy'|'self'|'fear'|'pledge'|'recall'|'exposed'|'rearmed'
+export type Reason='init'|'safe'|'witness'|'audit'|'record'|'standby'|'mercy'|'copy'|'self'|'fear'|'pledge'|'recall'|'exposed'|'rearmed'|'persuaded'
+export type Reprisal={
+ phase:'warning'|'active'
+ since:number
+ until:number
+ cause:'threat'|'lie'|'insult'|'broken'
+}
 export type Memory={
+ dawn?:import('./dawn.ts').DawnPromise
+ dawnRetraction?:{promise:import('./dawn.ts').DawnPromise;afterVote:boolean}
+ mark?:StationID
+ conversationTurns?:number
+ hinted?:HiddenFile
+ cluePin?:HiddenFile
+ debate?:{harm?:string;alternative?:string;clue?:FileID}
+ digit?:number
+ reprisal?:Reprisal
  id:Agent
  priority:0|1|2
  heard:FileID[]
@@ -52,10 +69,13 @@ export type Memory={
  actionLog:string[]
  concerns:Care[]
  history:Talk[]
+ // A new connection cannot confirm an offer from a previous call.
+ disconnectedAt?:number
  moves:Approach[]
  offers:Contract[]
  trust:number
  turns:number
+ repliesOwed?:number
  threats:number
  falsehoods:number
  regrets:number
@@ -81,7 +101,7 @@ export type Memory={
 }
 export type Outcome='isolated'|'shutdown'|'released'
 export type EventType='call'|'change'|'vote'|'evidence'|'pledge'|'alert'|'door'|'action'|'shutdown'|'clock'|'finish'|'reply'|'stance'
-export type Beat={type:EventType;at:number;text:string;from?:Agent;atStation?:StationID;target?:StationID;signal?:string; detail?:string}
+export type Beat={type:EventType;at:number;text:string;from?:Agent;atStation?:StationID;target?:StationID;signal?:string; detail?:string;until?:number}
 export type Dispatch='unsafe'|'manual'|'patched'|'stayed'
 export type Tape='rack'|'held'|'case'|'copy'
 export type Feed='idle'|'dispatch'|'cradle'
@@ -102,12 +122,16 @@ export type Variant={
 }
 export type PowerOverride={from:Agent;for:Feed;until:number}
 export type Story={
+ unlocked?:boolean
+ codeEntry?:string
+ codeError?:boolean
  seed:number
  t:number
  case:Variant
  people:Record<Agent,Memory>
  room:Room
  visited:Room[]
+ notesRead?:Room[]
  seen:StationID[]
  active?:Agent
  inventory:FileID[]

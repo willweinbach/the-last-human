@@ -1,23 +1,30 @@
 import WebSocket, {type RawData} from 'ws'
-import {holdSeconds,hz,maxLine,type Start,type Fault,type Result,type ServerMessage} from '../shared/radio/wire.ts'
+import {holdSeconds,hz,maxLine,maxReplyBytes,type Start,type Fault,type Result,type ServerMessage} from '../shared/radio/wire.ts'
 import {check,choice,object,parseScene,preview,words} from './context.ts'
 import {Live,SpeechStart,type LiveHooks,type Performance} from './live.ts'
+import type {Transcribe} from './on-device.ts'
 import {readLine} from './reading.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {LIMIT} from '../shared/story/protocol.ts'
 import {directRequest,onInstruments} from './direct.ts'
-import {keepLocal} from '../shared/radio/turn.ts'
+import {claimsDecision,claimsMapPin,consistentReply,keepLocal,unchangedPin} from '../shared/radio/turn.ts'
+import {speechKey} from './diction.ts'
 import {localReading,sharedFiles} from '../shared/story/interpret.ts'
+import {clueFollowup,hintFor} from '../shared/story/markers.ts'
 
 export interface Backend {
  read:(scene:Scene,line:string,signal:AbortSignal)=>Promise<Result>
  live:(scene:Scene,capture:boolean,hooks:LiveHooks)=>Performance
+ voice?:(scene:Scene,hooks:LiveHooks)=>Performance
+ message?:(scene:Scene,words:string,hooks:LiveHooks)=>Performance
 }
 
-export function backend(key:string):Backend {
+export function backend(key:string,transcribe?:Transcribe):Backend {
  return {
   read:(scene,line,signal)=>readLine(key,scene,line,signal),
-  live:(scene,capture,hooks)=>Live.connect(key,scene,capture,hooks),
+  live:(scene,capture,hooks)=>Live.connect(key,scene,capture,hooks,false,transcribe),
+  voice:(scene,hooks)=>Live.connect(key,scene,true,hooks,true,transcribe),
+  message:(scene,words,hooks)=>Live.connect(key,scene,false,hooks,words),
  }
 }
 
@@ -35,15 +42,15 @@ export class Budget {
   this.maxCalls=maxCalls
  }
  get available(){return this.calls<this.maxCalls && this.used<this.duration}
- begin(stop:()=>void,expires=Infinity) {
+ begin(stop:()=>void) {
   const now=performance.now()
   this.recent=this.recent.filter(t=>now-t<60000)
-  if(!this.available||expires<=now)return 'limit' as const
+  if(!this.available)return 'limit' as const
   if(this.active||this.recent.length>=24)return 'busy' as const
   this.recent.push(now)
   this.calls++
   this.active=true
-  const timer=setTimeout(stop,Math.min(56000,this.duration-this.used,expires-now))
+  const timer=setTimeout(stop,Math.min(56000,this.duration-this.used))
   let ended=false
   return ()=>{
    if(ended)return
@@ -82,15 +89,16 @@ export function parseStart(data:unknown):Start {
  const type=choice(raw.type,['voice','text','cue'])
  check(typeof raw.audible==='boolean')
  const audible=raw.audible
- if(type==='voice') return {type,scene,audible}
+ const streaming=raw.duplex===true?{duplex:true as const}:{}
+ if(type==='voice') return {type,scene,audible,...streaming}
  const body=words(raw.words,type==='cue'?400:maxLine)
  if (type==='cue') {
   // A cue must already be an authored entry on this character's radio.
   check(audible && script(body) && scene.history.some(h=>
    h.body===body && h.speaker===scene.id && (h.via==='wire'||h.via==='relay')))
-  return {type,scene,audible,words:body}
+  return {type,scene,audible,words:body,...streaming}
  }
- return {type,scene,audible,words:body}
+ return {type,scene,audible,words:body,...streaming}
 }
 
 // Leave time to return a complete line and apply it on the game's clock.
@@ -98,6 +106,18 @@ export function parseStart(data:unknown):Start {
 export function readingWindow(t:number,elapsedMs:number) {
  const remaining=(LIMIT-t)*1000-Math.max(0,elapsedMs)
  return remaining<3000?0:Math.min(5200,Math.floor(remaining-750))
+}
+
+// Route a complete turn once, after the final words are known. Direct
+// commands and instrument readings don't spend time waiting on a model.
+export function interpretationWindow(view:Scene,line:string,elapsedMs=0){
+ const remaining=readingWindow(view.t,elapsedMs)
+ if(!remaining)return 0
+ const current=preview(view),id=view.id
+ if(clueFollowup(current.people[id],line))return 0
+ const local=localReading(current,id,line)
+ if(keepLocal(line,local,undefined,id)||directRequest(id,line,local)||onInstruments(current,id,line,local))return 0
+ return remaining
 }
 
 export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
@@ -109,6 +129,16 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
  let reading:Result|undefined
  let heard=''
  let bytes=0, packets=0, started=0, released=0
+ let attempt=0
+ let duplex=false,streamed=0,confirmed=false
+ let spoken='',lead='',offset=0,hint='',speakerEnded=false
+ // A microphone actor can start before the final transcript. Keep that
+ // short lead here until the game knows whether this is conversation,
+ // an exact instrument reading or a decision. Never play two answers.
+ let early:(ServerMessage|Buffer)[]=[]
+ let checking=false,approved='',replacement=''
+ let conversation:ReturnType<typeof preview>|undefined
+ let reply:{scene:Scene;line:string;chunks:Buffer[];bytes:number}|undefined
  const controller=new AbortController()
  const closed=()=>phase==='closed'
  function send(msg:ServerMessage|Buffer) {
@@ -123,6 +153,8 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   controller.abort()
   live?.close()
   live=undefined
+  reply=undefined
+  early=[]
   opening=undefined
   lease?.()
  }
@@ -138,48 +170,123 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   clearTimeout(deadline)
   deadline=setTimeout(()=>finish('unavailable'),ms)
  }
- // A voice turn can finish the vote and then lose the actor before a
- // single sample reaches the radio. Retire that take and read only the
- // committed reply on a fresh, separately metered, output-only session.
- let unheard:{v:Scene;line:string;at:number}|undefined
- let take=0
+ function retry(reason:Fault) {
+  if(reason!=='unavailable'||!reply||attempt!==0||streamed){finish(reason);return}
+  attempt++
+  reply.chunks=[]
+  reply.bytes=0
+  live?.close()
+  try {
+   // Regenerate only the approved line. The player's turn is already settled.
+   live=model.live(reply.scene,false,hooks())
+   live.say(reply.line,reply.scene)
+  } catch {finish('unavailable')}
+ }
+ function deliver(chunks:Buffer[]) {
+  let next=0
+  function write() {
+   if(closed()||ws.readyState!==WebSocket.OPEN)return
+   const chunk=chunks[next++]
+   if(!chunk){finish();return}
+   ws.send(chunk,error=>{
+    if(error){cleanup();ws.terminate()}
+    else write()
+   })
+  }
+  write()
+ }
+ function pending(){
+  return session?.type==='voice'&&duplex&&(!confirmed||checking)
+ }
+ function publish(packet:ServerMessage|Buffer){
+  if(pending())early.push(packet)
+  else if(!replacement)send(packet)
+ }
+ function checkClaim(){
+  if(!conversation||!session||replacement)return
+  if(claimsMapPin(spoken))replacement=hint||unchangedPin
+  else if(claimsDecision(spoken)||/[.!?]$/.test(spoken)&&!consistentReply(conversation,session.scene.id,spoken))replacement=approved
+ }
+ function releaseEarly(){
+  if(!replacement)for(const packet of early)send(packet)
+  early=[]
+ }
+ function endStream(){
+  if(session?.type==='voice'&&!confirmed){
+   if(!heard){finish();return}
+   speakerEnded=true
+   return
+  }
+  if(checking){
+   checking=false
+   if(speechKey(spoken)!==speechKey(approved))replacement=approved
+   releaseEarly()
+  }
+  if(replacement){
+   hint=replacement
+   replacement=spoken=''
+   streamed=0
+  }
+  conversation=undefined
+  if(hint&&speechKey(spoken).endsWith(speechKey(hint)))hint=''
+  if(hint&&live?.addHint){
+   lead=spoken?spoken+' ':''
+   offset=streamed*500/hz
+   const line=hint
+   hint=''
+   speakerEnded=false
+   live.addHint(line)
+   return
+  }
+  finish()
+ }
  function hooks():LiveHooks {
-  const id=++take
-  const current=()=>id===take&&!closed()
+  const current=attempt
+  const open=()=>!closed()&&current===attempt
   return {
-   input:line=>{if(current())send({type:'input',words:line})},
-   final:line=>{if(current()&&phase==='released')void classify(line)},
-   output:line=>{if(current())send({type:'output',words:line})},
+   input:line=>{if(open())send({type:'input',words:line})},
+   final:line=>{
+    if(!open()||phase!=='released')return
+    if(!duplex){void classify(line);return}
+    // This is a side channel for the simulation. Live may be speaking
+    // already. Never route microphone audio through the text interpreter.
+    heard=line
+    phase='playing'
+    if(line)send({type:'result',words:line})
+   },
+   output:(line,atMs,endMs)=>{
+    if(!open())return
+    spoken=lead+line
+    checkClaim()
+    publish({type:'output',words:spoken,atMs:atMs===undefined?undefined:offset+atMs,
+     endMs:endMs===undefined?undefined:offset+endMs})
+   },
    audio:chunk=>{
-    if(!current())return
-    unheard=undefined
-    send(chunk)
-   },
-   fail:reason=>{
-    if(!current())return
-    if(reason==='unavailable'&&phase==='playing'&&unheard&&
-       performance.now()-unheard.at<4500&&ws.readyState===WebSocket.OPEN){
-     const {v,line}=unheard
-     unheard=undefined
-     // Invalidate callbacks before closing, including a synchronous
-     // close event or a late transcript from the failed session.
-     const next=hooks()
-     live?.close()
-     live=undefined
-     lease?.()
-     const grant=budget.begin(()=>finish('limit'),started+56000)
-     if(typeof grant!=='string'){
-      lease=grant
-      try{
-       live=model.live(v,false,next)
-       live.say(line,v)
-       return
-      }catch{ /* The written answer remains on the original channel. */ }
-     }
+    if(!open())return
+    if(duplex){
+     streamed+=chunk.length
+     if(streamed>maxReplyBytes){finish('length');return}
+     if(session?.audible)publish(chunk)
+     return
     }
-    finish(reason)
+    if(!reply)return
+    reply.bytes+=chunk.length
+    if(reply.bytes>maxReplyBytes){retry('unavailable');return}
+    reply.chunks.push(chunk)
    },
-   end:()=>{if(current())finish()}
+   fail:reason=>{if(open())retry(reason)},
+   end:()=>{
+    if(!open())return
+    if(duplex){endStream();return}
+    if(!reply)return
+    // Discard incomplete takes before any PCM leaves the bridge.
+    const {chunks}=reply
+    reply=undefined
+    attempt++
+    live?.close()
+    live=undefined
+    deliver(chunks)
+   },
   }
  }
  async function classify(line:string) {
@@ -190,12 +297,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   phase='reading'
   limit(6200)
   try {
-   // The simulation owns the distinction between discussing a promise
-   // and taking it back. The actor can perform the resulting answer directly.
-   const current=preview(session.scene),id=session.scene.id
-   const local=localReading(current,id,line)
-   const window=keepLocal(line,local,undefined,id)||directRequest(id,line,local)||onInstruments(current,id,line,local)?0:
-    readingWindow(session.scene.t,session.type==='voice'?performance.now()-released:0)
+   const window=interpretationWindow(session.scene,line,session.type==='voice'?performance.now()-released:0)
    if(window){
     // After a voluntary release the settled transcript is safe for a local
     // reading if the connection drops while the interpreter is thinking.
@@ -218,21 +320,35 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   check(line && session?.audible)
   phase='playing'
   limit(28000)
-  if(session.type==='voice')unheard={v,line,at:performance.now()}
+  reply={scene:v,line,chunks:[],bytes:0}
   live??=model.live(v,false,hooks())
   live.say(line,v)
  }
  function start(frame:unknown) {
   session=parseStart(frame)
-  started=performance.now()
   const grant=budget.begin(()=>finish('limit'))
   if(typeof grant==='string'){finish(grant);return}
   lease=grant
   if(session.type==='voice') {
+   duplex=!!(model.voice&&session.duplex)
    phase='capturing'
+   started=performance.now()
    limit((holdSeconds+3)*1000)
    opening=new SpeechStart()
-  } else if(session.type==='cue')perform(session.scene,session.words)
+  } else if(session.type==='cue'){
+   duplex=!!(session.duplex&&model.voice)
+   if(duplex)send({type:'stream'})
+   perform(session.scene,session.words)
+  } else if(session.audible&&session.duplex&&model.message){
+   // Typed dialogue with spoken replies follows the same live session as
+   // the mic. No separate text generation or second pass over the answer.
+   duplex=true
+   phase='playing'
+   limit(26000)
+   heard=session.words
+   send({type:'stream'})
+   send({type:'result',words:heard})
+  }
   else void classify(session.words)
  }
  function receive(data:RawData,binary:boolean) {
@@ -243,13 +359,13 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
    packets++
    const duration=bytes/(hz*2)
    check(duration<=holdSeconds+.3 && duration<=3+(performance.now()-started)/1000 && packets<1800)
-   if(live)live.append(data)
+   const mic=opening!
+   if(live)live.append(mic.prepare(data))
    else{
-    const beginning=opening!.append(data)
+    const beginning=mic.append(data)
     if(beginning){
-     opening=undefined
-     live=model.live(session!.scene,true,hooks())
-     for(const chunk of beginning)live.append(chunk)
+     live=duplex?model.voice!(session!.scene,hooks()):model.live(session!.scene,true,hooks())
+     for(const chunk of beginning)live.append(mic.prepare(chunk))
     }
    }
    return
@@ -257,6 +373,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   const raw=object(JSON.parse(data.toString()))
   if(phase==='init'){start(raw);return}
   if(phase==='capturing'&&raw.type==='release') {
+   opening=undefined
    if(!live){finish('silent');return}
    // Capture can outlast a room transition or a real switch operation.
    // Read the instruments at key-up while keeping the same private channel.
@@ -266,8 +383,36 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
    session.scene=v
    phase='released'
    released=performance.now()
-   limit(9400)
+   limit(duplex?26000:9400)
+   if(duplex)send({type:'stream'})
    live.release()
+   return
+  }
+  if(duplex&&phase==='playing'&&raw.type==='confirm'&&session&&session.type!=='cue'&&heard&&!confirmed){
+   check(typeof raw.announce==='boolean')
+   const v=parseScene(raw.scene)
+   const response=committed(session.scene,v,heard,session.type)
+   confirmed=true
+   if(!raw.announce)conversation=preview(v)
+   approved=response
+   if(!raw.announce&&!session.scene.hinted&&v.hinted&&v.cluePin===v.hinted){
+    const note=hintFor(v.id,v.hinted)
+    if(response.endsWith(' '+note))hint=note
+   }
+   if(session.type==='text'){
+    // Account for the actual console state before voicing a number,
+    // route or change. Free conversation needs only one Live invocation.
+    if(raw.announce)perform(v,response)
+    else live=model.message!(session.scene,heard,hooks())
+   }else{
+    // If speech is already underway, compare the complete take before
+    // playing any of it. Otherwise Live can start a verified take now.
+    checking=raw.announce&&(early.length>0||streamed>0||speakerEnded)
+    checkClaim()
+    if(!checking)releaseEarly()
+    if(speakerEnded)endStream()
+    else live?.confirm?.(response,raw.announce)
+   }
    return
   }
   if(phase==='awaiting' && raw.type==='perform' && session && session.type!=='cue'){

@@ -223,8 +223,8 @@ export class Walking {
   for(const box of this.static)if(box.object!==match&&rayBox(a,to,box))return true
   return this.panels.some(b=>rayBox(a,to,b))
  }
- nearStation(limit=2.34,wide=false):StationID|undefined{
-  const dir=basis(this.yaw,this.pitch),a:Vec=[this.x,HEIGHT,this.z]
+ nearStation(limit=2.34,wide=false,pitch=this.pitch):StationID|undefined{
+  const dir=basis(this.yaw,pitch),a:Vec=[this.x,HEIGHT,this.z]
   let best=Infinity,chosen:StationID|undefined
   for(const id of stationNames){
    const {p,yaw}=stations[id]

@@ -1,5 +1,4 @@
-import '@fontsource/ibm-plex-mono/latin-500.css'
-import '@fontsource/chakra-petch/latin-600.css'
+import './play/fonts.css'
 import {Camera,type Quality} from './scene/camera.ts'
 import {Walking,basis,type Pose} from '../shared/walk.ts'
 import {newIncident} from '../shared/story/core.ts'
@@ -61,7 +60,7 @@ async function main(){
   put(x,1.61,z,p[0],p[1],p[2])
  }
  const data=()=>({stream:camera.pages.stats(),draws:camera.drawCalls,tris:camera.physical,width:canvas.width,height:canvas.height,gl:gl.getError(),frame:step,eye:w.pose(),room:w.room,seen:[...camera.rig.rooms]})
- await Promise.all([document.fonts.load('500 18px "IBM Plex Mono"'),document.fonts.load('600 21px "Chakra Petch"')])
+ await Promise.all([document.fonts.load('400 18px "Messina Sans Mono"'),document.fonts.load('600 21px "Messina Sans"')])
  shot(.016)
  const metrics={samples:camera.targets[0].samples,hdr:camera.hdr,renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'WebGL 2',...data()}
  read.textContent=''

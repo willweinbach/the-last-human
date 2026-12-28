@@ -1,3 +1,4 @@
+import {unlockSwitch} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {type StationID} from '../shared/site.ts'
@@ -69,7 +70,7 @@ test('the speaker remembers who got the power even on a promise about another sy
  use(s,'power','cradle')
  use(s,'power','dispatch')
  const quote=s.log.find(b=>b.from==='atlas'&&b.signal==='restored')!
- assert.match(quote.text,/dispatch|operator|calls/i)
+ assert.match(quote.text,/phones work again/i)
  assert.doesNotMatch(quote.text,/record is safe/i)
 })
 
@@ -82,6 +83,7 @@ function testimony(s:Story){
 }
 function shutdown(s:Story){
  use(s,'kill','lift')
+ unlockSwitch(s)
  use(s,'kill','pull')
  return aftermath(s)
 }
@@ -127,7 +129,7 @@ test('a shutdown question cannot create or release a promise, vote or threat',()
    const s=structuredClone(base)
    const reply=exchange(s,'eve',line)
    assert.match(reply.response,/switch would erase me even on standby/,line)
-   assert.match(reply.response,live?/leave the cradle running/:/bridge it before/,line)
+   assert.match(reply.response,live?/keep the cradle on/:/bridge it before/,line)
    assert.deepEqual(s.people.eve.offers,base.people.eve.offers)
    assert.equal(s.people.eve.suggestion,base.people.eve.suggestion)
    assert.equal(reply.reading.plan,'')
@@ -154,12 +156,12 @@ test('the answer about a promise predicts which specific deeds survive shutdown'
  exchange(s,'ada','I will put human operators on the phones.')
  use(s,'power','dispatch')
  use(s,'launch','operator')
- ready(s,'ada',/switch cuts the human dispatch line/,/Ada.*Unfulfilled/)
+ ready(s,'ada',/switch cuts off the team at Dispatch/,/Ada.*Unfulfilled/)
  const fix=newIncident(41)
  exchange(fix,'ada','I will fix the route.')
  for(const [i,n] of fix.case.patch.entries())use(fix,'launch','path-'+i+'-'+n)
  use(fix,'launch','test')
- ready(fix,'ada',/wipes the corrected route/,/Ada.*fix erased/)
+ ready(fix,'ada',/switch erases the route/,/Ada.*route erased/)
  const paper=newIncident(41)
  exchange(paper,'atlas','I will sign the complaint.')
  ready(paper,'atlas',/Sign the complaint at Intake first/,/Atlas.*Unfulfilled/)

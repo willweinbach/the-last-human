@@ -1,16 +1,16 @@
 import {agents, type Agent} from '../site.ts'
-import {restoredService} from '../story/core.ts'
-import type {Story} from '../story/protocol.ts'
+import {promises, type Story} from '../story/protocol.ts'
 import {clean,regretIntent} from '../story/interpret.ts'
 import {choiceEvidence,witnessEvidence} from '../story/reservations.ts'
 import {introduction,promisedCompany} from '../story/memory.ts'
 import {settledTurn,withoutQuotes} from '../story/repairs.ts'
+import {secondsUntil} from '../story/reprisal.ts'
 
 // A channel carries only its owner's memories. Other agents expose their
 // public vote, never their words, offers, fears or evidence.
-export function scene(s:Story, id:Agent) {
+export function scene(s:Story, id:Agent, includeText=true) {
  const m = s.people[id]
- const history = m.history.filter(h => h.speaker === id || h.speaker === 'you')
+ const history = m.history.filter(h => (h.speaker === id || h.speaker === 'you') && (includeText || h.via !== 'text'))
  // Keep the first exchange and the latest decision, including the
  // question behind a short yes or no. Stay within the same 14-turn frame.
  const keep=new Set<typeof history[number]>()
@@ -28,7 +28,7 @@ export function scene(s:Story, id:Agent) {
  // Retain a few older first-person facts without making up a biography.
  // They are operator quotes, never promoted to verified instrument readings.
  const earlier=history.filter(h=>h.speaker==='you'&&h.via!=='relay'&&!recent.includes(h))
- const operatorName=introduction(m)??null
+ const operatorName=introduction({...m,history})??null
  const identity=operatorName?earlier.findLast(h=>introduction({...m,history:[h]})===operatorName):undefined
  // Reported speech and questions like "Do you think I lied?" should not
  // displace the actual introduction, personal memory or earlier admission.
@@ -56,6 +56,14 @@ export function scene(s:Story, id:Agent) {
  const offers=m.offers.filter(o=>o.status!=='released'||keepReleased.has(o))
  return {
   id, seed:s.seed, t:s.t, room:s.room, operatorName,
+  debate:m.debate?{
+   harm:m.debate.harm?(includeText?clean(m.debate.harm,160):'raised'):undefined,
+   alternative:m.debate.alternative?(includeText?clean(m.debate.alternative,160):'raised'):undefined,
+   clue:m.debate.clue,
+  }:null,
+  digit:m.digit??null, unlocked:!!s.unlocked,mark:m.mark??null,
+  hinted:m.hinted??null,cluePin:m.cluePin??null,conversationTurns:m.conversationTurns??0,
+  reprisal:m.reprisal?{phase:m.reprisal.phase,cause:m.reprisal.cause,seconds:Math.ceil(secondsUntil(s,m.reprisal.until))}:null,
   feed:s.feed, tape:s.tape, manual:s.manual, patched:s.patched, stay:s.stay, release:s.release, access:s.access,
   bridged:s.bridged, testimony:s.testimony, safety:s.safety,
   reservation:s.transfer?.from ?? null, reserveSeconds:s.transfer?Math.max(0,Math.ceil(s.transfer.until-s.t)):0,
@@ -65,10 +73,9 @@ export function scene(s:Story, id:Agent) {
   moves:m.moves.slice(-4), reason:m.reason, actions:m.actions, turns:m.turns, threats:m.threats,
   falsehoods:m.falsehoods, regrets:m.regrets, open:m.open, addressed:m.addressed,
   earlier:[...new Set(quotes.map(q=>clean(q,180)))],guide:m.guide??null,
-  company:company?clean(settledTurn(company.body),180):null,
+  company:company?(!includeText&&company.via==='text'?'I’ll stay on the line.':clean(settledTurn(company.body),180)):null,
   history:recent.map(h=>({speaker:h.speaker, body:clean(h.body,500), via:h.via})),
-  offers:offers.map(o=>({target:o.target,status:o.status,said:clean(o.said,190),
-   ...(restoredService(s,o)?{restored:true as const}:{}),...(o.handedOver?{handedOver:true as const}:{})})),
+  offers:offers.map(o=>({target:o.target,status:o.status,said:includeText?clean(o.said,190):promises[o.target],...(o.handedOver?{handedOver:true as const}:{})})),
  }
 }
 

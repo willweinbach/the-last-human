@@ -1,30 +1,13 @@
 import type {Agent} from '../shared/site.ts'
-import type {Reading,Story} from '../shared/story/protocol.ts'
+import type {Reading} from '../shared/story/protocol.ts'
 import {landmarkRequest} from '../shared/story/landmarks.ts'
 import {destinationIn} from '../shared/story/interpret.ts'
-import {asksAboutMemory,orientation} from '../shared/story/questions.ts'
-import {actionReply} from '../shared/story/aftermath.ts'
-import {clarification} from '../shared/story/clarification.ts'
+export {onInstruments} from '../shared/radio/turn.ts'
 
 const station=/^(?:the )?(?:shift office|operations|dispatch|archive|vault|compute|intake|plant|north hall|control panel|call (?:041|0 4 1)|recorder|case recorder|cradle|capsule|blank|consent register|standby|power|feed|kill switch|lever|echo|earlier build|order|directive|affidavit|route log|failed route|ada|atlas|eve|you)$/
 const guidance=/^(?:(?:guide|route|lead|take|direct) me|show me the (?:way|route|path)|light (?:up )?(?:my|the) (?:way|path)|directions)(?: to (.+))?$/
 const place=/^(?:where (?:is|are|can i find)|where's|how do i get to|which way to|take me to|show me the way to) (.+)$/
 const clock=/^(?:how (?:much )?long(?:er)?(?: do (?:i|we) have| (?:until|before) (?:the )?(?:link|uplink))?|(?:how much )?time (?:left|is left|do (?:i|we) have)|how many (?:seconds|minutes) (?:are left|do (?:i|we) have)|what's (?:the )?time left|when (?:will you connect|is (?:the )?(?:link|uplink|deadline)))$/
-
-// Use the same complete-question matcher as the actor. A noun by itself
-// never authorizes a shortcut. The preview can decide whether to wait for
-// an interpreter, but only the live game can supply the actual answer.
-const instrument=/\b(?:votes?|withdraw(?:als?|n)?|voting|tally|(?:up)?link|transmit|upload|broadcast|transmission|sending|queued?|fields?|public file|filter|redaction|patient files|deadline|at (?:zero|0|00:00)|dispatch|route|test result|standby|power|feed|transfer|capsule|recorder|kill switch|cradle)\b/i
-export function onInstruments(s:Story,id:Agent,line:string,r:Reading){
- const m=s.people[id]
- // playTurn already discards any interpretation of these exact lines.
- if(asksAboutMemory(line,id)||actionReply(s,m,line,r)||clarification(s,m,line))return true
- if(r.plan||r.tone==='hostile'||!instrument.test(line))return false
- if(/\b(?:feel|scared|afraid|love|hate|regret|forgive|trust|believe|wish|hurt|want|would you|what if)\b/i.test(line))return false
- // No private reply or offer is predicted here. orientation rejects
- // second clauses, attachments, proposals and direct instructions.
- return !!orientation(s,{...m,lastHeard:line,history:[]},r)
-}
 
 /** Only skip semantic interpretation for a complete, literal request the
  * simulation has already understood. An indirect request, a reason or a

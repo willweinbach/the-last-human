@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node server/start.ts --dev",
+    "landing": "node server/start.ts --dev --landing",
     "start": "node server/start.ts",
     "build": "tsc --noEmit && vite build && node tools/stamp-images.ts",
     "typecheck": "tsc --noEmit",

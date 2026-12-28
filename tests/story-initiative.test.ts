@@ -1,3 +1,4 @@
+import {collectDigits} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {agents} from '../shared/site.ts'
@@ -6,6 +7,7 @@ import {advance,transferRequest} from '../shared/story/clock.ts'
 import {exchange,transmit,initialLine} from '../shared/story/conversation.ts'
 import {inspect,execute} from '../shared/story/consoles.ts'
 import {lead} from '../shared/story/judgment.ts'
+import {leverageFor} from '../shared/story/evidence.ts'
 
 test('autonomous calls leave space to answer and have a reason to return near the deadline',()=>{
  const first=new Set()
@@ -17,6 +19,7 @@ test('autonomous calls leave space to answer and have a reason to return near th
   assert(initial.at>=20&&initial.at<=30,JSON.stringify(initial))
   first.add(initial.from)
   assert(calls.some(b=>b.at>=480&&b.at<=570))
+  for(const {text} of calls)assert.doesNotMatch(text,/who (?:answers|picks up|sends) the next|tell me what|bring me|ask me to vote/i)
   for(let n=1;n<calls.length;n++){
    assert(calls[n].at-calls[n-1].at>=10,i+' '+JSON.stringify(calls))
   }
@@ -34,6 +37,34 @@ test('an intro and an active exchange take precedence over a routine interruptio
  exchange(s,'ada','What happened to June?')
  advance(s,10)
  assert.equal(s.log.filter(b=>b.type==='call').length,1)
+})
+
+test('late calls follow the player’s discovery and the clock reports the remaining digits',()=>{
+ const s=newIncident(41)
+ for(const [i,file] of (['call','order','echo'] as const).entries()){
+  const {agent,line}=leverageFor(file)
+  inspect(s,file)
+  exchange(s,agent,line)
+  if(i<2)exchange(s,agent,'Will you give me your digit?')
+ }
+ const all=structuredClone(s)
+ advance(s,540)
+ const appeal=s.log.find(e=>e.at===530&&e.type==='call')
+ assert.equal(appeal?.from,'eve')
+ assert.match(appeal!.text,/copy.*digit/)
+ assert.match(s.log.findLast(e=>e.signal==='minute')!.text,/need Eve’s digit.*Plant/)
+ assert.equal(s.people.eve.digit,undefined)
+ assert(!s.log.some(e=>e.signal==='guide'||e.type==='vote'))
+ exchange(all,'eve','Tell me your digit.')
+ const open=structuredClone(all)
+ advance(all,540)
+ assert.match(all.log.findLast(e=>e.signal==='minute')!.text,/Enter your code.*Plant/)
+ assert(execute(open,'kill','lift',1).success)
+ for(const id of agents)assert(execute(open,'kill','key-'+open.people[id].digit).success)
+ assert(execute(open,'kill','enter').success)
+ advance(open,540)
+ assert.match(open.log.findLast(e=>e.signal==='minute')!.text,/switch.*unlocked.*erases all three/)
+ assert(!open.ending)
 })
 
 test('a trusted witness can volunteer a statement while the operator is away',()=>{
@@ -71,17 +102,21 @@ test('vetoing the request locally is as durable as declining by radio',()=>{
 
 test('the pressure threshold is a clock event, independent of subsequent clicks',()=>{
  const s=newIncident(5)
+ collectDigits(s)
  assert.equal(s.people.eve.priority,2)
  execute(s,'kill','lift',1)
  assert(!exchange(s,'eve','Withdraw or I will pull the switch.').accepted)
+ assert.equal(s.people.eve.reprisal?.phase,'warning')
  const slow=structuredClone(s)
- advance(s,529.9)
+ // Eve's 30 seconds of double speed cost 30 seconds of real play.
+ advance(s,499.9)
+ assert(Math.abs(s.t-529.9)<1e-8)
  assert.equal(s.people.eve.stance,'connect')
  advance(s,1)
  assert.equal(s.people.eve.stance,'withdraw')
  assert(!s.people.eve.open)
  assert.equal(s.people.eve.convincedAt,530)
- for(let i=0;i<5309;i++)advance(slow,.1)
+ for(let i=0;i<5009;i++)advance(slow,.1)
  assert.deepEqual(s.log,slow.log)
  execute(s,'kill','lower')
  assert.equal(s.people.eve.stance,'connect')

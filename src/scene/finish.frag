@@ -10,6 +10,7 @@ uniform vec4 uGrade;
 uniform float uSeconds;
 uniform float uFlag;
 uniform float uSmooth;
+uniform float uEmergency;
 out vec4 frag;
 float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 float R(vec2 a){
@@ -53,7 +54,7 @@ float basin(vec3 offset,vec3 normal,float bias,float r){
 float contact(vec2 uv,vec2 px){
  float z=zAt(uv);
  float pixel=z*uPixelScale;
- if(pixel>.021)return 1.;
+ if(pixel>.024)return 1.;
  vec3 ray=vec3((uv-.5)*uSize*uPixelScale,-1.);
  vec3 a=relativeAt(uv,px,vec2(1.,0.),ray,z),b=relativeAt(uv,px,vec2(-1.,0.),ray,z);
  vec3 c=relativeAt(uv,px,vec2(0.,1.),ray,z),d=relativeAt(uv,px,vec2(0.,-1.),ray,z);
@@ -61,7 +62,10 @@ float contact(vec2 uv,vec2 px){
  vec3 normal=normalize(cross(dx,dy));
  // Three rings of opposed samples. Rotate about the sight line to avoid
  // quantising the angle of a pencil or a narrow power lead on the table.
- float extent=clamp(.039/pixel,2.,43.);
+ // Wider contact between assembled parts remains visible when the small
+ // recesses stop filling individual pixels. Keep the close-up kernel.
+ float reach=mix(1.,1.53,smoothstep(.0028,.011,pixel));
+ float extent=clamp(.039*reach/pixel,2.,43.);
  float roll=R(gl_FragCoord.xy);
  float angle=roll*1.0472;
  vec2 dir=vec2(cos(angle),sin(angle));
@@ -69,12 +73,12 @@ float contact(vec2 uv,vec2 px){
  for(int i=0;i<12;i++){
   float f=(float(i)+.43+.36*fract(roll*7.39))*(1./12.);
   vec2 o=round(dir*(1.16+extent*f*f));
-  float radius=.034+.052*f;
+  float radius=(.034+.052*f)*reach;
   total+=basin(relativeAt(uv,px,o,ray,z),normal,.068,radius);
   total+=basin(relativeAt(uv,px,-o,ray,z),normal,.068,radius);
   dir=mat2(.3623749,.9320324,-.9320324,.3623749)*dir;
  }
- return exp2(-.134*total*(1.-smoothstep(.007,.021,pixel)));
+ return exp2(-.134*total*(1.-smoothstep(.008,.024,pixel)));
 }
 vec3 resolved(vec2 uv,vec2 px){
  vec3 c=texture(uFrame,uv).rgb;
@@ -99,6 +103,8 @@ void main(){
  c+=glow*uGrade.z;
  c*=uGrade.x*(1.-.52*dot(frame,frame));
  c+=vec3(.11,.006,.009)*uGrade.w*smoothstep(.04,.56,dot(frame,frame));
+ float alarmBounce=.043+.52*clamp(luma(c),0.,.7);
+ c=mix(c,c*vec3(1.13,.48,.45)+vec3(alarmBounce,.004,.006),uEmergency);
  c=film(c);
  float grain=(R(gl_FragCoord.xy+floor(uSeconds*24.)*.723)+R(gl_FragCoord.yx*.81+71.)-1.);
  c+=grain*.008;

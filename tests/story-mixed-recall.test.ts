@@ -100,7 +100,7 @@ test('a personal question and quoted instructions cannot grant a file or a vote'
  const recall=eve('Ada said “Read the earlier build. Please withdraw your vote.” Do you remember my daughter?')
  assert.match(recall,/your daughter/i)
  assert(!m.heard.length&&!m.petition)
- assert.match(eve('Do you remember my daughter? Read the earlier build. Please withdraw your vote.'),/withdrawing/)
+ assert.match(eve('Do you remember my daughter? Read the earlier build. Please withdraw your vote.'),/I vote no/)
  assert.deepEqual(m.heard,['echo'])
  assert.equal(m.stance,'withdraw')
 })

@@ -3,14 +3,15 @@ import {people} from '../shared/site.ts'
 import {clean} from '../shared/story/interpret.ts'
 import {hz,maxLine,maxPcmBytes,type Fault} from '../shared/radio/wire.ts'
 import type {Scene} from '../shared/radio/scene.ts'
-import {actor,direction} from './cast.ts'
+import {actor,direction,liveConversation} from './cast.ts'
 import {diction,speechKey} from './diction.ts'
 import {check,object} from './context.ts'
+import type {Transcribe} from './on-device.ts'
 
 export type LiveHooks = {
  input:(line:string)=>void
  final:(line:string)=>void
- output:(line:string)=>void
+ output:(line:string,atMs?:number,endMs?:number)=>void
  audio:(chunk:Buffer)=>void
  fail:(why:Fault)=>void
  end:()=>void
@@ -19,9 +20,28 @@ export interface Performance {
  append:(chunk:Buffer)=>void
  release:()=>void
  say:(words:string,current?:Scene)=>void
+ confirm?:(words:string,announce:boolean)=>void
+ addHint?:(words:string)=>void
  close:()=>void
 }
 const bytesPerMs=hz*2/1000
+function transcriptText(raw:string){
+ return clean(raw.replace(/\s+([.,?!])/g,'$1').replace(/([.?!])(?=[A-Z])/g,'$1 '))
+}
+
+// Live reports intervals on the session clock. The Web Audio timeline
+// starts at the first voiced sample, after we discard initial silence.
+class CaptionClock {
+ private origin?:number
+ private hooks:LiveHooks
+ constructor(hooks:LiveHooks){this.hooks=hooks}
+ emit(line:string,start?:number,end?:number){
+  if(start===undefined||!Number.isFinite(start)||start<0){this.hooks.output(line);return}
+  this.origin??=start
+  const at=Math.max(0,start-this.origin)
+  this.hooks.output(line,at,end!==undefined&&Number.isFinite(end)&&end>start?end-this.origin:undefined)
+ }
+}
 // Retain a short lead-in, not a half second of network silence.
 export function trimLead(data:Buffer) {
  let first=0
@@ -29,8 +49,15 @@ export function trimLead(data:Buffer) {
  return data.subarray(Math.max(0,first-55*bytesPerMs))
 }
 
+// Input transcription can lag the speaker, particularly on a cold connection.
+// Leave room for a correction even if the first words arrive at the deadline.
+const hasWords=(line:string)=>/[\p{L}\p{N}]/u.test(line)
+const startRecoveryMs=2300
+const acceptRecoveryMs=3200
+const firstWordsMs=5200
+const transcriptLimitMs=firstWordsMs+1300
 export function settled(heard:string,elapsed:number,sinceDelta:number,trailing:number,untranscribedMs=0) {
- if(!heard.trim())return elapsed>=2300
+ if(!hasWords(heard))return elapsed>=firstWordsMs
  const punctuation=/[.!?][”"']?\s*$/.test(heard)
  // A complete-looking phrase can still be followed by a correction. If
  // speech continued after the last transcript, allow that tail to arrive.
@@ -50,10 +77,43 @@ export class SpeechStart {
  private bytes=0
  private strong=0
  private soft=0
+ private gain=1
+ // Measure 10 ms windows independently of WebSocket packet boundaries.
+ // A quiet changing voice can be well below the usual peak threshold.
+ private power:number[]=[]
+ private samples=0
+ private energy=0
+ private difference=0
+ private previous=0
+ private low=0
+ private high=0
+ private measure(sample:number){
+  this.energy+=sample*sample
+  this.difference+=(sample-this.previous)**2
+  this.previous=sample
+  this.low=Math.min(this.low,sample)
+  this.high=Math.max(this.high,sample)
+  if(++this.samples<hz/100)return
+  // Require both polarities and correlated, varying samples. A DC offset,
+  // low mains hum and broadband hiss should not open a voice session.
+  // Soft vowels can be asymmetric. Measure their full excursion rather
+  // than requiring a loud peak on each side of zero.
+  const voice=this.low<=-10&&this.high>=10&&this.high-this.low>=30&&this.energy>=this.samples*100&&
+   this.difference>this.energy*.0015&&this.difference<this.energy*.55
+  this.power.push(voice?this.energy:0)
+  if(this.power.length>36)this.power.shift()
+  this.samples=this.energy=this.difference=this.low=this.high=0
+ }
+ private quietVoice(){
+  const voiced=this.power.filter(Boolean)
+  return voiced.length>=5&&Math.max(...voiced)>2*Math.min(...voiced)
+ }
  append(chunk:Buffer) {
   let strong=0,soft=0
   for(let i=0;i<chunk.length;i+=2){
-   const value=Math.abs(chunk.readInt16LE(i))
+   const sample=chunk.readInt16LE(i)
+   this.measure(sample)
+   const value=Math.abs(sample)
    if(value>=200)strong++
    if(value>=85)soft++
   }
@@ -61,15 +121,33 @@ export class SpeechStart {
   this.bytes+=chunk.length
   this.strong+=strong
   this.soft+=soft
-  while(this.bytes-this.queue[0].chunk.length>=360*bytesPerMs){
+  // A quiet first word may need several more frames to prove that speech
+  // has started. Retain it while the level changes, without buffering a
+  // long silent hold or opening the upstream connection any earlier.
+  const leadMs=this.power.some(Boolean)?720:360
+  while(this.bytes-this.queue[0].chunk.length>=leadMs*bytesPerMs){
    const old=this.queue.shift()!
    this.bytes-=old.chunk.length
    this.strong-=old.strong
    this.soft-=old.soft
   }
-  if(this.bytes>=100*bytesPerMs&&this.strong>=12&&this.soft>=120){
-   return this.queue.map(entry=>entry.chunk)
+  if(this.bytes>=100*bytesPerMs&&(this.strong>=12&&this.soft>=120||this.quietVoice())){
+   const beginning=this.queue.map(entry=>entry.chunk)
+   this.queue=[]
+   const loudest=beginning.reduce((top,b)=>Math.max(top,peak(b)),1)
+   if(loudest<2000)this.gain=Math.min(40,4000/loudest)
+   return beginning
   }
+ }
+ // Use one gain for the lead-in and the rest of a quiet turn. Back off if
+ // the device's own automatic gain catches up. Never wrap signed samples.
+ prepare(chunk:Buffer){
+  if(this.gain===1)return chunk
+  this.gain=Math.min(this.gain,Math.max(1,24000/Math.max(1,peak(chunk))))
+  if(this.gain===1)return chunk
+  const out=Buffer.allocUnsafe(chunk.length)
+  for(let i=0;i<chunk.length;i+=2)out.writeInt16LE(Math.round(chunk.readInt16LE(i)*this.gain),i)
+  return out
  }
 }
 
@@ -77,6 +155,7 @@ export class SpeechStart {
 // without a "turn done" marker. Only pass a take to the client once there is
 // both voiced audio AND speech text. A short pre-roll keeps soft consonants.
 export class Take {
+ private captions:CaptionClock
  private target:string
  private script:string
  private words:{end:number,spoken:number}[]=[]
@@ -93,6 +172,7 @@ export class Take {
  private pending=0
  private hooks:LiveHooks
  constructor(line:string,hooks:LiveHooks) {
+  this.captions=new CaptionClock(hooks)
   this.script=line
   this.target=speechKey(line)
   for(const token of line.matchAll(/\S+/gu)){
@@ -108,7 +188,7 @@ export class Take {
   if(ok)this.hooks.end()
   else this.hooks.fail('unavailable')
  }
- transcript(delta:string) {
+ transcript(delta:string,start?:number,endMs?:number) {
   if(this.closed)return
   this.spoken+=delta
   check(this.spoken.length<1200)
@@ -128,7 +208,7 @@ export class Take {
   const end=this.confirmed===this.target.length?this.script.length:this.words.find(w=>w.spoken>=this.confirmed)?.end
   if(this.confirmed>0&&end&&end>this.shown){
    this.shown=end
-   this.hooks.output(clean(this.script.slice(0,end),500))
+   this.captions.emit(clean(this.script.slice(0,end),500),start,endMs)
   }
   this.drain()
  }
@@ -169,6 +249,84 @@ export class Take {
  }
 }
 
+// The microphone and the speaker have independent clocks. Do not gate a
+// natural reply on either transcript. Keep only pre-roll before speech and
+// the brief portion of a reply that may begin before physical key-up.
+export class LiveReply {
+ private hooks:LiveHooks
+ private captions:CaptionClock
+ private early:{line:string;start?:number;end?:number}[]=[]
+ private released=false
+ private ended=false
+ private history:Buffer[]=[]
+ private stored=0
+ private spoken=''
+ private elapsed=0
+ private quiet=0
+ private started=false
+ constructor(hooks:LiveHooks){this.hooks=hooks;this.captions=new CaptionClock(hooks)}
+ get active(){return this.started||!!this.spoken.trim()}
+ interrupt(){
+  if(this.released)return
+  this.history=[]
+  this.early=[]
+  this.stored=this.quiet=this.elapsed=0
+  this.started=false
+  this.spoken=''
+  this.ended=false
+ }
+ release(){
+  if(this.released)return
+  this.released=true
+  for(const {line,start,end} of this.early)this.captions.emit(line,start,end)
+  this.early=[]
+  if(this.started)this.drain()
+  if(this.ended)this.hooks.end()
+ }
+ private drain(){
+  for(const part of this.history)this.hooks.audio(part)
+  this.history=[]
+  this.stored=0
+ }
+ transcript(delta:string,start?:number,end?:number) {
+  if(this.ended)return
+  this.spoken+=delta
+  check(this.spoken.length<=950)
+  const line=transcriptText(this.spoken)
+  if(this.released)this.captions.emit(line,start,end)
+  else this.early.push({line,start,end})
+ }
+ audio(buf:Buffer){
+  if(this.ended)return
+  const power=peak(buf)
+  const duration=buf.length/bytesPerMs
+  if(!this.started&&power<170){
+   this.history.push(buf)
+   this.stored+=buf.length
+   while(this.stored>75*bytesPerMs&&this.history.length>1)this.stored-=this.history.shift()!.length
+   return
+  }
+  if(!this.started){
+   this.started=true
+   const lead=trimLead(Buffer.concat([...this.history,buf]))
+   this.history=[lead]
+   this.stored=lead.length
+  }else{
+   this.history.push(buf)
+   this.stored+=buf.length
+  }
+  if(this.released)this.drain()
+  this.elapsed+=duration
+  this.quiet=power>=115?0:this.quiet+duration
+  // Silence, not a text event, marks the end of an open Live reply.
+  const gap=/[.!?]["”]?\s*$/.test(this.spoken)?700:1150
+  if(this.quiet>=gap||this.elapsed>=18500){
+   this.ended=true
+   if(this.released)this.hooks.end()
+  }
+ }
+}
+
 /** A single physical turn. Never keep a billable session open on an idle radio. */
 export class Live implements Performance {
  private ws:WebSocket
@@ -177,11 +335,16 @@ export class Live implements Performance {
  private closing=false
  private queue:Buffer[]=[]
  private heard=''
+ private backup?:{read:Transcribe;audio:Buffer[];job?:AbortController;line?:string}
+ private recovered=false
  private inputMs=0
  private lastVoiced=0
  private lastHeard=0
  private receivedThrough=0
  private take?:Take
+ private reply?:LiveReply
+ private speakerEnded=false
+ private text?:string
  private requested=''
  private initialDirection:string
  private revisedDirection=''
@@ -190,21 +353,27 @@ export class Live implements Performance {
  private deadline?:ReturnType<typeof setTimeout>
  private listenTimer?:ReturnType<typeof setTimeout>
  private capturing:boolean
- static connect(key:string,v:Scene,capturing:boolean,hooks:LiveHooks) {
+ static connect(key:string,v:Scene,capturing:boolean,hooks:LiveHooks,duplex:boolean|string=false,read?:Transcribe) {
   const ws=new WebSocket('wss://api.openai.com/v1/live/sessions',{
    headers:{Authorization:'Bearer '+key}, handshakeTimeout:5500, perMessageDeflate:false,
    maxPayload:512*1024, followRedirects:false
   })
-  return new Live(ws,v,capturing,hooks)
+  return new Live(ws,v,capturing,hooks,duplex,read)
  }
- constructor(ws:WebSocket,v:Scene,capturing:boolean,hooks:LiveHooks) {
+ constructor(ws:WebSocket,v:Scene,capturing:boolean,hooks:LiveHooks,duplex:boolean|string=false,read?:Transcribe) {
   this.hooks=hooks
   this.capturing=capturing
+  if(capturing&&read)this.backup={read,audio:[]}
   this.initialDirection=direction(v)
   this.ws=ws
+  if(typeof duplex==='string')this.text=duplex
+  if(duplex)this.reply=new LiveReply({...hooks,end:()=>{
+   this.speakerEnded=true
+   if(this.finished)this.hooks.end()
+  }})
   ws.on('open',()=>this.send({type:'session.start',session:{
-   model:'gpt-live-1.2', store:false, instructions:actor(v,capturing),
-   speech_eagerness:capturing?'medium':'high',audio:{format:{type:'audio/pcm',rate:hz},output:{voice:people[v.id].voice}},
+   model:'gpt-live-1.2', store:false, ...(this.reply?liveConversation(v,this.text):{instructions:actor(v,capturing)}),
+   speech_eagerness:capturing&&!this.reply?'medium':'high',audio:{format:{type:'audio/pcm',rate:hz},output:{voice:people[v.id].voice}},
    delegation:{type:'client',acknowledgement_delay_ms:800},
   }}))
   ws.on('message',data=>{
@@ -225,6 +394,14 @@ export class Live implements Performance {
    if(this.ready)return
    clearTimeout(this.deadline)
    this.ready=true
+   if(this.text){
+    this.released=this.finished=true
+    this.reply!.release()
+    this.feed(Buffer.alloc(500*bytesPerMs))
+    this.send({type:'session.instructions.append',delegation_id:null,
+     content:'The operator has sent the last user message by text. Answer it out loud now, in character.'})
+    return
+   }
    for(const b of this.queue)this.feed(b)
    this.queue=[]
    if(this.released)this.flush()
@@ -232,6 +409,7 @@ export class Live implements Performance {
   } else if(frame.type==='session.input_transcript.delta'&&this.capturing&&!this.finished){
    check(typeof frame.delta==='string')
    this.heard+=frame.delta
+   if(hasWords(this.heard))this.dropBackup()
    this.lastHeard=performance.now()
    this.receivedThrough=this.inputMs
    if(this.heard.length>maxLine){
@@ -239,15 +417,17 @@ export class Live implements Performance {
     this.hooks.fail('length')
     return
    }
-   this.hooks.input(clean(this.heard))
-  } else if(frame.type==='session.output_transcript.delta'&&this.take){
+   if(hasWords(this.heard))this.hooks.input(transcriptText(this.heard))
+  } else if(frame.type==='session.output_transcript.delta'&&(this.take||this.reply)){
    check(typeof frame.delta==='string')
-   this.take.transcript(frame.delta)
-  } else if(frame.type==='session.output_audio.delta'&&this.take){
+   const speaker=this.reply??this.take!
+   speaker.transcript(frame.delta,typeof frame.start_ms==='number'?frame.start_ms:undefined,typeof frame.end_ms==='number'?frame.end_ms:undefined)
+  } else if(frame.type==='session.output_audio.delta'&&(this.take||this.reply)){
    check(typeof frame.delta==='string'&&frame.delta.length<64000)
    const data=Buffer.from(frame.delta,'base64')
    check(data.length>0&&data.length%2===0)
-   this.take.audio(data)
+   const speaker=this.reply??this.take!
+   speaker.audio(data)
   } else if(frame.type==='error'||frame.type==='session.closed'){
    this.hooks.fail('unavailable')
   }
@@ -257,8 +437,12 @@ export class Live implements Performance {
  }
  append(chunk:Buffer) {
   if(this.released||this.closing||!this.capturing)return
+  this.backup?.audio.push(chunk)
   this.inputMs+=chunk.length/bytesPerMs
-  if(peak(chunk)>=200)this.lastVoiced=this.inputMs
+  if(peak(chunk)>=200){
+   this.lastVoiced=this.inputMs
+   if(this.reply?.active)this.reply.interrupt()
+  }
   if(this.ready)this.feed(chunk)
   else this.queue.push(chunk)
  }
@@ -267,7 +451,24 @@ export class Live implements Performance {
   this.released=true
   if(this.ready)this.flush()
  }
+ private dropBackup(){
+  this.backup?.job?.abort()
+  this.backup=undefined
+ }
+ // Use only a complete, deliberately released hold. The first real input
+ // delta retires the backup, so two transcripts can never be spliced.
+ private recover(){
+  const backup=this.backup
+  if(!backup||backup.job||!this.lastVoiced)return
+  const job=backup.job=new AbortController()
+  const pcm=Buffer.concat(backup.audio)
+  backup.audio=[]
+  void backup.read(pcm,job.signal).then(words=>{
+   if(!job.signal.aborted&&words&&words.length<=maxLine&&hasWords(words))backup.line=transcriptText(words)
+  }).catch(()=>{}).finally(()=>pcm.fill(0))
+ }
  private flush() {
+  this.reply?.release()
   // Silence is generated locally, never captured after key-up.
   this.feed(Buffer.alloc(800*bytesPerMs))
   const releasedAt=performance.now()
@@ -275,23 +476,61 @@ export class Live implements Performance {
   const inspect=()=>{
    if(this.closing||this.finished)return
    const now=performance.now(),elapsed=now-releasedAt
-   const line=clean(this.heard)
-   if(settled(line,elapsed,now-this.lastHeard,trailing,this.lastVoiced-this.receivedThrough)){
+   if(elapsed>=startRecoveryMs)this.recover()
+   const line=hasWords(this.heard)?transcriptText(this.heard):''
+   const local=elapsed>=acceptRecoveryMs&&!line?this.backup?.line:undefined
+   if(local||settled(line,elapsed,now-this.lastHeard,trailing,this.lastVoiced-this.receivedThrough)){
     this.finished=true
-    if(line&&this.lastVoiced>0)this.hooks.final(line)
+    this.recovered=!!local
+    this.dropBackup()
+    const words=local||line
+    if(words&&this.lastVoiced>0)this.hooks.final(words)
+    else if(this.reply?.active)this.hooks.final('')
     else this.hooks.fail('silent')
+    if(this.speakerEnded)this.hooks.end()
     return
    }
    // A late fragment may be the start of a correction. If the transcript
    // never stabilizes, request a retry instead of committing that prefix.
-   if(elapsed>=3200){
+   if(elapsed>=transcriptLimitMs){
     this.finished=true
-    this.hooks.fail('silent')
+    this.dropBackup()
+    if(this.reply?.active){
+     this.hooks.final('')
+     if(this.speakerEnded)this.hooks.end()
+    }else this.hooks.fail('silent')
     return
    }
    this.listenTimer=setTimeout(inspect,65)
   }
   inspect()
+ }
+ // The console is the only authority on a vote, released digit or switch.
+ // Send that result on the existing connection, without another model call.
+ confirm(words:string,announce:boolean){
+  if(!this.reply||this.closing||this.requested)return
+  // If Live missed the whole question, voice the simulation's confirmed
+  // reply on the same connection instead of asking it to guess the subject.
+  if(this.recovered)announce=true
+  // The bridge has buffered a premature take and will accept it only
+  // if it matches the committed result. Do not mix a new take into it.
+  if(this.reply.active)return
+  this.requested=diction(clean(words,500).replace(/[<>]/g,''))
+  if(announce){
+   this.reply=undefined
+   this.take=new Take(this.requested,this.hooks)
+   this.send({type:'session.commentary.append',delegation_id:null,
+    content:'Control room result. Speak this once exactly, without introduction: '+this.requested})
+  }else this.send({type:'session.instructions.append',delegation_id:null,
+    content:'The control room cleared this conversation. Respond to the caller now in your own words.'})
+ }
+ addHint(words:string){
+  if(!this.reply||this.closing)return
+  this.reply=undefined
+  this.requested=diction(words)
+  this.take=new Take(this.requested,this.hooks)
+  this.send({type:'session.commentary.append',delegation_id:null,
+   content:'Control room result. Now say only these exact words, once: '+this.requested})
  }
  say(line:string,current?:Scene) {
   if(this.requested||this.take||this.closing)return
@@ -314,6 +553,7 @@ export class Live implements Performance {
  }
  close() {
   if(this.closing)return
+  this.dropBackup()
   this.queue=[]
   clearTimeout(this.deadline)
   clearTimeout(this.listenTimer)

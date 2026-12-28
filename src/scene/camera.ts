@@ -15,18 +15,19 @@ import {prepareScene,startEarly} from './open-scene.ts'
 import {prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
 import {Rig,type Shot} from './set.ts'
 import {Portraits} from './portraits.ts'
+import {Records} from './records.ts'
 import {PagePool} from './pages.ts'
 import {leafPhases} from './page-view.ts'
 import {Visibility} from './visibility.ts'
 import {Program,Target,cluster,geometry,equalFaceData} from './gpu.ts'
-import {raster} from './raster.ts'
+import {pixelRatio,raster,type Sizing} from './raster.ts'
 import fullVS from './full.vert?raw'
 import siteVS from './site.vert?raw'
 import siteFS from './site.frag?raw'
 import shineFS from './light.frag?raw'
 import finishFS from './finish.frag?raw'
 export type {Shot,Quality}
-type Options={fourK?:boolean;scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number;pages?:boolean}
+type Options={fourK?:boolean;sizing?:Sizing;scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number;pages?:boolean}
 const fixedWorld=new Matrix4()
 const packedScene=(source:string)=>source.replace('#version 300 es','#version 300 es\n#define PACKED_SCENE')
 export class Camera {
@@ -41,6 +42,7 @@ export class Camera {
  camera=new PerspectiveCamera(69,1,.041,94)
  clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
  visibility:Visibility;pages:PagePool;portraits:Portraits
+ private records:Records
  fields:Record<Room,Grid>
  targets:Target[]=[]
  physical=0;drawCalls=0;w=0;h=0
@@ -48,7 +50,7 @@ export class Camera {
  constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options,pages?:PagePool){
   this.canvas=canvas;this.gl=gl;this.q=q
   this.hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
-  this.options={fourK:false,scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,pages:true,...options}
+  this.options={fourK:false,sizing:'fixed',scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,pages:true,...options}
   this.fields=probes(b.level.solids).grids
   this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
   this.visibility=new Visibility(gl,b)
@@ -77,6 +79,7 @@ export class Camera {
   this.grade=new Program(gl,fullVS,finishFS)
   this.pages=pages??new PagePool(gl,q,textures.catalog)
   this.portraits=new Portraits(gl,q!=='compact'&&b.used.has(117))
+  this.records=new Records(gl,q==='compact',b.level.lamps)
   const program=this.set.bind()
   const tray=trayLight(b)
   if(tray){
@@ -166,14 +169,17 @@ export class Camera {
    throw error
   }
  }
- resize(width?:number,height?:number){
+ resize(width?:number,height?:number,supersample:1|2=1){
   const q=this.q
-  const ratio=Math.min(devicePixelRatio||1,q==='compact'?1:q==='high'?2:1.5)
+  const ratio=pixelRatio(q,devicePixelRatio)
   const rect=this.canvas.getBoundingClientRect()
   const w=width||Math.floor((rect.width||innerWidth)*ratio*this.options.scale)
   const h=height||Math.floor((rect.height||innerHeight)*ratio*this.options.scale)
   const limit=Math.min(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE),this.gl.getParameter(this.gl.MAX_RENDERBUFFER_SIZE))
-  const [W,H]=raster(w,h,q,this.options.fourK,limit)
+  const [baseWidth,baseHeight]=raster(w,h,q,this.options.fourK,limit,this.options.sizing)
+  // Only the offline gallery camera requests a double-size negative.
+  const W=baseWidth*supersample,H=baseHeight*supersample
+  if(Math.max(W,H)>limit)throw Error('Capture exceeds this GPU’s render limit')
   if(W===this.w&&H===this.h)return
   const gl=this.gl
   this.canvas.width=this.w=W;this.canvas.height=this.h=H
@@ -212,10 +218,23 @@ export class Camera {
   program.sampler('uStock',16,this.pack)
   program.f('uSpecular',this.options.gloss)
   program.f('uTime',time);program.f('uGainLight',this.options.lux)
+  program.f('uBlackout',rig.blackout)
+  const failure=story.ending==='released'
+  const battery=rig.reserve
+  program.xy('uFailure',failure?rig.end:-1,shot.lowMotion?1:0)
+  if(failure){
+   if(battery){
+    program.v4('uBattery',...battery.p,battery.width)
+    program.v4('uStrip',...battery.axis,battery.length)
+   }else program.v4('uBattery',0,0,0,0)
+  }
   gl.uniform1fv(program.u('uPower[0]'),this.rig.circuits)
   gl.uniform3fv(program.u('uContactStroke'),this.rig.contactStroke)
   const L=basis(frame.yaw,frame.pitch)
-  program.xyz('uForward',...L);program.f('uTorch',+(shot.torch??false))
+  // The operator's battery lamp comes on as the ceiling lights go out.
+  // Keep a manual lamp setting authoritative when the caller provides it.
+  program.xyz('uForward',...L)
+  program.f('uTorch',shot.torch===undefined ? .42*rig.blackout : +shot.torch)
   if(shot.guide){
    program.v4('uGuide',...shot.guide.p,1);program.xyz('uGuideColor',...shot.guide.color)
   }else program.v4('uGuide',0,0,0,0)
@@ -249,6 +268,7 @@ export class Camera {
   finish.f('uPixelScale',2*Math.tan(camera.fov*Math.PI/360)/this.h)
   finish.f('uSmooth',primary.samples>1?1:0)
   finish.f('uSeconds',time);finish.f('uFlag',this.options.contact?2:this.q==='compact'?0:1)
+  finish.f('uEmergency',(shot.emergency??0)*(1-rig.blackout))
   finish.v4('uGrade',this.options.exposure,shot.intro??1,this.options.glow,remaining(story)<60&&!story.ending?1:0)
   gl.drawArrays(gl.TRIANGLES,0,3)
  }
@@ -312,6 +332,14 @@ export class Camera {
   }
   for(const kind of [0,3,2,1]){
    if(kind===2){
+    // Loose evidence shares the site's depth, reflections and colour
+    // grade. Draw before decals and glass so both remain in front.
+    this.records.draw(shot,rig,projection,test,mirror)
+    if(this.records.draws){
+     this.physical+=this.records.triangles
+     this.drawCalls+=this.records.draws
+     gl.bindVertexArray(this.geo.mesh);p.bind()
+    }
     gl.depthMask(false);gl.enable(gl.BLEND)
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1)
    }
@@ -332,6 +360,7 @@ export class Camera {
   for(const tex of new Set([...this.textures.stack,this.groups,this.pack]))gl.deleteTexture(tex)
   for(const target of this.targets)target.dispose()
   this.portraits.dispose()
+  this.records.dispose()
   this.pages.dispose()
   this.set.dispose();this.glow.dispose();this.grade.dispose()
   for(const view of this.geo.views)gl.deleteVertexArray(view)

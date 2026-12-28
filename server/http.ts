@@ -57,7 +57,7 @@ export const publicAsset=(p:string)=>
  /^\/(?:audio|film|interface|instruments|materials|plates|set|site|surfaces)\//.test(p)
 export const devAllowed=(p:string)=>
  publicAsset(p) ||
- /^\/(?:index\.html|lab\.html|favicon\.ico|@vite\/(?:client|env))$/.test(p) ||
+ /^\/(?:index\.html|landing\.html|lab\.html|favicon\.ico|@vite\/(?:client|env))$/.test(p) ||
  /^\/(?:src|shared|assets)\//.test(p) ||
  /^\/node_modules\/(?:\.vite\/deps|@fontsource(?:-variable)?|three|meshoptimizer|vite\/dist\/client)\//.test(p)
 

@@ -5,6 +5,7 @@ import {$, text} from './view.ts'
 import {actionFor, permitted, physical} from './keyboard.ts'
 import {Pad, adjust} from './pad.ts'
 
+type InputLoss = 'blur' | 'hidden' | 'pointerlock' | 'controller'
 type Handlers = {
   go: (action: string) => void
   pick: (x: number, y: number, touch: boolean) => void
@@ -14,13 +15,14 @@ type Handlers = {
   turn: (dx: number, dy: number) => void
   talk: (on: boolean, cancelled?: boolean) => void
   hold: (action: string, elapsed: number, progress: number) => void
-  lose: () => void
+  lose: (reason: InputLoss, talking: boolean) => void
 }
 type Hold = {el: HTMLElement; action: string; start: number; duration: number; source: string}
 const onInput = (e: Event) =>
   e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]')
 const actionElement = (e: Event) =>
   e.target instanceof Element ? e.target.closest<HTMLElement>('[data-go]') : null
+const eventCode = (e: KeyboardEvent) => e.key === 'Fn' ? 'Fn' : e.code
 const movement = [
   'KeyW',
   'KeyA',
@@ -68,6 +70,11 @@ export class Input {
   frameTime = 0
   sprint = false
   private captured = false
+  private touchSelection = false
+  private talkKey?: string
+  get selectingByTouchOrPad() {
+    return this.touchSelection || this.padController.mode
+  }
   constructor(pref: Preferences, h: Handlers) {
     this.opts = pref
     this.h = h
@@ -81,10 +88,7 @@ export class Input {
           if (document.body.dataset.stage === 'home' && $('#modal').hidden) focusFirst($('#home'))
         }
       },
-      lost: () => {
-        this.clear()
-        h.lose()
-      },
+      lost: () => this.lose('controller'),
       look: (x, y) => {
         if (h.free())
           h.turn(
@@ -95,19 +99,14 @@ export class Input {
       }
     })
     window.addEventListener('keydown', e => {
+      this.touchSelection = false
       this.padController.select(false)
       this.down(e)
     })
-    window.addEventListener('keyup', e => this.keyUp(e.code))
-    window.addEventListener('blur', () => {
-      this.clear()
-      h.lose()
-    })
+    window.addEventListener('keyup', e => this.keyUp(eventCode(e)))
+    window.addEventListener('blur', () => this.lose('blur'))
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.clear()
-        h.lose()
-      }
+      if (document.hidden) this.lose('hidden')
     })
     document.addEventListener('pointerlockchange', () => {
       if (document.pointerLockElement === this.canvas) {
@@ -116,13 +115,11 @@ export class Input {
       } else if (this.captured) {
         this.captured = false
         this.keys.clear()
-        if (h.free() && !this.padController.mode) {
-          this.clear()
-          h.lose()
-        }
+        if (h.free() && !this.padController.mode) this.lose('pointerlock')
       }
     })
     document.addEventListener('pointerdown', e => {
+      this.touchSelection = e.pointerType === 'touch'
       this.padController.select(false)
       this.press(e)
     })
@@ -183,7 +180,6 @@ export class Input {
         6: 'hint',
         8: 'map',
         9: 'pause',
-        12: 'lamp',
         13: 'interrupt',
         14: 'previous',
         15: 'next'
@@ -217,15 +213,18 @@ export class Input {
         return
       }
     }
-    const target = document.activeElement as HTMLElement
+    const target = document.activeElement
     if (index === 0) {
-      if (!top.contains(target) || target.matches(':disabled')) focusFirst(top)
-      else if (target.dataset.hold || target.dataset.go === 'ptt') this.begin(target, 'pad0')
-      else target.click()
+      if (!target || !top.contains(target) || target.matches(':disabled')) focusFirst(top)
+      else if (target instanceof SVGElement && target.dataset.go) this.h.go(target.dataset.go)
+      else if (target instanceof HTMLElement) {
+        if (target.dataset.hold || target.dataset.go === 'ptt') this.begin(target, 'pad0')
+        else target.click()
+      }
       return
     }
     if (index >= 12 && index <= 15) {
-      if (index >= 14 && top.contains(target) && adjust(target, index === 15)) return
+      if (index >= 14 && target instanceof HTMLElement && top.contains(target) && adjust(target, index === 15)) return
       focusCycle(top, index === 12 || index === 14)
       document.activeElement?.scrollIntoView({block: 'nearest'})
     }
@@ -240,10 +239,11 @@ export class Input {
     return true
   }
   keyUp(physical: string) {
+    if (physical === this.talkKey) this.talkKey = undefined
     const action = this.pressed.get(physical)
     this.pressed.delete(physical)
     if (action) {
-      // Both Shift keys can represent one action. Only release after the
+      // Multiple keys can represent one action. Only release after the
       // last matching key, and never let an unbound key submit a held turn.
       if (Array.from(this.pressed.values()).includes(action)) return
       this.keys.delete(action)
@@ -252,12 +252,19 @@ export class Input {
   }
   down(e: KeyboardEvent) {
     if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return
-    if (!e.repeat && this.h.capture(e.code)) {
+    const pressed = eventCode(e)
+    // A failed hold can open the editor while the same physical key is
+    // still repeating. Never put that hold into a draft.
+    if (e.repeat && pressed === this.talkKey) {
+      e.preventDefault()
+      return
+    }
+    if (!e.repeat && this.h.capture(pressed)) {
       e.preventDefault()
       return
     }
     const free = this.h.free()
-    let code = e.code
+    let code = pressed
     if (code === 'Tab') {
       const modal = ['#modal', '#drawer'].map(x => $(x)).find(el => !el.hidden)
       if (modal) {
@@ -267,19 +274,44 @@ export class Input {
       return
     }
     if (onInput(e) && code !== 'Escape') return
+    const target = e.target
+    if ((code === 'Enter' || code === 'Space') && target instanceof SVGElement &&
+        target.getAttribute('role') === 'button' && target.dataset.go) {
+      e.preventDefault()
+      if (!e.repeat) this.h.go(target.dataset.go)
+      return
+    }
     if (!free && (code === 'PageUp' || code === 'PageDown') && this.scroll(code === 'PageUp' ? -0.85 : 0.85)) {
       e.preventDefault()
       return
     }
-    if(free && /^Digit[456]$/.test(code) && !actionFor(this.opts.keys, code)){
-      if(!e.repeat && this.h.key(code)) e.preventDefault()
-      return
-    }
     const button = e.target instanceof HTMLElement && e.target.matches('button,summary')
-    if (document.body.dataset.stage === 'play' && permitted(physical(code)) && !(button && code === 'Space')) {
+    const talkDuringPlay = document.body.dataset.stage === 'play' && !document.body.dataset.menu && this.opts.keys.KeyV === 'Space'
+    const activateButton = button && code === 'Space' && !talkDuringPlay
+    if (button && !activateButton && target instanceof HTMLElement && target.closest('#drawer .radio') &&
+        e.key && [...e.key].length === 1 && !(code === 'Space' && target.dataset.go === 'ptt')) {
+      const input = document.querySelector<HTMLInputElement>('#message input')
+      const channel = !e.shiftKey && (!code.startsWith('Digit') || e.key === code.slice(-1)) &&
+        /^Digit[123]$/.test(actionFor(this.opts.keys, code) ?? '')
+      if (input && !channel && !input.closest('[hidden],[inert]')) {
+        // Tab, Enter and channel keys still navigate. A first printable
+        // character on a Talk control belongs to the current robot.
+        e.preventDefault()
+        input.focus({preventScroll: true})
+        const start = input.selectionStart ?? input.value.length
+        const end = input.selectionEnd ?? start
+        if (input.value.length - (end - start) + e.key.length <= input.maxLength) {
+          input.setRangeText(e.key, start, end, 'end')
+          input.dispatchEvent(new InputEvent('input', {bubbles: true, inputType: 'insertText', data: e.key}))
+        }
+        return
+      }
+    }
+    if (document.body.dataset.stage === 'play' && permitted(physical(code)) && !activateButton) {
       code = actionFor(this.opts.keys, code) ?? ''
       if (!code) return
-      this.pressed.set(e.code, code)
+      if (code === 'KeyV') this.talkKey = pressed
+      this.pressed.set(pressed, code)
     }
     if (free && movement.includes(code)) {
       e.preventDefault()
@@ -434,7 +466,7 @@ export class Input {
     try {
       this.canvas.requestPointerLock?.()?.catch(() => {})
     } catch {
-      /* Drag and arrow controls remain active. */
+      /* Mouse drag and keyboard look remain available. */
     }
   }
   unlock() {
@@ -446,6 +478,12 @@ export class Input {
   releaseStick() {
     this.stick = undefined
     $('i', this.pad).style.removeProperty('transform')
+  }
+  private lose(reason: InputLoss) {
+    this.talkKey = undefined
+    const talking = this.ptt !== undefined
+    this.clear()
+    this.h.lose(reason, talking)
   }
   clear() {
     this.keys.clear()
@@ -495,10 +533,9 @@ export class Input {
     if (!this.h.free()) return still
     const k = (code: string) => +this.keys.has(code),
       v = dt * 1.92 * this.opts.sensitivity
-    this.h.turn(
-      (k('ArrowRight') - k('ArrowLeft')) * v,
-      (k('ArrowUp') - k('ArrowDown')) * v * 0.68 * (this.opts.invert ? -1 : 1)
-    )
+    const yaw = k('ArrowRight') - k('ArrowLeft')
+    const pitch = k('ArrowUp') - k('ArrowDown')
+    if (yaw || pitch) this.h.turn(yaw * v, pitch * v * 0.68 * (this.opts.invert ? -1 : 1))
     const dx = this.stick?.dx ?? this.padMove.right,
       dy = this.stick?.dy ?? -this.padMove.forward
     return {

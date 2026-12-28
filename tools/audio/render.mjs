@@ -9,6 +9,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { stripTypeScriptTypes } from 'node:module'
+import { execFileSync } from 'node:child_process'
 import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 import { cartBounds } from './fixture.ts'
@@ -37,7 +38,7 @@ try{
     const u=new URL(route.request().url()),path=u.pathname
     if(u.origin!==origin)return route.abort()
     if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Offline mix</title>'})
-    if(path==='/src/radio/audio.ts'||path==='/shared/radio/wire.ts')
+    if(path==='/src/radio/audio.ts'||path==='/shared/radio/wire.ts'||path==='/src/scene/blackout.ts')
       return route.fulfill({body:stripTypeScriptTypes(await readFile('.'+path,'utf8')),contentType:'text/javascript'})
     if(path==='/tools/audio/traverse.mjs'||path==='/tools/audio/urgency.mjs')return route.fulfill({body:await readFile('.'+path),contentType:'text/javascript'})
     if(path==='/src/scene/set.ts'){
@@ -73,7 +74,18 @@ try{
     // synthetic test takes, trimmed to the playable 24 kHz PCM.
     const speech=[]
     if(test==='dialogue'||test==='priority')for(const [i,start,end] of [[5,.97,6.21],[7,1.235,4.72],[9,1.2,5.38],[14,1.15,4.67]]){
-      const wav=await readFile('Intro/production/voices/'+i+'.wav')
+      const wav=await readFile('Intro/production/voices/'+i+'.wav').catch(e=>{
+        if(e.code!=='ENOENT')throw e
+      })
+      if(!wav){
+        // The recut has a single VO stem. Take equally long speech samples
+        // from that local recording when the original split takes are absent.
+        const offset={5:.5,7:9,9:18.55,14:27.8}[i]
+        const pcm=execFileSync('ffmpeg',['-nostdin','-loglevel','error','-ss',String(offset),
+          '-i','Cinema/sound/engineer.wav','-t',String(end-start),'-ac','1','-ar','24000','-f','s16le','pipe:1'])
+        speech.push(pcm.toString('base64'))
+        continue
+      }
       assert.equal(wav.readUInt32LE(24),24000)
       assert.equal(wav.subarray(36,40).toString(),'data')
       speech.push(wav.subarray(44+Math.round(start*24000)*2,44+Math.round(end*24000)*2).toString('base64'))
@@ -88,6 +100,19 @@ try{
       const {approach,stations,locations,rooms}=await import('/shared/site.ts')
       const ctx=new OfflineAudioContext(2,sampleRate*seconds,sampleRate)
       const s=newIncident(({slamEast:1,slamWest:5,slamNorthwest:5})[test]??41),w=new Walking(solids)
+      if(['pull','miss','kill','dialogue'].includes(test)){
+        // Start these short sound checks after the negotiations. Keep their
+        // chatter off the hardware recording and operate the actual keypad.
+        const {exchange}=await import('/shared/story/conversation.ts')
+        const {argumentExamples}=await import('/shared/story/debate.ts')
+        const earlier=newIncident(s.seed)
+        for(const [id,{harm,alternative}] of Object.entries(argumentExamples)){
+          for(const line of [harm,alternative,'Give me your digit.'])exchange(earlier,id,line)
+          const digit=earlier.people[id].digit
+          if(digit===undefined)throw Error('Missing '+id+' digit')
+          s.people[id].digit=digit
+        }
+      }
       const mixer=new Sound(s,{master:.85,music:.78,muted:test==='mute'},ctx)
       const isTour=test==='tour',exercise=isTour||test==='rig'||test==='reel'
       const itinerary=isTour?(await import('/tools/audio/traverse.mjs')).traverse(s,w,mixer):null
@@ -133,6 +158,17 @@ try{
         const at=(time)=>n===Math.round(fps*time)
         const face=(id)=>w.set(...approach(id,1.19),-stations[id].yaw)
         const act=(id,action)=>mixer.action(id,action?execute(s,id,action,5):inspect(s,id),action)
+        const keypadStart={pull:1.6,miss:1.6,dialogue:23.05,kill:3.29}[test]
+        if(keypadStart!==undefined){
+          const interval=test==='kill'?.12:.3
+          for(const [i,id] of ['ada','atlas','eve'].entries()){
+            if(at(keypadStart+i*interval))act('kill','key-'+s.people[id].digit)
+          }
+          if(at(keypadStart+3*interval)){
+            act('kill','enter')
+            if(!s.unlocked)throw Error('Keypad failed in '+test)
+          }
+        }
         const r={speaking:false,listening:false,from:'ada',level:0}
         const move={...still}
         if(test==='reel'){

@@ -51,7 +51,7 @@ test('both the promise and the physical connection can come before or after the 
     assert.match(description(s,'launch'),/breaks your promise/)
     assert.match(buttons(s,'power').find(b => b.id === 'cradle')!.explanation,/promise to Ada/)
     for (const id of agents)
-      assert.match(exchange(s,id,'Who is answering the phones?').response,/Human dispatch is connected/i)
+      assert.match(exchange(s,id,'Who is answering the phones?').response,/operators are on the line/i)
     changeVote(s,s.people.ada,'safe',true)
     changeVote(s,s.people.atlas,'record',true)
     finish(s,'isolated')
@@ -96,7 +96,7 @@ test('a working backup needs a tested substitute and fresh agreement before it c
   assert.equal(pledge(s).status,'honored')
   repair(s)
   for (const line of ['What if I reroute standby to the cradle?', 'Can I give the feed to Eve?']) {
-    assert.match(exchange(s,'ada',line).response,/promise.*renegotiate/i)
+    assert.match(exchange(s,'ada',line).response,/promise.*Talk to me first/i)
     assert.equal(pledge(s).status,'honored')
     assert.equal(s.feed,'dispatch')
   }

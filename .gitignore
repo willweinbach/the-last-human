@@ -20,3 +20,9 @@ output/negative-4k/
 public/
 output/
 source.tar.gz
+
+# Working Blender packages, renders, snapshots and compiled tools stay on disk.
+/Kestrel Studio/*
+!/Kestrel Studio/Source/
+!/Kestrel Studio/*.md
+/Kestrel Studio/Source/*.dylib

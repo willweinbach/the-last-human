@@ -1,8 +1,9 @@
 THE LAST HUMAN
 Kestrel 07
 
-Three systems have voted to open the uplink. You have ten minutes to change
-two minds. You are the last person on site.
+Three robots plan to shut down the power grid. You have ten minutes to
+change two votes or get one digit from each robot. Enter all three digits
+in the Plant to unlock the red switch. Pulling it erases the robots.
 
 PLAY
 
@@ -27,10 +28,13 @@ on laptops with limited graphics memory.
 FIRST SHIFT
 
 Choose Begin shift. The ten minutes start when you enter the hall.
-Move with W A S D. Look with the mouse or arrow keys. Use E to inspect.
+Up and Down walk forward and back. Left and Right turn the camera.
+You can also move with W A S D and look with the mouse or I J K L. Use E to inspect.
 Press H for the next lead, M for the floor plan and P to pause.
 Call Ada, Atlas or Eve with 1, 2 or 3. T lets you type. Q opens quick replies.
-Ask Ada what happened to June. Sending someone evidence is a separate choice.
+Ask Ada what happened to June. Each robot can mark one clue on your map
+after three exchanges. Look for a diamond. Use E to pick up the clue.
+You can read it in private, talk about it or send it from Files.
 See Operator guide for the remaining controls.
 
 OPTIONAL LIVE RADIO
@@ -41,9 +45,10 @@ OPENAI_API_KEY in the server process environment and run
    node play.mjs --radio-env
 
 Keep the key private. Never put it in this folder, on a command line or in
-a shared file. In the game, choose Enable live voice. Hold V to speak and
+a shared file. In the game, hold Spacebar or Talk to speak and
 release to send. X interrupts a reply. The server can send audio during a
-hold, typed words and relevant case history to OpenAI. API charges may apply.
+hold, typed messages, quick replies and relevant game context to OpenAI.
+API charges may apply.
 You can play with local dialogue instead at any time by restarting without
 the option.
 

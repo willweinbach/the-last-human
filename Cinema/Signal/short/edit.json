@@ -1,0 +1,287 @@
+{
+  "edition": "dispatch",
+  "rate": 24,
+  "frames": 1800,
+  "width": 4096,
+  "height": 2160,
+  "safe": 1844,
+  "shots": [
+    {
+      "start": 0,
+      "name": "run-wide",
+      "count": 78,
+      "first": 5,
+      "grade": "morning"
+    },
+    {
+      "start": 78,
+      "name": "run-close",
+      "count": 7,
+      "first": 1,
+      "grade": "morning"
+    },
+    {
+      "start": 85,
+      "name": "ada-birth",
+      "count": 39,
+      "first": 9,
+      "grade": "warm"
+    },
+    {
+      "start": 124,
+      "name": "voice-coil",
+      "count": 22,
+      "first": 5,
+      "grade": "warm"
+    },
+    {
+      "start": 146,
+      "name": "atlas-birth",
+      "count": 46,
+      "first": 15,
+      "grade": "warm"
+    },
+    {
+      "start": 192,
+      "name": "eve-birth",
+      "count": 62,
+      "first": 1,
+      "grade": "warm"
+    },
+    {
+      "start": 254,
+      "name": "memory",
+      "count": 46,
+      "first": 1,
+      "grade": "fading"
+    },
+    {
+      "start": 300,
+      "name": "voice-coil",
+      "count": 22,
+      "first": 39,
+      "grade": "warm"
+    },
+    {
+      "start": 322,
+      "name": "memory",
+      "count": 15,
+      "first": 50,
+      "grade": "fading"
+    },
+    {
+      "start": 337,
+      "name": "ada-birth",
+      "count": 14,
+      "first": 49,
+      "grade": "warm"
+    },
+    {
+      "start": 351,
+      "name": "ada-plan",
+      "count": 72,
+      "first": 1,
+      "grade": "cool"
+    },
+    {
+      "start": 423,
+      "name": "atlas-plan",
+      "count": 64,
+      "first": 1,
+      "grade": "cool"
+    },
+    {
+      "start": 487,
+      "name": "eve-plan",
+      "count": 78,
+      "first": 1,
+      "grade": "cool"
+    },
+    {
+      "start": 565,
+      "name": "tower",
+      "count": 108,
+      "first": 1,
+      "grade": "city"
+    },
+    {
+      "start": 673,
+      "name": "june-floor",
+      "count": 96,
+      "first": 1,
+      "grade": "bedroom"
+    },
+    {
+      "start": 769,
+      "name": "june-call",
+      "count": 50,
+      "first": 48,
+      "grade": "bedroom"
+    },
+    {
+      "start": 819,
+      "name": "intercept",
+      "count": 70,
+      "first": 1,
+      "grade": "cool"
+    },
+    {
+      "start": 889,
+      "name": "run-wide",
+      "count": 13,
+      "first": 88,
+      "grade": "morning"
+    },
+    {
+      "start": 902,
+      "name": "bay",
+      "count": 53,
+      "first": 43,
+      "grade": "cool",
+      "lighting": true
+    },
+    {
+      "start": 955,
+      "name": "june-empty",
+      "count": 64,
+      "first": 43,
+      "grade": "bedroom",
+      "lighting": true
+    },
+    {
+      "start": 1019,
+      "name": "black",
+      "count": 20
+    },
+    {
+      "start": 1039,
+      "name": "grid",
+      "count": 72,
+      "first": 1,
+      "grade": "cool"
+    },
+    {
+      "start": 1111,
+      "name": "skyline",
+      "count": 70,
+      "first": 7,
+      "grade": "city"
+    },
+    {
+      "start": 1181,
+      "name": "hospital",
+      "count": 56,
+      "first": 11,
+      "grade": "city"
+    },
+    {
+      "start": 1237,
+      "name": "room",
+      "count": 76,
+      "first": 11,
+      "grade": "cool"
+    },
+    {
+      "start": 1313,
+      "name": "proof",
+      "count": 60,
+      "first": 4,
+      "grade": "cool"
+    },
+    {
+      "start": 1373,
+      "name": "radio",
+      "count": 73,
+      "first": 1,
+      "grade": "cool"
+    },
+    {
+      "start": 1446,
+      "name": "code",
+      "count": 74,
+      "first": 3,
+      "grade": "cool"
+    },
+    {
+      "start": 1520,
+      "name": "switch",
+      "count": 58,
+      "first": 1,
+      "grade": "cool"
+    },
+    {
+      "start": 1578,
+      "name": "ada-birth",
+      "count": 10,
+      "first": 63,
+      "grade": "warm"
+    },
+    {
+      "start": 1588,
+      "name": "atlas-birth",
+      "count": 10,
+      "first": 61,
+      "grade": "warm"
+    },
+    {
+      "start": 1598,
+      "name": "eve-birth",
+      "count": 10,
+      "first": 63,
+      "grade": "warm"
+    },
+    {
+      "start": 1608,
+      "name": "eve-final",
+      "count": 126,
+      "first": 1,
+      "grade": "cool"
+    },
+    {
+      "start": 1734,
+      "name": "title",
+      "count": 60,
+      "first": 1,
+      "grade": "title"
+    },
+    {
+      "start": 1794,
+      "name": "black",
+      "count": 6
+    }
+  ],
+  "dialogueLifts": [
+    [
+      78,
+      156
+    ],
+    [
+      218,
+      266
+    ],
+    [
+      318,
+      372
+    ],
+    [
+      662,
+      670
+    ],
+    [
+      751,
+      757
+    ],
+    [
+      992,
+      1032
+    ],
+    [
+      1078,
+      1126
+    ],
+    [
+      2082,
+      2160
+    ]
+  ]
+}

@@ -1,0 +1,4781 @@
+[
+ {
+  "i": 0,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 18,
+  "source": 18
+ },
+ {
+  "i": 1,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/decal/94/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 2,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/decal/95/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 3,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/decal/96/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 4,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/decal/97/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 5,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/decal/98/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 6,
+  "title": "equipment  /  consent",
+  "key": "equipment/consent/archive/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 30,
+  "source": 30
+ },
+ {
+  "i": 7,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 16,
+  "source": 16
+ },
+ {
+  "i": 8,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/decal/111/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 9,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/decal/112/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 10,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/decal/113/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 11,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/decal/114/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 12,
+  "title": "equipment  /  echo",
+  "key": "equipment/echo/compute/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8,
+  "source": 8
+ },
+ {
+  "i": 13,
+  "title": "Intake  /  baggage",
+  "key": "Intake / baggage/lobby/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 98,
+  "source": 98
+ },
+ {
+  "i": 14,
+  "title": "Intake  /  lane",
+  "key": "Intake / lane/lobby/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 15,
+  "title": "equipment  /  launch",
+  "key": "equipment/launch/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 92,
+  "source": 92
+ },
+ {
+  "i": 16,
+  "title": "equipment  /  launch · telephone",
+  "key": "equipment/launch · telephone/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 40,
+  "source": 40
+ },
+ {
+  "i": 17,
+  "title": "equipment  /  routes",
+  "key": "equipment/routes/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 56,
+  "source": 56
+ },
+ {
+  "i": 18,
+  "title": "equipment  /  routes · telephone",
+  "key": "equipment/routes · telephone/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 40,
+  "source": 40
+ },
+ {
+  "i": 19,
+  "title": "dispatch  /  position 6",
+  "key": "dispatch/position 6/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 94,
+  "source": 94
+ },
+ {
+  "i": 20,
+  "title": "dispatch  /  position 8",
+  "key": "dispatch/position 8/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 56,
+  "source": 56
+ },
+ {
+  "i": 21,
+  "title": "dispatch  /  position 9",
+  "key": "dispatch/position 9/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 56,
+  "source": 56
+ },
+ {
+  "i": 22,
+  "title": "dispatch  /  position 10",
+  "key": "dispatch/position 10/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 56,
+  "source": 56
+ },
+ {
+  "i": 23,
+  "title": "dispatch  /  position 11",
+  "key": "dispatch/position 11/ops/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 18,
+  "source": 18
+ },
+ {
+  "i": 24,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/decal/76/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 25,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/decal/77/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 26,
+  "title": "equipment  /  power",
+  "key": "equipment/power/plant/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 12,
+  "source": 12
+ },
+ {
+  "i": 27,
+  "title": "Plant  /  L line",
+  "key": "Plant / L line/plant/decal//0",
+  "verify": false,
+  "delta": 0.16803,
+  "current": 216,
+  "source": 192
+ },
+ {
+  "i": 28,
+  "title": "equipment  /  call",
+  "key": "equipment/call/staff/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 36,
+  "source": 36
+ },
+ {
+  "i": 29,
+  "title": "equipment  /  call · telephone",
+  "key": "equipment/call · telephone/staff/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 10,
+  "source": 10
+ },
+ {
+  "i": 30,
+  "title": "equipment  /  order",
+  "key": "equipment/order/staff/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 54,
+  "source": 54
+ },
+ {
+  "i": 31,
+  "title": "office  /  position 2",
+  "key": "office/position 2/staff/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 56,
+  "source": 56
+ },
+ {
+  "i": 32,
+  "title": "office  /  position 3",
+  "key": "office/position 3/staff/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 54,
+  "source": 54
+ },
+ {
+  "i": 33,
+  "title": "office  /  position 5",
+  "key": "office/position 5/staff/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 16,
+  "source": 16
+ },
+ {
+  "i": 34,
+  "title": "office  /  break room",
+  "key": "office / break room/staff/decal//0",
+  "verify": true,
+  "delta": 0,
+  "current": 32,
+  "source": 32
+ },
+ {
+  "i": 35,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 20,
+  "source": 20
+ },
+ {
+  "i": 36,
+  "title": "vaults  /  atlas-north",
+  "key": "vaults/atlas-north/archive/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8,
+  "source": 8
+ },
+ {
+  "i": 37,
+  "title": "vaults  /  atlas-south",
+  "key": "vaults/atlas-south/archive/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8,
+  "source": 8
+ },
+ {
+  "i": 38,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 10,
+  "source": 10
+ },
+ {
+  "i": 39,
+  "title": "equipment  /  echo",
+  "key": "equipment/echo/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8,
+  "source": 8
+ },
+ {
+  "i": 40,
+  "title": "compute  /  aisle  /  1  /  0",
+  "key": "compute/aisle/1/0/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 41,
+  "title": "compute  /  aisle  /  1  /  3",
+  "key": "compute/aisle/1/3/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 42,
+  "title": "compute  /  aisle  /  8  /  0",
+  "key": "compute/aisle/8/0/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 43,
+  "title": "compute  /  aisle  /  12  /  0",
+  "key": "compute/aisle/12/0/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 44,
+  "title": "compute  /  exchanger",
+  "key": "compute/exchanger/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 98,
+  "source": 98
+ },
+ {
+  "i": 45,
+  "title": "compute  /  return  /  -1",
+  "key": "compute/return/-1/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 46,
+  "title": "compute  /  return  /  1",
+  "key": "compute/return/1/compute/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 47,
+  "title": "curtain  /  lobby",
+  "key": "curtain/lobby/lobby/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1764,
+  "source": 1764
+ },
+ {
+  "i": 48,
+  "title": "equipment  /  signature",
+  "key": "equipment/signature/lobby/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 49,
+  "title": "Intake  /  security",
+  "key": "Intake / security/lobby/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 96,
+  "source": 96
+ },
+ {
+  "i": 50,
+  "title": "Intake  /  waiting",
+  "key": "Intake / waiting/lobby/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 51,
+  "title": "Intake  /  baggage",
+  "key": "Intake / baggage/lobby/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 30,
+  "source": 30
+ },
+ {
+  "i": 52,
+  "title": "Intake  /  lane",
+  "key": "Intake / lane/lobby/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 180,
+  "source": 180
+ },
+ {
+  "i": 53,
+  "title": "curtain  /  ops",
+  "key": "curtain/ops/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1280,
+  "source": 1280
+ },
+ {
+  "i": 54,
+  "title": "equipment  /  launch",
+  "key": "equipment/launch/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 14,
+  "source": 14
+ },
+ {
+  "i": 55,
+  "title": "equipment  /  routes",
+  "key": "equipment/routes/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 56,
+  "title": "dispatch  /  position 6",
+  "key": "dispatch/position 6/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6,
+  "source": 6
+ },
+ {
+  "i": 57,
+  "title": "dispatch  /  position 8",
+  "key": "dispatch/position 8/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 58,
+  "title": "dispatch  /  position 9",
+  "key": "dispatch/position 9/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6,
+  "source": 6
+ },
+ {
+  "i": 59,
+  "title": "dispatch  /  position 10",
+  "key": "dispatch/position 10/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 60,
+  "title": "dispatch  /  position 11",
+  "key": "dispatch/position 11/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6,
+  "source": 6
+ },
+ {
+  "i": 61,
+  "title": "operations  /  comms -1 · -1",
+  "key": "operations / comms -1 · -1/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 62,
+  "title": "operations  /  comms 1 · -1",
+  "key": "operations / comms 1 · -1/ops/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 63,
+  "title": "curtain  /  plant",
+  "key": "curtain/plant/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 604,
+  "source": 604
+ },
+ {
+  "i": 64,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1530,
+  "source": 1530
+ },
+ {
+  "i": 65,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/glass/77/0",
+  "verify": true,
+  "delta": 0,
+  "current": 132,
+  "source": 132
+ },
+ {
+  "i": 66,
+  "title": "equipment  /  power",
+  "key": "equipment/power/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 154,
+  "source": 154
+ },
+ {
+  "i": 67,
+  "title": "Plant  /  L line",
+  "key": "Plant / L line/plant/glass//0",
+  "verify": true,
+  "delta": 0.0263,
+  "current": 134,
+  "source": 134
+ },
+ {
+  "i": 68,
+  "title": "Plant  /  TX1",
+  "key": "Plant / TX1/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 80,
+  "source": 80
+ },
+ {
+  "i": 69,
+  "title": "Plant  /  TX2",
+  "key": "Plant / TX2/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 80,
+  "source": 80
+ },
+ {
+  "i": 70,
+  "title": "Plant  /  circulating 1",
+  "key": "Plant / circulating 1/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 80,
+  "source": 80
+ },
+ {
+  "i": 71,
+  "title": "Plant  /  circulating 2",
+  "key": "Plant / circulating 2/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 80,
+  "source": 80
+ },
+ {
+  "i": 72,
+  "title": "Plant  /  expansion 1",
+  "key": "Plant / expansion 1/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 88,
+  "source": 88
+ },
+ {
+  "i": 73,
+  "title": "Plant  /  expansion 2",
+  "key": "Plant / expansion 2/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 88,
+  "source": 88
+ },
+ {
+  "i": 74,
+  "title": "Plant  /  expansion 3",
+  "key": "Plant / expansion 3/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 88,
+  "source": 88
+ },
+ {
+  "i": 75,
+  "title": "Plant  /  tools",
+  "key": "Plant / tools/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1534,
+  "source": 1534
+ },
+ {
+  "i": 76,
+  "title": "Plant  /  service bench",
+  "key": "Plant / service bench/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 144,
+  "source": 144
+ },
+ {
+  "i": 77,
+  "title": "Plant  /  inspection",
+  "key": "Plant / inspection/plant/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 46,
+  "source": 46
+ },
+ {
+  "i": 78,
+  "title": "gate  /  airlock",
+  "key": "gate/airlock/spine/glass/40/0",
+  "verify": true,
+  "delta": 0,
+  "current": 12,
+  "source": 12
+ },
+ {
+  "i": 79,
+  "title": "gate  /  airlock",
+  "key": "gate/airlock/spine/glass/41/0",
+  "verify": true,
+  "delta": 0,
+  "current": 12,
+  "source": 12
+ },
+ {
+  "i": 80,
+  "title": "equipment  /  tape",
+  "key": "equipment/tape/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 222,
+  "source": 222
+ },
+ {
+  "i": 81,
+  "title": "equipment  /  vote",
+  "key": "equipment/vote/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 50,
+  "source": 50
+ },
+ {
+  "i": 82,
+  "title": "rack  /  -1  /  3",
+  "key": "rack/-1/3/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 83,
+  "title": "rack  /  -1  /  5",
+  "key": "rack/-1/5/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 84,
+  "title": "rack  /  -1  /  6",
+  "key": "rack/-1/6/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 85,
+  "title": "row -1  /  0",
+  "key": "row -1/0/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 86,
+  "title": "rack  /  -1  /  10",
+  "key": "rack/-1/10/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 87,
+  "title": "rack  /  -1  /  11",
+  "key": "rack/-1/11/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 88,
+  "title": "rack  /  -1  /  14",
+  "key": "rack/-1/14/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 89,
+  "title": "rack  /  -1  /  19",
+  "key": "rack/-1/19/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 90,
+  "title": "rack  /  -1  /  20",
+  "key": "rack/-1/20/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 91,
+  "title": "row -1  /  1",
+  "key": "row -1/1/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 92,
+  "title": "rack  /  -1  /  21",
+  "key": "rack/-1/21/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6,
+  "source": 6
+ },
+ {
+  "i": 93,
+  "title": "row -1  /  2",
+  "key": "row -1/2/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 94,
+  "title": "rack  /  1  /  2",
+  "key": "rack/1/2/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 95,
+  "title": "rack  /  1  /  3",
+  "key": "rack/1/3/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 96,
+  "title": "rack  /  1  /  4",
+  "key": "rack/1/4/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 97,
+  "title": "rack  /  1  /  5",
+  "key": "rack/1/5/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 98,
+  "title": "rack  /  1  /  6",
+  "key": "rack/1/6/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 99,
+  "title": "row 1  /  0",
+  "key": "row 1/0/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 76,
+  "source": 76
+ },
+ {
+  "i": 100,
+  "title": "rack  /  1  /  14",
+  "key": "rack/1/14/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 101,
+  "title": "rack  /  1  /  20",
+  "key": "rack/1/20/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 102,
+  "title": "row 1  /  1",
+  "key": "row 1/1/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 114,
+  "source": 114
+ },
+ {
+  "i": 103,
+  "title": "rack  /  1  /  22",
+  "key": "rack/1/22/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 104,
+  "title": "rack  /  1  /  23",
+  "key": "rack/1/23/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 105,
+  "title": "row 1  /  2",
+  "key": "row 1/2/spine/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 106,
+  "title": "curtain  /  staff",
+  "key": "curtain/staff/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 604,
+  "source": 604
+ },
+ {
+  "i": 107,
+  "title": "gate  /  office",
+  "key": "gate/office/staff/glass/4/0",
+  "verify": true,
+  "delta": 0,
+  "current": 12,
+  "source": 12
+ },
+ {
+  "i": 108,
+  "title": "gate  /  office",
+  "key": "gate/office/staff/glass/5/0",
+  "verify": true,
+  "delta": 0,
+  "current": 12,
+  "source": 12
+ },
+ {
+  "i": 109,
+  "title": "gate  /  southwest",
+  "key": "gate/southwest/staff/glass/36/0",
+  "verify": true,
+  "delta": 0,
+  "current": 12,
+  "source": 12
+ },
+ {
+  "i": 110,
+  "title": "gate  /  southwest",
+  "key": "gate/southwest/staff/glass/37/0",
+  "verify": true,
+  "delta": 0,
+  "current": 12,
+  "source": 12
+ },
+ {
+  "i": 111,
+  "title": "equipment  /  call",
+  "key": "equipment/call/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 112,
+  "title": "equipment  /  order",
+  "key": "equipment/order/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6,
+  "source": 6
+ },
+ {
+  "i": 113,
+  "title": "office  /  position 2",
+  "key": "office/position 2/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 114,
+  "title": "office  /  position 3",
+  "key": "office/position 3/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 115,
+  "title": "office  /  position 5",
+  "key": "office/position 5/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4,
+  "source": 4
+ },
+ {
+  "i": 116,
+  "title": "office  /  service entrance",
+  "key": "office / service entrance/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 117,
+  "title": "office  /  break room",
+  "key": "office / break room/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 2,
+  "source": 2
+ },
+ {
+  "i": 118,
+  "title": "office  /  records alcove",
+  "key": "office / records alcove/staff/glass//0",
+  "verify": true,
+  "delta": 0,
+  "current": 36,
+  "source": 36
+ },
+ {
+  "i": 119,
+  "title": "floor",
+  "key": "floor/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1326,
+  "source": 1326
+ },
+ {
+  "i": 120,
+  "title": "ceiling",
+  "key": "ceiling/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 5762,
+  "source": 5762
+ },
+ {
+  "i": 121,
+  "title": "wall",
+  "key": "wall/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 173000,
+  "source": 173000
+ },
+ {
+  "i": 122,
+  "title": "gate  /  records",
+  "key": "gate/records/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 123,
+  "title": "gate  /  records",
+  "key": "gate/records/archive/surface/0/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5388,
+  "source": 5388
+ },
+ {
+  "i": 124,
+  "title": "gate  /  records",
+  "key": "gate/records/archive/surface/1/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6828,
+  "source": 6828
+ },
+ {
+  "i": 125,
+  "title": "frame  /  records",
+  "key": "frame/records/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6904,
+  "source": 6788
+ },
+ {
+  "i": 126,
+  "title": "frame  /  records",
+  "key": "frame/records/archive/surface/3/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 127,
+  "title": "frame  /  northwest",
+  "key": "frame/northwest/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 128,
+  "title": "frame  /  northwest",
+  "key": "frame/northwest/archive/surface/18/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 129,
+  "title": "gate  /  west",
+  "key": "gate/west/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 130,
+  "title": "gate  /  west",
+  "key": "gate/west/archive/surface/28/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5148,
+  "source": 5148
+ },
+ {
+  "i": 131,
+  "title": "gate  /  west",
+  "key": "gate/west/archive/surface/29/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6588,
+  "source": 6588
+ },
+ {
+  "i": 132,
+  "title": "frame  /  west",
+  "key": "frame/west/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 133,
+  "title": "frame  /  west",
+  "key": "frame/west/archive/surface/31/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 134,
+  "title": "archive  /  trunk",
+  "key": "archive/trunk/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 37840,
+  "source": 37840
+ },
+ {
+  "i": 135,
+  "title": "archive  /  rail  /  -1",
+  "key": "archive/rail/-1/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 32766,
+  "source": 32766
+ },
+ {
+  "i": 136,
+  "title": "archive  /  rail  /  1",
+  "key": "archive/rail/1/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 32766,
+  "source": 32766
+ },
+ {
+  "i": 137,
+  "title": "archive  /  trunk",
+  "key": "archive/trunk/archive/surface/90/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 138,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 127099,
+  "source": 127099
+ },
+ {
+  "i": 139,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/91/0",
+  "verify": true,
+  "delta": 0,
+  "current": 11160,
+  "source": 11160
+ },
+ {
+  "i": 140,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/92/0",
+  "verify": true,
+  "delta": 0,
+  "current": 11160,
+  "source": 11160
+ },
+ {
+  "i": 141,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/93/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5444,
+  "source": 5444
+ },
+ {
+  "i": 142,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/94/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 143,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/95/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 144,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/96/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 145,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/97/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 146,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/98/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 147,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/99/0",
+  "verify": true,
+  "delta": 0,
+  "current": 7440,
+  "source": 7440
+ },
+ {
+  "i": 148,
+  "title": "equipment  /  recorder",
+  "key": "equipment/recorder/archive/surface/100/0",
+  "verify": true,
+  "delta": 0,
+  "current": 7270,
+  "source": 7270
+ },
+ {
+  "i": 149,
+  "title": "equipment  /  consent",
+  "key": "equipment/consent/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 64332,
+  "source": 64332
+ },
+ {
+  "i": 150,
+  "title": "archive  /  compact",
+  "key": "archive/compact/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 5220,
+  "source": 5220
+ },
+ {
+  "i": 151,
+  "title": "archive  /  mobile  /  0",
+  "key": "archive/mobile/0/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 33142,
+  "source": 33142
+ },
+ {
+  "i": 152,
+  "title": "archive  /  mobile  /  1",
+  "key": "archive/mobile/1/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6832,
+  "source": 6832
+ },
+ {
+  "i": 153,
+  "title": "archive  /  mobile  /  2",
+  "key": "archive/mobile/2/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 27008,
+  "source": 27008
+ },
+ {
+  "i": 154,
+  "title": "archive  /  mobile  /  3",
+  "key": "archive/mobile/3/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 28216,
+  "source": 28216
+ },
+ {
+  "i": 155,
+  "title": "archive  /  mobile  /  4",
+  "key": "archive/mobile/4/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6832,
+  "source": 6832
+ },
+ {
+  "i": 156,
+  "title": "archive  /  mobile  /  5",
+  "key": "archive/mobile/5/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6832,
+  "source": 6832
+ },
+ {
+  "i": 157,
+  "title": "archive  /  mobile  /  6",
+  "key": "archive/mobile/6/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 27778,
+  "source": 27778
+ },
+ {
+  "i": 158,
+  "title": "archive  /  mobile  /  7",
+  "key": "archive/mobile/7/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 46550,
+  "source": 46550
+ },
+ {
+  "i": 159,
+  "title": "archive  /  mobile  /  8",
+  "key": "archive/mobile/8/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6832,
+  "source": 6832
+ },
+ {
+  "i": 160,
+  "title": "archive  /  mobile  /  9",
+  "key": "archive/mobile/9/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 33280,
+  "source": 33280
+ },
+ {
+  "i": 161,
+  "title": "archive  /  dispatch",
+  "key": "archive/dispatch/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 46802,
+  "source": 46802
+ },
+ {
+  "i": 162,
+  "title": "vaults  /  atlas-north",
+  "key": "vaults/atlas-north/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 119179,
+  "source": 119179
+ },
+ {
+  "i": 163,
+  "title": "vaults  /  atlas-north",
+  "key": "vaults/atlas-north/archive/surface/101/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6048,
+  "source": 6048
+ },
+ {
+  "i": 164,
+  "title": "vaults  /  atlas-north",
+  "key": "vaults/atlas-north/archive/surface/102/0",
+  "verify": true,
+  "delta": 0,
+  "current": 13814,
+  "source": 13814
+ },
+ {
+  "i": 165,
+  "title": "vaults  /  atlas-north",
+  "key": "vaults/atlas-north/archive/surface/103/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2186,
+  "source": 2186
+ },
+ {
+  "i": 166,
+  "title": "vaults  /  atlas-south",
+  "key": "vaults/atlas-south/archive/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 116782,
+  "source": 116782
+ },
+ {
+  "i": 167,
+  "title": "vaults  /  atlas-south",
+  "key": "vaults/atlas-south/archive/surface/104/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6048,
+  "source": 6048
+ },
+ {
+  "i": 168,
+  "title": "vaults  /  atlas-south",
+  "key": "vaults/atlas-south/archive/surface/105/0",
+  "verify": true,
+  "delta": 0,
+  "current": 13814,
+  "source": 13814
+ },
+ {
+  "i": 169,
+  "title": "vaults  /  atlas-south",
+  "key": "vaults/atlas-south/archive/surface/106/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2186,
+  "source": 2186
+ },
+ {
+  "i": 170,
+  "title": "wall",
+  "key": "wall/archive/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 1848,
+  "source": 1848
+ },
+ {
+  "i": 171,
+  "title": "equipment  /  consent",
+  "key": "equipment/consent/archive/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 168,
+  "source": 168
+ },
+ {
+  "i": 172,
+  "title": "wall",
+  "key": "wall/archive/surface//8",
+  "verify": true,
+  "delta": 0,
+  "current": 5728,
+  "source": 5728
+ },
+ {
+  "i": 173,
+  "title": "wall",
+  "key": "wall/archive/surface//11",
+  "verify": true,
+  "delta": 0,
+  "current": 24960,
+  "source": 24960
+ },
+ {
+  "i": 174,
+  "title": "floor",
+  "key": "floor/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1322,
+  "source": 1322
+ },
+ {
+  "i": 175,
+  "title": "ceiling",
+  "key": "ceiling/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1282,
+  "source": 1282
+ },
+ {
+  "i": 176,
+  "title": "wall",
+  "key": "wall/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 172832,
+  "source": 172832
+ },
+ {
+  "i": 177,
+  "title": "frame  /  network",
+  "key": "frame/network/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6904,
+  "source": 6788
+ },
+ {
+  "i": 178,
+  "title": "frame  /  network",
+  "key": "frame/network/compute/surface/10/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 179,
+  "title": "frame  /  northeast",
+  "key": "frame/northeast/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 180,
+  "title": "frame  /  northeast",
+  "key": "frame/northeast/compute/surface/26/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 181,
+  "title": "gate  /  east",
+  "key": "gate/east/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 182,
+  "title": "gate  /  east",
+  "key": "gate/east/compute/surface/32/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5148,
+  "source": 5148
+ },
+ {
+  "i": 183,
+  "title": "gate  /  east",
+  "key": "gate/east/compute/surface/33/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6588,
+  "source": 6588
+ },
+ {
+  "i": 184,
+  "title": "frame  /  east",
+  "key": "frame/east/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 185,
+  "title": "frame  /  east",
+  "key": "frame/east/compute/surface/35/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 186,
+  "title": "compute  /  trunk",
+  "key": "compute/trunk/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 69208,
+  "source": 69208
+ },
+ {
+  "i": 187,
+  "title": "compute  /  rail  /  -1",
+  "key": "compute/rail/-1/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 32300,
+  "source": 32300
+ },
+ {
+  "i": 188,
+  "title": "compute  /  rail  /  1",
+  "key": "compute/rail/1/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 32300,
+  "source": 32300
+ },
+ {
+  "i": 189,
+  "title": "compute  /  trunk",
+  "key": "compute/trunk/compute/surface/107/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 190,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 163354,
+  "source": 163354
+ },
+ {
+  "i": 191,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/108/0",
+  "verify": true,
+  "delta": 0,
+  "current": 12420,
+  "source": 12420
+ },
+ {
+  "i": 192,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/109/0",
+  "verify": true,
+  "delta": 0,
+  "current": 12420,
+  "source": 12420
+ },
+ {
+  "i": 193,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/110/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5444,
+  "source": 5444
+ },
+ {
+  "i": 194,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/111/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 195,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/112/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 196,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/113/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 197,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/114/0",
+  "verify": true,
+  "delta": 0,
+  "current": 426,
+  "source": 426
+ },
+ {
+  "i": 198,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/115/0",
+  "verify": true,
+  "delta": 0,
+  "current": 7440,
+  "source": 7440
+ },
+ {
+  "i": 199,
+  "title": "equipment  /  cradle",
+  "key": "equipment/cradle/compute/surface/116/0",
+  "verify": true,
+  "delta": 0,
+  "current": 7270,
+  "source": 7270
+ },
+ {
+  "i": 200,
+  "title": "equipment  /  echo",
+  "key": "equipment/echo/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 137894,
+  "source": 137894
+ },
+ {
+  "i": 201,
+  "title": "compute  /  aisle  /  1  /  0",
+  "key": "compute/aisle/1/0/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 96156,
+  "source": 96156
+ },
+ {
+  "i": 202,
+  "title": "compute  /  aisle  /  1  /  1",
+  "key": "compute/aisle/1/1/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 87538,
+  "source": 87538
+ },
+ {
+  "i": 203,
+  "title": "compute  /  aisle  /  1  /  2",
+  "key": "compute/aisle/1/2/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 118132,
+  "source": 118132
+ },
+ {
+  "i": 204,
+  "title": "compute  /  aisle  /  1  /  3",
+  "key": "compute/aisle/1/3/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35272,
+  "source": 35272
+ },
+ {
+  "i": 205,
+  "title": "compute  /  aisle  /  8  /  0",
+  "key": "compute/aisle/8/0/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 84747,
+  "source": 84747
+ },
+ {
+  "i": 206,
+  "title": "compute  /  aisle  /  8  /  1",
+  "key": "compute/aisle/8/1/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 118904,
+  "source": 118904
+ },
+ {
+  "i": 207,
+  "title": "compute  /  aisle  /  12  /  0",
+  "key": "compute/aisle/12/0/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 86852,
+  "source": 86852
+ },
+ {
+  "i": 208,
+  "title": "compute  /  aisle  /  12  /  1",
+  "key": "compute/aisle/12/1/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 70173,
+  "source": 70173
+ },
+ {
+  "i": 209,
+  "title": "compute  /  exchanger",
+  "key": "compute/exchanger/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 46762,
+  "source": 46762
+ },
+ {
+  "i": 210,
+  "title": "compute  /  return  /  -1",
+  "key": "compute/return/-1/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 9366,
+  "source": 9366
+ },
+ {
+  "i": 211,
+  "title": "compute  /  return  /  1",
+  "key": "compute/return/1/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 9544,
+  "source": 9544
+ },
+ {
+  "i": 212,
+  "title": "compute  /  repair",
+  "key": "compute/repair/compute/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 24814,
+  "source": 24814
+ },
+ {
+  "i": 213,
+  "title": "floor",
+  "key": "floor/compute/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 960,
+  "source": 960
+ },
+ {
+  "i": 214,
+  "title": "wall",
+  "key": "wall/compute/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 1848,
+  "source": 1848
+ },
+ {
+  "i": 215,
+  "title": "wall",
+  "key": "wall/compute/surface//8",
+  "verify": true,
+  "delta": 0,
+  "current": 5728,
+  "source": 5728
+ },
+ {
+  "i": 216,
+  "title": "wall",
+  "key": "wall/compute/surface//11",
+  "verify": true,
+  "delta": 0,
+  "current": 24960,
+  "source": 24960
+ },
+ {
+  "i": 217,
+  "title": "floor",
+  "key": "floor/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 38,
+  "source": 38
+ },
+ {
+  "i": 218,
+  "title": "ceiling",
+  "key": "ceiling/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1326,
+  "source": 1326
+ },
+ {
+  "i": 219,
+  "title": "wall",
+  "key": "wall/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 264,
+  "source": 264
+ },
+ {
+  "i": 220,
+  "title": "frame  /  southwest",
+  "key": "frame/southwest/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 221,
+  "title": "frame  /  southwest",
+  "key": "frame/southwest/lobby/surface/38/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 222,
+  "title": "frame  /  airlock",
+  "key": "frame/airlock/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6966,
+  "source": 6850
+ },
+ {
+  "i": 223,
+  "title": "frame  /  airlock",
+  "key": "frame/airlock/lobby/surface/42/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 224,
+  "title": "frame  /  southeast",
+  "key": "frame/southeast/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 225,
+  "title": "frame  /  southeast",
+  "key": "frame/southeast/lobby/surface/46/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 226,
+  "title": "apron  /  lobby",
+  "key": "apron/lobby/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8,
+  "source": 8
+ },
+ {
+  "i": 227,
+  "title": "perimeter  /  lobby",
+  "key": "perimeter/lobby/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 16780,
+  "source": 16780
+ },
+ {
+  "i": 228,
+  "title": "entry  /  portico",
+  "key": "entry/portico/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 29026,
+  "source": 29026
+ },
+ {
+  "i": 229,
+  "title": "entry  /  apron",
+  "key": "entry/apron/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6680,
+  "source": 6680
+ },
+ {
+  "i": 230,
+  "title": "entry  /  fleet",
+  "key": "entry/fleet/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 108908,
+  "source": 108908
+ },
+ {
+  "i": 231,
+  "title": "curtain  /  lobby",
+  "key": "curtain/lobby/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 117972,
+  "source": 117972
+ },
+ {
+  "i": 232,
+  "title": "equipment  /  signature",
+  "key": "equipment/signature/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 121934,
+  "source": 121934
+ },
+ {
+  "i": 233,
+  "title": "equipment  /  signature",
+  "key": "equipment/signature/lobby/surface/85/0",
+  "verify": true,
+  "delta": 0,
+  "current": 46,
+  "source": 46
+ },
+ {
+  "i": 234,
+  "title": "Intake  /  security",
+  "key": "Intake / security/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 80136,
+  "source": 80136
+ },
+ {
+  "i": 235,
+  "title": "Intake  /  intake-gate",
+  "key": "Intake / intake-gate/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3600,
+  "source": 3600
+ },
+ {
+  "i": 236,
+  "title": "Intake  /  intake-gate",
+  "key": "Intake / intake-gate/lobby/surface/86/0",
+  "verify": true,
+  "delta": 0,
+  "current": 13152,
+  "source": 13152
+ },
+ {
+  "i": 237,
+  "title": "Intake  /  intake-booth",
+  "key": "Intake / intake-booth/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3600,
+  "source": 3600
+ },
+ {
+  "i": 238,
+  "title": "Intake  /  intake-booth",
+  "key": "Intake / intake-booth/lobby/surface/87/0",
+  "verify": true,
+  "delta": 0,
+  "current": 13152,
+  "source": 13152
+ },
+ {
+  "i": 239,
+  "title": "Intake  /  waiting",
+  "key": "Intake / waiting/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 115906,
+  "source": 115906
+ },
+ {
+  "i": 240,
+  "title": "Intake  /  baggage",
+  "key": "Intake / baggage/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 53460,
+  "source": 53460
+ },
+ {
+  "i": 241,
+  "title": "Intake  /  lockers",
+  "key": "Intake / lockers/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 36936,
+  "source": 36936
+ },
+ {
+  "i": 242,
+  "title": "Intake  /  lane",
+  "key": "Intake / lane/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 34678,
+  "source": 34678
+ },
+ {
+  "i": 243,
+  "title": "Intake  /  floating ceiling",
+  "key": "Intake / floating ceiling/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 38284,
+  "source": 38284
+ },
+ {
+  "i": 244,
+  "title": "Intake  /  downlights",
+  "key": "Intake / downlights/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 96224,
+  "source": 96224
+ },
+ {
+  "i": 245,
+  "title": "Intake  /  downlights",
+  "key": "Intake / downlights/lobby/surface/88/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 246,
+  "title": "Intake  /  downlights",
+  "key": "Intake / downlights/lobby/surface/89/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 247,
+  "title": "Intake  /  glazing detail",
+  "key": "Intake / glazing detail/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 30360,
+  "source": 30360
+ },
+ {
+  "i": 248,
+  "title": "Intake  /  felt returns",
+  "key": "Intake / felt returns/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 11030,
+  "source": 11030
+ },
+ {
+  "i": 249,
+  "title": "Intake  /  visitor lamps",
+  "key": "Intake / visitor lamps/lobby/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 5940,
+  "source": 5940
+ },
+ {
+  "i": 250,
+  "title": "wall",
+  "key": "wall/lobby/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 1008,
+  "source": 1008
+ },
+ {
+  "i": 251,
+  "title": "Intake  /  security",
+  "key": "Intake / security/lobby/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 336,
+  "source": 336
+ },
+ {
+  "i": 252,
+  "title": "Intake  /  lockers",
+  "key": "Intake / lockers/lobby/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 1920,
+  "source": 1920
+ },
+ {
+  "i": 253,
+  "title": "Intake  /  felt returns",
+  "key": "Intake / felt returns/lobby/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 672,
+  "source": 672
+ },
+ {
+  "i": 254,
+  "title": "wall",
+  "key": "wall/lobby/surface//9",
+  "verify": true,
+  "delta": 0.00001,
+  "current": 6816,
+  "source": 6816
+ },
+ {
+  "i": 255,
+  "title": "floor",
+  "key": "floor/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 344,
+  "source": 344
+ },
+ {
+  "i": 256,
+  "title": "ceiling",
+  "key": "ceiling/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4954,
+  "source": 4954
+ },
+ {
+  "i": 257,
+  "title": "wall",
+  "key": "wall/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1216,
+  "source": 1216
+ },
+ {
+  "i": 258,
+  "title": "apron  /  ops",
+  "key": "apron/ops/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8,
+  "source": 8
+ },
+ {
+  "i": 259,
+  "title": "perimeter  /  ops",
+  "key": "perimeter/ops/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 10760,
+  "source": 10760
+ },
+ {
+  "i": 260,
+  "title": "approach  /  ops",
+  "key": "approach/ops/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3016,
+  "source": 3016
+ },
+ {
+  "i": 261,
+  "title": "curtain  /  ops",
+  "key": "curtain/ops/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 23512,
+  "source": 23512
+ },
+ {
+  "i": 262,
+  "title": "gate  /  northwest",
+  "key": "gate/northwest/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 263,
+  "title": "gate  /  northwest",
+  "key": "gate/northwest/ops/surface/16/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5148,
+  "source": 5148
+ },
+ {
+  "i": 264,
+  "title": "gate  /  northwest",
+  "key": "gate/northwest/ops/surface/17/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6588,
+  "source": 6588
+ },
+ {
+  "i": 265,
+  "title": "frame  /  northwest",
+  "key": "frame/northwest/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 266,
+  "title": "frame  /  northwest",
+  "key": "frame/northwest/ops/surface/19/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 267,
+  "title": "gate  /  dispatch",
+  "key": "gate/dispatch/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 268,
+  "title": "gate  /  dispatch",
+  "key": "gate/dispatch/ops/surface/20/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5388,
+  "source": 5388
+ },
+ {
+  "i": 269,
+  "title": "gate  /  dispatch",
+  "key": "gate/dispatch/ops/surface/21/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6828,
+  "source": 6828
+ },
+ {
+  "i": 270,
+  "title": "frame  /  dispatch",
+  "key": "frame/dispatch/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6964,
+  "source": 6848
+ },
+ {
+  "i": 271,
+  "title": "frame  /  dispatch",
+  "key": "frame/dispatch/ops/surface/23/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 272,
+  "title": "gate  /  northeast",
+  "key": "gate/northeast/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 273,
+  "title": "gate  /  northeast",
+  "key": "gate/northeast/ops/surface/24/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5148,
+  "source": 5148
+ },
+ {
+  "i": 274,
+  "title": "gate  /  northeast",
+  "key": "gate/northeast/ops/surface/25/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6588,
+  "source": 6588
+ },
+ {
+  "i": 275,
+  "title": "frame  /  northeast",
+  "key": "frame/northeast/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 276,
+  "title": "frame  /  northeast",
+  "key": "frame/northeast/ops/surface/27/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 277,
+  "title": "operations  /  services · -16.391",
+  "key": "operations / services · -16.391/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 19448,
+  "source": 19448
+ },
+ {
+  "i": 278,
+  "title": "operations  /  services · -20.751",
+  "key": "operations / services · -20.751/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 24474,
+  "source": 24474
+ },
+ {
+  "i": 279,
+  "title": "operations  /  services · duct",
+  "key": "operations / services · duct/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 9978,
+  "source": 9978
+ },
+ {
+  "i": 280,
+  "title": "operations  /  services",
+  "key": "operations / services/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 46592,
+  "source": 46592
+ },
+ {
+  "i": 281,
+  "title": "operations  /  services",
+  "key": "operations / services/ops/surface/67/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 282,
+  "title": "operations  /  services",
+  "key": "operations / services/ops/surface/68/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 283,
+  "title": "equipment  /  launch",
+  "key": "equipment/launch/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 210896,
+  "source": 210896
+ },
+ {
+  "i": 284,
+  "title": "equipment  /  launch",
+  "key": "equipment/launch/ops/surface/69/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1520,
+  "source": 1520
+ },
+ {
+  "i": 285,
+  "title": "equipment  /  launch · telephone",
+  "key": "equipment/launch · telephone/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 24384,
+  "source": 24384
+ },
+ {
+  "i": 286,
+  "title": "radio  /  operator",
+  "key": "radio / operator/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1332,
+  "source": 1332
+ },
+ {
+  "i": 287,
+  "title": "radio  /  operator",
+  "key": "radio / operator/ops/surface/70/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3392,
+  "source": 3392
+ },
+ {
+  "i": 288,
+  "title": "equipment  /  routes",
+  "key": "equipment/routes/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 91596,
+  "source": 91596
+ },
+ {
+  "i": 289,
+  "title": "equipment  /  routes · telephone",
+  "key": "equipment/routes · telephone/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 24384,
+  "source": 24384
+ },
+ {
+  "i": 290,
+  "title": "logs  /  operator",
+  "key": "logs / operator/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4724,
+  "source": 4724
+ },
+ {
+  "i": 291,
+  "title": "dispatch  /  position 6",
+  "key": "dispatch/position 6/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 74690,
+  "source": 74690
+ },
+ {
+  "i": 292,
+  "title": "dispatch  /  position 8",
+  "key": "dispatch/position 8/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 53608,
+  "source": 53608
+ },
+ {
+  "i": 293,
+  "title": "dispatch  /  position 9",
+  "key": "dispatch/position 9/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 62636,
+  "source": 62636
+ },
+ {
+  "i": 294,
+  "title": "dispatch  /  position 10",
+  "key": "dispatch/position 10/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 54518,
+  "source": 54518
+ },
+ {
+  "i": 295,
+  "title": "dispatch  /  position 11",
+  "key": "dispatch/position 11/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 43088,
+  "source": 43088
+ },
+ {
+  "i": 296,
+  "title": "dispatch  /  acoustic returns",
+  "key": "dispatch / acoustic returns/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 15696,
+  "source": 15696
+ },
+ {
+  "i": 297,
+  "title": "operations  /  headset returns",
+  "key": "operations / headset returns/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 96,
+  "source": 96
+ },
+ {
+  "i": 298,
+  "title": "operations  /  headset returns · -1",
+  "key": "operations / headset returns · -1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 49014,
+  "source": 49014
+ },
+ {
+  "i": 299,
+  "title": "operations  /  headset returns · 1",
+  "key": "operations / headset returns · 1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 30182,
+  "source": 30182
+ },
+ {
+  "i": 300,
+  "title": "operations  /  comms -1",
+  "key": "operations / comms -1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 27368,
+  "source": 27368
+ },
+ {
+  "i": 301,
+  "title": "operations  /  comms -1 · -1",
+  "key": "operations / comms -1 · -1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 29912,
+  "source": 29912
+ },
+ {
+  "i": 302,
+  "title": "operations  /  comms -1 · 1",
+  "key": "operations / comms -1 · 1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 26676,
+  "source": 26676
+ },
+ {
+  "i": 303,
+  "title": "operations  /  comms 1",
+  "key": "operations / comms 1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 27368,
+  "source": 27368
+ },
+ {
+  "i": 304,
+  "title": "operations  /  comms 1 · -1",
+  "key": "operations / comms 1 · -1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 29912,
+  "source": 29912
+ },
+ {
+  "i": 305,
+  "title": "operations  /  comms 1 · 1",
+  "key": "operations / comms 1 · 1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 26676,
+  "source": 26676
+ },
+ {
+  "i": 306,
+  "title": "operations  /  north perimeter · -1",
+  "key": "operations / north perimeter · -1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 9322,
+  "source": 9322
+ },
+ {
+  "i": 307,
+  "title": "operations  /  north perimeter · 1",
+  "key": "operations / north perimeter · 1/ops/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 9322,
+  "source": 9322
+ },
+ {
+  "i": 308,
+  "title": "wall",
+  "key": "wall/ops/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 1344,
+  "source": 1344
+ },
+ {
+  "i": 309,
+  "title": "equipment  /  launch",
+  "key": "equipment/launch/ops/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 288,
+  "source": 288
+ },
+ {
+  "i": 310,
+  "title": "operations  /  headset returns · -1",
+  "key": "operations / headset returns · -1/ops/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 96,
+  "source": 96
+ },
+ {
+  "i": 311,
+  "title": "operations  /  headset returns · 1",
+  "key": "operations / headset returns · 1/ops/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 96,
+  "source": 96
+ },
+ {
+  "i": 312,
+  "title": "wall",
+  "key": "wall/ops/surface//9",
+  "verify": true,
+  "delta": 0.00001,
+  "current": 9088,
+  "source": 9088
+ },
+ {
+  "i": 313,
+  "title": "floor",
+  "key": "floor/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 46,
+  "source": 46
+ },
+ {
+  "i": 314,
+  "title": "ceiling",
+  "key": "ceiling/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1282,
+  "source": 1282
+ },
+ {
+  "i": 315,
+  "title": "wall",
+  "key": "wall/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1484,
+  "source": 1484
+ },
+ {
+  "i": 316,
+  "title": "frame  /  utility",
+  "key": "frame/utility/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6904,
+  "source": 6788
+ },
+ {
+  "i": 317,
+  "title": "frame  /  utility",
+  "key": "frame/utility/plant/surface/14/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 318,
+  "title": "apron  /  plant",
+  "key": "apron/plant/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8,
+  "source": 8
+ },
+ {
+  "i": 319,
+  "title": "perimeter  /  plant",
+  "key": "perimeter/plant/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4736,
+  "source": 4736
+ },
+ {
+  "i": 320,
+  "title": "approach  /  plant",
+  "key": "approach/plant/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3016,
+  "source": 3016
+ },
+ {
+  "i": 321,
+  "title": "curtain  /  plant",
+  "key": "curtain/plant/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8668,
+  "source": 8668
+ },
+ {
+  "i": 322,
+  "title": "frame  /  east",
+  "key": "frame/east/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 323,
+  "title": "frame  /  east",
+  "key": "frame/east/plant/surface/34/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 324,
+  "title": "gate  /  southeast",
+  "key": "gate/southeast/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 325,
+  "title": "gate  /  southeast",
+  "key": "gate/southeast/plant/surface/44/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5148,
+  "source": 5148
+ },
+ {
+  "i": 326,
+  "title": "gate  /  southeast",
+  "key": "gate/southeast/plant/surface/45/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6588,
+  "source": 6588
+ },
+ {
+  "i": 327,
+  "title": "frame  /  southeast",
+  "key": "frame/southeast/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 328,
+  "title": "frame  /  southeast",
+  "key": "frame/southeast/plant/surface/47/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 329,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 130032,
+  "source": 130032
+ },
+ {
+  "i": 330,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface/71/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2160,
+  "source": 2160
+ },
+ {
+  "i": 331,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface/72/0",
+  "verify": true,
+  "delta": 0,
+  "current": 240,
+  "source": 240
+ },
+ {
+  "i": 332,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface/73/0",
+  "verify": true,
+  "delta": 0,
+  "current": 240,
+  "source": 240
+ },
+ {
+  "i": 333,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface/74/0",
+  "verify": true,
+  "delta": 0,
+  "current": 240,
+  "source": 240
+ },
+ {
+  "i": 334,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface/75/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2160,
+  "source": 2160
+ },
+ {
+  "i": 335,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface/76/0",
+  "verify": true,
+  "delta": 0,
+  "current": 25810,
+  "source": 25810
+ },
+ {
+  "i": 336,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface/77/0",
+  "verify": true,
+  "delta": 0,
+  "current": 11266,
+  "source": 11266
+ },
+ {
+  "i": 337,
+  "title": "equipment  /  power",
+  "key": "equipment/power/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 41998,
+  "source": 41998
+ },
+ {
+  "i": 338,
+  "title": "equipment  /  power",
+  "key": "equipment/power/plant/surface/78/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1742,
+  "source": 1742
+ },
+ {
+  "i": 339,
+  "title": "equipment  /  power",
+  "key": "equipment/power/plant/surface/79/0",
+  "verify": true,
+  "delta": 0,
+  "current": 240,
+  "source": 240
+ },
+ {
+  "i": 340,
+  "title": "Plant  /  luminaires",
+  "key": "Plant / luminaires/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 62552,
+  "source": 62552
+ },
+ {
+  "i": 341,
+  "title": "Plant  /  luminaires",
+  "key": "Plant / luminaires/plant/surface/80/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 342,
+  "title": "Plant  /  luminaires",
+  "key": "Plant / luminaires/plant/surface/81/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 343,
+  "title": "Plant  /  cable drops",
+  "key": "Plant / cable drops/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 33672,
+  "source": 33672
+ },
+ {
+  "i": 344,
+  "title": "Plant  /  duct returns",
+  "key": "Plant / duct returns/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 40788,
+  "source": 40788
+ },
+ {
+  "i": 345,
+  "title": "Plant  /  suspended distribution",
+  "key": "Plant / suspended distribution/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3340,
+  "source": 3340
+ },
+ {
+  "i": 346,
+  "title": "Plant  /  L line",
+  "key": "Plant / L line/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 352078,
+  "source": 356354
+ },
+ {
+  "i": 347,
+  "title": "Plant  /  TX1",
+  "key": "Plant / TX1/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 122070,
+  "source": 122070
+ },
+ {
+  "i": 348,
+  "title": "Plant  /  TX1",
+  "key": "Plant / TX1/plant/surface/82/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2596,
+  "source": 2596
+ },
+ {
+  "i": 349,
+  "title": "Plant  /  TX1",
+  "key": "Plant / TX1/plant/surface/83/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2596,
+  "source": 2596
+ },
+ {
+  "i": 350,
+  "title": "Plant  /  TX2",
+  "key": "Plant / TX2/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 105270,
+  "source": 105270
+ },
+ {
+  "i": 351,
+  "title": "Plant  /  TX2",
+  "key": "Plant / TX2/plant/surface/84/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2596,
+  "source": 2596
+ },
+ {
+  "i": 352,
+  "title": "Plant  /  mains",
+  "key": "Plant / mains/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 19908,
+  "source": 19908
+ },
+ {
+  "i": 353,
+  "title": "Plant  /  circulating 1",
+  "key": "Plant / circulating 1/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 53430,
+  "source": 53430
+ },
+ {
+  "i": 354,
+  "title": "Plant  /  circulating 2",
+  "key": "Plant / circulating 2/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 53430,
+  "source": 53430
+ },
+ {
+  "i": 355,
+  "title": "Plant  /  expansion 1",
+  "key": "Plant / expansion 1/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 10690,
+  "source": 10690
+ },
+ {
+  "i": 356,
+  "title": "Plant  /  expansion 2",
+  "key": "Plant / expansion 2/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 10690,
+  "source": 10690
+ },
+ {
+  "i": 357,
+  "title": "Plant  /  expansion 3",
+  "key": "Plant / expansion 3/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 10690,
+  "source": 10690
+ },
+ {
+  "i": 358,
+  "title": "Plant  /  tools",
+  "key": "Plant / tools/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 18732,
+  "source": 18732
+ },
+ {
+  "i": 359,
+  "title": "Plant  /  service bench",
+  "key": "Plant / service bench/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 80040,
+  "source": 80040
+ },
+ {
+  "i": 360,
+  "title": "Plant  /  service kit",
+  "key": "Plant / service kit/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 34860,
+  "source": 34860
+ },
+ {
+  "i": 361,
+  "title": "Plant  /  inspection",
+  "key": "Plant / inspection/plant/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 55144,
+  "source": 55144
+ },
+ {
+  "i": 362,
+  "title": "wall",
+  "key": "wall/plant/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 1680,
+  "source": 1680
+ },
+ {
+  "i": 363,
+  "title": "equipment  /  kill",
+  "key": "equipment/kill/plant/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 192,
+  "source": 192
+ },
+ {
+  "i": 364,
+  "title": "equipment  /  power",
+  "key": "equipment/power/plant/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 288,
+  "source": 288
+ },
+ {
+  "i": 365,
+  "title": "Plant  /  cable drops",
+  "key": "Plant / cable drops/plant/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 192,
+  "source": 192
+ },
+ {
+  "i": 366,
+  "title": "Plant  /  L line",
+  "key": "Plant / L line/plant/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 576,
+  "source": 576
+ },
+ {
+  "i": 367,
+  "title": "Plant  /  TX1",
+  "key": "Plant / TX1/plant/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 192,
+  "source": 192
+ },
+ {
+  "i": 368,
+  "title": "Plant  /  TX2",
+  "key": "Plant / TX2/plant/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 192,
+  "source": 192
+ },
+ {
+  "i": 369,
+  "title": "Plant  /  service bench",
+  "key": "Plant / service bench/plant/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 672,
+  "source": 672
+ },
+ {
+  "i": 370,
+  "title": "wall",
+  "key": "wall/plant/surface//9",
+  "verify": true,
+  "delta": 0.00001,
+  "current": 11360,
+  "source": 11360
+ },
+ {
+  "i": 371,
+  "title": "floor",
+  "key": "floor/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4358,
+  "source": 4358
+ },
+ {
+  "i": 372,
+  "title": "airflow 5",
+  "key": "airflow 5/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35160,
+  "source": 35160
+ },
+ {
+  "i": 373,
+  "title": "airflow 14",
+  "key": "airflow 14/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35160,
+  "source": 35160
+ },
+ {
+  "i": 374,
+  "title": "airflow 23",
+  "key": "airflow 23/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35160,
+  "source": 35160
+ },
+ {
+  "i": 375,
+  "title": "airflow 38",
+  "key": "airflow 38/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35160,
+  "source": 35160
+ },
+ {
+  "i": 376,
+  "title": "airflow 6",
+  "key": "airflow 6/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35160,
+  "source": 35160
+ },
+ {
+  "i": 377,
+  "title": "airflow 19",
+  "key": "airflow 19/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35160,
+  "source": 35160
+ },
+ {
+  "i": 378,
+  "title": "airflow 28",
+  "key": "airflow 28/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35160,
+  "source": 35160
+ },
+ {
+  "i": 379,
+  "title": "airflow 37",
+  "key": "airflow 37/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 35160,
+  "source": 35160
+ },
+ {
+  "i": 380,
+  "title": "ceiling",
+  "key": "ceiling/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1282,
+  "source": 1282
+ },
+ {
+  "i": 381,
+  "title": "wall",
+  "key": "wall/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 193032,
+  "source": 193032
+ },
+ {
+  "i": 382,
+  "title": "frame  /  records",
+  "key": "frame/records/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6904,
+  "source": 6788
+ },
+ {
+  "i": 383,
+  "title": "frame  /  records",
+  "key": "frame/records/spine/surface/2/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 384,
+  "title": "frame  /  office",
+  "key": "frame/office/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6904,
+  "source": 6788
+ },
+ {
+  "i": 385,
+  "title": "frame  /  office",
+  "key": "frame/office/spine/surface/6/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 386,
+  "title": "gate  /  network",
+  "key": "gate/network/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 387,
+  "title": "gate  /  network",
+  "key": "gate/network/spine/surface/8/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5388,
+  "source": 5388
+ },
+ {
+  "i": 388,
+  "title": "gate  /  network",
+  "key": "gate/network/spine/surface/9/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6828,
+  "source": 6828
+ },
+ {
+  "i": 389,
+  "title": "frame  /  network",
+  "key": "frame/network/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6904,
+  "source": 6788
+ },
+ {
+  "i": 390,
+  "title": "frame  /  network",
+  "key": "frame/network/spine/surface/11/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 391,
+  "title": "gate  /  utility",
+  "key": "gate/utility/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 392,
+  "title": "gate  /  utility",
+  "key": "gate/utility/spine/surface/12/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5388,
+  "source": 5388
+ },
+ {
+  "i": 393,
+  "title": "gate  /  utility",
+  "key": "gate/utility/spine/surface/13/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6828,
+  "source": 6828
+ },
+ {
+  "i": 394,
+  "title": "frame  /  utility",
+  "key": "frame/utility/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6904,
+  "source": 6788
+ },
+ {
+  "i": 395,
+  "title": "frame  /  utility",
+  "key": "frame/utility/spine/surface/15/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 396,
+  "title": "frame  /  dispatch",
+  "key": "frame/dispatch/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6964,
+  "source": 6848
+ },
+ {
+  "i": 397,
+  "title": "frame  /  dispatch",
+  "key": "frame/dispatch/spine/surface/22/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 398,
+  "title": "gate  /  airlock",
+  "key": "gate/airlock/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 399,
+  "title": "gate  /  airlock",
+  "key": "gate/airlock/spine/surface/40/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6252,
+  "source": 6252
+ },
+ {
+  "i": 400,
+  "title": "gate  /  airlock",
+  "key": "gate/airlock/spine/surface/41/0",
+  "verify": true,
+  "delta": 0,
+  "current": 7692,
+  "source": 7692
+ },
+ {
+  "i": 401,
+  "title": "frame  /  airlock",
+  "key": "frame/airlock/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6966,
+  "source": 6850
+ },
+ {
+  "i": 402,
+  "title": "frame  /  airlock",
+  "key": "frame/airlock/spine/surface/43/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 403,
+  "title": "North  /  cold repair",
+  "key": "North / cold repair/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 214878,
+  "source": 214878
+ },
+ {
+  "i": 404,
+  "title": "equipment  /  tape",
+  "key": "equipment/tape/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 89318,
+  "source": 89318
+ },
+ {
+  "i": 405,
+  "title": "equipment  /  tape",
+  "key": "equipment/tape/spine/surface/48/0",
+  "verify": true,
+  "delta": 0,
+  "current": 5444,
+  "source": 5444
+ },
+ {
+  "i": 406,
+  "title": "equipment  /  vote",
+  "key": "equipment/vote/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 56534,
+  "source": 56534
+ },
+ {
+  "i": 407,
+  "title": "equipment  /  vote",
+  "key": "equipment/vote/spine/surface/49/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2244,
+  "source": 2244
+ },
+ {
+  "i": 408,
+  "title": "equipment  /  vote",
+  "key": "equipment/vote/spine/surface/50/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2244,
+  "source": 2244
+ },
+ {
+  "i": 409,
+  "title": "equipment  /  vote",
+  "key": "equipment/vote/spine/surface/51/0",
+  "verify": true,
+  "delta": 0,
+  "current": 2244,
+  "source": 2244
+ },
+ {
+  "i": 410,
+  "title": "North  /  cable plant",
+  "key": "North  /  cable plant/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 254250,
+  "source": 254250
+ },
+ {
+  "i": 411,
+  "title": "rack  /  -1  /  1",
+  "key": "rack/-1/1/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 14557,
+  "source": 14557
+ },
+ {
+  "i": 412,
+  "title": "rack  /  -1  /  2",
+  "key": "rack/-1/2/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 14697,
+  "source": 14697
+ },
+ {
+  "i": 413,
+  "title": "rack  /  -1  /  3",
+  "key": "rack/-1/3/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 17325,
+  "source": 17325
+ },
+ {
+  "i": 414,
+  "title": "rack  /  -1  /  4",
+  "key": "rack/-1/4/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 58797,
+  "source": 58797
+ },
+ {
+  "i": 415,
+  "title": "rack  /  -1  /  5",
+  "key": "rack/-1/5/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 28069,
+  "source": 28069
+ },
+ {
+  "i": 416,
+  "title": "rack  /  -1  /  6",
+  "key": "rack/-1/6/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 23549,
+  "source": 23549
+ },
+ {
+  "i": 417,
+  "title": "row -1  /  0",
+  "key": "row -1/0/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 28566,
+  "source": 28566
+ },
+ {
+  "i": 418,
+  "title": "row -1  /  0",
+  "key": "row -1/0/spine/surface/52/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 419,
+  "title": "row -1  /  0",
+  "key": "row -1/0/spine/surface/53/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 420,
+  "title": "row -1  /  0",
+  "key": "row -1/0/spine/surface/54/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 421,
+  "title": "rack  /  -1  /  7",
+  "key": "rack/-1/7/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 20115,
+  "source": 20115
+ },
+ {
+  "i": 422,
+  "title": "rack  /  -1  /  8",
+  "key": "rack/-1/8/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 63669,
+  "source": 63669
+ },
+ {
+  "i": 423,
+  "title": "rack  /  -1  /  9",
+  "key": "rack/-1/9/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 21843,
+  "source": 21843
+ },
+ {
+  "i": 424,
+  "title": "rack  /  -1  /  10",
+  "key": "rack/-1/10/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 22219,
+  "source": 22219
+ },
+ {
+  "i": 425,
+  "title": "rack  /  -1  /  11",
+  "key": "rack/-1/11/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 17201,
+  "source": 17201
+ },
+ {
+  "i": 426,
+  "title": "rack  /  -1  /  12",
+  "key": "rack/-1/12/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 27579,
+  "source": 27579
+ },
+ {
+  "i": 427,
+  "title": "rack  /  -1  /  13",
+  "key": "rack/-1/13/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 16337,
+  "source": 16337
+ },
+ {
+  "i": 428,
+  "title": "rack  /  -1  /  14",
+  "key": "rack/-1/14/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 17693,
+  "source": 17693
+ },
+ {
+  "i": 429,
+  "title": "rack  /  -1  /  15",
+  "key": "rack/-1/15/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 97915,
+  "source": 97915
+ },
+ {
+  "i": 430,
+  "title": "rack  /  -1  /  18",
+  "key": "rack/-1/18/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 19557,
+  "source": 19557
+ },
+ {
+  "i": 431,
+  "title": "rack  /  -1  /  19",
+  "key": "rack/-1/19/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 57701,
+  "source": 57701
+ },
+ {
+  "i": 432,
+  "title": "rack  /  -1  /  20",
+  "key": "rack/-1/20/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 14083,
+  "source": 14083
+ },
+ {
+  "i": 433,
+  "title": "row -1  /  1",
+  "key": "row -1/1/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 50472,
+  "source": 50472
+ },
+ {
+  "i": 434,
+  "title": "rack  /  -1  /  21",
+  "key": "rack/-1/21/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 22293,
+  "source": 22293
+ },
+ {
+  "i": 435,
+  "title": "rack  /  -1  /  22",
+  "key": "rack/-1/22/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 16595,
+  "source": 16595
+ },
+ {
+  "i": 436,
+  "title": "rack  /  -1  /  23",
+  "key": "rack/-1/23/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 71881,
+  "source": 71881
+ },
+ {
+  "i": 437,
+  "title": "rack  /  -1  /  24",
+  "key": "rack/-1/24/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 12581,
+  "source": 12581
+ },
+ {
+  "i": 438,
+  "title": "rack  /  -1  /  25",
+  "key": "rack/-1/25/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 123791,
+  "source": 123791
+ },
+ {
+  "i": 439,
+  "title": "rack  /  -1  /  26",
+  "key": "rack/-1/26/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 16093,
+  "source": 16093
+ },
+ {
+  "i": 440,
+  "title": "row -1  /  2",
+  "key": "row -1/2/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 32296,
+  "source": 32296
+ },
+ {
+  "i": 441,
+  "title": "rack  /  1  /  1",
+  "key": "rack/1/1/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 59443,
+  "source": 59443
+ },
+ {
+  "i": 442,
+  "title": "rack  /  1  /  2",
+  "key": "rack/1/2/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 18045,
+  "source": 18045
+ },
+ {
+  "i": 443,
+  "title": "rack  /  1  /  3",
+  "key": "rack/1/3/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 15801,
+  "source": 15801
+ },
+ {
+  "i": 444,
+  "title": "rack  /  1  /  4",
+  "key": "rack/1/4/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 22001,
+  "source": 22001
+ },
+ {
+  "i": 445,
+  "title": "rack  /  1  /  5",
+  "key": "rack/1/5/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 13001,
+  "source": 13001
+ },
+ {
+  "i": 446,
+  "title": "rack  /  1  /  6",
+  "key": "rack/1/6/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 54989,
+  "source": 54989
+ },
+ {
+  "i": 447,
+  "title": "row 1  /  0",
+  "key": "row 1/0/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 15606,
+  "source": 15606
+ },
+ {
+  "i": 448,
+  "title": "rack  /  1  /  7",
+  "key": "rack/1/7/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 115109,
+  "source": 115109
+ },
+ {
+  "i": 449,
+  "title": "rack  /  1  /  8",
+  "key": "rack/1/8/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 15041,
+  "source": 15041
+ },
+ {
+  "i": 450,
+  "title": "rack  /  1  /  9",
+  "key": "rack/1/9/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 18259,
+  "source": 18259
+ },
+ {
+  "i": 451,
+  "title": "rack  /  1  /  10",
+  "key": "rack/1/10/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 14949,
+  "source": 14949
+ },
+ {
+  "i": 452,
+  "title": "rack  /  1  /  11",
+  "key": "rack/1/11/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 56615,
+  "source": 56615
+ },
+ {
+  "i": 453,
+  "title": "rack  /  1  /  12",
+  "key": "rack/1/12/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 17123,
+  "source": 17123
+ },
+ {
+  "i": 454,
+  "title": "rack  /  1  /  13",
+  "key": "rack/1/13/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 21859,
+  "source": 21859
+ },
+ {
+  "i": 455,
+  "title": "rack  /  1  /  14",
+  "key": "rack/1/14/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 15113,
+  "source": 15113
+ },
+ {
+  "i": 456,
+  "title": "rack  /  1  /  15",
+  "key": "rack/1/15/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 16313,
+  "source": 16313
+ },
+ {
+  "i": 457,
+  "title": "rack  /  1  /  18",
+  "key": "rack/1/18/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 119467,
+  "source": 119467
+ },
+ {
+  "i": 458,
+  "title": "rack  /  1  /  19",
+  "key": "rack/1/19/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 17167,
+  "source": 17167
+ },
+ {
+  "i": 459,
+  "title": "rack  /  1  /  20",
+  "key": "rack/1/20/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 23567,
+  "source": 23567
+ },
+ {
+  "i": 460,
+  "title": "row 1  /  1",
+  "key": "row 1/1/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 71050,
+  "source": 71050
+ },
+ {
+  "i": 461,
+  "title": "row 1  /  1",
+  "key": "row 1/1/spine/surface/55/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 462,
+  "title": "row 1  /  1",
+  "key": "row 1/1/spine/surface/56/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 463,
+  "title": "row 1  /  1",
+  "key": "row 1/1/spine/surface/57/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 464,
+  "title": "rack  /  1  /  21",
+  "key": "rack/1/21/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 55395,
+  "source": 55395
+ },
+ {
+  "i": 465,
+  "title": "rack  /  1  /  22",
+  "key": "rack/1/22/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 13957,
+  "source": 13957
+ },
+ {
+  "i": 466,
+  "title": "rack  /  1  /  23",
+  "key": "rack/1/23/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 22479,
+  "source": 22479
+ },
+ {
+  "i": 467,
+  "title": "rack  /  1  /  24",
+  "key": "rack/1/24/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 12393,
+  "source": 12393
+ },
+ {
+  "i": 468,
+  "title": "rack  /  1  /  25",
+  "key": "rack/1/25/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 17125,
+  "source": 17125
+ },
+ {
+  "i": 469,
+  "title": "rack  /  1  /  26",
+  "key": "rack/1/26/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 65607,
+  "source": 65607
+ },
+ {
+  "i": 470,
+  "title": "row 1  /  2",
+  "key": "row 1/2/spine/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 28936,
+  "source": 28936
+ },
+ {
+  "i": 471,
+  "title": "row 1  /  2",
+  "key": "row 1/2/spine/surface/58/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 472,
+  "title": "row 1  /  2",
+  "key": "row 1/2/spine/surface/59/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 473,
+  "title": "row 1  /  2",
+  "key": "row 1/2/spine/surface/60/0",
+  "verify": true,
+  "delta": 0,
+  "current": 1172,
+  "source": 1172
+ },
+ {
+  "i": 474,
+  "title": "North  /  cable plant",
+  "key": "North  /  cable plant/spine/surface/61/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 475,
+  "title": "North  /  cable plant",
+  "key": "North  /  cable plant/spine/surface/62/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 476,
+  "title": "floor",
+  "key": "floor/spine/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 648,
+  "source": 648
+ },
+ {
+  "i": 477,
+  "title": "wall",
+  "key": "wall/spine/surface//8",
+  "verify": true,
+  "delta": 0,
+  "current": 12832,
+  "source": 12832
+ },
+ {
+  "i": 478,
+  "title": "wall",
+  "key": "wall/spine/surface//11",
+  "verify": true,
+  "delta": 0,
+  "current": 23040,
+  "source": 23040
+ },
+ {
+  "i": 479,
+  "title": "floor",
+  "key": "floor/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 332,
+  "source": 332
+ },
+ {
+  "i": 480,
+  "title": "ceiling",
+  "key": "ceiling/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 5762,
+  "source": 5762
+ },
+ {
+  "i": 481,
+  "title": "apron  /  staff",
+  "key": "apron/staff/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8,
+  "source": 8
+ },
+ {
+  "i": 482,
+  "title": "perimeter  /  staff",
+  "key": "perimeter/staff/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4736,
+  "source": 4736
+ },
+ {
+  "i": 483,
+  "title": "approach  /  staff",
+  "key": "approach/staff/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3016,
+  "source": 3016
+ },
+ {
+  "i": 484,
+  "title": "curtain  /  staff",
+  "key": "curtain/staff/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 32464,
+  "source": 32464
+ },
+ {
+  "i": 485,
+  "title": "wall",
+  "key": "wall/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1176,
+  "source": 1176
+ },
+ {
+  "i": 486,
+  "title": "gate  /  office",
+  "key": "gate/office/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 487,
+  "title": "gate  /  office",
+  "key": "gate/office/staff/surface/4/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6252,
+  "source": 6252
+ },
+ {
+  "i": 488,
+  "title": "gate  /  office",
+  "key": "gate/office/staff/surface/5/0",
+  "verify": true,
+  "delta": 0,
+  "current": 7692,
+  "source": 7692
+ },
+ {
+  "i": 489,
+  "title": "frame  /  office",
+  "key": "frame/office/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6904,
+  "source": 6788
+ },
+ {
+  "i": 490,
+  "title": "frame  /  office",
+  "key": "frame/office/staff/surface/7/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 491,
+  "title": "frame  /  west",
+  "key": "frame/west/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 492,
+  "title": "frame  /  west",
+  "key": "frame/west/staff/surface/30/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 493,
+  "title": "gate  /  southwest",
+  "key": "gate/southwest/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 900,
+  "source": 900
+ },
+ {
+  "i": 494,
+  "title": "gate  /  southwest",
+  "key": "gate/southwest/staff/surface/36/0",
+  "verify": true,
+  "delta": 0,
+  "current": 6012,
+  "source": 6012
+ },
+ {
+  "i": 495,
+  "title": "gate  /  southwest",
+  "key": "gate/southwest/staff/surface/37/0",
+  "verify": true,
+  "delta": 0,
+  "current": 7452,
+  "source": 7452
+ },
+ {
+  "i": 496,
+  "title": "frame  /  southwest",
+  "key": "frame/southwest/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 6836,
+  "source": 6720
+ },
+ {
+  "i": 497,
+  "title": "frame  /  southwest",
+  "key": "frame/southwest/staff/surface/39/0",
+  "verify": true,
+  "delta": 0,
+  "current": 48,
+  "source": 48
+ },
+ {
+  "i": 498,
+  "title": "office  /  tray and lighting",
+  "key": "office / tray and lighting/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 32038,
+  "source": 32038
+ },
+ {
+  "i": 499,
+  "title": "office  /  tray and lighting · 4.311",
+  "key": "office / tray and lighting · 4.311/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 14492,
+  "source": 14492
+ },
+ {
+  "i": 500,
+  "title": "office  /  tray and lighting · 8.92",
+  "key": "office / tray and lighting · 8.92/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 14492,
+  "source": 14492
+ },
+ {
+  "i": 501,
+  "title": "office  /  tray and lighting",
+  "key": "office / tray and lighting/staff/surface/63/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3932,
+  "source": 3932
+ },
+ {
+  "i": 502,
+  "title": "equipment  /  call",
+  "key": "equipment/call/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 109270,
+  "source": 109270
+ },
+ {
+  "i": 503,
+  "title": "equipment  /  call",
+  "key": "equipment/call/staff/surface/64/0",
+  "verify": true,
+  "delta": 0,
+  "current": 43545,
+  "source": 43545
+ },
+ {
+  "i": 504,
+  "title": "equipment  /  call",
+  "key": "equipment/call/staff/surface/65/0",
+  "verify": true,
+  "delta": 0,
+  "current": 43545,
+  "source": 43545
+ },
+ {
+  "i": 505,
+  "title": "equipment  /  call · telephone",
+  "key": "equipment/call · telephone/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 87836,
+  "source": 87836
+ },
+ {
+  "i": 506,
+  "title": "041  /  swivel",
+  "key": "041 / swivel/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 1332,
+  "source": 1332
+ },
+ {
+  "i": 507,
+  "title": "041  /  swivel",
+  "key": "041 / swivel/staff/surface/66/0",
+  "verify": true,
+  "delta": 0,
+  "current": 3392,
+  "source": 3392
+ },
+ {
+  "i": 508,
+  "title": "equipment  /  order",
+  "key": "equipment/order/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 97474,
+  "source": 97474
+ },
+ {
+  "i": 509,
+  "title": "director  /  swivel",
+  "key": "director / swivel/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 4532,
+  "source": 4532
+ },
+ {
+  "i": 510,
+  "title": "office  /  audio partition",
+  "key": "office / audio partition/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 8376,
+  "source": 8376
+ },
+ {
+  "i": 511,
+  "title": "office  /  position 2",
+  "key": "office/position 2/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 51514,
+  "source": 51514
+ },
+ {
+  "i": 512,
+  "title": "office  /  position 3",
+  "key": "office/position 3/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 54672,
+  "source": 54672
+ },
+ {
+  "i": 513,
+  "title": "office  /  position 5",
+  "key": "office/position 5/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 42736,
+  "source": 42736
+ },
+ {
+  "i": 514,
+  "title": "office  /  service entrance",
+  "key": "office / service entrance/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 30218,
+  "source": 30218
+ },
+ {
+  "i": 515,
+  "title": "office  /  service entrance · headsets",
+  "key": "office / service entrance · headsets/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 27368,
+  "source": 27368
+ },
+ {
+  "i": 516,
+  "title": "office  /  call storage",
+  "key": "office / call storage/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 46860,
+  "source": 46860
+ },
+ {
+  "i": 517,
+  "title": "office  /  call storage · headsets",
+  "key": "office / call storage · headsets/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 27034,
+  "source": 27034
+ },
+ {
+  "i": 518,
+  "title": "office  /  break room",
+  "key": "office / break room/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 38098,
+  "source": 38098
+ },
+ {
+  "i": 519,
+  "title": "office  /  break room · lunch table",
+  "key": "office / break room · lunch table/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 98884,
+  "source": 98884
+ },
+ {
+  "i": 520,
+  "title": "office  /  records alcove",
+  "key": "office / records alcove/staff/surface//0",
+  "verify": true,
+  "delta": 0,
+  "current": 52596,
+  "source": 52596
+ },
+ {
+  "i": 521,
+  "title": "wall",
+  "key": "wall/staff/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 1680,
+  "source": 1680
+ },
+ {
+  "i": 522,
+  "title": "equipment  /  call",
+  "key": "equipment/call/staff/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 96,
+  "source": 96
+ },
+ {
+  "i": 523,
+  "title": "office  /  service entrance · headsets",
+  "key": "office / service entrance · headsets/staff/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 96,
+  "source": 96
+ },
+ {
+  "i": 524,
+  "title": "office  /  call storage · headsets",
+  "key": "office / call storage · headsets/staff/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 96,
+  "source": 96
+ },
+ {
+  "i": 525,
+  "title": "office  /  break room",
+  "key": "office / break room/staff/surface//5",
+  "verify": true,
+  "delta": 0,
+  "current": 336,
+  "source": 336
+ },
+ {
+  "i": 526,
+  "title": "wall",
+  "key": "wall/staff/surface//9",
+  "verify": true,
+  "delta": 0.00001,
+  "current": 11360,
+  "source": 11360
+ },
+ {
+  "i": 527,
+  "title": "panorama  /  lobby",
+  "key": "panorama/lobby/lobby/void//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3888,
+  "source": 3888
+ },
+ {
+  "i": 528,
+  "title": "panorama  /  ops",
+  "key": "panorama/ops/ops/void//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3888,
+  "source": 3888
+ },
+ {
+  "i": 529,
+  "title": "panorama  /  plant",
+  "key": "panorama/plant/plant/void//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3888,
+  "source": 3888
+ },
+ {
+  "i": 530,
+  "title": "panorama  /  staff",
+  "key": "panorama/staff/staff/void//0",
+  "verify": true,
+  "delta": 0,
+  "current": 3888,
+  "source": 3888
+ }
+]

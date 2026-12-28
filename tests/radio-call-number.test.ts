@@ -51,7 +51,7 @@ test('spoken case numbers match 041 for directions, history, receipts and operat
     const stale={reading:{...guess,evidence:[]},reply:'I wish I knew.'}
     assert.equal(playTurn(holding(),id,line,'voice',stale).response,turn.response)
    }
-   if(line.startsWith('What'))assert.match(turn.response,/drill/i)
+   if(line.startsWith('What'))assert.match(turn.response,/June.*died/i)
    if(line.startsWith('Who'))assert.match(turn.response,/order/i)
    if(line.startsWith('Have'))assert.match(turn.response,/your radio/i)
    if(line.startsWith('How'))assert.match(turn.response,/Files.*Send/i)
@@ -131,7 +131,7 @@ test('a spoken number survives a follow-up about June and an offer to preserve t
    assert.equal(destinationIn('Where can I play '+number+'?',id),'call')
    const s=newIncident(33)
    playTurn(s,id,'Tell me about '+number+'.','voice')
-   assert.match(playTurn(s,id,'Was she badly injured?','voice').response,/June.*safe/i)
+   assert.match(playTurn(s,id,'Was she badly injured?','voice').response,/June.*hurt.*died/i)
    assert.deepEqual(s.people[id].heard,[])
   }
  }

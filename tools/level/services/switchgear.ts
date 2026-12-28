@@ -1,11 +1,11 @@
 /** Each cubicle is a separately serviceable breaker, instrumentation or line bay. */
 import {seeded,type Vec} from '../../../shared/site.ts'
 import type {Model} from '../geometry.ts'
-import {O,Z,bezier} from '../frame.ts'
+import {O,bezier} from '../frame.ts'
 import * as M from '../material.ts'
 import * as I from '../instrument.ts'
 import * as K from '../sitekit.ts'
-import {gun,satin,navy,scarlet,oxide,boltBase,pair,ring,hinge,telltale} from './hardware.ts'
+import {gun,satin,navy,scarlet,oxide,boltBase,pair,hinge,panelScrews,telltale} from './hardware.ts'
 import {lineCard} from './contactors.ts'
 import {cartridge} from './breakers.ts'
 import {dial} from './standby.ts'
@@ -15,39 +15,115 @@ const paint=M.surface('#7d8681',.514,.171,'enamel')
 const scribe=M.surface('#b4c1be',.512,.265,'serviceEnamel')
 const phases=[M.surface('#963e2c',.386,.089,'lead'),M.surface('#326a74',.436,.1,'lead'),M.surface('#b4832c',.414,.09,'lead')]
 const steel=M.surface('#70787b',.32,.762,'swirls')
-const pilot=M.bright('#feba39',1.7,'server')
+const live=M.bright('#75c682',1.05,'server')
+const amber=M.bright('#e0a149',.85,'server')
+const darkAmber=M.surface('#694614',.38,.08,'optical')
+const darkRed=M.surface('#572b28',.38,.08,'optical')
+const plaque=M.surface('#24292b',.51,.24,'enamel')
+const engraved='#dddcd2'
+const meterBody=M.surface('#464d51',.455,.14,'abs')
+const displaySeal=M.surface('#232827',.41,.12,'rubberBoot')
+const lcd=M.bright('#9fab8c',.38,'server')
+const lcdInk='#242f23'
+const equipment=[
+ 'Main Incoming','Lighting Feeders','Bus Metering','Auxiliary Feeders','Pump Starters',
+ 'Reserve Isolator','Distribution Feeders','Fan Starters','Maintenance Isolator'
+]
+const feeders: Record<number, string[]> = {
+ 1: ['Hall West','Hall East','Operations','Intake','Shift Office','Archive','Compute','Service Aisle',
+     'Plant Lights','West Exit','East Exit','Exterior','Signage','Reserve','Spare'],
+ 3: ['Ventilation','Drain Pump','Oil Cooler','Panel Heat','Door Motors','Charger','Dry Cooler',
+     'Utility Rack','Service Outlets','Sump Pump','Pressure Unit','Air Handler','Reserve','Spare','Test Supply'],
+ 6: ['Dispatch','Archive','Compute A','Compute B','North Hall','Intake','Service Rack','Recorder',
+     'Pump Bank','Cooling','UPS Room','Controls','Spare','Standby','Workshop']
+}
+
+function nameplate(b:Model,p:Vec,width:number,height:number,label:string,large=false){
+ b.box([p[0],p[1],p[2]-.0015],[width,height,.003],plaque,.001)
+ b.text([p[0],p[1],p[2]+.0004],width-.014,height*.62,label,engraved,large?'wide':'label')
+}
+
+function instrumentDoor(b:Model,n:number,kind:number){
+ b.box([0,2.194,.029],[.893,.234,.026],navy,.004)
+ panelScrews(b,[0,2.194,.042],.856,.199,.0042,satin)
+ nameplate(b,[-.091,2.249,.043],.618,.061,equipment[n],true)
+ nameplate(b,[.321,2.249,.043],.123,.061,`L-${String(n+1).padStart(2,'0')}`,true)
+ const labels=kind===0?['Trip Supply','Trip Alarm']:kind===1?['Control Supply','Overload']:
+  kind===2?['Meter Supply','Bus Monitor']:['Line Present','Interlock']
+ const lenses=kind===2?[live,amber]:[live,kind===1?darkRed:darkAmber]
+ for(const [i,label] of labels.entries()){
+  const x=-.307+i*.356
+  telltale(b,[x,2.156,.042],.0135,lenses[i])
+  b.text([x+.153,2.156,.043],.24,.026,label,engraved,'label',0,'always','left')
+ }
+}
 
 function isolator(b:Model,x:number,y:number,open:boolean){
  b.at([x,y,0],0,()=>{
-  b.box([0,0,.016],[.228,.229,.034],M.abs,.005)
-  b.box([0,0,.038],[.205,.207,.023],M.ochre,.008)
-  b.cylinder([0,0,.044],[0,0,.071],.077,gun,20)
-  b.cylinder([0,0,.069],[0,0,.084],.061,oxide,18)
-  b.at([0,0,.107],0,()=>{
-   b.box(O,[.042,.144,.056],scarlet,.008)
-   b.box([0,.073,0],[.018,.019,.048],M.labelWhite,.003)
-   for(let j=0;j<4;j++)b.box([0,-.019-j*.012,.028],[.036,.004,.007],oxide,.001)
-  },0,open?1.57:0)
-  b.face([0,.088,.05],.005,.014,M.abs)
-  ring(b,[-.087,0,.051],.006,.0015,M.abs,12,4)
-  K.rivets(b,[0,0,.05],.177,.177,.005)
+  b.box([0,0,.021],[.239,.245,.018],M.rubber,.005)
+  b.box([0,0,.037],[.224,.228,.021],M.ochre,.007)
+  panelScrews(b,[0,0,.048],.189,.19,.0043,gun)
+  b.text([0,.103,.048],.02,.019,'I','#161918','label')
+  b.text([-.1,0,.048],.018,.019,'O','#161918','label')
+  b.lathe([0,0,.045],[0,0,.069],[[0,.067],[.2,.069],[.75,.066],[1,.061]],gun,32)
+  b.at([0,0,.064],0,()=>{
+   b.lathe(O,[0,0,.027],[[0,.055],[.19,.056],[.82,.051],[1,.047]],oxide,32)
+   b.box([0,.027,.031],[.047,.118,.034],scarlet,.009)
+   b.box([0,.063,.044],[.043,.034,.016],scarlet,.005)
+   b.face([0,.069,.0523],.012,.014,M.labelWhite)
+   for(const side of pair)for(let j=0;j<4;j++)
+    b.box([side*.021,-.007+j*.013,.036],[.007,.004,.018],oxide,.0014)
+  },0,open?Math.PI/2:0)
  })
 }
 function breakers(b:Model,n:number){
- b.box([0,0,.008],[.842,1.096,.034],gun,.006)
- for(let j=0;j<5;j++)for(let i=0;i<3;i++)
-  cartridge(b,[(i-1)*.268,(2-j)*.213,.025],i,j,(i+j+n)%5===0)
- for(const side of pair)b.box([side*.407,0,.031],[.017,1.072,.016],satin,.003)
-}
-function metering(b:Model,n:number){
- b.box([0,0,.008],[.816,1.132,.027],navy,.007)
- I.meter(b,[0,.241,.047],.613,n%2?4:9,1.06)
- for(const s of pair){
-  dial(b,[.189*s,-.18,.034],.118,'volts',-.53+.031*s-.016*n)
-  for(const i of [-1,0,1]){
-   telltale(b,[.189*s+i*.067,-.409,.022],.016,i===0?M.pilot:i===s?M.seal:M.bright('#ffbe57',1.2,'blink'))
+ b.box([0,0,.008],[.842,1.111,.034],gun,.006)
+ for(let j=0;j<5;j++){
+  const y=(2-j)*.213
+  b.box([0,y+.102,.029],[.807,.02,.012],steel,.0019)
+  for(let i=0;i<3;i++){
+   const x=(i-1)*.268
+   const name=feeders[n][j*3+i]
+   nameplate(b,[x,y+.102,.036],.242,.018,name)
+   if(name==='Spare'){
+    b.box([x,y,.027],[.244,.178,.016],navy,.004)
+    panelScrews(b,[x,y,.036],.217,.15,.004,satin)
+   }else cartridge(b,[x,y,.025],i,j,(i+j+n)%5===0,.91)
   }
  }
+ for(const side of pair)b.box([side*.414,0,.033],[.011,1.088,.018],satin,.002)
+}
+function lineMonitor(b:Model){
+ b.box([0,.253,.036],[.493,.33,.033],M.rubber,.007)
+ b.box([0,.253,.06],[.48,.317,.034],meterBody,.011)
+ const displayY=.278
+ b.box([0,displayY,.077],[.408,.207,.009],displaySeal,.003)
+ b.face([0,displayY,.082],.383,.184,lcd)
+ b.text([-.073,.343,.0826],.197,.024,'Line Voltage',lcdInk,'label')
+ b.text([.101,.343,.0826],.11,.021,'L1 – L2',lcdInk,'number')
+ b.text([0,.282,.0826],.276,.066,'480 V',lcdInk,'number')
+ b.text([0,.218,.0826],.279,.029,'60.0 Hz',lcdInk,'number')
+ b.face([0,displayY,.0835],.386,.187,M.clear)
+ for(const [i,legend] of ['Back','Up','Down','Enter'].entries()){
+  const x=(i-1.5)*.089
+  b.box([x,.133,.078],[.068,.031,.005],displaySeal,.002)
+  b.box([x,.133,.082],[.057,.025,.008],M.abs,.002)
+  b.text([x,.133,.0863],.05,.014,legend,engraved,'label')
+ }
+ for(const x of [-.218,.218])for(const y of [.111,.395])K.bolt(b,[x,y,.077],.005,satin)
+}
+
+function metering(b:Model){
+ b.box([0,0,.008],[.816,1.132,.027],navy,.007)
+ lineMonitor(b)
+ dial(b,[-.189,-.18,.034],.118,'volts',-.53)
+ dial(b,[.189,-.18,.034],.118,'volts',-.49)
+ nameplate(b,[-.189,-.349,.026],.214,.035,'Main Bus')
+ nameplate(b,[.189,-.349,.026],.214,.035,'Reserve Bus')
+ telltale(b,[-.158,-.427,.027],.017,live)
+ telltale(b,[.158,-.427,.027],.017,darkAmber)
+ nameplate(b,[-.158,-.488,.026],.151,.031,'Line Ready')
+ nameplate(b,[.158,-.488,.026],.151,.031,'Meter Fault')
  K.rivets(b,[0,0,.023],.766,1.071)
 }
 function panel(b:Model,n:number,kind:number){
@@ -67,31 +143,26 @@ function panel(b:Model,n:number,kind:number){
  K.grille(b,[0,.38,.036],.746,.314,true)
  b.box([0,1.334,-.003],[.947,1.376,.052],m,.009)
  b.box([0,2.19,-.003],[.947,.305,.052],m,.007)
- b.box([0,2.194,.028],[.896,.234,.024],n%2===0?navy:gun,.005)
- b.box([-.294,2.195,.048],[.183,.143,.046],M.abs,.005)
- b.face([-.294,2.195,.072],.156,.119,M.vent)
- for(let j=0;j<6;j++)b.box([-.294,2.148+j*.019,.074],[.15,.007,.018],steel,.002)
- b.box([.092,2.201,.051],[.437,.084,.029],K.graphite,.004)
- b.face([.091,2.198,.066],.388,.053,M.vent)
- for(let k=0;k<10;k++)b.box([-.082+k*.038,2.198,.067],[.017,.046,.012],k<2+(n%3)?M.pilot:k<6+(n%4)?pilot:M.vent,.002)
- b.box([.371,2.202,.047],[.068,.111,.026],M.abs,.006)
- b.face([.371,2.203,.061],.037,.069,n%5===3?M.faultLED:M.pilot)
+ instrumentDoor(b,n,kind)
  for(const y of [.255,.532,.714,1.943,2.099,2.277])K.bolt(b,[.446,y,.025],.008,satin)
  for(const y of [.284,.904,1.64,2.192])hinge(b,[-.478,y,.024],.113,.009)
  b.at([0,1.375,.025],0,()=>{
   if(kind===0)breakers(b,n)
   if(kind===1)lineCard(b)
-  if(kind===2)metering(b,n)
+  if(kind===2)metering(b)
   if(kind===3){
    b.box([0,0,.017],[.833,1.139,.038],M.service,.005)
    b.face([0,0,.037],.828,1.119,M.photograph('gearDoor'))
    isolator(b,0,.094,n===5)
    K.grille(b,[0,.397,.053],.621,.141)
    K.grille(b,[0,-.372,.053],.621,.18)
-   for(const side of pair){
-    b.cylinder([side*.249,.08,.038],[side*.249,.08,.057],.035,gun,12)
-    b.disc([side*.249,.08,.058],Z,.024,side===1?M.pilot:pilot,14)
+   const open=n===5
+   for(const [side,label] of [[-1,'Open'],[1,'Closed']] as const){
+    const x=side*.249
+    telltale(b,[x,.089,.038],.021,side===1?(open?darkRed:live):(open?amber:darkAmber))
+    nameplate(b,[x,.035,.039],.151,.031,label)
    }
+   nameplate(b,[0,-.092,.038],.264,.041,'Rotary Disconnect')
    K.rivets(b,[0,0,.038],.794,1.102)
   }
  })

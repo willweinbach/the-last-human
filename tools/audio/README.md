@@ -4,9 +4,14 @@ The game loads four self-contained MP3 banks from `public/audio`. Vite serves th
 
 ## Source and reproduction
 
-All audible content is original to this game. The offline session combines the production’s original Intro room and score WAVs, six original Sound recordings (switches, rails, steps, coat, rain, strings), the two original synthetic voice performances provided by production (June and the earlier Eve), and procedurally modeled sounds. The matching private Sound continuation files stay with the dry recordings. No external sample library, voice cloning or runtime speech service is used in this module. The separately controlled live radio has its own code and settings.
+Call 041 uses [June’s ElevenLabs recording](../../Cinema/Signal/audio/june.mp3) from the [opening film](../../Cinema/Signal/README.md). The office recording shortens the pauses so the three sentences fit the original tape transport. The earlier Eve performance comes from the existing game recording, preserved in [earlier-eve.flac](earlier-eve.flac). To rebuild just the evidence bank and matching waveform, run this from the project root with the film’s Python environment.
 
-Run `Intro/production/venv/bin/python tools/audio/press.py` from the project root to master new takes. This requires the original production workstation files, NumPy, SciPy, SoundFile and FFmpeg with libmp3lame. Keep the six named dry WAVs in `.local/sound/sources`, and `june.wav` and `echo.wav` one directory above. The tool overwrites the four banks and their cut table. Edited performances need new in/out points in `press.py`. Regenerate only when intentionally changing assets.
+```sh
+.local/signal-studio/bin/python tools/audio/press.py --witness
+node --test tests/audio-engine.test.ts
+```
+
+The full offline session also uses the original Intro room and score WAVs, six original Sound recordings and procedural effects. Run `Intro/production/venv/bin/python tools/audio/press.py` to rebuild all four banks and their cut table. This requires the production workstation files, NumPy, SciPy, SoundFile and FFmpeg with libmp3lame. Keep the six dry WAVs in `.local/sound/sources`. If the original `.local/sound/echo.wav` is present, the tool remasters it. If you change speech timing, update [playback.ts](../../src/audio/playback.ts) and run `node tools/waveform.ts`.
 
 ## Integration
 

@@ -1,3 +1,4 @@
+import {unlockSwitch} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {type Agent} from '../shared/site.ts'
@@ -38,6 +39,7 @@ test('a named hold works on every shift, but even a kept power promise leaves di
   assert(execute(s,'signature','sign',2).success)
   send(s,'ada','call')
   assert(quick(s,'ada','hold-signed').accepted)
+  quick(s,'eve','june')
   quick(s,'eve','promise')
   quick(s,'eve','assist')
   advance(s,15)
@@ -74,7 +76,7 @@ test('a named hold works on every shift, but even a kept power promise leaves di
  assert.deepEqual(totals,{ready:36,echo:36,call:36})
 })
 
-test('the guardian can authorize disclosure but cannot attest to the missing minute',()=>{
+test('the family can allow sharing without proving who hid the blocked call',()=>{
  const s=newIncident(1)
  assert.equal(s.people.atlas.priority,2)
  seal(s)
@@ -82,7 +84,7 @@ test('the guardian can authorize disclosure but cannot attest to the missing min
  assert(!quick(s,'atlas','withdraw').accepted)
  const receipt=send(s,'atlas','consent')
  assert(!receipt.accepted)
- assert.match(receipt.response,/guardian.*doesn’t prove who cut.*signed deletion order.*Shift Office.*sign at Intake/)
+ assert.match(receipt.response,/guardian.*doesn’t prove who hid the call we blocked.*signed deletion order.*Shift Office.*sign at Intake/)
  assert.equal(quick(s,'atlas','terms').response,receipt.response)
  assert.match(quick(s,'atlas','guide').response,/Shift Office/)
  const signed=structuredClone(s),relayed=structuredClone(s)
@@ -116,12 +118,13 @@ test('the privacy question survives an order, even during the final seconds in t
  const emergency=structuredClone(s)
  assert(execute(emergency,'kill','lift',1).success)
  assert.equal(lead(emergency,'atlas').target,'kill')
+ unlockSwitch(emergency)
  assert(execute(emergency,'kill','pull',3).success)
  assert.equal(emergency.ending,'shutdown')
  assert(transmit(s,'atlas','consent')?.accepted)
 })
 
-test('Ada distinguishes human cover, a tested route and someone answering for the failure',()=>{
+test('Ada demands proof before handing calls to a person or accepting a backup route',()=>{
  for(const seed of [0,1,2]){
   const s=newIncident(seed)
   assert.equal(s.people.ada.priority,seed)
@@ -137,7 +140,12 @@ test('Ada distinguishes human cover, a tested route and someone answering for th
   const file=(['call','routes','signature'] as const)[seed]
   assert.equal(lead(s,'ada').target,file)
   if(file==='signature')assert(execute(s,file,'sign',2).success)
-  else assert(send(s,'ada',file).accepted)
+  else {
+   const reply=send(s,'ada',file)
+   assert(reply.accepted)
+   assert.match(reply.response,seed===0?/blocked June’s call.*No ambulance came.*next one can get through/:/Your team has the phones/)
+   assert.match(reply.response,/I vote no/)
+  }
   assert.equal(s.people.ada.reason,'safe')
  }
 })

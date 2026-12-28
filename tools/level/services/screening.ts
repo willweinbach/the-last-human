@@ -3,14 +3,12 @@ import type {Model} from '../geometry.ts'
 import type {Vec} from '../../../shared/site.ts'
 import {O,Y,Z} from '../frame.ts'
 import * as M from '../material.ts'
-import * as I from '../instrument.ts'
 import * as K from '../sitekit.ts'
-import {trayDisplay} from './trayDisplay.ts'
 import {bin,tunnel} from './tunnel.ts'
 import {form} from './formed.ts'
 import {domeScrew} from '../wayplates.ts'
-import {pair,satin,gun,vulcan,brass,boltBase,hinge,panelScrews,ring,telltale} from './hardware.ts'
-import {badgeReader,ink,pewter,black} from './affidavit.ts'
+import {pair,satin,gun,vulcan,brass,boltBase,hinge,panelScrews,ring} from './hardware.ts'
+import {ink,pewter,black} from './affidavit.ts'
 
 const rubber=M.surface('#242523',.782,.053,'rubberBoot')
 const grey=M.surface('#b9b9ae',.427,.177,'abs')
@@ -21,44 +19,28 @@ const cap=M.surface('#2c3438',.392,.328,'fingerprint')
 const plate=M.surface('#d1d0c7',.385,.526,'swirls')
 
 function conveyor(b:Model){
+ // These roller extensions fold back against the cabinet on diagonal stays.
  for(const t of pair){
-  const x=1.663*t
-  b.box([x,.544,0],[.186,.034,.851],satin,.004)
-  for(const s of pair){
-   const z=s*.388
-   b.box([1.624*t,.697,z],[1.578,.111,.052],M.zinc,.008)
-   b.box([1.624*t,.749,z],[1.591,.018,.064],satin,.003)
-   b.box([x,.322,z],[.062,.534,.058],gun,.005)
-   b.box([x,.502,z],[.071,.142,.069],satin,.006)
-   b.box([x,.592,z],[.072,.085,.068],pewter,.004)
-   b.box([x,.636,z],[.153,.014,.082],gun,.002)
-   for(const side of pair){
-    b.cylinder([x+side*.058,.618,z],[x+side*.058,.654,z],.008,satin,8)
-    b.cylinder([x+side*.058,.622,z],[x+side*.058,.63,z],.011,M.ferrule,6)
-   }
-   b.cylinder([x,.02,z],[x,.129,z],.019,satin,10)
-   b.cylinder([x,.001,z],[x,.028,z],.047,M.rubber,16)
-   b.cylinder([x,.028,z],[x,.047,z],.029,pewter,6)
-   b.tube([[x,.332,z],[1.421*t,.537,z],[1.198*t,.672,z]],.015,pewter,8)
-   b.box([t*2.4,.721,z],[.063,.097,.082],black,.008)
+  for(const z of [-.344,.344]){
+   b.box([1.119*t,.674,z],[.570,.075,.039],gun,.004)
+   b.box([1.119*t,.712,z],[.569,.006,.039],black,.002)
+   const dx=t*.867,dy=.516
+   b.at([.902*t,.403,z],0,()=>b.box(O,[Math.hypot(dx,dy),.036,.025],gun,.003),0,Math.atan2(dy,dx))
+   for(const [x,y] of [[.469,.145],[.902,.403],[1.335,.661]])
+    b.cylinder([x*t,y,z-.016],[x*t,y,z+.016],.013,satin,12)
   }
-  b.box([x,.201,0],[.046,.056,.733],plate,.004)
-  for(let j=0;j<18;j++){
-   const q=t*(1.082+j*.074)
-   b.lathe([q,.72,-.365],[q,.72,.365],[[0,.031],[.007,.034],[.993,.034],[1,.031]],j%3===1?plate:satin,24,false)
-   for(const side of pair){
-    b.cylinder([q,.72,.348*side],[q,.72,.37*side],.032,M.rubber,12,false)
-    b.cylinder([q,.72,.409*side],[q,.72,.421*side],.012,gun,6)
-   }
+  for(const x of [.850,1.391])b.box([x*t,.681,0],[.026,.068,.714],gun,.004)
+  for(let j=0;j<10;j++){
+   const x=t*(.876+j*.0538)
+   b.cylinder([x,.694,-.327],[x,.694,.327],.024,satin,20)
+   for(const z of [-.345,.345])
+    b.cylinder([x,.694,z-.014],[x,.694,z+.014],.006,gun,10)
   }
-  for(const side of pair)b.at([t*.82,0,.422*side],side>0?0:Math.PI,()=>{
-   for(const x of [-.11,.06])K.bolt(b,[x,.694,.003],.008)
-  })
+  b.solid([1.119*t,.357,0],[.57,.718,.739])
  }
- b.solid([0,.391,0],[4.838,.782,.843])
- bin(b,[1.281,.754,0],.009,dove)
- bin(b,[-1.641,.754,0],.047,grey)
- b.at([1.281,.7706,0],.009,()=>{
+ bin(b,[1.109,.718,0],.009,dove)
+ bin(b,[-1.109,.718,0],.047,grey)
+ b.at([1.109,.7346,0],.009,()=>{
   b.at([.028,0,-.044],0,()=>{
    form(b,[0,.008,0],[.32,.016,.209],M.darkSteel,.012,.005,{steps:8})
    const anodized=M.surface('#afb6bb',.386,.603,'aluminum')
@@ -85,66 +67,18 @@ function conveyor(b:Model){
  })
 }
 
-function controlPanel(b:Model){
- b.at([0,0,.067],0,()=>form(b,O,[.947,.093,.398],gun,.04,.013,{steps:9}),Math.PI*.5)
- b.at([0,0,.111],0,()=>form(b,O,[.928,.022,.383],M.abs,.031,.006),Math.PI*.5)
- trayDisplay(b)
- b.at([.251,0,.124],0,()=>form(b,O,[.311,.023,.316],ink,.017,.005),Math.PI*.5)
- for(const s of pair){
-  telltale(b,[.241+.074*s,.058,.136],.017,s===1?M.pilot:I.ledOrange)
-  I.roundKey(b,[.241+.073*s,-.063,.136],.031,M.darkSteel,.23,false)
- }
- for(const s of pair){
-  b.box([s*.327,-.245,.111],[.066,.134,.167],gun,.005)
-  b.box([s*.327,-.314,.098],[.071,.031,.151],M.darkSteel,.003)
- }
- b.at([0,-.212,.181],0,()=>{
-  form(b,O,[.868,.039,.215],deep,.031,.007,{steps:7})
-  form(b,[0,.02,.016],[.848,.011,.143],M.abs,.019,.004)
-  form(b,[0,.025,.017],[.812,.007,.103],M.obsidian,.013,.002)
-  const key=M.photograph('serviceKeycaps','#e0e0db',.45,.09)
-  const bounds=[0,70,130,188,246,304,361,419,477,531]
-  for(let j=0;j<9;j++){
-   const u=(bounds[j]+4)/820,w=(bounds[j+1]-bounds[j]-8)/820
-   form(b,[-.369+j*.046,.034,.017],[.039,.019,.044],charcoal,.005,.003,{steps:3,facets:2,top:M.portion(key,u,.012,w,.13)})
-  }
-  for(const t of pair)form(b,[.114+t*.031,.036,.017],[.05,.023,.057],t>0?M.bluePaint:M.ivory,.008,.004,{steps:4})
-  b.cylinder([.269,.028,.016],[.269,.046,.016],.041,gun,32)
-  b.lathe([.269,.046,.016],[.269,.063,.016],[[0,.022],[.41,.032],[.79,.031],[1,.028]],M.seal,32)
-  b.cylinder([.366,.028,.016],[.366,.045,.016],.023,M.polished,24)
-  b.cylinder([.366,.044,.016],[.366,.048,.016],.017,pewter,24)
-  b.top([.366,.0484,.016],.004,.019,M.obsidian)
- },.136)
- b.solid([0,-.07,.151],[1.047,.525,.284])
-}
-
 function scanner(b:Model){
  tunnel(b)
- for(const side of pair){
-  // Paired grips stand forward of the scanner on both sides.
-  b.solid([0,1.006,side*.558],[1.698,.496,.086])
-  b.at([0,1.006,side*.523],side===1?0:Math.PI,()=>{
-   b.at(O,0,()=>form(b,O,[1.698,.032,.496],gun,.038,.007,{steps:8}),Math.PI*.5)
-   b.at([0,0,.016],0,()=>form(b,O,[1.671,.018,.474],deep,.028,.005),Math.PI*.5)
-   for(const t of pair){
-    b.at([t*.744,0,.028],0,()=>form(b,O,[.061,.011,.339],black,.024,.003),Math.PI*.5)
-    b.tube([[t*.744,-.134,.028],[t*.744,-.134,.069],[t*.744,.134,.069],[t*.744,.134,.028]],.009,satin,12,.029)
-    for(const y of [-.193,.193])domeScrew(b,[t*.798,y,.0253],.006,y+t)
-    if(side<0)K.grille(b,[t*.417,.034,.037],.381,.169)
-   }
-   if(side>0)controlPanel(b)
-  })
- }
  conveyor(b)
- b.at([-.652,.21,-.544],Math.PI,()=>{
-  b.cylinder([0,0,-.028],[0,0,.021],.028,gun,8)
-  b.cylinder([0,0,.016],[0,0,.041],.021,M.rubber,16)
+ b.at([-.198,.21,-.422],Math.PI,()=>{
+  b.cylinder([0,0,-.006],[0,0,.015],.021,gun,8)
+  b.cylinder([0,0,.012],[0,0,.03],.014,M.rubber,16)
  })
- b.cable([[-.652,.21,-.583],[-.712,.116,-.644],[-.621,.023,-.664],[-.318,.018,-.668],[-.193,.019,-.781],[-.12,.039,-.901],[-.12,.014,-.934]],.014,M.conduit,9,.08)
- b.cylinder([-.12,0,-.934],[-.12,.023,-.934],.114,pewter,36)
- b.disc([-.12,.024,-.934],Y,.039,M.rubber,24)
+ b.cable([[-.198,.21,-.452],[-.24,.101,-.482],[-.201,.017,-.544],[-.238,.017,-.731],
+  [-.196,.018,-.869],[-.196,.014,-.934]],.011,M.conduit,9,.054)
+ b.cylinder([-.196,0,-.934],[-.196,.023,-.934],.114,pewter,36)
+ b.disc([-.196,.024,-.934],Y,.039,M.rubber,24)
 }
-const charcoal=M.surface('#23282b',.433,.103,'keycap')
 function locker(b:Model,p:Vec,index:number){
  b.at(p,0,()=>{
   if(index===5)lockerRecess(b)
@@ -188,6 +122,43 @@ export function screening(b:Model){
  })
 }
 
+/** Low-profile credential reader on a service plate above the gate rail. */
+function laneReader(b:Model){
+ const housing=M.surface('#171d22',.448,.043,'abs')
+ const overlay=M.surface('#24292d',.449,.055,'plexi')
+ const legend=M.surface('#aab9ba',.479,.036,'pigment')
+ const status=M.bright('#89d7b2',1.32,'work')
+ form(b,[0,.0014,0],[.127,.008,.175],gun,.011,.0025,{steps:7})
+ form(b,[0,.0057,0],[.096,.005,.148],M.rubber,.009,.0012)
+ form(b,[0,.0145,0],[.091,.019,.143],housing,.008,.0031,{steps:7,facets:4})
+ form(b,[0,.0232,0],[.084,.003,.135],overlay,.006,.00081,{steps:6})
+ for(const side of pair)for(const end of pair)b.at([side*.0525,.0053,end*.068],0,
+  ()=>domeScrew(b,O,.0028,side*.752+end*.424,satin),-Math.PI/2)
+
+ const keys=[['1','2','3'],['4','5','6'],['7','8','9'],['*','0','#']]
+ for(const [row,labels] of keys.entries())for(const [column,label] of labels.entries()){
+  const x=(column-1)*.0212,z=-.039+row*.01555
+  form(b,[x,.0248,z],[.0196,.0014,.0142],M.rubber,.0023,.00048,{steps:3,facets:1})
+  form(b,[x,.0258,z],[.0175,.0019,.0122],housing,.0019,.00057,{steps:4,facets:2})
+  b.at([x,.02703,z],0,()=>b.text(O,.0087,.0076,label,'#dde6e5','micro',.51,'work'),-Math.PI/2)
+ }
+
+ form(b,[0,.0249,-.058],[.020,.0017,.0048],M.optic,.002,.00051,{steps:5})
+ form(b,[0,.0258,-.058],[.014,.0011,.00185],status,.00081,.00033,{steps:4,facets:1})
+
+ form(b,[0,.02475,.041],[.066,.00145,.028],housing,.0041,.00047,{steps:5})
+ for(const z of [.0362,.0438])b.top([-.007,.0256,z],.0155,.00078,legend)
+ for(const x of [-.01475,.00075])b.top([x,.0256,.04],.00078,.00836,legend)
+ for(let i=0;i<3;i++){
+  const radius=.0055+i*.0034
+  const points=Array.from({length:9},(_,j):Vec=>{
+   const theta=(j-4)*.147
+   return [.0006+radius*Math.cos(theta),.02564,.04+radius*Math.sin(theta)]
+  })
+  b.tube(points,.00034,legend,6)
+ }
+}
+
 function lane(b:Model,s:number){
  const x=s*1.387
  b.at([x,0,16.161],Math.PI,()=>{
@@ -225,7 +196,7 @@ function lane(b:Model,s:number){
     for(const y of [.239,.827])domeScrew(b,[x,y,.014],.005,y)
    }
   })
-  badgeReader(b,[0,.97,.504])
+  b.at([0,.968,.504],0,()=>laneReader(b))
   b.box([0,.976,-.459],[.177,.019,.248],black,.008)
   b.top([0,.986,-.459],.151,.21,M.lens)
   b.top([0,.988,-.459],.127,.009,mint)

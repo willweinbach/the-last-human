@@ -1,12 +1,13 @@
 import {closeSurface} from './contact.ts'
 import {planarFaces,projectLight} from './patch-light.ts'
-import {createCanvas,GlobalFonts,type SKRSContext2D} from '@napi-rs/canvas'
+import {createCanvas,type SKRSContext2D} from '@napi-rs/canvas'
 import {writeFileSync,mkdirSync} from 'node:fs'
 import sharp from 'sharp'
 import {STRIDE,type Sign} from '../../shared/level.ts'
 import {clamp} from '../../shared/site.ts'
 import {len,unit,cross,offset,two} from './frame.ts'
 import type {Segment,Chart,Stamp,Model} from './geometry.ts'
+import {registerLevelFonts} from './lettering-fonts.ts'
 type Rect={x:number;y:number;w:number;h:number}
 type Row={x:number,y:number,h:number}
 /** Tallest first shelf packing. Reuse leftovers, with the last two pixels as a filter guard. */
@@ -160,7 +161,7 @@ export async function labels(model:Model,edge:number,dir:string){
   if(quality<.18)throw Error('Label capacity exceeded')
  }while(height>edge)
  console.log('Lettering',blocks.length,'unique labels,',edge+'² at',Math.round(quality*100)+'%')
- for(const name of new Set(Object.values(roles)))GlobalFonts.registerFromPath('Cinema/work/'+name+'.ttf',name)
+ registerLevelFonts()
  const canvas=createCanvas(edge,edge),ctx=canvas.getContext('2d')
  for(const b of blocks){
   const x=b.x+pad,y=b.y+pad,w=b.w-pad*2,h=b.h-pad*2

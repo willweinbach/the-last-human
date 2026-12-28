@@ -1,4 +1,5 @@
-import {detailLayout,drawDetail} from './instrument-detail.ts'
+import {printFiling} from './note-print.ts'
+import {clockRegion,detailLayout,drawDetail,updateInstruments} from './instrument-detail.ts'
 import {atlasLayout,uploadAtlas,type AtlasLayers} from './atlas-layers.ts'
 import {startupImage} from '../../shared/startup-image.ts'
 import type {VisibilityPlan} from './visibility.ts'
@@ -12,6 +13,8 @@ import {type LevelIndex,STRIDE,WINDOW} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
 import {scans,sheets,type Sheet} from '../../shared/library.ts'
 import {SCREEN_W,SCREEN_H,drawScreenBank,panelState} from '../../shared/readout.ts'
+import {remaining} from '../../shared/story/core.ts'
+import {stationNames} from '../../shared/site.ts'
 import {type Story} from '../../shared/story/protocol.ts'
 export type GL=WebGL2RenderingContext
 export type Quality='compact'|'standard'|'high'
@@ -247,7 +250,20 @@ function banks(gl:GL,q:Quality,used:Set<number>,catalog:Catalog,queue:PictureQue
  filtering(gl,t,true,false,q==='high'?8:4)
  for(const [slot,name] of photos.entries()){
   photoIDs[plates.indexOf(name)]=slot
-  const entry=catalog[PRINT+plates.indexOf(name)]
+  const id=PRINT+plates.indexOf(name)
+  // Replace obsolete training paperwork on the original curved meshes.
+  // Do not stream the old lettering back over it when the lens zooms in.
+  if(name==='order041'||name==='consentForm'){
+   if(catalog[id])catalog[id]=undefined
+   const sheet=document.createElement('canvas')
+   sheet.width=sheet.height=size
+   const ctx=required(sheet.getContext('2d'),'mounted record')
+   ctx.scale(size/512,size/512*(name==='order041'?.779:1))
+   printFiling(ctx,name==='order041',true)
+   gl.texSubImage3D(t,0,0,0,slot,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,sheet)
+   continue
+  }
+  const entry=catalog[id]
   const proxy=entry?'/surfaces/'+name+'/base.webp?v='+entry.revision:null
   const fallback='/plates/'+name+'.webp'
   items.push(()=>queue.use(proxy??fallback,size,img=>{
@@ -261,8 +277,15 @@ class MonitorPair{
  canvas:HTMLCanvasElement[]=[]
  textures:WebGLTexture[]=[]
  gl:GL
- last=[-1,-1]
- status=''
+ private seconds=-1
+ private status=''
+ private playback=''
+ private scratch?:CanvasRenderingContext2D
+ private slowTransfers=0
+ private get pixels(){return this.slowTransfers>=2}
+ private cycle=-1
+ private background=''
+ private deferred=false
  detail?:HTMLCanvasElement
  selected=-1
  private resident=-1
@@ -290,37 +313,75 @@ class MonitorPair{
    filtering(gl,gl.TEXTURE_2D,true,false,4)
   }
  }
+ private put=(x:number,y:number,source:HTMLCanvasElement|ImageData)=>{
+  const gl=this.gl
+  gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,source)
+ }
+ private upload(ctx:CanvasRenderingContext2D,y:number){
+  // Direct canvas transfers are almost free on some drivers but block
+  // for a full frame on others. Only stage the latter through ImageData.
+  const c=ctx.canvas
+  if(this.pixels)this.put(0,y,ctx.getImageData(0,0,c.width,c.height))
+  else{
+   const start=performance.now()
+   this.put(0,y,c)
+   // One slow first upload may just be a new canvas warming up. Sample
+   // both banks during the loading frame before switching transfer paths.
+   this.slowTransfers=performance.now()-start>6?this.slowTransfers+1:0
+  }
+ }
+ private redraw(bank:number,s:Story,time:number,tapeTime?:number){
+  const ctx=this.canvas[bank].getContext('2d',{alpha:false,willReadFrequently:this.pixels})!
+  drawScreenBank(ctx,s,time,bank,1,tapeTime)
+  this.upload(ctx,0)
+ }
  update(s:Story,time:number,force=false,tapeTime?:number,eye?:Viewpoint){
-  const selected=this.detail&&eye?nearestInstrument(eye,this.selected):-1
-  const key=panelState(s,tapeTime)
-  for(let k=0;k<2;k++){
-   // Refresh the secondary OUTSIDE indicator on the deciding frame too.
-   const now=k===0?Math.ceil(600-s.t):Math.floor(time/3)+(s.ending ? .5 : 0)
-   const refresh=now!==this.last[k]||force||(k===0&&key!==this.status)
-   const focus=this.detail
-   const near=k===0&&selected>=0&&(refresh||selected!==this.resident)
-   if(k===0){
-    // Looking away doesn't overwrite the high-resolution strip. A state
-    // change while it is offscreen invalidates it before the next visit.
-    this.selected=selected
-    if(near||refresh)this.resident=selected
+  const {gl,detail}=this
+  const selected=this.selected=detail&&eye?nearestInstrument(eye,this.selected):-1
+  const key=panelState(s),seconds=Math.ceil(remaining(s))
+  const playback=tapeTime===undefined?'':panelState(s,tapeTime)
+  const tick=seconds!==this.seconds,tape=playback!==this.playback
+  const full=force||key!==this.status
+  const newDetail=full||selected!==this.resident||tape&&stationNames[selected]==='call'
+  const near=selected>=0&&(newDetail||tick)
+  const changed=full||tick||tape||near
+  if(changed){
+   this.seconds=seconds;this.status=key;this.playback=playback
+   gl.bindTexture(gl.TEXTURE_2D,this.textures[0])
+   if(full)this.redraw(0,s,time,tapeTime)
+   else if(tick||tape){
+    if(!this.scratch){
+     const patch=document.createElement('canvas')
+     patch.width=SCREEN_W;patch.height=SCREEN_H
+     this.scratch=patch.getContext('2d',{alpha:false,willReadFrequently:true})!
+    }
+    updateInstruments(this.scratch,s,time,tapeTime,tick,tape,this.put)
    }
-   if(!refresh&&!near)continue
-   const c=this.canvas[k],gl=this.gl
-   gl.bindTexture(gl.TEXTURE_2D,this.textures[k])
-   if(refresh){
-    this.last[k]=now
-    if(k===0)this.status=key
-    drawScreenBank(c.getContext('2d',{alpha:false})!,s,time,k,1,tapeTime)
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c)
-   }
-   if(near&&focus){
-    const ctx=focus.getContext('2d',{alpha:false})!
+   if(near&&detail){
+    const offset=this.canvas[0].height
+    const ctx=detail.getContext('2d',{alpha:false,willReadFrequently:this.pixels})!
     drawDetail(ctx,s,time,this.scale,tapeTime,selected)
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,c.height,gl.RGBA,gl.UNSIGNED_BYTE,focus)
+    if(this.pixels&&!newDetail){
+     const {x,y}=clockRegion(selected,this.scale)
+     this.put(x,offset+y,ctx.getImageData(x,y,detail.width-x,detail.height-y))
+    }else this.upload(ctx,offset)
    }
+   // A change while looking away invalidates the retained detail strip.
+   this.resident=selected
    gl.generateMipmap(gl.TEXTURE_2D)
   }
+
+  // Don't stack a second large upload on the same clock tick. Only the
+  // decorative animation may wait one frame. State changes are immediate.
+  const cycle=Math.floor(time/3),background=s.seed+'/'+s.people.eve.acting+'/'+s.ending
+  if(!force&&background===this.background){
+   if(cycle===this.cycle)return
+   if(changed&&!this.deferred){this.deferred=true;return}
+  }
+  this.deferred=false;this.cycle=cycle;this.background=background
+  gl.bindTexture(gl.TEXTURE_2D,this.textures[1])
+  this.redraw(1,s,time)
+  gl.generateMipmap(gl.TEXTURE_2D)
  }
 }
 export async function prepare(gl:GL,q:Quality,b:ImageSources,on:Progress,native=false,prime?:(catalog:Catalog,admit:DecodeGate)=>void,controller?:AbortController):Promise<Textures>{

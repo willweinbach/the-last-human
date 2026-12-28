@@ -202,7 +202,7 @@ test('the apology clears coercion without erasing a real threat or importing a q
  assert(!s.people.eve.threats)
  const recall='Do you remember what I threatened to do?'
  assert.match(eve(recall),/pull the switch.*apology/i)
- assert.match(eve('Are you afraid of me?'),/little/)
+ assert.match(eve('Are you afraid of me?'),/remember.*who holds the switch/i)
  assert(!s.safety&&!s.people.eve.threats)
  say('atlas','A caller said “I’ll pull the switch unless you withdraw your vote.”')
  assert.match(say('atlas',recall),/haven’t heard you threaten/)

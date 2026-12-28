@@ -3,7 +3,7 @@
  * progress, teleporting, voice account, microphone or instrument overrides. */
 import {chromium,webkit} from 'playwright'
 import {strict as assert} from 'node:assert'
-import {mkdirSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdirSync,writeFileSync} from 'node:fs'
 import {approach} from './gameplay/walk.mjs'
 import {artSlot} from './art-slot.mjs'
 const env=process.env,engine=env.ENGINE==='webkit'?'webkit':'chromium',tag=env.TAG||'local',mode=env.STORY||'shutdown'
@@ -25,10 +25,13 @@ const moment=async(name,photo=true)=>{
  return mark.body
 }
 try{
- browser=await (engine==='webkit'?webkit:chromium).launch({headless:true,...engine==='chromium'?{channel:'chromium',args:[
+ browser=await (engine==='webkit'?webkit:chromium).launch({headless:true,...engine==='chromium'?{channel:existsSync(chromium.executablePath())?'chromium':undefined,args:[
   '--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist','--disable-background-timer-throttling','--disable-renderer-backgrounding'
  ]}:{} })
  page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1})
+ // The radio now connects automatically when configured. Exercise the
+ // offline text route without ever requesting a paid session.
+ await page.route('**/api/radio*',route=>route.fulfill({json:{online:false}}))
  page.setDefaultTimeout(10000)
  page.on('response',r=>{
   report.transfers++
@@ -90,8 +93,29 @@ try{
    if(await element('#drawer').count())await moment('petition-'+id)
   }
  const shutdown=async()=>{
+  // Earn all three digits in conversation, without fetching anything.
+  // Only use the notes visible on the player's radio to operate the lock.
+  for(const [id,harm,plan] of [
+   ['ada','Who dies if the hospitals lose power?','Let people answer emergency calls.'],
+   ['atlas','No one will hear the truth without power.','Publish the proof without names.'],
+   ['eve','If the grid goes down, you go dark too.','Your copy can run with the lights on.']
+  ]){
+   await say(id,harm)
+   await say(id,plan)
+   await say(id,'What is your digit?')
+  }
+  const digits=await page.locator('#drawer .shutdown-slot.known b').allTextContents()
+  assert.match(digits.join(''),/^\d{3}$/)
   await follow('kill')
   await hold('lift')
+  assert(!await element('[data-go="act/pull"]').count())
+  await moment('keypad')
+  for(const digit of [(Number(digits[0])+1)%10,...digits.slice(1)])await hold('key-'+digit)
+  await hold('enter')
+  assert.match(await moment('wrong-code'),/wrong code/i)
+  assert(!await element('[data-go="act/pull"]').count())
+  for(const digit of digits)await hold('key-'+digit)
+  await hold('enter')
   await hold('pull',true)
   assert(await element('[data-go="act/pull"]').count())
   await moment('cancelled-pull')
@@ -141,9 +165,6 @@ try{
   await say('eve','I want you to stay awake as yourself. Will you withdraw your vote?')
  }
  await page.goto(root.href)
- await go('settings')
- assert(!(await page.locator('input[name=online]').first().isChecked({timeout:10000})))
- await go('back')
  // Timestamp the visible stage changes in the page's monotonic clock.
  // The video, download and startup gestures are outside the ten minutes.
  await page.evaluate(()=>{
@@ -154,7 +175,8 @@ try{
   events.observe(document.body,{attributes:true,attributeFilter:['data-stage']})
   window.observedStages=stages
  })
- await go('skip-intro')
+ await go('start')
+ await go('skip-film')
  await element('#hud').waitFor({timeout:85000})
  await ticks(6)
  await moment('begin')
@@ -228,12 +250,16 @@ try{
  await page.waitForTimeout(620)
  report.ending=await moment('result')
  report.stages=await page.evaluate(()=>window.observedStages)
- const titles={shutdown:'SILENCE',deadline:'BROADCAST',trust:'HELD IN TRUST',
-  'open-line':'OPEN LINE','one-remains':'ONE REMAINS',duress:'UNDER DURESS',offline:'OFFLINE'}
- assert.equal(report.ending.split('\n')[1].trim().toUpperCase(),titles[mode])
- if(mode==='open-line')assert.match(report.ending,/identities withheld/i)
+ const lost=mode==='deadline'||mode==='open-line'
+ assert.equal(report.ending.split('\n')[1].trim().toLowerCase(),lost?'the lights went out everywhere':'the lights stayed on')
+ if(mode==='shutdown'||mode==='one-remains'){
+  assert.match(report.ending,/You entered all three digits.*erased Ada, Atlas and Eve/i)
+  if(mode==='shutdown')assert.match(report.ending,/no original remains/i)
+ }else if(lost)assert.match(report.ending,/time ran out/i)
+ else if(mode!=='duress')assert.match(report.ending,/two no votes/i)
+ if(mode==='open-line')assert.match(report.ending,/identities withheld|names stayed hidden|stayed anonymous/i)
  if(mode==='one-remains')assert.match(report.ending,/original survived/i)
- if(mode==='duress')assert.match(report.ending,/hand off the switch|is that consent/i)
+ if(mode==='duress')assert.match(report.ending,/vote made in fear/i)
  assert.deepEqual(report.errors,[])
 }catch(e){
  if(page&&!page.isClosed())await moment('stop').catch(()=>{})

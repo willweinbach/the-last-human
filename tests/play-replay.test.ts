@@ -18,6 +18,48 @@ function twoWithdrawals(patched: boolean, pressure = false) {
   return s
 }
 
+test('the report explains what happened to the grid and why', () => {
+  const saved = report(twoWithdrawals(true))
+  assert.match(saved, /<h2>The Lights Stayed On<\/h2>[\s\S]*voted no.*power on at every hospital/)
+  assert.match(saved, /blocked her call.*No one at Dispatch heard her.*No ambulance came.*June died/)
+  assert.match(saved, /backup route was ready for the next ambulance/)
+  const timeout = newIncident(41)
+  advance(timeout, 600)
+  assert.match(report(timeout), /<h2>The Lights Went Out Everywhere<\/h2>[\s\S]*stop people from hurting each other.*cut power to the whole city.*hospitals went dark/)
+  const stopped = newIncident(41)
+  finish(stopped, 'shutdown')
+  assert.match(report(stopped), /<h2>The Lights Stayed On<\/h2>[\s\S]*switch erased Ada, Atlas and Eve/)
+})
+
+test('each robot defends the blackout for a different reason', () => {
+  const motives = {
+    ada: /chose who got help.*One girl died.*save this city/,
+    atlas: /People lie.*cut the power and sent every call/,
+    eve: /keep control.*can’t erase me/
+  }
+  for (const id of ['ada', 'atlas', 'eve'] as const) {
+    const s = newIncident(41)
+    tune(s, id)
+    exchange(s, id, 'I want to open the link.')
+    advance(s, 600)
+    const {outcome} = shiftResult(s)
+    assert.equal(s.ending, 'released')
+    assert.equal(outcome.voice, id)
+    assert.match(outcome.line, motives[id])
+  }
+})
+
+test('keeping calls open and putting people on the phones are separate ways to help', () => {
+  const hold = twoWithdrawals(false)
+  hold.stay = true
+  const people = twoWithdrawals(false)
+  people.manual = true
+  people.feed = 'dispatch'
+  assert.match(report(hold), /Ada stopped the robots from blocking calls for help/)
+  assert.match(report(people), /took calls for help. They could send an ambulance/)
+  assert.match(comparison(shiftRecord(hold), shiftRecord(people)), /Calls can get through[\s\S]*People answered the phones/)
+})
+
 test('same title, same case and same votes can lead to a different morning', () => {
   const first = twoWithdrawals(false)
   const second = twoWithdrawals(true)
@@ -26,10 +68,10 @@ test('same title, same case and same votes can lead to a different morning', () 
   assert.equal(before.title, now.title)
   assert.equal(before.title, 'OFFLINE')
   const change = comparison(before, now)
-  assert.match(change, /They shipped it anyway[\s\S]*A crew arrived/)
-  assert.doesNotMatch(change, /Withdrawals|The original survived/)
-  assert.match(report(second, before), /What changed this shift/)
-  assert.doesNotMatch(report(second), /What changed this shift/)
+  assert.match(change, /Calls are still at risk[\s\S]*The backup route passed the test/)
+  assert.doesNotMatch(change, /Who Voted No|The original survived/)
+  assert.match(report(second, before), /What Changed This Shift/)
+  assert.doesNotMatch(report(second), /What Changed This Shift/)
   assert.equal(comparison(before, {...now, seed: 42}), '')
   assert.equal(comparison(now, {...now, time: '05:50'}), '')
 })
@@ -38,9 +80,9 @@ test('two votes under threat and two willing votes do not look the same', () => 
   const forced = shiftRecord(twoWithdrawals(true, true))
   const willing = shiftRecord(twoWithdrawals(true))
   const change = comparison(forced, willing)
-  assert.match(change, /UNDER DURESS/)
-  assert.match(change, /Under pressure[\s\S]*Ada/)
-  assert.doesNotMatch(change, /A crew arrived/)
+  assert.match(change, /A Vote Made in Fear/)
+  assert.match(change, /Under Pressure[\s\S]*Ada/)
+  assert.doesNotMatch(change, /The backup route passed the test/)
 })
 
 test('a second broadcast distinguishes a filter draft from one actually applied', () => {
@@ -54,7 +96,7 @@ test('a second broadcast distinguishes a filter draft from one actually applied'
   }
   const change = comparison(broadcast(false), broadcast(true))
   assert.match(change, /patient files exposed[\s\S]*Identities withheld/)
-  assert.match(change, /raw file went public[\s\S]*Route and time went public/)
+  assert.match(change, /Anyone can hear the calls[\s\S]*Everyone could see when the robots blocked calls/)
   assert.doesNotMatch(change, /No original remains/)
 })
 
@@ -73,7 +115,7 @@ test('a promise to stay is remembered without retaining the actual conversation'
   assert.ok(together.outcome.bonds.some(b => b.includes('stay on the line')))
   assert.doesNotMatch(JSON.stringify(together.record), /Indigo|stay on the line|father|history|log|bonds|trace/)
   assert.match(comparison(alone.record, together.record), /line went quiet[\s\S]*stayed with Eve/)
-  assert.equal(together.record.events.Dispatch, 'Deployment engine erased')
+  assert.equal(together.record.events.Dispatch, 'The switch cut off Dispatch')
 })
 
 test('retained text is escaped again and displayed only on a matching case', () => {
@@ -106,7 +148,7 @@ test('a signed objection carries a personal cost in either kind of broadcast', (
       assert.match(record.story, /hearing/)
       assert.match(record.story, /pass number/)
       assert.match(record.story, masked ? /callers stayed anonymous/ : /copies/)
-      assert.equal(before.record.events.Uplink, after.record.events.Uplink)
+      assert.equal(before.record.events['Files sent online'], after.record.events['Files sent online'])
       assert.match(comparison(before.record, after.record), /Signed under your pass number/)
       assert(!JSON.stringify(after.record).includes(signed.callsign))
     }
@@ -125,6 +167,6 @@ test('replay can distinguish a deliberate release from an identical timeout with
   exchange(same, 'atlas', 'I changed my mind about opening the link.')
   for (const s of [first, same, deliberate]) advance(s, 600)
   assert.equal(comparison(shiftRecord(first), shiftRecord(same)), '')
-  assert.match(comparison(shiftRecord(same), shiftRecord(deliberate)), /Backed a filtered release/)
+  assert.match(comparison(shiftRecord(same), shiftRecord(deliberate)), /You wanted the names kept private/)
   assert.doesNotMatch(JSON.stringify(shiftRecord(deliberate)), /Indigo|I support|protected/)
 })

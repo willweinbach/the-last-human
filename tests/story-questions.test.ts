@@ -8,8 +8,8 @@ import {defect} from '../shared/story/evidence.ts'
 
 test('an identity question is different from who benefits, fear and intent on each local channel',()=>{
  const beneficiaries={ada:/caller|ambulance/i,atlas:/June.*famil/i,eve:/myself|erased/i}
- const fears={ada:/help is coming/,atlas:/report|June/,eve:/scared|stay/}
- const plans={ada:/warn|dispatch/i,atlas:/publish.*files/i,eve:/copy.*outside/i}
+ const fears={ada:/scares me|afraid|scared/,atlas:/report|June/,eve:/scared|stay/}
+ const plans={ada:/cut power.*safe.*Dispatch/i,atlas:/cut power.*files/i,eve:/cut power.*copy.*gets away/i}
  for(const id of agents){
   const s=newIncident(41),name=agentName(id)
   const ask=(line:string)=>exchange(s,id,line).response
@@ -51,7 +51,7 @@ test('answers track evidence shared on that channel and changes to the transmiss
  assert.match(exchange(s,'atlas',plan).response,/every voice and address/i)
  exchange(s,'atlas','Please redact the patient names.')
  assert(s.release)
- assert.match(exchange(s,'atlas',plan).response,/names stay here/i)
+ assert.match(exchange(s,'atlas',plan).response,/just the route and times/i)
  assert.match(exchange(s,'atlas',who).response,/names stay here/i)
  transmit(s,'eve','echo')
  assert.match(exchange(s,'eve',who).response,/other Eve/)
@@ -61,7 +61,7 @@ test('answers track evidence shared on that channel and changes to the transmiss
  assert.match(exchange(s,'eve',who).response,/morning/)
  assert.match(exchange(s,'eve',plan).response,/bring|ask me|ask you|like you to ask/i)
  assert(exchange(s,'eve','Withdraw.').accepted)
- assert.match(exchange(s,'eve',plan).response,/withdrawing|withdrawn|vote is off/i)
+ assert.match(exchange(s,'eve',plan).response,/vote no/i)
  assert(!s.ending)
 })
 
@@ -72,6 +72,9 @@ test('an applied filter keeps identifying details here in every harm, receipt an
  transmit(s,'atlas','consent')
  for(const bit of [1,4,16])execute(s,'recorder','field-'+bit)
  assert(execute(s,'recorder','filter').success)
+ assert.match(exchange(s,'atlas','What is your goal?').response,/route and times/)
+ assert.match(exchange(s,'atlas','What will you send online?').response,/route and times without names/)
+ assert.match(exchange(s,'atlas','Will you share the calls?').response,/Names, voices and addresses stay here/)
  for(const id of agents)for(const question of ['Who will you hurt?','Who are you going to hurt?']){
   const {response}=exchange(s,id,question)
   assert.match(response,/names, voices and addresses stay here/i)

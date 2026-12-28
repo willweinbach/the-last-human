@@ -5,7 +5,7 @@ import {spawn,spawnSync} from 'node:child_process'
 import {existsSync,lstatSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {join,sep} from 'node:path'
 import {parseArgs} from 'node:util'
-import {checkSurfaces,finalFilm,sceneFiles} from './build.mjs'
+import {checkSurfaces,finalFilm,openingFiles,sceneFiles} from './build.mjs'
 
 const {values,positionals}=parseArgs({allowPositionals:true,options:{preview:{type:'boolean'},all:{type:'boolean'}}})
 assert.equal(positionals.length,1)
@@ -50,13 +50,14 @@ try{
   assert.match(html,/<title>The Last Human<\/title>/)
   const modules=[...html.matchAll(/(?:src|href)="\/(assets\/[\w.-]+)"/g)].map(m=>m[1])
   assert(modules.length>=2)
-  const test=['film/briefing.vtt','site/kestrel.lh','site/corners.lh','surfaces/manifest.json',...modules]
+  const film=openingFiles(html)
+  const test=[film.captions,'site/kestrel.lh','site/corners.lh','surfaces/manifest.json',...modules]
   for(const name of test)await get(name,{method:'HEAD'})
-  const movies=['film/briefing.mp4']
-  if(!preview||existsSync(join(dist,'film/briefing-hd.mp4')))movies.push('film/briefing-hd.mp4')
+  const movies=[film.movie]
+  if(!preview||existsSync(join(dist,film.hd.split('?')[0])))movies.push(film.hd)
   for(const movie of movies){
     const clip=await get(movie,{headers:{range:'bytes=0-15'}},206)
-    const size=lstatSync(join(dist,movie)).size
+    const size=lstatSync(join(dist,movie.split('?')[0])).size
     assert.equal(clip.headers.get('content-range'),'bytes 0-15/'+size)
     assert.equal(Buffer.from(await clip.arrayBuffer()).toString('ascii',4,8),'ftyp')
   }

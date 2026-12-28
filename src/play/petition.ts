@@ -27,7 +27,7 @@ function preview(s: Story, condition: string, apply: (after: Story) => void, qui
   const defer = quickTo && quickTo === s.active && names.length === 1 && names[0] === agentName(quickTo)
     ? 'Choose “Wait for my signal” first to keep talking.'
     : `Ask ${names.length > 1 ? 'them' : names[0]} to wait in Quick replies.`
-  return `${names.join(' and ')} may withdraw ${condition}, ending the shift.${stake} ${defer}`
+  return `${names.join(' and ')} may vote no ${condition}. That ends the shift.${stake} ${defer}`
 }
 
 export function relayWarning(s: Story, to: Agent, item: FileID | Agent) {

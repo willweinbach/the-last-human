@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {agents,type Agent} from '../shared/site.ts'
+import {newIncident,radioBeat,tune} from '../shared/story/core.ts'
+import {playTurn} from '../shared/radio/turn.ts'
+import {argumentExamples,voteQuestion} from '../shared/story/debate.ts'
+import {parseReading} from '../shared/story/interpret.ts'
+
+function deciding(id:Agent,via:'text'|'voice'){
+ const s=newIncident(446138)
+ const other=agents.find(a=>a!==id)!
+ for(const who of [other,id]){
+  tune(s,who)
+  playTurn(s,who,argumentExamples[who].harm,via)
+  const reply=playTurn(s,who,argumentExamples[who].alternative,via)
+  if(who===other)assert(playTurn(s,who,'Your vote.',via).accepted)
+  else assert.match(reply.response,/Do you want my vote now\?$/)
+ }
+ return s
+}
+
+for(const via of ['text','voice'] as const)for(const id of agents){
+ test(id+' accepts a clear '+via+' reply to the deciding offer and keeps a pause open',()=>{
+  const base=deciding(id,via)
+  const stale={reading:parseReading({askVote:false,approach:'ask'}),reply:'It is all a mystery to me.'}
+  for(const words of ['Yes','Yes please','Yes!','Go ahead','Vote no','Yeah','Yep','Sure','I do','Do it','Please do','Yes, now','Yes I want it','Okay, do it']){
+   const s=structuredClone(base)
+   const result=playTurn(s,id,words,via,stale)
+   assert(result.accepted,words+' → '+result.response)
+   assert.equal(s.ending,'isolated')
+  }
+  for(const words of ['OK','Okay','Wait','What about June?','Yes but give me your digit first']){
+   const s=structuredClone(base)
+   const result=playTurn(s,id,words,via,stale)
+   assert(!result.accepted&&!s.ending,words)
+   if(words.includes('digit')){
+    assert.notEqual(s.people[id].digit,undefined)
+    assert.match(result.response,/digit is \d.*You have my digit\. Do you want my vote too\?$/i)
+   }else assert.match(result.response,/Do you want my vote now\?$/,words+' → '+result.response)
+   assert(voteQuestion(s.people[id]))
+   assert(playTurn(s,id,'Yes',via,stale).accepted,words)
+   assert.equal(s.ending,'isolated')
+  }
+ })
+ test(id+' cannot spend a stale '+via+' confirmation after a no, another question or a channel change',()=>{
+  const base=deciding(id,via)
+  for(const word of ['No','No thanks','Not now','I do not','Not yet']){
+   const s=structuredClone(base)
+   playTurn(s,id,word,via)
+   assert(!playTurn(s,id,'Yes',via).accepted,word)
+   assert(!s.ending)
+  }
+  const s=structuredClone(base)
+  tune(s,agents.find(a=>a!==id))
+  tune(s,id)
+  assert(!playTurn(s,id,'Yes',via).accepted)
+  radioBeat(base,id,'Did you hear the call?')
+  assert(!playTurn(base,id,'Yes',via).accepted)
+ })
+}

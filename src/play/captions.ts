@@ -81,11 +81,9 @@ export class CaptionFlow {
       const ctx = this.context
       const style = getComputedStyle(this.box)
       const em = parseFloat(style.fontSize) || 16
-      const small = innerWidth <= (panel ? 680 : 540) || innerWidth / innerHeight <= 0.8
+      const small = innerWidth <= 540 || innerWidth / innerHeight <= 0.8
       const area = panel
-        ? small
-          ? 0.9
-          : 0.41
+        ? 0.9
         : touch && innerHeight <= 500
           ? 0.55
           : small
@@ -93,12 +91,19 @@ export class CaptionFlow {
             : touch
               ? 0.59
               : 0.67
-      const plan = panel === 'map' && parseFloat(style.maxWidth)
-      const available = Math.max(8 * em, (plan || Math.min(42 * em, innerWidth * area)) - 2 * em)
-      if (ctx) ctx.font = `400 ${em}px Inter, sans-serif`
-      const measure = (text: string) => ctx?.measureText(text).width ?? text.length * em * 0.55
-      this.pages = captionPages(line, available, measure(name.toUpperCase()) + em, measure)
-      if (plan) this.pages = this.pages.flatMap(page => fitPlanPage(page, available, measure))
+      const limit = parseFloat(style.maxWidth) || Infinity
+      const available = Math.max(8 * em, Math.min(limit, 42 * em, innerWidth * area) - 2 * em)
+      const spacing = parseFloat(style.letterSpacing) || 0
+      if (ctx) {
+        ctx.font = `${style.fontWeight} ${em}px ${style.fontFamily}`
+        if ('letterSpacing' in ctx) ctx.letterSpacing = `${spacing}px`
+      }
+      const measure = (text: string) => {
+        const width = ctx?.measureText(text).width ?? [...text].length * em * 0.6
+        return ctx && 'letterSpacing' in ctx ? width : width + spacing * [...text].length
+      }
+      this.pages = captionPages(line, available, measure(name) + em, measure)
+      if (panel === 'map') this.pages = this.pages.flatMap(page => fitPlanPage(page, available, measure))
       // A panel, resize or text-size change reflows the current utterance.
       // The radio keeps playing, so keep the same position in the line.
       if (!this.previous || !line.startsWith(this.previous) || name !== this.speaker || t < this.started)

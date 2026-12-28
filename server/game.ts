@@ -1,33 +1,55 @@
 import {createServer,type IncomingMessage,type ServerResponse} from 'node:http'
 import {randomBytes} from 'node:crypto'
 import {resolve} from 'node:path'
+import type {Readable} from 'node:stream'
+import {pipeline} from 'node:stream/promises'
 import {WebSocketServer} from 'ws'
 import {path,protocol,maxMessage} from '../shared/radio/wire.ts'
+import {fnKeyHeader,fnKeyPath,fnKeyProtocol} from '../shared/fn-key.ts'
 import {asset,devAllowed,headers,origin,pathname,publicAsset,reject,root} from './http.ts'
 import {bridge,Budget,type Backend} from './bridge.ts'
 
 export type GameOptions={
  port:number
  dev?:boolean
+ landing?:boolean
  dist?:string
  model?:Backend
  budget?:Budget
+ fnKey?:()=>Readable|undefined
 }
 export async function createGame(options:GameOptions) {
  const {model,port}=options
  const dist=options.dist??resolve(root,'dist')
- // Vite's injected client opens a development WebSocket even with HMR off.
- // This unbound server receives only the upgrades accepted below. It never
- // opens a second network listener or bypasses our host and origin checks.
+ // This unbound server receives only the development upgrades accepted below.
+ // It never opens a second listener or bypasses our host and origin checks.
  const devSocket=options.dev?createServer():undefined
  const devPath='/__kestrel_dev'
  const vite=devSocket?await (await import('vite')).createServer({
-  root, server:{port,host:'127.0.0.1',middlewareMode:true,hmr:false,ws:{server:devSocket,path:devPath},cors:false,forwardConsole:false},
+  root, server:{port,host:'127.0.0.1',middlewareMode:true,ws:{server:devSocket,path:devPath},cors:false,forwardConsole:false},
+  plugins:[{
+   name:'kestrel-public-reload',
+   // The landing page doesn't use hot updates. The dev client still
+   // reconnects and reloads the whole document after a socket suspension,
+   // interrupting the trailer or a recording in a background tab.
+   transformIndexHtml:{order:'post',handler(html,context){
+    if(context.path.split('?')[0]==='/landing.html')
+     return html.replace('<script type="module" src="/@vite/client"></script>','')
+   }},
+   hotUpdate({file,server,modules}){
+    const dir=server.config.publicDir
+    // The game serves public media directly, outside Vite's module graph.
+    if(this.environment.name==='client' && !modules.length && dir && file.startsWith(dir+'/') && publicAsset(file.slice(dir.length))){
+     this.environment.hot.send({type:'full-reload',path:'*'})
+    }
+   }
+  }],
   appType:'mpa', logLevel:'error',
  }):undefined
  const ws=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload:maxMessage})
  const budget=options.budget??new Budget()
  const tokens=new Map<string,{origin:string,expires:number}>()
+ let fnReaders=0
  function radio(req:IncomingMessage,res:ServerResponse,host:string) {
   // Requiring a non-simple, same-origin request rejects cross-site forms,
   // embedded media and unauthenticated WebSocket upgrades.
@@ -52,6 +74,23 @@ export async function createGame(options:GameOptions) {
   headers(res,host)
   if(req.method!=='GET'&&req.method!=='HEAD')return reject(res,405)
   if(req.url===path)return radio(req,res,host)
+  if(req.url===fnKeyPath){
+   if(req.method!=='GET'||req.headers[fnKeyHeader.toLowerCase()]!==fnKeyProtocol||
+      req.headers['sec-fetch-site']!=='same-origin'||(req.headers.origin&&req.headers.origin!==host))return reject(res,403)
+   if(fnReaders>=2)return reject(res,429)
+   const input=model?options.fnKey?.():undefined
+   if(!input){res.writeHead(204).end();return}
+   fnReaders++
+   try {
+    res.setHeader('Content-Type','application/octet-stream')
+    res.flushHeaders()
+    await pipeline(input,res)
+   } finally {fnReaders--}
+   return
+  }
+  // The landing preview and the game share one origin and one media library.
+  // Keep /index.html as a direct route to the game in either mode.
+  if(options.landing && req.url?.split('?')[0]==='/')req.url='/landing.html'+req.url.slice(1)
   const p=pathname(req.url)
   if(!p)return reject(res)
   if(!vite)return asset(req,res,dist,p)

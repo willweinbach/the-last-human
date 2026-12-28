@@ -1,21 +1,15 @@
-/** Formed screening tunnel and nesting trays. +X follows the belt. */
+/** Checkpoint scanner and nesting trays. +X follows the belt. */
 import type {Vec} from '../../../shared/site.ts'
 import type {Model} from '../geometry.ts'
-import {O,TAU,unit} from '../frame.ts'
+import {O,TAU,Y,Z,unit} from '../frame.ts'
 import * as M from '../material.ts'
-import * as K from '../sitekit.ts'
 import {stock,patch} from '../suspension/metal.ts'
 import {domeScrew} from '../wayplates.ts'
 import {form} from './formed.ts'
-import {pair,gun,satin} from './hardware.ts'
+import {pair,gun,satin,telltale} from './hardware.ts'
+import {trayDisplay} from './trayDisplay.ts'
 
-const lip=M.surface('#455962',.432,.316,'powder')
-const enamel=M.surface('#a5adb0',.362,.124,'consoleCream')
 const soft=M.surface('#272826',.458,.036,'rubberBoot')
-const nose=M.surface('#364e5c',.384,.361,'enamel')
-const belt=M.surface('#293131',.642,.088,'matting')
-const liner=M.surface('#14191d',.664,.107,'lead')
-const witness=M.bright('#8ff5bd',1.417,'work')
 
 /** Section through the flared wall, rolled outer grip and inner return.
  * Constant corner centres give the correct taper while keeping the wall
@@ -63,132 +57,208 @@ export function bin(b:Model,p:Vec,yaw:number,shade:M.Paint){
 }
 
 
-/** U-section swept from jamb to jamb. Both mouths of the machine are open.
- * The lower edges are bedded into the metal waist rail. The metal turns
- * around the inside corners and rolls onto the visible ends of the stock. */
-function arch(b:Model,lo:number,hi:number,inner:number,outer:number,m:M.Paint,lip:number,N=16){
- const R=.324,Y=1.239
- const path:{y:number;z:number;ny:number;nz:number;v:number}[]=[]
- let v=0
- const mid=(inner+outer)*.5
- for(const sign of pair){
-  if(sign<0)path.push({y:.676,z:-R,ny:0,nz:-1,v:0})
-  v+=sign<0?Y-.676:2*R
-  for(let i=0;i<=N;i++){
-   const a=(i/N+(sign<0?-1:0))*Math.PI*.5
-   if(i)v+=mid*Math.PI*.5/N
-   path.push({y:Y,z:sign*R,ny:Math.cos(a),nz:Math.sin(a),v})
+// XIS-6040 cabinet and tunnel dimensions in metres. The hoods and folding
+// tables follow the photographed extended configuration.
+const width=.846,height=1.245,beltHeight=.716
+const mouthWidth=.600,mouthHeight=.400
+const caseEnd=.523,hoodLength=.235,beltEnd=.850
+const blue=M.surface('#214275',.425,.174,'enamel')
+const slate=M.surface('#484b4d',.579,.18,'powder')
+const consoleEdge=M.surface('#a7a7a4',.456,.183,'consoleCream')
+const keyBed=M.surface('#1e2124',.511,.086,'abs')
+const keyTop=M.surface('#e7e5dc',.542,.062,'abs')
+const keyAlt=M.surface('#828588',.511,.081,'keycap')
+const curtain=M.surface('#17191f',.703,.062,'rubberBoot')
+const yellow=M.surface('#f2cb36',.411,.095,'abs')
+const conveyorBelt=M.surface('#22272a',.535,.124,'matting')
+const red=M.surface('#d41c26',.377,.148,'abs')
+
+function mushroom(b:Model,x:number,z:number,r:number,color:M.Paint){
+ b.cylinder([x,0,z],[x,.002,z],r*1.31,M.rubber,32)
+ b.lathe([x,.002,z],[x,.013,z],[[0,r*1.16],[.24,r*1.16],[.7,r*.96],[1,r*.88]],keyBed,32)
+ b.cylinder([x,.012,z],[x,.019,z],r*.56,gun,24)
+ b.lathe([x,.016,z],[x,.034,z],[[0,.80*r],[.21,.97*r],[.56,r],[.83,.96*r],[1,.81*r]],color,32)
+}
+
+function topLegend(b:Model,x:number,z:number,w:number,h:number,line:string,ink='#faf9f3',y=.014){
+ b.at([x,y,z],0,()=>b.text(O,w,h,line,ink,'label',.23),-Math.PI/2)
+}
+
+/** The physical AOCP Rev. 2 layout. Coordinates come from the front-on
+ * manufacturer photo. The terminal in this prop is scenery. */
+function operatorPad(b:Model){
+ b.at([0,.755,.502],0,()=>{
+  form(b,[0,-.015,0],[.544,.052,.334],slate,.010,.004,{steps:7})
+  form(b,[0,.011,.012],[.514,.004,.273],keyBed,.007,.0015,{steps:6})
+  const x=(px:number)=>(px-599)*.00112
+  const z=(py:number)=>(py-426)*.00110
+  const key=(px:number,py:number,legend:string,w=.023,h=.020,alt=false)=>{
+   const dx=x(px),dz=z(py)
+   form(b,[dx,.0137,dz],[w+.0045,.0024,h+.0045],M.rubber,.0025,.0006,{steps:3,facets:1})
+   form(b,[dx,.0161,dz],[w,.006,h],alt?keyAlt:keyTop,.0021,.0011,{steps:4,facets:2})
+   topLegend(b,dx,dz,w*.83,h*.72,legend,alt?'#fffef4':'#1c242b',.0195)
   }
- }
- path.push({y:.676,z:R,ny:0,nz:1,v:v+Y-.676})
- const profile:{x:number;r:number;nx:number;nr:number;u:number}[]=[]
- let u=0
- for(let j=0;j<4;j++){
-  const cx=j<2?hi-lip:lo+lip,cy=j===0||j===3?inner+lip:outer-lip
-  for(let i=0;i<=3;i++){
-   const angle=(j-1+i/3)*Math.PI*.5
-   const nx=Math.cos(angle),nr=Math.sin(angle),x=cx+lip*nx,r=cy+lip*nr
-   const prev=profile.at(-1)
-   if(prev)u+=Math.hypot(x-prev.x,r-prev.r)
-   profile.push({x,r,nx,nr,u})
+  b.top([0,.0134,z(337)],.491,.005,blue)
+  for(const [i,line] of ['TIP','L1','L2','L3','X-RAY'].entries())key(478+i*36,361,line,.027,.012,true)
+
+  const numberKeys=[['1','2','3'],['4','5','6'],['7','8','9'],['NUM','0','DEL']]
+  const imageKeys=[
+   ['COLOR','B/W','SAVE'],
+   ['HIGH','ORG','INORG'],
+   ['MONO','EDGE','INVERT'],
+   ['TEST','MENU','CLEAR']
+  ]
+  numberKeys.forEach((row,j)=>row.forEach((line,i)=>key(399+26.9*i,397+25.2*j,line)))
+  imageKeys.forEach((row,j)=>row.forEach((line,i)=>key([561,588,615][i],397+25.2*j,line)))
+  for(const [px,py,legend] of [[660,419,'ZOOM +'],[660,454,'ZOOM −'],[799,419,'DARK'],[799,454,'LIGHT']] as const)
+   key(px,py,legend,.023,.021)
+
+  const touchX=x(727),touchZ=z(440)
+  form(b,[touchX,.0145,touchZ],[.101,.004,.073],M.rubber,.0027,.001,{steps:4})
+  form(b,[touchX,.0168,touchZ],[.094,.004,.067],gun,.0027,.001,{steps:4})
+  form(b,[touchX,.0182,touchZ],[.086,.001,.058],keyBed,.0018,.00043,{
+   steps:5,top:M.photograph('digitizer','#50565c',.439,.069)
+  })
+  b.top([touchX,.01885,touchZ+.011],.079,.00055,keyAlt)
+  b.top([touchX,.01886,touchZ+.020],.00055,.018,keyAlt)
+  for(const [px,color,name] of [[421,red,'EMERGENCY STOP'],[723,yellow,'SUSPECT']] as const){
+   b.at([x(px),.012,z(352)],0,()=>mushroom(b,0,0,.0175,color))
+   topLegend(b,x(px),z(325),.062,.018,name)
   }
- }
- profile.push({...profile[0],u:u+hi-lo-2*lip})
- const {s,style}=stock(b,m),cols=profile.length
- s.reserve(cols*path.length,cols*path.length*6)
- for(const [j,{y,z,ny,nz,v}] of path.entries()){
-  for(const [i,{x,r,nx,nr,u}] of profile.entries()){
-   const k=s.vertices
-   s.put(b.frame.world([x,y+ny*r,z+nz*r]),b.frame.axis([nx,nr*ny,nr*nz]),u*m.repeat,v*m.repeat,style)
-   if(j&&i)s.quad(k-cols-1,k-cols,k,k-1)
+  const keyX=x(804),keyZ=z(358)
+  b.cylinder([keyX,.012,keyZ],[keyX,.016,keyZ],.014,satin,6)
+  b.lathe([keyX,.016,keyZ],[keyX,.024,keyZ],[[0,.0108],[.23,.0117],[.86,.0117],[1,.0099]],M.polished,24)
+  b.at([keyX,.028,keyZ],-.44,()=>{
+   b.box(O,[.027,.009,.008],gun,.002)
+   b.box([-.006,.006,0],[.009,.003,.005],satin,.0008)
+   b.top([.005,.005,0],.005,.003,keyBed)
+  })
+  topLegend(b,x(799),z(326),.052,.017,'SYSTEM POWER')
+  topLegend(b,keyX-.024,keyZ+.019,.022,.010,'OFF')
+  topLegend(b,keyX+.022,keyZ+.019,.017,.010,'ON')
+  for(const [i,name] of ['LEFT','STOP','RIGHT'].entries()){
+   const dx=x(539+56*i),dz=z(510)
+   b.cylinder([dx,.012,dz],[dx,.016,dz],.0135,i===1?satin:gun,16)
+   b.cylinder([dx,.016,dz],[dx,.021,dz],.009,keyBed,18)
+   b.sphere([dx,.021,dz],[.0085,.0045,.0085],i===1?red:consoleEdge,14,6)
+   topLegend(b,dx,z(541),.036,.014,name)
   }
+  for(const sx of pair)for(const sz of pair)b.at([sx*.245,.0131,sz*.124+.012],0,
+   ()=>domeScrew(b,O,.0037,.62*sx*sz),-Math.PI/2)
+ },.146)
+}
+
+function hood(b:Model){
+ const cover=M.surface('#414449',.517,.218,'powder')
+ const centre=beltHeight+mouthHeight/2
+ const rimWidth=.759
+ const edge=(rimWidth-mouthWidth)/2
+ const skin=(x:number,y:number,w:number,h:number)=>b.box([x,y,.024],[w,h,.083],cover,.003)
+ for(const s of pair)skin(s*(mouthWidth+edge)/2,centre+.002,edge,mouthHeight+.029)
+ skin(0,beltHeight+mouthHeight+.012,rimWidth,.030)
+ b.box([0,beltHeight+mouthHeight+.024,.025],[rimWidth,.008,.091],slate,.002)
+
+ // The screw-retained strips overlap across the mouth in two offset rows.
+ for(let layer=0;layer<2;layer++)for(let i=0;i<12;i++){
+  const x=(i-5.5)*.0494
+  const depth=.054-layer*.049
+  const drop=mouthHeight-.014+.0016*Math.sin(i*2.35)
+  const curve=(u:number,v:number,back:number):Vec=>[
+   x+(u-.5)*.052,
+   beltHeight+mouthHeight-.012-drop*v,
+   depth+.004*(i%2)+.007*v*v+.0035*Math.sin(Math.PI*u)+back,
+  ]
+  patch(b,curtain,4,6,(u,v)=>curve(u,v,0),[.052,.40],true)
+  patch(b,curtain,4,6,(u,v)=>curve(u,v,-.004),[.052,.40])
+  for(const side of [0,1])patch(b,curtain,1,6,(u,v)=>curve(side,v,-.004*u),[.004,.40],side===0)
  }
 }
 
-/** Two offset sets of individually clamped strips. The outer layer has
- * slightly bowed edges and one corner still resting on the departing tray. */
-function curtains(b:Model,exit:boolean){
- const wall=M.surface('#2e2d30',.633,.08,'rubberBoot')
- for(let layer=0;layer<2;layer++)for(let i=0;i<13;i++){
-  const x=(i-6)*.0574
-  const w=.0615,depth=layer===0?.042:.084
-  const rest=exit&&layer===1&&i===7
-  const material=(i+layer)%3===0?wall:soft
-  const drop=.513+.003*Math.sin(i*6.267+layer*2.09)
-  function point(u:number,v:number,offset:number):Vec{
-   const t=1-v,a=Math.sin(i*2.417+layer)
-   // The lower return rests on the rolled rim, with 0.046 mm of clearance
-   // on the actual tessellated tray. Its free corner relaxes below the lip.
-   const roll=t*t*t*(.005+.006*a)+(rest?.02645*Math.exp(-(((t-.739)/.149)**2)):0)
-   return [x+(u-.5)*w+.002*a*t,1.272-drop*t+(rest?.006*u*t*t:0),
-    depth+.007*(i%2)+roll+.0024*Math.sin(Math.PI*u)+offset]
-  }
-  patch(b,material,4,7,(u,v)=>point(u,v,0),[w*material.repeat,drop*material.repeat])
-  patch(b,material,4,7,(u,v)=>point(u,v,-.0055),[w*material.repeat,drop*material.repeat],true)
-  for(const side of [0,1])patch(b,liner,1,7,(u,v)=>point(side,v,-.0055*u),[.11,drop*liner.repeat],side===0)
-  patch(b,liner,4,1,(u,v)=>point(u,0,-.0055*v),[w*liner.repeat,.12],true)
+function endPanel(b:Model,exit:boolean){
+ const centre=beltHeight+mouthHeight/2
+ for(const s of pair)b.box([s*.347,centre,hoodLength/2],[.080,.431,hoodLength],slate,.004)
+ b.box([0,beltHeight+mouthHeight+.006,hoodLength/2],[.774,.027,hoodLength],slate,.004)
+ const grip=.387
+ for(const s of pair){
+  for(const y of [.792,1.015])b.cylinder([s*.365,y,.059],[s*.404,y,.059],.014,gun,12)
+  b.tube([[s*grip,.787,.058],[s*.425,.812,.065],[s*.425,.990,.065],[s*grip,1.022,.060]],.009,satin,14,.026)
  }
- b.box([0,1.298,.073],[.765,.063,.056],lip,.005)
- b.box([0,1.273,.1],[.746,.026,.008],satin,.002)
- for(let i=-6;i<=6;i++)domeScrew(b,[i*.0574,1.274,.1042],.005,i*1.728)
- for(const t of pair){
-  b.box([t*.408,1.007,.078],[.034,.493,.055],lip,.005)
-  b.box([t*.408,1.021,.105],[.012,.323,.007],satin,.002)
-  for(const y of [.803,1.222])domeScrew(b,[t*.408,y,.1057],.005,.77*t)
- }
- b.at([0,1.393,.081],0,()=>form(b,O,[.281,.033,.052],lip,.017,.004),Math.PI*.5)
- b.at([0,1.393,.098],0,()=>form(b,O,[.209,.008,.016],witness,.007,.002),Math.PI*.5)
-}
+ b.at([0,0,hoodLength],0,()=>hood(b))
 
-/** Stack light, keyed sleeves with separate collars. */
-function tower(b:Model){
- const green=M.surface('#297568',.233,.136,'optical')
- b.at([-.776,1.441,-.288],0,()=>{
-  b.cylinder(O,[0,.018,0],.047,lip,25)
-  b.cylinder([0,.017,0],[0,.113,0],.015,satin,22)
-  b.cylinder([0,.104,0],[0,.146,0],.034,liner,28)
-  for(let j=0;j<3;j++){
-   const y=.146+j*.052
-   const glass=[green,M.bright('#ffc25c',1.368,'work'),M.seal][j]
-   b.lathe([0,y,0],[0,y+.049,0],[[0,.033],[.039,.035],[.932,.035],[1,.033]],glass,32)
-   for(let k=0;k<5;k++)b.cylinder([0,y+.009+k*.008,0],[0,y+.01+k*.008,0],.0354,{...glass,emit:glass.emit*.52},32,false)
-   b.cylinder([0,y+.048,0],[0,y+.053,0],.0356,liner,32)
-  }
-  b.lathe([0,.302,0],[0,.311,0],[[0,.036],[.57,.036],[.899,.034],[1,.031]],lip,32)
+ const y=1.186
+ for(const s of pair){
+  b.face([s*.32,y,.005],.073,.038,yellow)
+  b.text([s*.32,y,.0055],.066,.033,'CAUTION','#1c2525','label')
+ }
+ const indicator=(x:number,color:string,legend:string)=>{
+  b.box([x,y,.008],[.081,.032,.017],consoleEdge,.004)
+  b.box([x,y,.018],[.064,.019,.005],M.bright(color,exit?1.25:.27,'work'),.002)
+  b.text([x,y,.021],.059,.018,legend,'#faf8f4','label')
+ }
+ indicator(-.206,'#2e9964','POWER')
+ indicator(.204,'#bd512b','X-RAY')
+ b.at([.020,y,.006],0,()=>{
+  b.cylinder([0,0,0],[0,0,.005],.027,yellow,24)
+  b.at([0,0,.006],0,()=>mushroom(b,0,0,.017,red),Math.PI/2)
  })
+ for(let i=-6;i<=6;i++){
+  const half=Math.sqrt(.043**2-(i*.0057)**2)
+  b.box([-.251+i*.0057,.351,.004],[.003,2*half,.005],keyBed,.001)
+ }
 }
 
 export function tunnel(b:Model){
- // Preserve the full obstruction across the conveyor for player movement.
- b.solid([0,.765,0],[1.928,1.426,1.043])
- form(b,[0,.076,0],[1.864,.108,.951],gun,.055,.012,{steps:9})
- form(b,[0,.37,0],[1.922,.525,1.036],enamel,.061,.012,{steps:9})
- form(b,[0,.65,0],[1.928,.071,1.047],nose,.048,.005,{steps:9})
- for(const s of pair)for(const t of pair){
-  b.cylinder([s*.846,0,t*.384],[s*.846,.014,t*.384],.049,soft,20)
-  b.cylinder([s*.846,.014,t*.384],[s*.846,.039,t*.384],.036,gun,8)
- }
- arch(b,-.886,.886,.058,.205,nose,.009,20)
- arch(b,-.924,.924,.052,.06,liner,.0025)
- for(const sign of pair){
-  const p=.917*sign
-  arch(b,p-.036,p+.036,.056,.216,enamel,.008)
-  arch(b,p-.0435*sign-.004,p-.0435*sign+.004,.061,.208,soft,.002)
-  arch(b,p-.049*sign-.002,p-.049*sign+.002,.062,.207,satin,.001)
-  b.at([.875*sign,0,0],sign*Math.PI/2,()=>curtains(b,sign>0))
-  b.at([0,.374,sign*.513],sign>0?0:Math.PI,()=>{
-   b.at(O,0,()=>form(b,O,[1.734,.036,.436],gun,.031,.005),Math.PI*.5)
-   b.at([0,0,.019],0,()=>form(b,O,[1.716,.019,.421],enamel,.022,.003),Math.PI*.5)
+ const main=caseEnd*2
+ b.solid([0,height/2,0],[main,height,width])
+ b.solid([0,.738,.502],[.544,.10,.334])
+ b.box([0,.375,0],[main,.628,width],blue,.007)
+ b.box([0,.079,0],[main,.039,width],blue,.005)
+ b.box([0,1.190,0],[main,.110,width],blue,.004)
+ b.top([0,height+.0005,0],main-.10,width-.01,slate)
+ b.box([0,beltHeight-.027,0],[2*(beltEnd-.046),.053,.636],conveyorBelt,.003)
+ for(const s of pair){
+  b.solid([s*(caseEnd+hoodLength/2),.570,0],[hoodLength,1.14,.834])
+  b.box([0,.880,s*.337],[main,.551,.073],blue,.003)
+  b.at([0,0,s*(width/2)],s>0?0:Math.PI,()=>{
+   const panel=(x:number,lower:number,w:number,upper:number)=>
+    b.box([x,(lower+upper)/2,.001],[w,upper-lower,.018],slate,.0013)
+   if(s>0){
+    const faceWidth=.948,recessWidth=.506,post=(faceWidth-recessWidth)/2
+    panel(0,.080,faceWidth,.712)
+    panel(0,.981,faceWidth,1.242)
+    for(const t of pair)panel(t*(recessWidth+post)/2,.713,post,.980)
+    b.box([0,.851,-.051],[.478,.295,.009],slate,.003)
+    b.box([0,.968,-.026],[.475,.014,.054],slate,.002)
+    for(const t of pair)b.box([t*.237,.826,-.026],[.012,.286,.053],slate,.002)
+    telltale(b,[0,1.018,.003],.009,M.bright('#c6cf9f',.8,'work'))
+   }else panel(0,.080,.948,1.242)
    for(const t of pair){
-    K.grille(b,[t*.476,-.016,.045],.576,.237)
-    for(const y of [-.176,.176])domeScrew(b,[t*.823,y,.029],.006,.47*t+y)
+    for(const y of [.096,1.213])domeScrew(b,[t*.443,y,.010],.005,t+y)
+    const wheelX=t*.318
+    b.cylinder([wheelX,.041,-.081],[wheelX,.041,-.038],.040,soft,28)
+    b.cylinder([wheelX,.041,-.040],[wheelX,.041,-.036],.024,consoleEdge,20)
+    b.box([wheelX,.075,-.058],[.065,.018,.053],satin,.004)
+    domeScrew(b,[wheelX,.041,-.035],.005,t)
    }
-   b.cylinder([0,.083,.022],[0,.083,.044],.022,satin,24)
-   b.face([0,.083,.0444],.006,.019,M.rubber)
+  })
+  b.at([s*caseEnd,0,0],s*Math.PI/2,()=>endPanel(b,s>0))
+
+  const rollerX=s*(beltEnd-.042)
+  b.cylinder([rollerX,beltHeight-.042,-.318],[rollerX,beltHeight-.042,.318],.042,conveyorBelt,36)
+  for(const t of pair)b.at([0,0,t*.332],t>0?0:Math.PI,()=>{
+   const x=s*t*(beltEnd-.091)
+   b.box([x,beltHeight-.043,0],[.147,.070,.019],blue,.008)
+   const end=x+s*t*.049
+   b.cylinder([end,beltHeight-.043,.005],[end,beltHeight-.043,.013],.035,blue,22)
+   domeScrew(b,[x,beltHeight-.043,.012],.005,t*s)
   })
  }
- form(b,[0,.663,0],[2.057,.157,.814],gun,.027,.008)
- form(b,[0,.734,0],[2.108,.04,.727],belt,.015,.009)
- tower(b)
+ operatorPad(b)
+ b.at([0,height,-.035],0,()=>{
+  for(const s of pair)
+   b.tube([[s*.101,.008,.067],[s*.018,.010,0],[s*.086,.008,-.082]],.008,keyBed,12,.033,true)
+  b.box([0,.054,-.009],[.043,.099,.028],keyBed,.004)
+  b.cable([[.153,.011,-.083],[.082,.010,-.050],[.131,.012,.037],[.080,.065,.019],[.059,.101,-.023]],.0035,keyBed,8,.012)
+  b.at([0,.241,.010],0,()=>trayDisplay(b),-.038)
+ })
 }
-

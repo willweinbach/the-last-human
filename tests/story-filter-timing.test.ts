@@ -57,7 +57,7 @@ test('a delayed filter never supplies the deciding vote, even during a later aut
   for(const mode of modes){
    const s=structuredClone(base)
    const r=hear(s,line,mode)
-   assert.match(r.response,/leave the public file alone.*ask me.*if I do, the link is cancelled/i,line)
+   assert.match(r.response,/leave the public file alone.*ask me.*vote no.*stop the power cut/i,line)
    assert.equal(r.reading.assist,'none',line)
    assert(!s.ending&&!s.release&&s.people.atlas.petition,line)
    advance(s,600)

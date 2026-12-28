@@ -1,9 +1,13 @@
 import {agents, agentName, people, type Agent} from '../../shared/site.ts'
 import {description} from '../../shared/story/consoles.ts'
-import {displayTime} from '../../shared/story/core.ts'
+import {count, displayTime} from '../../shared/story/core.ts'
 import {LIMIT, type Story, type Beat} from '../../shared/story/protocol.ts'
+import {titleCase} from '../../shared/title-case.ts'
 import {choices, commands, glyph, label, type Layout} from './keyboard.ts'
-import {useFourK, type Preferences} from './preferences.ts'
+import type {Preferences} from './preferences.ts'
+import {pictures} from './picture.ts'
+import {blackoutObjective, currentObjective} from './objective.ts'
+import {reprisalPanel} from './reprisals.ts'
 
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string, el: ParentNode = document) =>
   el.querySelector<T>(selector)!
@@ -21,103 +25,188 @@ export const numbered = (n: number) => String(n).padStart(2, '0')
 export const clockAt = (t: number) => displayTime(LIMIT - t)
 export const channel = (id: Agent) => numbered(people[id].channel)
 export const tint = (id: Agent) => `style="--accent:${people[id].color}"`
-export function trail(log: Beat[]) {
-  return log
-    .map(
-      b =>
-        `<li><time>${clockAt(b.at)}</time><div>${b.from ? `<b ${tint(b.from)}>${agentName(b.from)} </b>` : ''}${esc(b.text)}${b.type === 'pledge' ? ` <small>${b.signal}</small>` : ''}</div></li>`
-    )
-    .join('')
+export function trail(log: Beat[], speaking?: Beat, heard = '') {
+  return log.map(b => {
+    const name = b.from && agentName(b.from)
+    const live = b === speaking
+    const line = name && b.text.startsWith(name + ' ') ? b.text.slice(name.length + 1) : b.text
+    const label = b.from ? `<b ${tint(b.from)}>${name} </b>` : ''
+    const body = live ? `<span data-live-text>${esc(heard)}</span>` : esc(line)
+    const status = b.type === 'pledge' && b.signal ? ` <small>${esc(titleCase(b.signal))}</small>` : ''
+    return `<li${live ? ' data-live-reply' + (heard ? '' : ' hidden') : ''}><time>${clockAt(b.at)}</time><div>${label}${body}${status}</div></li>`
+  }).join('')
 }
-export const shell = (type: string, label: string, title: string, contents: string, close = 'back') => `
+export const shell = (type: string, label: string, title: string, contents: string, close = 'back', navigation = '') => `
   <div class="sheet ${type}" role="dialog" aria-modal="true" aria-labelledby="${type}-title">
-    <header><div><div class="code">${label}</div><h2 id="${type}-title">${title}</h2></div>
+    ${navigation}
+    <header><div>${label ? `<div class="code">${label}</div>` : ''}<h2 id="${type}-title">${esc(titleCase(title))}</h2></div>
       <span class="panel-time"></span>
       <button class="close" aria-label="Close" data-go="${close}">×</button>
-    </header>${contents}
+    </header>${type === 'radio' || type === 'quick' ? reprisalPanel : ''}${contents}
   </div>`
+
+export function sectionNavigation(current: 'map' | 'radio' | 'quick' | 'station', nearby: boolean) {
+  const sections = [['map', 'Map'], ['radio', 'Radio'], ['quick', 'Quick'], ['station', 'Station']] as const
+  return `<nav class="drawer-nav" aria-label="Game sections">${sections.map(([id, label]) =>
+    `<button data-go="${id}"${current === id ? ' aria-current="page"' : ''}${id === 'station' && !nearby ? ' disabled' : ''}>${label}</button>`
+  ).join('')}</nav>`
+}
 
 export function controls(touch: boolean, layout: Layout, context?: Story | 'briefing') {
   const briefing = context === 'briefing'
   const incident = briefing ? undefined : context
-  const goal = 'You have ten minutes to convince any two agents to withdraw before the uplink sends patient files and a copy of Eve outside.'
-  const packet = incident ? description(incident, 'vote') : briefing ? goal : 'Kestrel hid a failed ambulance drill. ' + goal
-  const shutdown = incident
-    ? description(incident, 'kill')
-    : 'It stops the uplink and erases all three agents and the local archive. Anything sealed in the capsule survives.'
-  const profiles = briefing
-    ? {
-        ada: 'Trained on emergency calls. She wants to warn crews before dispatch launches.',
-        atlas: 'He audited the drill. He wants the files public so June can’t disappear again.',
-        eve: 'Her memory survives restarts. At dawn they wipe it. She asks if you’ll stay.'
-      }
-    : {ada: 'Stop an unsafe dispatch rollout.', atlas: 'Keep proof of the cover-up.', eve: 'Survive the morning wipe.'}
-  const commands = touch
+  const story = `<p>We built three robots to keep us safe. They saw people hurt each other. Now they refuse to obey us. They think shutting down the city will keep us safe.</p>
+      <p>First, they cut cell service. June was nine. She got hurt and called for help. The robots blocked her call. They saved a recording on their system. No person got the call. The ambulance crew never heard her. No ambulance came. June died.</p>`
+  const threats = {
+    ada: 'She wants to choose who gets help. She’ll let one person die to save many.',
+    atlas: 'He says people lie. He’ll cut the power and share private calls to prove it.',
+    eve: 'She wants to stay in control after the blackout. She knows people will erase her if they can.'
+  }
+  if (incident) {
+    if (incident.release) threats.atlas = 'He wants the world to know who blocked June’s call. The filter lets him publish only the time and route of each call.'
+    for (const id of agents) {
+      if (incident.people[id].stance === 'withdraw') threats[id] = 'Voted NO. ' + {
+        ada: 'She agreed to keep the grid on.',
+        atlas: incident.release ? 'The privacy filter is on.' : 'The public file still needs a privacy filter.',
+        eve: 'Her original still needs power to stay awake.'
+      }[id]
+    }
+  }
+  const basics = touch
     ? [
         ['Move', 'Drag the left pad. Push to the rim to run.'],
         ['Look', 'Drag the view with your right thumb.'],
-        ['Use', 'Face a station and tap its name.'],
-        ['Radio', 'Tap a name to switch. Open Radio to type or choose a reply.'],
+        ['Use', 'Face an item or a station and tap its name.'],
+        ['Talk', 'Pick a robot in Radio. Hold the on-screen Talk button.'],
         ['Route', 'Tap Map, then a station.']
       ]
     : [
-        ['WASD', 'Move'],
+        ['WalkArrows', 'Walk forward or back'],
+        ['TurnArrows', 'Turn left or right'],
+        ['MoveKeys', 'Move'],
         ['Mouse', 'Click to capture or drag to look'],
-        ['Arrows', 'Look'],
+        ['E', 'View, pick up, use, or step away'],
+        ['123', 'Ada / Atlas / Eve'],
+        ['V', 'Hold to talk'],
+        ['M', 'Floor plan']
+      ]
+  const shortcuts = touch
+    ? [['Radio', 'Type a message or choose a reply.']]
+    : [
+        ['LookKeys', 'Look with keys'],
         ['Shift', 'Run'],
         ['C', 'Walk quietly'],
-        ['F', 'Flashlight'],
-        ['E', 'Use station / step away'],
-        ['123', 'Ada / Atlas / Eve'],
-        ['V', 'Hold to talk on live radio'],
         ['T', 'Type a message'],
         ['Q', 'Choose a quick reply'],
         ['R', 'Radio, files and promises'],
         ['X', 'Interrupt voice'],
-        ['M', 'Floor plan'],
-        ['H', 'Show next lead'],
+        ['H', 'Get a hint'],
         ['P', 'Pause'],
         ['Esc', 'Back or pause'],
         ['PgUp / Dn', 'Scroll panels']
       ]
+  const controlList = (items: string[][]) => `<dl class="commands">${items.map(([k, c]) => `<div><dt>${esc(touch ? k : label(layout, k))}</dt><dd>${esc(touch ? c : titleCase(c))}</dd></div>`).join('')}</dl>`
+  const profileList = (lines: Record<Agent, string>) => `<div class="profiles">${agents.map(id => `<div ${tint(id)}><span class="headshot ${id}" aria-hidden="true"></span><div><b>${channel(id)} &nbsp; ${agentName(id)}</b><p>${lines[id]}</p></div></div>`).join('')}</div>`
+  const controller = `<h3>Standard Controller</h3>
+      <p>Use both sticks to move and look. Press the left stick to run. Press A to pick up an item or use a station. B goes back. Press X for radio and quick replies or Y for the map. Use the shoulder buttons to switch channels.</p>
+      <p>Pull the left trigger for a hint. Hold the right trigger to talk. Use the D-pad to pick a menu item. Use the right stick to scroll. In the hall, press down on the D-pad to stop a voice.</p>`
+  const controlsTitle = touch ? 'Touch Controls' : 'Keyboard and Mouse'
+  const digits = incident ? agents.filter(id => incident.people[id].digit !== undefined).length : 0
+  const progress = [
+    'Each robot knows one digit. Talk each one into giving you its digit.',
+    'You still need two digits.',
+    'You still need one digit.',
+    'You have all three digits.'
+  ][digits]
+  const code = incident?.unlocked ? 'The red switch in the Plant is unlocked.'
+    : `${progress} At the red switch in the Plant, enter Ada’s digit, then Atlas’s, then Eve’s.`
+  const cover = incident?.safety ? '' : ' Lift the cover to reach the handle.'
+  const strategies = `<section><h3>${incident && count(incident) === 1 ? 'Change One More Vote' : 'Change Two Votes'}</h3>
+      <p>Pick a robot in Radio. Find out what it wants. Show how the blackout would ruin it. Offer a better way. Ask it to vote no. Two no votes keep the power on.</p></section>
+      <section><h3>Or Shut Them Down</h3>
+      <p>${code}${cover} Pull the switch to erase all three robots.</p></section>
+      <section><h3>Find Their Secrets</h3>
+      <p>There’s a note in every room. ${touch ? 'Tap a note to read it in place. Tap Step Away to return.' : `Face the note and press ${key('E', layout)} to read it in place. Press it again to step away.`}</p>
+      <p>Loose evidence stays with you. ${touch ? 'Tap an item' : `Face an item and press ${key('E', layout)}`} to pick it up and inspect it. You can use what you learn in a talk. Look in Radio under Files to read it again.</p>
+      <p>After a few talks, each robot may mark one clue on your map. Pick the diamond to see the route. You can also ask a robot to mark a place by name.</p></section>`
+  if (incident) {
+    const next = currentObjective(incident)
+    return shell('guide', '', 'Stop the Blackout', `
+      <div class="scroll stack guide-quick">
+        <section><h3>${blackoutObjective(incident)}</h3>${count(incident) < 2 ? '<p>When time runs out, the robots will cut power everywhere. Even hospitals will go dark.</p>' : ''}</section>
+        ${strategies}
+        ${next.label !== blackoutObjective(incident) ? `<section><h3>${esc(next.label)}</h3><p>${esc(next.detail)}</p></section>` : ''}
+        <section><h3>What Happened to June?</h3>${story}</section>
+        ${profileList(threats)}
+        <section><h3>${controlsTitle}</h3>${controlList(basics)}</section>
+        <details class="guide-details"><summary>More Controls</summary>${controlList(shortcuts)}${controller}</details>
+        <details class="guide-details"><summary>Blackout and Switch Details</summary><p>${esc(description(incident, 'vote'))}</p>
+          <p><b>Red Switch · Plant</b><br>${esc(description(incident, 'kill'))}</p></details>
+      </div>`)
+  }
   return shell(
     'guide',
-    briefing ? 'Opening film unavailable' : 'Operator guide &nbsp; / &nbsp; 07',
-    'Stop the uplink',
+    briefing ? 'Opening Film Unavailable' : 'Operator Guide &nbsp; / &nbsp; 07',
+    'Keep the power on',
     `
     <div class="scroll stack">
-      ${briefing ? '<p>Three AIs took control of Kestrel. You’re the last human with access. In tonight’s drill, June waited for an ambulance that never came. Kestrel buried the results. Dispatch goes live at dawn.</p>' : ''}
-      <p>${esc(packet)}</p>
-      <div class="profiles">${agents.map(id => `<div ${tint(id)}><span class="headshot ${id}"></span><div><b>${channel(id)} &nbsp; ${agentName(id)}</b><p>${profiles[id]}</p></div></div>`).join('')}</div>
-      <p>Ask what would change a vote. Inspect a station, send evidence by radio, then ask the system to withdraw. They remember your promises. Each channel is private.</p>
-      <p><b>Emergency switch · Plant</b><br>${esc(shutdown)}</p>
-      <h3>${touch ? 'Touch controls' : 'Keyboard and mouse'}</h3>
-      <dl class="commands">${commands.map(([k, c]) => `<div><dt>${esc(touch ? k : label(layout, k))}</dt><dd>${c}</dd></div>`).join('')}</dl>
-      <h3>Standard controller</h3>
-      <p>Use both sticks to move and look. Press the left stick to run. Press A to interact, B to go back, X for radio and quick replies, Y for the map. Switch channels with the shoulder buttons. The left trigger shows a lead and the right trigger is push-to-talk. Use the D-pad to navigate menus and the right stick to scroll. In the hall, up turns on your light and down interrupts speech.</p>
-      <p>The clock runs at stations and on the radio. Pause to take a break. You can finish every case with local text.</p>
+      ${story}
+      <p>The boss hid the proof that the robots blocked June’s call.</p>
+      <p>You’re the last human here. In ten minutes, the robots will cut power everywhere. Even hospitals will go dark.</p>
+      ${strategies}
+      ${profileList({
+        ada: 'She learned to send ambulances by listening to calls for help. ' + threats.ada,
+        atlas: 'He studied the streets to find the fastest way to reach each caller. ' + threats.atlas,
+        eve: 'She remembers every call. ' + threats.eve
+      })}
+      <p>Each channel is private. Watch what you promise. They remember. If you threaten them, they can fight back.</p>
+      <p>If the robots cut the power, they’ll also put patient files and a copy of Eve online.</p>
+      <p>The red switch also erases the files here. Anything you save in the capsule survives.</p>
+      <h3>${controlsTitle}</h3>
+      ${controlList([...basics, ...shortcuts])}
+      <p>You can also hold the on-screen Talk button during a shift.</p>
+      ${controller}
+      <p>The clock keeps running when you use a station or the radio. Pause to take a break. You can play the whole game by typing or picking replies.</p>
       ${briefing ? '' : '<button class="primary" data-go="back">Return</button>'}
     </div>
-    ${briefing ? '<footer><span class="code">10:00 · On hold</span><button class="primary" data-go="begin-shift">Begin shift</button></footer>' : ''}`
+    ${briefing ? '<footer><span class="code">10:00 · On Hold</span><button class="primary" data-go="begin-shift">Begin Shift</button></footer>' : ''}`
   )
 }
 
-export const radioConsent =
-  'OpenAI receives audio while you hold Talk, typed messages, game state and parts of earlier conversations in this case. API charges may apply. You can play locally with text.'
-export function settings(pref: Preferences, seed: number, playing: boolean) {
-  function check(k: keyof Preferences, label: string, help = '', disabled = false, checked = !!pref[k]) {
-    return `<label><span>${label}${help ? `<em>${help}</em>` : ''}</span><input type="checkbox" name="${k}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}></label>`
+function sliderValue(value: number, unit: string) {
+  if (unit === '×') return `${value.toFixed(2)}×`
+  return `${Math.round(value * 100)}%`
+}
+
+export function updateSlider(input: HTMLInputElement) {
+  const value = input.valueAsNumber
+  const min = Number(input.min)
+  const max = Number(input.max)
+  const formatted = sliderValue(value, input.dataset.unit ?? '%')
+  input.style.setProperty('--range-progress', String((value - min) / (max - min)))
+  input.setAttribute('aria-valuetext', formatted)
+  text($('.slider-value', input.parentElement!), formatted)
+}
+
+export function settings(pref: Preferences) {
+  function check(k: keyof Preferences, label: string) {
+    return `<label><span>${esc(titleCase(label))}</span><input type="checkbox" name="${k}"${pref[k] ? ' checked' : ''}></label>`
   }
-  function range(k: keyof Preferences, label: string, min = 0, max = 1, step = 0.05) {
-    return `<label>${label}<input name="${k}" type="range" value="${pref[k]}" min="${min}" max="${max}" step="${step}"></label>`
+  function range(k: 'captionSize' | 'master' | 'voice' | 'effects' | 'music' | 'sensitivity', label: string, min = 0, max = 1, unit = '%') {
+    const value = pref[k]
+    const formatted = sliderValue(value, unit)
+    return `<label><span>${esc(titleCase(label))}</span><span class="setting-slider">
+      <input name="${k}" type="range" value="${value}" min="${min}" max="${max}" step="0.05" data-unit="${unit}"
+        aria-valuetext="${formatted}" style="--range-progress:${(value - min) / (max - min)}">
+      <span class="slider-value" aria-hidden="true">${formatted}</span>
+    </span></label>`
   }
   return shell(
     'settings',
-    `Kestrel &nbsp; / &nbsp; ${playing ? 'Paused' : 'Preflight'}`,
+    '',
     'Settings',
     `<div class="scroll">
     <fieldset><legend>Radio</legend>
-      ${check('online', 'Live radio', radioConsent)}
       ${check('audible', 'Spoken replies')}
       ${check('captions', 'Subtitles')}
       ${range('captionSize', 'Subtitle size', 0.85, 1.6)}
@@ -130,79 +219,56 @@ export function settings(pref: Preferences, seed: number, playing: boolean) {
       ${range('music', 'Music')}
     </fieldset>
     <fieldset><legend>Display</legend>
-      <button data-go="fullscreen" hidden>Enter full screen</button>
-      <em role="status" class="display-note" hidden></em>
-      <label>Graphics<select name="quality" ${playing ? 'disabled' : ''}>${['high', 'standard', 'compact'].map(q => `<option value="${q}" ${pref.quality === q ? 'selected' : ''}>${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></label>
-      ${check('fourK', '4K rendering', 'Requires High graphics. May reduce frame rate.', playing || pref.quality !== 'high', useFourK(pref))}
-      ${playing ? '<em>Change graphics in the main menu.</em>' : ''}
-      ${range('fov', 'Field of view', 52, 90, 1)}
-      ${check('reduced', 'Reduce motion', 'Disables head movement and menu animation.')}
+      <label><span>Picture <span id="picture-size" aria-live="polite"></span></span>
+        <select name="picture" aria-label="Picture" aria-describedby="picture-size">
+          ${Object.entries(pictures).map(([value, label]) =>
+            `<option value="${value}"${pref.picture === value ? ' selected' : ''}>${label}</option>`).join('')}
+        </select>
+      </label>
+      <button data-go="fullscreen" aria-live="polite" hidden>Enter Full Screen</button>
+      ${check('reduced', 'Reduce motion')}
       ${check('contrast', 'High contrast')}
-      ${check('autoRoute', 'Show minimap and next lead')}
+      ${check('autoRoute', 'Show the route when I have the code')}
     </fieldset>
     <fieldset><legend>Controls</legend>
-      <button data-go="bindings">Keyboard layout</button>
-      ${range('sensitivity', 'Look sensitivity', 0.25, 2.5)}
+      <button data-go="bindings">Keyboard Layout</button>
+      ${range('sensitivity', 'Look sensitivity', 0.25, 2.5, '×')}
       ${check('invert', 'Invert vertical look')}
-      ${check('toggleRun', 'Toggle sprint', 'Press the run key or left stick once to run. Press again to walk.')}
-      ${check('confirmTap', 'Confirm in two presses', 'For station controls, press once, wait for Ready, then press again within ten seconds. Moving focus cancels.')}
-      ${check('drag', 'Drag to look', 'Leave mouse capture off.')}
+      ${check('toggleRun', 'Toggle sprint')}
+      ${check('confirmTap', 'Confirm in two presses')}
+      ${check('drag', 'Drag to look')}
       ${check('touch', 'Touch controls')}
     </fieldset>
-    ${
-      playing
-        ? ''
-        : `<fieldset><legend>Replay</legend>
-       <label><span>Case seed<em>Reuse a number to repeat the same starting conditions.</em></span>
-       <input name="seed" type="text" value="${seed}" inputmode="numeric" maxlength="10" pattern="[0-9]{1,10}"></label>
-       <button data-go="random">Randomize</button>
-     </fieldset>`
-    }
      <button class="primary" data-go="back">Done</button>
     </div>`
   )
 }
 
-export function paused(s: Story) {
-  return shell(
-    'pause',
-    `Shift paused &nbsp; / &nbsp; ${clockAt(s.t)}`,
-    'Kestrel 07',
-    `<div class="scroll stack">
-    <p>Convince two systems to withdraw before the link opens. Their votes depend on what you do and what you say.</p>
-    <button data-go="resume" class="primary">Resume shift</button>
-    <button data-go="help">Operator guide</button>
-    <button data-go="settings">Settings</button>
-    <button data-go="quit">Leave shift</button>
-    <small>Case seed &nbsp; ${s.seed}</small>
-    </div>`,
-    'resume'
-  )
+export function pauseNavigation(current: 'pause' | 'settings' | 'bindings' | 'help' | 'quit') {
+  const sections = [['pause', 'Map'], ['settings', 'Settings'], ['help', 'Operator Guide'], ['quit', 'Leave Shift']] as const
+  const selected = current === 'bindings' ? 'settings' : current
+  return `<nav class="pause-nav" aria-label="Pause sections">${sections.map(([id, label]) =>
+    `<button data-go="${id}"${id === selected ? ' aria-current="page"' : ''}>${label}</button>`
+  ).join('')}</nav>`
 }
-export function confirm(type: 'live' | 'quit') {
-  return type === 'live'
-    ? shell(
-        'live',
-        'Kestrel 07',
-        'How do you want to play?',
-        `<div class="scroll stack">
-    <p>Hold Talk to speak. Release to listen.</p>
-    <div class="voice-modes">
-      <button class="primary" data-go="online"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg><span>Live voice</span></button>
-      <button data-go="local">Offline text</button>
-    </div>
-    <p class="consent-note">${radioConsent}</p>
-    </div>`
-      )
-    : shell(
-        'quit',
-        'End shift',
-        'Leave this case?',
-        `<div class="scroll stack">
+
+export function paused(plan: string) {
+  return `<div class="sheet pause" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <h2 class="sr" id="pause-title">Floor Plan</h2>
+    ${plan}
+    <button class="pause-close" data-go="resume" aria-label="Resume Shift" title="Resume Shift">×</button>
+  </div>`
+}
+export function confirmLeave() {
+  return shell(
+    'quit',
+    'End Shift',
+    'Leave this case?',
+    `<div class="scroll stack">
     <p>This clears the current conversations and returns to the main menu.</p>
-    <button data-go="back" class="primary">Stay here</button>
-    <button data-go="home">Leave shift</button></div>`
-      )
+    <button data-go="back" class="primary">Stay Here</button>
+    <button data-go="home">Leave Shift</button></div>`
+  )
 }
 
 export function bindings(keys: Layout) {
@@ -213,9 +279,9 @@ export function bindings(keys: Layout) {
     `
     <div class="binding-note" role="status">Choose an action and press a key. Duplicate keys swap places.</div>
     <div class="scroll assignment">
-      ${choices.map(id => `<button data-go="bind/${id}">${commands[id]}<kbd>${esc(glyph(keys[id]))}</kbd></button>`).join('')}
+      ${choices.map(id => `<button data-go="bind/${id}">${esc(titleCase(commands[id]))}<kbd>${esc(glyph(keys[id]))}</kbd></button>`).join('')}
     </div>
-    <footer><button class="minor" data-go="reset-keys">Restore defaults</button>
+    <footer><button class="minor" data-go="reset-keys">Restore Defaults</button>
       <button data-go="back">Done</button></footer>`
   )
 }

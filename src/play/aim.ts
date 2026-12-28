@@ -1,8 +1,108 @@
 import {stations, stationNames, type StationID, type Vec} from '../../shared/site.ts'
+import {discoveries} from '../../shared/discoveries.ts'
+import {props, readables, isNote, type Readable} from '../../shared/room-notes.ts'
 import {HEIGHT, basis, type Pose, type Walking} from '../../shared/walk.ts'
 import type {Story} from '../../shared/story/protocol.ts'
+import {clueFile, isClue, markerOwner, type Destination} from './map-targets.ts'
 
 const reach = 2.42
+
+// A file and its source terminal are separate physical targets, even though
+// finding either one unlocks the same evidence. Project the ray into each
+// item's own frame. No click-through at the back of a trolley or through a
+// wall. Test the actual prop, not the cart's oversized collision envelope.
+function findDiscovery(w: Walking, s: Story, dir: Vec, touch: boolean, centre: boolean, pose?: Pose, previous?: Readable) {
+  if (s.ending) return
+  const eye: Vec = pose ? [pose.x, pose.y, pose.z] : [w.x, HEIGHT, w.z]
+  let best = Infinity, result: Readable | undefined
+  for (const id of readables) {
+    const {p, room, yaw, width, height, depth, flat} = props[id]
+    const dx = eye[0] - p[0], dy = eye[1] - p[1], dz = eye[2] - p[2]
+    if (room !== w.room || dx * dx + dy * dy + dz * dz > 2.24 ** 2 || (!isNote(id) && s.inventory.includes(id))) continue
+    if (dx * dir[0] + dy * dir[1] + dz * dir[2] >= 0) continue
+    const c = Math.cos(yaw), a = Math.sin(yaw)
+    const z = a * dx + c * dz, vz = a * dir[0] + c * dir[2]
+    const outward = flat ? dy : z
+    if (outward <= 0.015) continue
+    const x = c * dx - a * dz, vx = c * dir[0] - a * dir[2]
+    const y = flat ? -z : dy, vy = flat ? -vz : dir[1]
+    const margin = centre
+      ? Math.hypot(dx, dy, dz) * ((touch ? 0.29 : 0.21) + (previous === id ? 0.08 : 0))
+      : touch ? 0.075 : 0.018
+    let enter = 0, exit = best
+    function slab(offset: number, velocity: number, half: number) {
+      if (Math.abs(velocity) < 1e-6) return Math.abs(offset) <= half
+      const lo = (-half - offset) / velocity, hi = (half - offset) / velocity
+      enter = Math.max(enter, Math.min(lo, hi))
+      exit = Math.min(exit, Math.max(lo, hi))
+      return enter <= exit
+    }
+    if (!slab(outward + depth / 2, flat ? dir[1] : vz, depth / 2 + margin) ||
+        !slab(x, vx, width / 2 + margin) || !slab(y, vy, height / 2 + margin) ||
+        w.occluded(eye, p)) continue
+    best = enter
+    result = id
+  }
+  return result
+}
+
+export function pickDiscovery(w: Walking, s: Story, dir: Vec, touch: boolean, pose?: Pose) {
+  return findDiscovery(w, s, dir, touch, false, pose)
+}
+
+export function nearDiscovery(s: Story, w: Walking, touch: boolean, previous?: Readable) {
+  return findDiscovery(w, s, basis(w.yaw, w.pitch), touch, true, undefined, previous)
+}
+
+// The last step of a route can put the object just below the frame.
+// Prompt only when a vertical look alone would put this exact pin in reach.
+export function clueTilt(s: Story, w: Walking, touch: boolean, target?: Destination) {
+  if (!target || !isClue(target) || !markerOwner(s, target)) return
+  const file = clueFile(target)
+  const {p, room} = discoveries[file]
+  if (w.room !== room) return
+  const pitch = Math.atan2(p[1] - HEIGHT, Math.hypot(p[0] - w.x, p[2] - w.z))
+  if (Math.abs(pitch - w.pitch) < .1 || findDiscovery(w, s, basis(w.yaw, pitch), touch, true) !== file) return
+  return pitch > w.pitch ? 'up' : 'down'
+}
+
+// Only point up or down when changing pitch alone can acquire the object.
+// Never widen the interaction cone or pick through the back of a cabinet.
+export function aimTilt(s: Story, w: Walking, touch: boolean, target?: Destination) {
+  if (s.ending) return
+  const clue = clueTilt(s, w, touch, target)
+  if (clue) return clue
+  let best = Infinity, tilt: 'up' | 'down' | undefined
+  const forward = basis(w.yaw)
+  for (const id of stationNames) {
+    if (id === 'tape' && s.tape !== 'rack') continue
+    const {p, room} = stations[id]
+    if (w.room !== room) continue
+    const x = p[0] - w.x, z = p[2] - w.z
+    const distance = Math.hypot(x, z)
+    if (distance > reach || distance >= best || x * forward[0] + z * forward[2] < distance * .52) continue
+    const pitch = Math.atan2(p[1] - HEIGHT, distance)
+    if (Math.abs(pitch - w.pitch) < .08 || w.nearStation(reach, touch, pitch) !== id) continue
+    tilt = pitch > w.pitch ? 'up' : 'down'
+    best = distance
+  }
+  return tilt
+}
+
+export function nearbyStation(s: Story, w: Walking) {
+  const eye: Vec = [w.x, HEIGHT, w.z]
+  let nearest = Infinity, result: StationID | undefined
+  for (const id of stationNames) {
+    const {room, p, yaw} = stations[id]
+    if (room !== w.room || (id === 'tape' && s.tape !== 'rack')) continue
+    const x = p[0] - w.x, z = p[2] - w.z
+    const d = Math.hypot(x, z)
+    if (d > reach || d >= nearest || x * Math.sin(yaw) + z * Math.cos(yaw) > -.04 || w.occluded(eye, p, id)) continue
+    nearest = d
+    result = id
+  }
+  return result
+}
 
 /** Acquire with the normal cone. A visible prompt can survive about ten
  * degrees of drift while the operator coasts to a stop. Recheck the broader
@@ -220,6 +320,7 @@ part('signature', 'body', [-0.487, 1.111, -0.046], [0.154, 0.133, 0.008, 0.007],
 part('echo', 'face', [0.566, 1.198, -0.314], [0.251, 0.141], 0.033)
 part('echo', 'face', [0.4255, 1.337, 0.0161], [0.149, 0.084], 0, -0.075, 0.066)
 part('power', 'face', [-0.421, 1.151, 0.048], [0.345, 0.194])
+part('power', 'disc', [0, 1.067, 0.042], [0.336, 0.336])
 part('power', 'disc', [0.424, 1.146, 0.077], [0.236, 0.236])
 part('kill', 'face', [-0.692, 1.545, -0.037], [0.356, 0.2])
 part('tape', 'face', [0, 1.703, 0.027], [0.419, 0.236])

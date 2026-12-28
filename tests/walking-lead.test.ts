@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {newIncident, tune} from '../shared/story/core.ts'
+import {inspect} from '../shared/story/consoles.ts'
+import {exchange, transmit} from '../shared/story/conversation.ts'
 import {Walking, still} from '../shared/walk.ts'
 import {Navigation} from '../src/play/navigation.ts'
 
 function walkLead() {
   const s = newIncident(1)
   tune(s, 'ada')
+  inspect(s, 'call')
+  transmit(s, 'ada', 'call')
+  exchange(s, 'ada', 'What do you need to vote no?')
   const w = new Walking([])
   const nav = new Navigation(w)
   assert.equal(nav.hint(s).target, 'routes')

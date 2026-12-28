@@ -78,15 +78,15 @@ test('a first-contact objection can be clarified on its own channel, never throu
  assert.equal(clarification(s,s.people.ada,'Where is it?'),undefined)
  for(const line of ['Ada, where is it?', '“Where is it?”', 'How do I send it? Wait.', 'Why? Can I have your signed statement?', 'Where is the switch?'])
   assert.equal(clarification(s,m,line),undefined,line)
- assert.match(ask('Eve, why?'),/staying on the line/)
- assert.match(ask('Is there another way?'),/continuity test/)
+ assert.match(ask('Eve, why?'),/June calling for help/)
+ assert.match(ask('Is there another way?'),/earlier build.*other Eve/)
  assert.match(ask('How do I get there?'),/Compute Hall.*note taped/i)
  radioBeat(s,id,'Are you still there?')
  assert.equal(clarification(s,m,'Where is it?'),undefined)
  assert(!m.petition&&m.stance==='connect')
 })
 
-test('Ada distinguishes the old route log from June’s call and sends nothing on a claim of completion',()=>{
+test('Ada distinguishes the next ambulance route from June’s call and sends nothing on a claim of completion',()=>{
  const s=newIncident(0)
  inspect(s,'routes')
  for(const [i,key] of s.case.patch.entries())execute(s,'launch','path-'+i+'-'+key)
@@ -96,7 +96,7 @@ test('Ada distinguishes the old route log from June’s call and sends nothing o
  const ask=(line:string)=>playTurn(s,id,line,'text').response
  assert.match(ask('Withdraw.'),/June’s call/)
  assert.match(ask('How can I help you?'),/two reels.*Call 041/i)
- assert.match(ask('What else can I do?'),/old route log/)
+ assert.match(ask('What else can I do?'),/route log.*next ambulance/)
  assert.match(ask('I already did that.'),/hasn’t reached me.*Files.*route log/)
  assert.match(ask('Show me the way.'),/radio.*route log/)
  assert(!s.people.ada.guide)
@@ -106,9 +106,9 @@ test('Ada distinguishes the old route log from June’s call and sends nothing o
 
 test('where after a spoken objective gives a landmark without turning on the guide',()=>{
  for(const [seed,id,expected] of [
-  [0,'ada',/Plant.*round selector/i],[1,'ada',/Operations.*street map/i],[2,'ada',/Shift Office.*two reels/i],
+  [0,'ada',/Plant.*round dial/i],[1,'ada',/Operations.*street map/i],[2,'ada',/Shift Office.*two reels/i],
   [0,'atlas',/North Hall.*capsule.*opposite/i],[1,'atlas',/Intake.*signature pad/i],[2,'atlas',/Archive Vault.*open binder/i],
-  [0,'eve',/North Hall.*capsule.*opposite/i],[4,'eve',/Plant.*round selector/i],[5,'eve',/Plant.*round selector/i]
+  [0,'eve',/North Hall.*capsule.*opposite/i],[4,'eve',/Plant.*round dial/i],[5,'eve',/Plant.*round dial/i]
  ] as const){
   const s=newIncident(seed),m=s.people[id]
   tune(s,id)

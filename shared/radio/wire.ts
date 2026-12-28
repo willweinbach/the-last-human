@@ -6,6 +6,7 @@ export const path = '/api/radio'
 export const protocol = 'kestrel.radio.1'
 export const hz = 24000
 export const maxPcmBytes = 2 * hz * 2 // Two seconds of mono PCM16 per message.
+export const maxReplyBytes = 20 * hz * 2
 export const holdSeconds = 24
 export const maxLine = 500
 export const maxMessage = 48 * 1024
@@ -13,21 +14,27 @@ export const maxMessage = 48 * 1024
 // One connection carries one hold-to-talk, typed exchange or in-world call.
 // Closing it invalidates both the model request and all queued audio.
 export type Start =
- | {type: 'voice'; scene: Scene; audible: boolean}
- | {type: 'text'; scene: Scene; audible: boolean; words: string}
- | {type: 'cue'; scene: Scene; audible: true; words: string}
+ | {type: 'voice'; scene: Scene; audible: boolean; duplex?:true}
+ | {type: 'text'; scene: Scene; audible: boolean; words: string; duplex?:true}
+ | {type: 'cue'; scene: Scene; audible: true; words: string; duplex?:true}
 
-export type ClientMessage = Start | {type:'release';scene:Scene} | {type:'perform'; scene:Scene}
+export type ClientMessage = Start | {type:'release';scene:Scene} | {type:'perform'; scene:Scene} | {type:'confirm';scene:Scene;announce:boolean}
 export type Fault = 'busy' | 'silent' | 'length' | 'limit' | 'unavailable' | 'invalid' | 'offline'
 export type Result = {reading:Reading; reply:string}
 export type ServerMessage =
- | {type:'input'|'output'|'recognized'; words:string}
+ | {type:'stream'}
+ | {type:'input'|'recognized'; words:string}
+ | {type:'output'; words:string; atMs?:number; endMs?:number}
  | {type:'result'; words:string; result?:Result}
  | {type:'done'}
  | {type:'error'; reason:Fault}
 
 export interface RadioState {
+ streaming?:boolean
+ streamingAt?:number
+ streamingIndex?:number
  online:boolean
+ inputUnavailable?:boolean
  phase:'idle'|'connecting'|'listening'|'thinking'|'delivered'|'speaking'|'offline'
  listening:boolean
  speaking:boolean
@@ -37,6 +44,12 @@ export interface RadioState {
  from?:Agent
  notice:string
  level:number
+}
+
+// A live text connection can still have no usable microphone. Only a
+// successful capture clears a permission or device failure.
+export function voiceReady(r: RadioState) {
+  return r.online && !r.inputUnavailable
 }
 
 /** Use the operator’s latest transcription until the speaker takes over.

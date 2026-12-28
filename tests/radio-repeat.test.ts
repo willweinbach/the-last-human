@@ -40,11 +40,11 @@ test('repeating a time check reads the moving clock and the applied filter',()=>
  inspect(s,'consent')
  for(const bit of [1,4,16])execute(s,'recorder','field-'+bit)
  assert(execute(s,'recorder','filter').success)
- assert.match(ask('Say that again please.'),/09:51.*route and times/)
+ assert.match(ask('Say that again please.'),/09:51.*route and times/i)
  advance(s,12)
- assert.match(ask('How long do we have?'),/09:39 until the link/)
+ assert.match(ask('How long do we have?'),/09:39 left before we cut power/)
  advance(s,2)
- assert.match(ask('Please repeat your last transmission.'),/09:37 until the link/)
+ assert.match(ask('Please repeat your last transmission.'),/09:37 left before we cut power/)
 })
 
 test('a repeat after a power change uses the agent’s latest reaction rather than an expired offer',()=>{
@@ -64,7 +64,7 @@ test('a repeat after a power change uses the agent’s latest reaction rather th
  advance(s,1)
  assert(execute(s,'power','cradle',2).success)
  const current=s.people.eve.history.at(-1)!.body
- assert.match(current,/current again/)
+ assert.match(current,/power again.*hands off that switch/)
  assert.equal(say('Repeat that.'),current)
  say('Yes.')
  assert.equal(s.people.eve.offers[0].status,'honored')
@@ -99,10 +99,10 @@ test('a transfer countdown belongs to the pending feed, including on a repeat',(
   advance(s,21.25)
   assert.match(ask('Could you repeat that?'),/switches in 1 second\./)
   advance(s,.75)
-  assert.match(ask('Say that again.'),/routed to the cradle/)
+  assert.match(ask('Say that again.'),/power goes to the cradle/)
   assert.match(ask('How long do we have to cancel the transfer?'),/No transfer is pending/)
   assert.equal(s.feed,'cradle')
-  assert.match(playTurn(s,id,'How long until the link?','text').response,/09:38 until the link/)
+  assert.match(playTurn(s,id,'How long until the link?','text').response,/09:38 left before we cut power/)
  }
  for(const line of ['When does the feed switch? Cancel it.','What if I move the feed?',
    'How long to move the feed and will you withdraw?','When will the upload happen?',
@@ -119,6 +119,6 @@ test('the three-minute alert counts withdrawals already made',()=>{
   advance(s,.1)
   const message=s.log.at(-1)
   assert.equal(message?.signal,'time')
-  assert.match(message!.text,first?/One more withdrawal/:/Two withdrawals/)
+  assert.match(message!.text,first?/one more NO/:/two NO votes/)
  }
 })

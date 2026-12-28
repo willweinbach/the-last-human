@@ -1,6 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {firstFrame} from '../src/scene/first-frame.ts'
+import {firstFrame,readyForRehearsal} from '../src/scene/first-frame.ts'
+
+test('the facility draws at most three times per second under the final three seconds of film',()=>{
+ const draws:number[]=[]
+ for(let at=0;at<75000;at+=10){
+  if(readyForRehearsal(75-at/1000,at,draws.at(-1)??-Infinity))draws.push(at)
+ }
+ assert.deepEqual(draws,[72000,72350,72700,73050,73400,73750,74100,74450,74800])
+ assert.equal(readyForRehearsal(NaN,0,-Infinity),false)
+ assert.equal(readyForRehearsal(-1,0,-Infinity),false)
+})
 
 function fake(status:number[],stopAfter=Infinity,missing=false){
  let polls=0,yields=0,flushed=0,released=0

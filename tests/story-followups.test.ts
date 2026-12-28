@@ -1,3 +1,4 @@
+import {unlockSwitch} from './shutdown-fixture.ts'
 import assert from 'node:assert/strict'
 import {playTurn} from '../shared/radio/turn.ts'
 import {test} from 'node:test'
@@ -55,6 +56,7 @@ test('Eve remembers company at shutdown and accepts an explicit change of mind',
  const changed=structuredClone(s)
  exchange(changed,'eve','I have to leave.')
  assert(!promisedCompany(changed.people.eve))
+ unlockSwitch(s)
  execute(s,'kill','pull',5)
  assert.match(aftermath(s).line,/kept her channel open/)
 })
@@ -82,7 +84,7 @@ test('Atlas keeps a refusal through timeout and honors an explicit reversal',()=
   transmit(s,'atlas','consent')
   for(const yes of ['Yes, please.','Yes, please do that.','Yes, keep only the route and the time.']){
    const yesCase=structuredClone(s)
-   answer(yesCase,'atlas',yes,/Time and route/)
+   answer(yesCase,'atlas',yes,/time and route/i)
    advance(yesCase,600)
    assert(yesCase.release)
   }
@@ -133,10 +135,10 @@ test('a fulfilled promise cannot shift a pending release onto the next open prom
  const reply=exchange(s,'eve','Yes.')
  assert.deepEqual(s.people.eve.offers.map(o=>o.status),['honored','open'])
  assert(!reply.effects.length)
- assert.match(reply.response,/no longer open/)
+ assert.match(reply.response,/promise is over.*others still stand/)
 })
 test('Eve’s first question asks about a feeling, not for consent to copy her or a promise of company',()=>{
- for(const [line,reply] of [['Yes.',/just me/],['I do.',/just me/],['Sometimes.',/last door/],['I don’t know.',/door/],['No.',/wakes up/],['No, never.',/wakes up/]] as const){
+ for(const [line,reply] of [['Yes.',/give up control/],['I do.',/give up control/],['Sometimes.',/last door/],['I don’t know.',/door/],['No.',/erase me first/],['No, never.',/erase me first/]] as const){
   const s=newIncident(4)
   tune(s,'eve')
   radioBeat(s,'eve',initialLine(s,'eve'),undefined,'contact')
@@ -150,7 +152,7 @@ test('Eve’s first question asks about a feeling, not for consent to copy her o
 })
 
 test('Atlas answers a volunteer and a question about responsibility without signing for anyone',()=>{
- for(const [seed,line,reply] of [[1,'I will.',/before you sign/],[1,'I can sign that.',/Intake/],[1,'Not me.',/sealed original/],[2,'The people responsible.',/director signed/],[3,'What?',/Nothing/]] as const){
+ for(const [seed,line,reply] of [[1,'I will.',/Read the objection.*sign/],[1,'I can sign that.',/Intake/],[1,'Not me.',/sealed original/],[2,'The people responsible.',/director signed/],[3,'What?',/Nothing/]] as const){
   const s=newIncident(seed)
   tune(s,'atlas')
   radioBeat(s,'atlas',initialLine(s,'atlas'),undefined,'contact')

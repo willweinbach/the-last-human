@@ -1,0 +1,136 @@
+/* The three figures in the radio are the operator's notes. Only the lower,
+   larger display belongs to the switch itself. */
+.shutdown-slots {
+  display:flex;flex:none;align-items:center;justify-content:space-between;
+  gap:.55rem;min-width:0;padding:.52rem .7rem;
+  color:var(--muted);font:500 .86rem/1.25 var(--sans);
+  border-block:1px solid var(--line);background:#070b13ad;
+}
+.shutdown-slots>span:first-child {color:var(--paper);font-weight:600}
+.shutdown-slot {display:inline-flex;align-items:center;gap:.35rem}
+.shutdown-slot b {
+  min-width:1.45rem;min-height:1.55rem;text-align:center;
+  color:var(--dim);border:1px dashed var(--line);border-radius:3px;font:500 1rem/1.45 var(--mono);
+}
+.shutdown-slot.known b {color:var(--good);border:1px solid #93ead466;background:#93ead414}
+.radio>.shutdown-slots {padding:.26rem 1.45rem}
+.shutdown-keypad {
+  --keypad-accent:var(--good);
+  display:grid;gap:.75rem;min-width:0;margin-block:.25rem .45rem;
+}
+.shutdown-keypad p {color:var(--paper);font-size:1rem}
+.shutdown-keypad.accepted p {color:var(--good);font-weight:600}
+.shutdown-keypad.rejected {--keypad-accent:var(--danger)}
+.shutdown-keypad.rejected .shutdown-readout>span {color:#ffadbc}
+.shutdown-calls {display:flex;gap:.45rem}
+.shutdown-calls button {padding:.5rem;flex:auto;min-width:0;gap:.45rem}
+.shutdown-calls button span {font:500 .86rem var(--mono);color:var(--muted)}
+.shutdown-readout {
+  display:flex;align-items:center;justify-content:space-between;gap:.8rem;
+  padding:.1rem 0;font-size:1rem;
+}
+.shutdown-readout>div {display:flex;gap:.42rem}
+.shutdown-readout b {
+  display:grid;place-items:center;
+  width:clamp(2.15rem,6.25dvh,3rem);height:clamp(2.55rem,6.75dvh,3.2rem);
+  background:#01060b9e;border:1px solid var(--line);border-bottom:2px solid var(--line);
+  color:var(--paper);font:500 1.7rem/1 var(--mono);font-variant-numeric:tabular-nums;
+}
+.shutdown-readout b.current {
+  color:var(--keypad-accent);border-bottom-color:var(--keypad-accent);
+  background:color-mix(in srgb,var(--keypad-accent) 9%,#070a11);
+}
+.shutdown-keys {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;
+}
+.shutdown-keys button {
+  min-height:clamp(44px,6.5dvh,60px);
+  padding:.25rem;background:#cbd9ed14;border:1px solid #dae5f42b;
+  border-radius:4px;font:500 1.4rem/1 var(--mono);
+}
+.shutdown-keys button[data-go="act/clear"],.shutdown-keys button[data-go="act/enter"] {
+  font:600 1rem/1.2 var(--sans);
+}
+.shutdown-keys button[data-go="act/enter"] {color:var(--good);border-color:#93ead455}
+.shutdown-keys button[data-go="act/enter"]:enabled {color:#07191c;background:var(--good)}
+.shutdown-keys button:enabled:is(:hover,:focus-visible) {background:#ebf7ff;color:#080b11}
+.shutdown-keys button:enabled:active {background:#b9d6ed}
+[data-contrast] .shutdown-keys button {border-color:var(--muted)}
+@media(max-height:650px),(max-width:440px) {
+  .shutdown-slots,.radio>.shutdown-slots {gap:.28rem;padding:.35rem .55rem;font-size:.82rem}
+  .shutdown-slot {gap:.23rem}
+  .shutdown-slot b {min-height:1.3rem;min-width:1.28rem;font-size:.88rem}
+  .shutdown-keys {gap:.32rem}
+  .shutdown-keypad {gap:.52rem}
+}
+@media(max-height:500px) {
+  .radio>.shutdown-slots {padding-block:.16rem}
+  .terminal .stack:has(.shutdown-keys) {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+    gap:.32rem .85rem;padding-block:.4rem;
+  }
+  .shutdown-keypad:has(.shutdown-keys) {display:contents}
+  .shutdown-keypad:has(.shutdown-keys) .shutdown-slots {grid-area:1/1;flex-wrap:wrap}
+  .shutdown-keypad:has(.shutdown-keys) .shutdown-slots>span:first-child {width:100%}
+  .shutdown-keypad:has(.shutdown-keys) .shutdown-slot {flex-direction:column}
+  .shutdown-readout {grid-area:2/1;flex-direction:column;align-items:flex-start;gap:.35rem;font-size:.9rem}
+  .shutdown-keys {grid-row:1/4;grid-column:2}
+  .terminal .stack:has(.shutdown-keys) [data-go="act/lower"] {grid-area:3/1;padding:.35rem .55rem}
+  .terminal .stack:has(.shutdown-keys) [data-go="act/lower"] em {display:none}
+  .terminal .stack:has(.shutdown-keys) .desc {grid-column:1/-1;grid-row:4;font-size:.86rem}
+}
+@media(max-width:340px) {
+  .shutdown-slots {font-size:.78rem}
+  .shutdown-slots>span:first-child {max-width:4.8rem}
+}
+
+/* Keep the instrument and the route back to the radio in the same view.
+   Keep the active hit target fixed during a hold, including on touch. */
+#drawer>.terminal:has(.shutdown-keypad) {
+  max-height:100%;width:min(100%,48rem);
+}
+#drawer>.terminal:has(.shutdown-keypad) .stack {
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:.65rem;
+}
+#drawer>.terminal:has(.shutdown-keypad) .desc {font-size:.98rem;line-height:1.32}
+#drawer>.terminal:has(.shutdown-keypad) .choice {padding:.58rem .8rem}
+#drawer>.terminal:has(.shutdown-keypad) :is(.shutdown-keypad,.desc,.choice) {min-width:0}
+#drawer>.terminal:has(.shutdown-keypad) .shutdown-keypad {margin:0}
+#drawer>.terminal:has(.shutdown-keypad) .shutdown-readout {min-height:3rem}
+#drawer>.terminal:has(.shutdown-keypad) .shutdown-keys button {min-height:clamp(44px,5.4dvh,56px)}
+@media(min-width:640px) {
+  #drawer>.terminal:has(.shutdown-keys) .stack {
+    grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+    grid-template-rows:auto auto 1fr auto;gap:.55rem 1.25rem;
+    padding-block:.95rem;
+  }
+  #drawer>.terminal:has(.shutdown-keys) .shutdown-keypad {display:contents}
+  #drawer>.terminal:has(.shutdown-keys) .shutdown-slots {
+    grid-area:1/1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:.32rem .65rem;padding:.48rem .65rem;
+  }
+  #drawer>.terminal:has(.shutdown-keys) .shutdown-slots>span:first-child {grid-column:1/-1}
+  #drawer>.terminal:has(.shutdown-keys) .shutdown-slot {flex-direction:row;justify-content:space-between}
+  #drawer>.terminal:has(.shutdown-keys) .shutdown-keys {grid-area:1/2/5/3}
+  #drawer>.terminal:has(.shutdown-keys) .shutdown-readout {grid-area:2/1;flex-direction:row;align-items:center}
+  #drawer>.terminal:has(.shutdown-keys) .shutdown-readout b {width:2.1rem;height:2.55rem}
+  #drawer>.terminal:has(.shutdown-keys) .desc {grid-area:3/1}
+  #drawer>.terminal:has(.shutdown-keys) .choice {grid-area:4/1}
+  #drawer>.terminal:has(.shutdown-keypad.accepted) .stack:has([data-go="act/pull"]) {
+    grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);
+  }
+  #drawer>.terminal:has(.shutdown-keypad.accepted) :is(.desc,.shutdown-keypad) {grid-column:1/-1}
+}
+@media(max-height:650px) and (max-width:639px) and (min-width:460px) {
+  #drawer>.terminal:has(.shutdown-keys) .stack {grid-template-columns:minmax(0,1fr) minmax(13rem,1.3fr)}
+  #drawer>.terminal:has(.shutdown-keys) .choice {grid-area:3/1}
+}
+#drawer>.terminal:has([data-go="act/pull"].held) {
+  background:transparent;box-shadow:none;backdrop-filter:none;
+}
+#drawer>.terminal:has([data-go="act/pull"].held) > :not(.stack),
+#drawer>.terminal:has([data-go="act/pull"].held) .stack > :not(.held) {
+  visibility:hidden;pointer-events:none;
+}
+#drawer>.terminal:has([data-go="act/pull"].held) .stack {background:none}
+#drawer>.terminal .choice.held[data-go="act/pull"] {background:#17070afb;border-color:#e77d81}

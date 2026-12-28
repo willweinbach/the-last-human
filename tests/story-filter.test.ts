@@ -22,13 +22,14 @@ test('every set of public fields is a draft until an explicit valid application'
   }
   assert.equal(s.audit,mask)
   assert.match(description(s,'vote'),/patient files/)
-  assert.match(description(s,'recorder'),/still queued.*Apply/)
+  assert.match(description(s,'recorder'),/Names, addresses and voices can still go online.*Apply/)
   const applied=execute(s,'recorder','filter')
   assert.equal(applied.success,mask===anonymousMask)
   assert.equal(s.release,mask===anonymousMask)
   if(s.release){
-   assert.match(description(s,'vote'),/anonymous route/)
+   assert.match(description(s,'vote'),/the route and time and a copy of Eve online/)
    assert.match(documentFor(s,'consent').note,/filter applied/)
+   assert.match(description(s,'recorder'),/robots blocked a call/)
    assert.match(applied.message,/Filter applied/)
   }else assert.match(applied.message,/not applied/)
  }
@@ -41,7 +42,7 @@ test('walking away from a draft warns once per change, with an accurate account 
   inspect(s,'consent')
   for(const bit of [1,4,16])execute(s,'recorder','field-'+bit)
   if(seal){
-   assert.match(execute(s,'recorder','write',2).message,/sealed.*still includes private data/)
+   assert.match(execute(s,'recorder','write',2).message,/sealed.*Names, addresses and voices can still go online/)
    assert.match(description(s,'recorder'),/sealed.*Draft only/)
    assert.equal(s.tape,'case')
   }
@@ -50,7 +51,7 @@ test('walking away from a draft warns once per change, with an accurate account 
   moveRoom(s,'archive')
   moveRoom(s,'spine')
   assert.equal(warnings().length,1)
-  assert.match(warnings()[0].text,/Private data remains queued/)
+  assert.match(warnings()[0].text,/changes aren’t saved.*Case recorder.*hide the names/)
   moveRoom(s,'archive')
   execute(s,'recorder','field-4')
   moveRoom(s,'spine')
@@ -71,7 +72,7 @@ test('applying before or after sealing and asking Atlas to apply each protect bo
   for(const bit of [1,4,16])execute(s,'recorder','field-'+bit)
   if(mode==='before')execute(s,'recorder','filter')
   const seal=execute(s,'recorder','write',2)
-  assert.match(seal.message,mode==='before'?/only route and time/:/private data/)
+  assert.match(seal.message,mode==='before'?/Only the route and time/:/Names, addresses and voices/)
   if(mode==='after')assert.match(execute(s,'recorder','filter').message,/sealed original stays with you/)
   if(mode==='remote'){
    transmit(s,'atlas','consent')

@@ -4,31 +4,70 @@ import type {Circuit} from '../../../shared/level.ts'
 import type {Vec} from '../../../shared/site.ts'
 import type {Model} from '../geometry.ts'
 import * as M from '../material.ts'
-import {X,nY,Y,offset,unit} from '../frame.ts'
+import {X,nY,Y,TAU,cross,offset,unit} from '../frame.ts'
 import {press,round} from '../formed.ts'
 import {mm,pt,turned,seal,silicone,satinBronze,anodised,natural,dark,
- burnished,enamel,graphite} from './shop.ts'
+ burnished,enamel,graphite,captive} from './shop.ts'
+
+/** Pressed optical flutes become shallower where the reflector seats. */
+function flutedBowl(b:Model,lens:number,throat:number){
+ const finish=M.surface('#dedbd1',.271,.802,'aluminum',5.91)
+ const profile=[[lens+3.2,5.35,0],[lens+7.25,.79,.71],
+  [lens+12.3,-9.5,1.56],[throat-8.16,-19.2,1.63],
+  [throat-3.06,-28.9,.64],[throat,-30.8,0]]
+ const flutes=28,slices=flutes*6,stride=slices+1
+ const {s,style}=b.patchData(finish)
+ s.reserve(profile.length*stride,(profile.length-1)*slices*6)
+ for(const [row,[radius,y,depth]] of profile.entries()){
+  const [lo,loY,loDepth]=profile[Math.max(0,row-1)]
+  const [hi,hiY,hiDepth]=profile[Math.min(profile.length-1,row+1)]
+  const start=s.vertices
+  for(let i=0;i<=slices;i++){
+   const theta=i*TAU/slices,phase=theta*flutes
+   const x=Math.sin(theta),z=Math.cos(theta),flute=.5-.5*Math.cos(phase)
+   const r=radius+depth*flute,dr=.5*flutes*depth*Math.sin(phase)
+   const axial=hi-lo+(hiDepth-loDepth)*flute
+   const normal=unit(cross([z*r+x*dr,0,-x*r+z*dr],[x*axial,hiY-loY,z*axial]))
+   s.put(b.frame.world(pt(x*r,y,z*r)),b.frame.axis(normal),
+    .24+theta*throat*mm*finish.repeat,.43+y*mm*finish.repeat,style)
+   if(row&&i)s.quad(start-stride+i-1,start-stride+i,start+i,start+i-1)
+  }
+ }
+}
 
 export function can(b:Model,p:Vec,r:number,col:string,power:number,circuit:Circuit='house',reach=6){
- const R=r/mm,n=64,office=b.room==='staff',pendant=b.room==='lobby'&&R>120
+ const R=r/mm,n=64,office=b.room==='staff',lobby=b.room==='lobby',pendant=lobby&&R>120
  const bezel=pendant?satinBronze:office?natural:anodised
  b.at(p,0,()=>{
   const lens=R*.583,throat=R*.806
   // A 9:16 diffusion shot cut to a square before mapping the circular optic.
   const prism=M.portion(M.photograph('lampPrism',col,.37,.02),.046,.218,.908,.51075)
-  b.disc(pt(0,8.6,0),nY,mm*lens,{...prism,emit:5.2,circuit},n)
+  b.disc(pt(0,8.6,0),nY,mm*(lobby?lens-3.9:lens),{...prism,emit:lobby?2.45:5.2,circuit},n)
+  if(lobby){
+   turned(b,[[lens-3.9,8.6],[lens-2.55,7.7],[lens-1.12,7.7],[lens,8.6]],n,M.bright(col,1.24,circuit))
+  }
   turned(b,[[lens,8.6],[lens+1.5,6.27]],n,
-   {...M.bright(col,1.74,circuit),rough:.44})
+   {...M.bright(col,lobby?.94:1.74,circuit),rough:.44})
   turned(b,[[lens+1.5,6.27],[lens+3.2,5.35]],n,seal)
   // The shallow annular lip contains the top of the reflector. The rolled
   // flare faces inward so reflections run all the way down the bright bowl.
-  turned(b,[[lens+3.2,5.35],[lens+7.25,.79],
+  if(lobby)flutedBowl(b,lens,throat)
+  else turned(b,[[lens+3.2,5.35],[lens+7.25,.79],
    [throat-8.16,-19.2],[throat-3.06,-28.9],[throat,-30.8]],n,
    M.surface('#e8e6df',.234,.852,'aluminum',5.91))
   turned(b,[[throat,-30.8],[throat+3.5,-31.42]],n,burnished)
   turned(b,[[throat+3.5,-31.42],[throat+6.25,-31.03]],n,seal)
   turned(b,[[throat+6.25,-31.03],[R-4.25,-31.42],[R,-28.3],[R,-24.6]],n,bezel)
   turned(b,[[R,-24.6],[R-.94,-23.73],[R,-22.4]],n,silicone)
+  if(lobby){
+   turned(b,[[R-2.1,-29.77],[R-1.22,-28.9],[R-1.81,-27.6],[R-.74,-26.74]],n,dark)
+   for(let i=0;i<3;i++){
+    const theta=(i+.23)*TAU/3,seat=R-8.3
+    const position=pt(Math.sin(theta)*seat,-31.48,Math.cos(theta)*seat)
+    b.disc(position,nY,.0053,dark,24)
+    b.at(position,0,()=>captive(b,0,0,.14,theta),Math.PI/2)
+   }
+  }
   // Lobby cups seat in the dark cylinders mounted by the intake fit-out.
   // The office version has its own reduced-diameter T-grid neck.
   if(office){

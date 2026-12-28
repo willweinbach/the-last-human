@@ -32,7 +32,7 @@ test('the radio distinguishes quiet company from a formal deal, and a goodbye cl
   radioBeat(s,'eve',initialLine(s,'eve'),undefined,'contact')
   if(!direct)exchange(s,'eve','Yes.')
   exchange(s,'eve',direct?'I’ll stay on the line with you.':'Yes.')
-  const display=()=>receiver(s,'log',false)
+  const display=()=>receiver(s,'log')
   assert.match(display(),/offered to stay.*channel is open/)
   assert.doesNotMatch(display(),/No promises/)
   assert(!s.people.eve.offers.length)
@@ -66,10 +66,10 @@ test('the physical bridge survives a loss of standby through local and remote re
    inspect(s,'echo')
    transmit(s,'eve','echo')
    const r=exchange(s,'eve','Please take standby power.')
-   assert.match(r.response,/bridge held/)
+   assert.match(r.response,/power again.*stay awake/)
   }else{
    const result=execute(s,'power','cradle',2)
-   assert.match(result.message,/back on standby/)
+   assert.match(result.message,/power again.*stay awake/)
   }
   assert(powered(s))
   assert(!buttons(s,'cradle').some(b=>b.id==='bridge'))

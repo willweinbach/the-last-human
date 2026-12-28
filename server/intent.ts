@@ -13,7 +13,7 @@ export function includes(line:string,quote:string) {
 // offline play. Only exceptional actions need a second check on the words.
 // Other people's memories and earlier operator turns cannot supply consent.
 const pledge:Record<Pledge,RegExp>={
- manual:/\b(manual|human|dispatchers?|phone bank|people on|staff the|operators?|take calls)\b/,
+ manual:/\b(manual|humans?|dispatchers?|phone bank|people on|staff the|operators?|take calls|(?:people|a person) (?:to )?(?:take|answer) (?:emergency )?calls)\b/,
  fix:/\b(route|test|validation|map|dispatch|patch|ambulance|address|routing|repair)\b/,
  testify:/\b(put my name|my name on|sign|signature|badge|testify|objection|affidavit|sworn|under oath|on record|answer for|responsibility)\b/,
  proof:/\b(evidence|proof|case|original|sealed|report|recording|capsule|archive|unaltered|audit|trail)\b/,

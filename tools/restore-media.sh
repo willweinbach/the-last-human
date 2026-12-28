@@ -23,15 +23,22 @@ for dest in "${folders[@]}"; do
     exit 1
   fi
 done
-for asset in "${files[@]}"; do
+fetch_asset() {
+  local tag="$1" asset="$2"
   if [[ ! -f "$cache/$asset" ]]; then
-    gh release download studio-01 --repo willweinbach/the-last-human --pattern "$asset" --dir "$cache"
+    gh release download "$tag" --repo willweinbach/the-last-human --pattern "$asset" --dir "$cache"
   fi
-  awk -v f="$asset" '$2==f{print}' tools/studio-01.sha256 | (cd "$cache" && shasum -a 256 -c -)
+  awk -v f="$asset" '$2==f{print}' "tools/$tag.sha256" | (cd "$cache" && shasum -a 256 -c -)
+}
+for asset in "${files[@]}"; do
+  fetch_asset studio-01 "$asset"
 done
+fetch_asset game-02 runtime-02.tar
 cat "$cache"/game.tar.a{a,b} | tar -xf - -C "$stage/tree"
 # This replaces only the original game print in the staging area.
 tar -xf "$cache/opening.tar" -C "$stage/tree"
+# Overlay the current Dispatch and Briefing films, witness audio and site assets.
+tar -xf "$cache/runtime-02.tar" -C "$stage/tree"
 if [[ $mode == --studio ]]; then
   cat "$cache"/materials.tar.a{a,b,c} | tar -xf - -C "$stage/tree"
   # The latest exterior is already tracked in Git.

@@ -1,3 +1,4 @@
+import {collectDigits} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {agents,type Agent,type StationID} from '../shared/site.ts'
@@ -58,6 +59,7 @@ test('a conditional bargain or a question can never cast the deciding vote',()=>
 
 test('a threat is not by itself a demand to cancel transmission',()=>{
  const s=newIncident(0)
+ collectDigits(s)
  execute(s,'kill','lift',1)
  assert.equal(exchange(s,'eve','I will erase you.').reading.approach,'intimidate')
  assert(!s.people.eve.petition)
@@ -102,6 +104,10 @@ test('concrete pledges follow the subject even on another channel',()=>{
   ['ada','I’ll keep Eve alive on standby.','power'],
   ['eve','I will preserve your account.','witness'],
   ['ada','I will fix the map for the dispatchers.','fix'],
+  ['ada','I will test a route for the next ambulance.','fix'],
+  ['ada','I will test the route for the next ambulance.','fix'],
+  ['ada','I will get people to answer calls.','manual'],
+  ['ada','I will send calls back to people.','manual'],
   ['atlas','I’ll keep the names private.','privacy'],
   ['eve','I’ll put my name on the report.','testify'],
   ['eve','I’ll keep human dispatch on standby.','manual']
@@ -111,6 +117,8 @@ test('concrete pledges follow the subject even on another channel',()=>{
   'I promise not to copy you.',
   'I will never copy you.',
   'Maybe I will save the case.',
+  'What if I get people to answer calls?',
+  'I won’t test a route for the next ambulance.',
   'I will try to get standby.',
   'I will keep talking to you.',
   'I won’t let them erase you.',
@@ -148,6 +156,6 @@ test('specific directions outrank the agenda and never operate the destination',
   assert.equal(s.feed,'idle')
  }
  const v=newIncident(0)
- assert.match(exchange(v,'ada','Where is June?').response,/safe|drill/i)
+ assert.match(exchange(v,'ada','Where is June?').response,/June.*died/i)
  assert.equal(v.people.ada.guide,undefined)
 })

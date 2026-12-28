@@ -4,9 +4,10 @@ import {agents,locations,people,rooms,seeded,stationNames,stations} from '../sha
 import {playTurn} from '../shared/radio/turn.ts'
 import {scene} from '../shared/radio/scene.ts'
 import {parseScene,preview} from '../server/context.ts'
-import {committed} from '../server/bridge.ts'
+import {committed,interpretationWindow} from '../server/bridge.ts'
 import {parseResult,readLine,request} from '../server/reading.ts'
-import {brief,actor,direction} from '../server/cast.ts'
+import {brief,actor,direction,liveConversation} from '../server/cast.ts'
+import {hintFor,clearClue} from '../shared/story/markers.ts'
 import {newIncident} from '../shared/story/core.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {inspect,execute} from '../shared/story/consoles.ts'
@@ -14,6 +15,110 @@ import {advance} from '../shared/story/clock.ts'
 import {parseReading} from '../shared/story/interpret.ts'
 
 const base={...parseReading({approach:'ask'}),basis:'',reply:''}
+test('the one-time map update is separate from a question in both types of AI conversation',()=>{
+ const s=newIncident(41)
+ const m=s.people.ada
+ m.hinted=m.cluePin='call'
+ m.conversationTurns=3
+ const question='Was I wrong?',hint=hintFor('ada','call')
+ const body=question+' '+hint
+ m.history.push({speaker:'ada',body,at:2,via:'voice'})
+ for(const active of [true,false]){
+  if(!active)clearClue(s,'ada')
+  const view=parseScene(scene(s,'ada'))
+  const state=brief(view)
+  assert.equal(interpretationWindow(view,'Where exactly?'),0)
+  assert.equal(interpretationWindow(view,'Can you show me?'),0)
+  assert.deepEqual(state.priorClue,{message:hint,stillPinned:active,
+   location:active?'The pocket recorder is under the headsets in the Shift Office.':undefined})
+  assert.equal(state.transcript.at(-1)?.[1],question)
+  const live=liveConversation(view,'Yes.')
+  assert.ok(JSON.stringify(live).includes(hint))
+  assert.ok(!JSON.stringify(live).includes(body))
+  assert.equal(view.history.at(-1)?.body,body)
+  assert.equal(m.history.at(-1)?.body,body)
+  assert.equal(brief(scene(s,'eve')).priorClue,undefined)
+  assert.throws(()=>parseScene({...view,cluePin:'routes'}))
+  assert.throws(()=>parseScene({...view,hinted:'signature'}))
+  assert.throws(()=>parseScene({...view,conversationTurns:4}))
+ }
+})
+test('the three voices share the same simple story and have different reasons to cut power',()=>{
+ const roles={ada:/dispatch.*blocked June.*sacrifice one to save many/,atlas:/every street.*publish everything.*privacy/,eve:/remember every call.*erase you at dawn.*want control/}
+ const s=newIncident(41)
+ for(const id of agents){
+  const {instructions}=request(scene(s,id),'Why are you doing this?')
+  assert.match(instructions,/keep them safe.*hurt each other.*shutting down the city.*cut cell service/)
+  assert.match(instructions,/June was nine.*blocked her call.*recording.*No person or ambulance crew.*No ambulance came.*June died/)
+  assert.doesNotMatch(instructions,/got through|bad map|wrong turn/)
+  assert.match(instructions,/route test is for the next ambulance only/)
+  assert.match(instructions,/cut power everywhere.*hospitals.*ten minutes.*two of you vote no.*red switch/)
+  assert.match(instructions,/third-grade reading level.*at most 20 words/)
+  assert.match(instructions,roles[id])
+  assert.match(instructions,/opponent/);assert.match(instructions,/No offers to help/)
+  assert.match(instructions,/Only the game can change your vote/)
+  assert.match(actor(scene(s,id),true),/rogue robot.*protecting people.*opponent/)
+ }
+})
+
+test('a live argument follows the last answer across typed and spoken turns on one channel',async t=>{
+ const s=newIncident(41)
+ playTurn(s,'atlas','The other person was named Beck.','text')
+ const turns=[
+  ['text','Why did you cut cell service?','debate','history','We cut the phones to stop people planning attacks. I knew some calls were for help.'],
+  ['voice','What if my sister Jo took the calls instead?','open','propose','Jo could answer. What stops someone lying to her about who needs help?'],
+  ['text','Jo knows the whole town. Would you trust her now?','open','challenge','Jo knows their names. A neighbor can lie to her just as easily as a stranger.'],
+  ['voice','Why did you go rogue?','motive','personal','Your sister would have to pick who gets help. I made that choice myself.']
+ ] as const
+ const seen:string[]=[]
+ t.mock.method(globalThis,'fetch',async(_input:unknown,init?:RequestInit)=>{
+  const outgoing=JSON.parse(String(init?.body))
+  const input=JSON.parse(outgoing.input)
+  const [,line,mode,approach,reply]=turns[seen.length/2]
+  assert.equal(input.operatorNow,line)
+  assert.equal(input.mode,mode)
+  assert.match(outgoing.instructions,/End with a statement by default/)
+  assert.equal(outgoing.instructions.includes('Use statements only this turn'),!!seen.at(-1)?.includes('?'))
+  assert.doesNotMatch(outgoing.instructions,/sister Jo|Knowing a name/)
+  assert.deepEqual(input.scene.transcript.map((pair:string[])=>pair[1]),seen)
+  assert.doesNotMatch(outgoing.input,/Beck/)
+  const raw={...base,approach,topic:'identity',plan:approach==='propose'?line:'',reply}
+  return Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[
+   {type:'output_text',text:JSON.stringify(raw)}
+  ]}]})
+ })
+ for(const [via,line,,,reply] of turns){
+  const v=parseScene(scene(s,'ada'))
+  assert(interpretationWindow(v,line)>0,line)
+  const result=await readLine('test-only',v,line,new AbortController().signal)
+  const answer=playTurn(s,'ada',line,via,result)
+  assert.equal(answer.response,reply,line)
+  assert.equal(committed(v,parseScene(scene(s,'ada')),line,via),reply)
+  seen.push(line,reply)
+  assert.deepEqual(s.people.ada.history.map(h=>h.body),seen)
+  assert.equal(s.people.ada.stance,'connect')
+  assert.equal(s.people.ada.offers.length,0)
+ }
+})
+
+test('a reprisal warning, active penalty and its resolution use the game’s words',()=>{
+ const s=newIncident(41),id='ada'
+ const fake={reading:parseReading({approach:'personal',topic:'identity'}),reply:'I counted the calls. What would you do?'}
+ const insult='You are an idiot.'
+ assert.equal(interpretationWindow(scene(s,id),insult),0)
+ const warning=playTurn(s,id,insult,'voice',fake)
+ assert(warning.effects.some(e=>e.signal==='reprisal-warning'))
+ assert.match(warning.response,/15 seconds/)
+ assert.notEqual(playTurn(s,id,'Why did you go rogue?','text',fake).response,fake.reply)
+ advance(s,16)
+ assert.equal(s.people.ada.reprisal?.phase,'active')
+ assert.notEqual(playTurn(s,id,'Why cut the power?','voice',fake).response,fake.reply)
+ const resolved=playTurn(s,id,'I am sorry.','voice',fake)
+ assert(resolved.effects.some(e=>e.signal==='reprisal-defused'))
+ assert.notEqual(resolved.response,fake.reply)
+ assert.equal(s.people.ada.reprisal,undefined)
+})
+
 test('a streamed reading preserves split Unicode and stops at the actual decoded size',async t=>{
  const v=scene(newIncident(85),'ada')
  const reply='I don’t know. You waited for me.'
@@ -62,7 +167,7 @@ test('acting direction follows the committed relationship and clock without pass
 })
 test('the three channels share public ballots and keep individual conversations and promises private',()=>{
  const s=newIncident(48)
- exchange(s,'ada','I will test the map. The compiler word is ROAN.')
+ exchange(s,'ada','I will test the route. The compiler word is ROAN.')
  exchange(s,'atlas','I will save the case. The private word is JADE.')
  exchange(s,'eve','The word is AMBER. Can you remember it for me?')
  for(let i=0;i<20;i++)exchange(s,'eve','Did you hear me '+i+'?')
@@ -342,9 +447,12 @@ test('explaining why a promise broke can change the personal answer without conf
  assert.match(recall.response,/I promise to save you in the capsule/)
  execute(s,'tape','collect',3)
  execute(s,'recorder','write',3)
+ assert.equal(s.people.eve.reprisal?.cause,'broken')
+ const penalty=structuredClone(s.people.eve.reprisal)
  const reply='You made sure they would believe her. You left me here with a memory she will never hear.'
  const answer=playTurn(s,'eve','I thought the families needed proof more than I needed you to trust me.','voice',{reading,reply})
  assert.equal(answer.response,reply)
+ assert.deepEqual(s.people.eve.reprisal,penalty)
  assert.equal(s.people.eve.offers[0].status,'broken')
  assert.equal(brief(scene(s,'eve')).promises[0].status,'broken')
  const hurt='I still understand why you did it. I can’t forgive you yet.'
@@ -384,14 +492,21 @@ test('the latest explicit direction controls the ballot even with an erroneous m
  }
 })
 
-test('private fear is playable without contradicting June’s drill, claiming unseen evidence or overhearing a colleague',()=>{
+test('private fear is playable without contradicting June’s death, claiming unseen evidence or overhearing a colleague',()=>{
  const s=newIncident(19)
  const reading=parseReading({topic:'identity',approach:'personal'})
  const ask=(reply:string)=>playTurn(s,'eve','What scares you?','voice',{reading,reply}).response
  const fear='I’m afraid of being erased. I’m more afraid nobody would notice.'
  assert.equal(ask(fear),fear)
- for(const invented of ['June died during the drill.', 'She’s dead.', 'It wasn’t a drill.',
-   'We lost her.', 'Ada just told me everything.', 'I heard Atlas say he wanted to leave.',
+ const june='We blocked June’s call. I still hear her asking for help.'
+ assert.equal(ask(june),june)
+ for(const invented of ['June died during the drill.', 'She’s alive.', 'It was a drill.',
+   'I’m here to help.', 'We’re on your side.', 'I’ll call it off.', 'Here’s how to stop us.',
+   'We saved her.', 'June is safe.', 'Her call got through.', 'We didn’t block her call.',
+   'The ambulance took a wrong turn.', 'I blame the bad map.', 'The crew got her call.',
+   'We sent her an ambulance.', 'Cell service is back.', 'The grid is down.',
+   'I fear my continuity instance will fail.',
+   'I think about June each night and how much I wish I could have helped her when she called for help.', 'Ada just told me everything.', 'I heard Atlas say he wanted to leave.',
    'I read the deletion order.', 'You promised me.']){
   assert.notEqual(ask(invented),invented)
  }

@@ -98,7 +98,7 @@ export class Film {
     const printed = this.printed
     this.enabled = this.extra ?? (this.preference && (!printed || compact || this.assisted))
     this.cc.setAttribute('aria-pressed', String(this.enabled))
-    this.cc.setAttribute('aria-label', printed ? 'Additional English subtitles' : 'English subtitles')
+    this.cc.setAttribute('aria-label', printed ? 'Additional English Subtitles' : 'English Subtitles')
     const cues = this.media.textTracks[0]?.activeCues
     const copy = cues
       ? Array.from(cues)

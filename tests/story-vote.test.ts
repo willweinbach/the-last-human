@@ -4,9 +4,19 @@ import {agents} from '../shared/site.ts'
 import {newIncident} from '../shared/story/core.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {execute,inspect} from '../shared/story/consoles.ts'
+import {asksForTerms} from '../shared/story/reservations.ts'
 import {localReading,parseReading} from '../shared/story/interpret.ts'
 
+const termsQuestions=['What do you need to vote no?', 'How can I get you to vote no?', 'Why won’t you vote no?', 'What would make you vote no?']
+test('asking what would earn a no vote is not a request to cast it',()=>{
+ for(const id of agents){
+  for(const line of termsQuestions)assert(asksForTerms(id+', '+line,id),line)
+  assert(!asksForTerms('Will you vote no?',id))
+ }
+})
+
 const discussion=[
+ ...termsQuestions,
  'Maybe we should withdraw?', 'I haven’t asked you to withdraw.', 'Eve wants you to withdraw.',
  'Before you withdraw, please let me explain.', 'Let me think before you change your vote.',
  'I never asked you to stand down.', 'I might tell you to stop the link.', 'I want you to withdraw from the conversation.',
@@ -33,6 +43,7 @@ const vetoes=[
  'Keep your authorization in place.', 'I want you to go online.', 'I don’t want you to withdraw.'
 ]
 const pleas=[
+ 'Will you vote no?', 'Please vote no.', 'Vote no.',
  'Please do not connect.', 'Please don’t send.', 'Disconnect.', 'Disconnect, please.', 'Please stand down now.',
  'I am asking you to withdraw.', 'I want you to change your vote.', 'Please, can you revoke your authorization?',
  'Can you stop the connection?', 'Do not go online.', 'Stand down before it’s too late.', 'I need you to vote no.',
@@ -74,7 +85,9 @@ test('direct pleas remain available at the same point of no return',()=>{
  const base=decisive()
  for(const line of [...pleas,'Eve, withdraw.','Eve will you please withdraw?']){
   const s=structuredClone(base)
-  assert(exchange(s,'eve',line).accepted,line)
+  const answer=exchange(s,'eve',line)
+  assert(answer.accepted,line)
+  assert.match(answer.response,/I vote no\./,line)
   assert.equal(s.ending,'isolated',line)
  }
 })

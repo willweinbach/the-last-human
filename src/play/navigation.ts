@@ -1,4 +1,6 @@
 import {
+  agents,
+  agentName,
   people,
   clamp,
   mix,
@@ -17,11 +19,13 @@ import {
   type Vec
 } from '../../shared/site.ts'
 import {Wayfinding, pathLength, nextRoom} from '../../shared/paths.ts'
+import {clueApproach, records} from '../../shared/discoveries.ts'
 import {angle, heading, Walking, RADIUS} from '../../shared/walk.ts'
-import {landmarkFor} from '../../shared/story/directions.ts'
-import {nextTask} from '../../shared/story/judgment.ts'
-import {isFile, type Story} from '../../shared/story/protocol.ts'
+import type {Story} from '../../shared/story/protocol.ts'
+import {titleCase} from '../../shared/title-case.ts'
 import {numbered, shell, esc} from './view.ts'
+import {currentObjective, objectiveDestination, requestedLead, type Objective} from './objective.ts'
+import {clueFile, clueTarget, destination, isClue, mapNode, markerOwner, type Destination} from './map-targets.ts'
 
 export const stationCode = (id: StationID) => numbered(stationNames.indexOf(id) + 1)
 export const tail = (path: Point[], metres: number, start = path[0]): Point => {
@@ -42,34 +46,43 @@ const agentColor = {ada: rgb(people.ada.color), atlas: rgb(people.atlas.color), 
 export class Navigation {
   field: Wayfinding
   path: Point[] = []
-  pin?: StationID
-  target?: StationID
+  pin?: Destination
+  target?: Destination
   agent?: Agent
   bearing = 0
   metres = 0
   next = ''
-  prompt = ''
+  objective?: Objective
   origin: Point = [0, 0]
   stamp = -1
   until = -1
   lights?: {p: Vec; color: Vec}
   private litAt = 0
   private followed?: StationID
+  private tracking?: Agent
+  private followingTip = false
   private silenced?: StationID
   private cursor = 0
-  private planned = new Map<StationID, {tag: string; path: Point[]}>()
+  private planned = new Map<Destination, {tag: string; path: Point[]}>()
   constructor(walk: Walking) {
     this.field = new Wayfinding(walk)
   }
-  mark(s: Story, id: StationID | undefined) {
+  mark(s: Story, id: Destination | undefined) {
+    if (id && !destination(s, id)) return
     this.pin = id
+    this.followingTip = false
+    this.tracking = id && markerOwner(s, id)
     this.until = -1
     this.stamp = -1
     this.silenced = id ? undefined : this.followed
     this.cursor = s.log.length
   }
   reached(s: Story, id: StationID) {
-    if (this.pin === id) this.pin = undefined
+    if (this.pin === id || this.pin === 'clue-' + id) {
+      this.pin = undefined
+      this.tracking = undefined
+      this.followingTip = false
+    }
     if (this.followed === id) this.silenced = id
     this.stamp = -1
     this.cursor = s.log.length
@@ -77,13 +90,32 @@ export class Navigation {
   hint(s: Story) {
     this.mark(s, undefined)
     this.until = s.t + 18
-    return nextTask(s)
+    return requestedLead(s)
   }
   private updateTarget(s: Story, auto: boolean) {
     const m = s.active ? s.people[s.active] : undefined
     if (this.followed !== m?.guide || this.agent !== s.active) this.silenced = undefined
     while (this.cursor < s.log.length) {
       const b = s.log[this.cursor++]
+      // A robot's first clue draws the path immediately, even with automatic
+      // objectives off. Only a newer tip can replace an automatic route.
+      // Never displace a route the player picked or requested by name.
+      const offered = b.signal === 'clue-pin'
+      const requested = b.signal === 'map-mark' && b.detail === 'clue'
+      if ((requested || (offered && (!this.pin || this.followingTip))) &&
+          b.target && b.from && s.people[b.from].cluePin === b.target) {
+        this.pin = clueTarget(b.target)
+        this.tracking = b.from
+        this.followingTip = offered
+        this.until = -1
+      }
+      if (b.signal === 'map-mark' && b.detail === 'requested' && b.target && b.from &&
+          s.people[b.from].mark === b.target) {
+        this.pin = b.target
+        this.tracking = b.from
+        this.followingTip = false
+        this.until = -1
+      }
       // Asking someone to light a particular route supersedes an earlier
       // pin or hint. An unsolicited change of task must not move a pin.
       if (
@@ -93,33 +125,35 @@ export class Navigation {
         m.history.some(turn => turn.speaker === 'you' && turn.at === b.at)
       ) {
         this.pin = undefined
+        this.tracking = undefined
+        this.followingTip = false
         this.until = -1
         this.silenced = undefined
       }
     }
+    if (this.tracking && this.pin) {
+      // Two channels can independently mark the same console.
+      this.tracking = markerOwner(s, this.pin)
+      if (!this.tracking) {
+        this.pin = undefined
+        this.followingTip = false
+        this.silenced = m?.guide
+      }
+    }
     this.followed = m?.guide
     this.agent = m?.guide ? s.active : undefined
-    const guided = !this.silenced && m?.guide
-    const lead = !this.pin && !guided && (auto || this.until > s.t) ? nextTask(s) : undefined
-    const goal = this.pin ?? (guided || lead?.target)
-    this.target = goal
-    this.prompt = goal ? stations[goal].label : ''
-    if (!goal) return
-    // A file already in hand or a vote request can be handled over radio.
-    // A physical pin still wins when the player wants to revisit a station.
-    if (!this.pin && lead && (goal === 'vote' || (isFile(goal) && s.inventory.includes(goal)))) {
-      this.prompt = lead.label
-      this.target = undefined
-    }
-    if (goal === 'tape' && s.tape !== 'rack') {
-      this.prompt = ''
-      this.target = undefined
-    }
+    this.objective = this.until > s.t ? requestedLead(s) : currentObjective(s)
+    const guided = !this.silenced ? m?.guide : undefined
+    // The suggested next action may be on the radio. A map pin takes precedence.
+    const lead = auto || this.until > s.t ? objectiveDestination(s, this.objective) : undefined
+    const goal = this.pin ?? (guided || lead)
+    this.target = goal === 'tape' && s.tape !== 'rack' ? undefined : goal
   }
   /** A route preview must not move the active guide. Reuse the rest of
    * a route only while its next segment passes the shared capsule checks.
    * Locks, large moves, and movement away from a turn force a fresh plan. */
-  route(id: StationID, s: Story): Point[] {
+  route(id: Destination, s: Story): Point[] {
+    if (isClue(id) && !markerOwner(s, id)) return []
     const f = this.field,
       w = f.walk,
       from: Point = [w.x, w.z]
@@ -158,7 +192,8 @@ export class Navigation {
         }
       }
     }
-    const next = f.plan(from, approach(id), s.gates)
+    const stop = isClue(id) ? clueApproach[clueFile(id)] : approach(id)
+    const next = f.plan(from, stop, s.gates)
     this.planned.set(id, {tag: f.lockTag, path: next})
     return next
   }
@@ -193,7 +228,7 @@ export class Navigation {
     // Keep the collision-checked plan intact. Only its first leg changes
     // length as we move between planner updates.
     const here: Point = [w.x, w.z]
-    const node = stations[this.target],
+    const node = mapNode(this.target),
       [from, next] = this.path
     const remaining = next
       ? this.metres + Math.hypot(next[0] - w.x, next[1] - w.z) - Math.hypot(next[0] - from[0], next[1] - from[1])
@@ -227,6 +262,29 @@ export class Navigation {
 }
 
 export const shape = (x: number, z: number, yaw: number) => `translate(${x} ${z}) rotate(${(yaw * 180) / Math.PI})`
+
+export function playerMarker(x: number, z: number, yaw: number, map: 'pause' | 'drawer' | 'minimap') {
+  const clip = `operator-portrait-${map}`
+  return `<g class="map-player" transform="translate(${x} ${z})" pointer-events="none">
+    <defs><clipPath id="${clip}"><circle r="1.24"/></clipPath></defs>
+    <path class="map-player-heading" transform="${shape(0, 0, yaw)}" d="M0,-1.9 .46,-1.24 -.46,-1.24Z"/>
+    <circle class="map-player-rim" r="1.4"/>
+    <circle class="map-player-backdrop" r="1.25"/>
+    <g clip-path="url(#${clip})">
+      <svg x="-1.24" y="-1.24" width="2.48" height="2.48" viewBox="315 0 430 430">
+        <image href="/interface/operator.webp" width="1024" height="1560"/>
+      </svg>
+    </g>
+  </g>`
+}
+
+export const floorWalls = walls
+  .filter(wall => !wall.gate)
+  .map(wall => wall.axis === 'x'
+    ? `M${wall.fixed},${wall.start}V${wall.end}`
+    : `M${wall.start},${wall.fixed}H${wall.end}`)
+  .join('')
+
 /** The SVG follows the level's metre grid. Omit wall strips, trim and low
  * clutter from the equipment footprints so walkable aisles stay legible. */
 export function floorEquipment(w: Walking) {
@@ -247,90 +305,153 @@ const roomTags: Record<Room, Point> = {
   lobby: [0, 16.4],
   spine: [0, -4.55]
 }
-export function floorTags() {
+// The north-up cutaway and its interactive overlays share this metre grid.
+const floorView = [-22.5, -25.6, 45, 49.6] as const
+const floorCutaway = new URL('./floor-plan.webp', import.meta.url).href
+
+function floorTags(backplate: boolean) {
   return locations
     .map(key => {
       const [x, z] = roomTags[key]
-      return `<text text-anchor="middle" font-size="1.22" fill="${rooms[key].color}" transform="translate(${x} ${z}) rotate(${key === 'spine' ? -90 : 0})">${rooms[key].name}</text>`
+      const name = rooms[key].name
+      const width = name.length * .65 + .72
+      return `<g transform="translate(${x} ${z}) rotate(${key === 'spine' ? -90 : 0})">
+      ${backplate ? `<rect class="room-name-plate" x="${-width / 2}" y="-1.33" width="${width}" height="2.02" rx=".32"/>` : ''}
+      <text text-anchor="middle" font-size="1.22">${name}</text></g>`
     })
     .join('')
 }
-export function preview(s: Story, nav: Navigation, id?: StationID) {
-  const target = id ?? nav.target
-  const route = id ? nav.route(id, s) : nav.path
-  const node = target && stations[target]
-  return {
-    route: route.join(' '),
-    target,
-    label: node ? node.label + ' · ' + Math.ceil(pathLength(route)) + ' m' : 'Select a station',
-    hint: node && target ? landmarkFor(target) + ' ' + node.hint : 'Choose an instrument to see the walking route.'
-  }
+
+function pinLabel(id: Destination, owners: readonly Agent[]) {
+  if (!owners.length) return ''
+  const name = agentName(owners[0]) + (owners.length > 1 ? ' +' + (owners.length - 1) : '')
+  const width = .81 * name.length + .72
+  // Tape and votes sit opposite each other. Stack their badges on
+  // different sides of the disks, and keep the easternmost badge in frame.
+  const x = id === 'kill' ? Math.min(0, 2.42 - width/2) : id === 'clue-order' ? 1.35 : id === 'clue-call' ? -.85 : 0
+  const y = id === 'vote' || id === 'clue-echo' ? -2.12 : 2.12
+  return `<g class="marker-agent" aria-hidden="true">
+    ${isClue(id) ? '' : `<circle r="1.18" stroke="${people[owners[0]].color}" stroke-width=".2" fill="none"/>`}
+    <rect x="${x-width/2}" y="${y-.83}" width="${width}" height="1.66" rx=".3" fill="${people[owners[0]].color}"/>
+    <text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="1.30">${name}</text></g>`
 }
 
-export function atlas(s: Story, route: Navigation) {
+function radioPins(s: Story) {
+  const pins: {agent: Agent; id: Destination}[] = []
+  for (const agent of agents) {
+    const file = s.people[agent].cluePin
+    if (file && !s.inventory.includes(file)) pins.push({agent, id: clueTarget(file)})
+  }
+  for (const agent of agents) {
+    const id = s.people[agent].mark
+    if (id && (id !== 'tape' || s.tape === 'rack')) pins.push({agent, id})
+  }
+  return pins
+}
+
+function pinDirectory(s: Story, route: Navigation) {
+  const rows = radioPins(s).map(({agent, id}) => {
+    const source = agentName(agent)
+    const {room, label} = mapNode(id)
+    const clue = isClue(id)
+    const hint = clue ? `<span class="map-nearby">${records[clueFile(id)].nearby}</span>` : ''
+    const name = source + '’s ' + (clue ? 'clue' : 'pin')
+    return `<div class="map-contact${clue ? ' map-clue' : ''}" style="--contact:${people[agent].color}">
+      <button data-go="route/${id}" aria-pressed="${route.target === id}" title="Track ${name}">
+        <b aria-hidden="true">${clue ? '◆' : stationCode(id)}</b><span><strong>${source}</strong><span class="map-sector"> · ${rooms[room].name}</span><br>${esc(titleCase(label))}${hint}</span>
+      </button>
+      <button data-go="unpin/${agent}/${id}" aria-label="Remove ${name}" title="Remove ${name}">×</button>
+    </div>`
+  }).join('')
+  return rows ? `<section class="map-contacts" aria-label="Pins from the radio">${rows}</section>` : ''
+}
+
+export function floorPlan(s: Story, route: Navigation, layout: 'drawer' | 'pause' = 'drawer') {
   const w = route.field.walk
-  const selected = preview(s, route)
-  const wallsSVG = walls
-    .filter(v => !v.gate)
-    .map(v => (v.axis === 'x' ? `M${v.fixed},${v.start}V${v.end}` : `M${v.start},${v.fixed}H${v.end}`))
-    .join('')
+  const paused = layout === 'pause'
+  const [left, top, width, height] = floorView
   const area = locations
     .map(id => {
-      const {
-        bounds: [x, z, u, v],
-        color
-      } = rooms[id]
-      return `<rect x="${x}" y="${z}" width="${u - x}" height="${v - z}" fill="${color}" opacity="${id === w.room ? 0.24 : 0.08}"/>`
+      const [x, z, u, v] = rooms[id].bounds
+      return `<rect x="${x}" y="${z}" width="${u - x}" height="${v - z}" class="floor-room${id === w.room ? ' present' : ''}"/>`
     })
     .join('')
   const doors = gateNames
     .map(id => {
       const g = gates[id],
         locked = s.gates[id]
-      return `<g transform="translate(${g.x} ${g.z}) rotate(${g.axis === 'x' ? 90 : 0})"><path d="M${-g.width / 2},0h${g.width}" stroke-width=".22" stroke="${locked ? '#ff566e' : '#78b9a6'}" stroke-dasharray="${locked ? '.24 .15' : 'none'}"/></g>`
+      return `<g transform="translate(${g.x} ${g.z}) rotate(${g.axis === 'x' ? 90 : 0})"><path class="floor-passage" d="M${-g.width / 2},0h${g.width}" stroke-width=".25" stroke="${locked ? '#ff566e' : '#bcc0c4'}" stroke-dasharray="${locked ? '.24 .15' : 'none'}"/></g>`
     })
     .join('')
   const markers = stationNames
     .filter(id => id !== 'tape' || s.tape === 'rack')
     .map(id => {
-      const {label, p, room} = stations[id]
-      return `<g transform="translate(${p[0]} ${p[2]})" data-go="route/${id}" class="marker" data-id="${id}"><title>${esc(label)}</title>
-      <circle class="hit" r="1.36" fill="transparent"/><circle r="1.06" fill="${route.target === id ? '#ff2847' : rooms[room].color}"/>
-      <text font-size="1.16" y=".39" fill="#080a12" text-anchor="middle">${stationCode(id)}</text></g>`
+      const {label, p} = stations[id]
+      const owners = agents.filter(agent => s.people[agent].mark === id)
+      const name = esc(titleCase(label)) + (owners.length ? ' · Marked by ' + owners.map(agentName).join(', ') : '')
+      const control = paused ? ` role="button" tabindex="0" aria-label="${name}" aria-pressed="${route.pin === id}"` : ''
+      return `<g transform="translate(${p[0]} ${p[2]})" data-go="route/${id}" class="marker" data-id="${id}"${control}><title>${name}</title>
+      <circle r="1.4" fill="transparent"/>
+      <circle class="marker-pin" r="1.03"/>
+      <text font-size="1.12" text-anchor="middle" dominant-baseline="central">${stationCode(id)}</text>${pinLabel(id, owners)}</g>`
     })
     .join('')
-  return shell(
-    'plan',
-    'Site 07 &nbsp; / &nbsp; ' + rooms[s.room].name,
-    'Floor plan',
-    `
-    <div class="map-grid scroll"><div class="diagram"><svg viewBox="-22.5 -25.6 45 49.6" role="img" aria-label="Floor plan with highlighted path, player position and numbered stations. North is up.">
-      ${area}<g fill="#c5d6ea2a" stroke="#02071366" stroke-width=".09">${floorEquipment(w)}</g><path d="${wallsSVG}" fill="none" stroke="#adb9c8" stroke-width=".18"/>
-      ${doors}<g class="room-tags">${floorTags()}</g>
-      <polyline id="line" points="${route.path.join(' ')}" fill="none" stroke="#fff" stroke-width=".19" stroke-dasharray=".53 .24"/>
-      ${markers}
-      <path pointer-events="none" id="you" transform="${shape(w.x, w.z, w.yaw)}" d="M0,-1.4L.86,1 0,.65 -.86,1Z" fill="white" stroke="#101620" stroke-width=".17"/>
-      <text x="20" y="-21" font-size="1.4" fill="#fff">N</text><path d="M20.4,-23.6v1.15m-.4,-.69 .4,-.5 .4,.5" fill="none" stroke="#fff" stroke-width=".12"/>
-      </svg>
-      <div class="map-preview"><b id="route-label">${selected.label}</b><p id="route-hint">${esc(selected.hint)}</p></div>
-      <small><b>▲</b> You &nbsp; / &nbsp; <i></i> Locked passage</small></div>
-      <div class="destinations">
-        <p>Pick a station to mark a route.</p>
+  const clues = radioPins(s).map(({id, agent}) => {
+    if (!isClue(id)) return ''
+    const {p, label, room} = mapNode(id)
+    const name = esc(`${agentName(agent)}’s clue · ${label} · ${rooms[room].name}`)
+    const control = paused ? ` role="button" tabindex="0" aria-label="${name}" aria-pressed="${route.pin === id}"` : ''
+    return `<g transform="translate(${p[0]} ${p[2]})" data-go="route/${id}" class="marker marker-clue" data-id="${id}"${control}>
+      <title>${name}</title>
+      <circle r="1.1" fill="transparent"/>
+      <path d="M0 -1.15 1.15 0 0 1.15 -1.15 0Z" fill="${people[agent].color}" stroke="#10151c" stroke-width=".22"/>
+      ${pinLabel(id, [agent])}</g>`
+  }).join('')
+  const blocks = `<g class="floor-blocks">${floorEquipment(w)}</g>`
+  const cutaway = `<image class="floor-cutaway" href="${floorCutaway}" x="${left}" y="${top}" width="${width}" height="${height}" preserveAspectRatio="none" pointer-events="none"/>`
+  const diagram = `<svg viewBox="${floorView.join(' ')}" role="${paused ? 'group' : 'img'}" aria-label="Overhead view with your position, numbered stations and highlighted routes. North is up. Dashed red lines mark locked passages.">
+      <g class="floor-surfaces">
+        ${paused ? area + blocks : blocks + cutaway + area}
+        <path class="floor-walls" d="${floorWalls}" fill="none"/>
+      </g>
+      ${doors}<g class="room-tags">${floorTags(!paused)}</g>
+      <polyline data-map-path points="${route.path.join(' ')}" fill="none" stroke="#ff566e" stroke-width=".22" stroke-linecap="round" stroke-dasharray=".58 .28"/>
+      ${markers}${clues}
+      ${playerMarker(w.x, w.z, w.yaw, layout)}
+      </svg>`
+  if (paused) return `<div class="pause-map">
+    <div class="diagram">${diagram}</div>
+  </div>`
+  const directory = `<div class="destinations">
+        ${pinDirectory(s, route)}
+        <p>${clues ? 'Pick a diamond to track a clue, or choose a numbered station.' : 'Pick a station to trace a route. You can ask a robot to mark a spot.'}</p>
         ${locations
           .map(
-            room => `<div class="room" style="--accent:${rooms[room].color}"><small>${rooms[room].name}</small>
+            room => `<div class="room"><small>${rooms[room].name}</small>
           ${stationNames
             .filter(id => stations[id].room === room)
             .map(
               id =>
-                `<button data-go="route/${id}" ${id === 'tape' && s.tape !== 'rack' ? 'disabled' : ''} aria-pressed="${route.target === id}"><b>${stationCode(id)}</b> ${stations[id].label}${s.seen.includes(id) ? ' ✓' : ''}</button>`
+                `<button data-go="route/${id}" ${id === 'tape' && s.tape !== 'rack' ? 'disabled' : ''} aria-pressed="${route.target === id}"><b>${stationCode(id)}</b> ${esc(titleCase(stations[id].label))}${s.seen.includes(id) ? ' ✓' : ''}</button>`
             )
             .join('')}</div>`
           )
           .join('')}
-      </div>
-    </div>
-    <footer><button class="minor" data-go="hint">Next lead</button><button class="minor" data-go="clear">Clear pin</button></footer>`,
-    'close'
+      </div>`
+  return `<div class="map-grid scroll">
+        <div class="diagram">${diagram}<small><b>●</b> You &nbsp; / &nbsp; <i></i> Locked Passage</small></div>
+        ${directory}
+      </div>`
+}
+
+export function atlas(s: Story, route: Navigation, navigation = '') {
+  return shell(
+    'plan',
+    'Site 07 &nbsp; / &nbsp; ' + rooms[s.room].name,
+    'Floor plan',
+    `${floorPlan(s, route)}
+    <footer><button class="minor" data-go="hint">Get a Hint</button><button class="minor" data-go="clear">${route.pin && markerOwner(s, route.pin) ? 'Stop Tracking' : 'Clear Pin'}</button></footer>`,
+    'close',
+    navigation
   )
 }

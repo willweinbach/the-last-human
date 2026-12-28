@@ -1,0 +1,62 @@
+from mill import *
+# Dielectric values are linear RGB. Anodized hardware has a lower specular fraction than polished metal.
+cold=mat('01  |  Cold rolled sheet • blue graphite',(.082,.102,.121),.385,.17,.095,stock='powder',span=.392,bump=.000104,amp=.124,variation=.057,fine=True)
+paint=mat('01  |  Baked enamel • machine white',(.49,.521,.51),.341,.047,.23,stock='serviceEnamel',span=.342,bump=.000093,amp=.088,variation=.064,fine=True)
+lap=mat('01  |  Cabinet faces • lampblack',(.029,.035,.044),.364,.19,.088,stock='rackStile',span=.62,bump=.00012,amp=.164,variation=.074)
+iron=mat('02  |  Zinc flake • black',(.045,.052,.062),.364,.73,.14,stock='powder',span=.236,bump=.000042,amp=.137,variation=.079,fine=True)
+al=mat('02  |  Aluminium • fine brush',(.52,.57,.60),.289,.94,.04,stock='aluminum',span=.42,bump=.000062,amp=.135,anis=.35,fine=True)
+tin=mat('02  |  Spun nickel • fasteners',(.46,.48,.5),.252,.97,.054,stock='machineSatin',span=.121,bump=.000045,amp=.18,variation=.09)
+zn=mat('02  |  Galvanised • folded channels',(.35,.40,.44),.462,.81,stock='agedGalv',span=.617,bump=.000207,amp=.293,variation=.115)
+brass=mat('02  |  CuZn • passivated',(.635,.356,.125),.274,.932,.085,stock='brassPull',span=.173,bump=.000047,amp=.185,anis=.26)
+copper=mat('02  |  Earthed braid',(.461,.203,.065),.397,.859,stock='copperBraid',span=.049,bump=.00024)
+inox=mat('02  |  Ferritic steel • satin',(.34,.40,.46),.341,.951,.084,stock='steel',span=.326,bump=.000085,amp=.21,anis=.32)
+red=mat('03  |  Interlock • vermilion enamel',(.485,.018,.009),.292,.035,.329,stock='tripPatina',span=.326,bump=.000104,amp=.183,variation=.06,polish=.079,fine=True)
+rub=mat('03  |  Bio nitrile • pivot seals',(.011,.013,.016),.657,stock='rubber',span=.257,bump=.00012,amp=.207)
+tpe=mat('03  |  Injection moulded • grip',(.341,.012,.005),.448,.0,.038,stock='grip',span=.187,bump=.000216,amp=.227,polish=.105,fine=True)
+key=mat('03  |  PA 6 • graphite',(.025,.032,.039),.471,stock='abs',span=.19,bump=.000137,amp=.142,fine=True,variation=.072)
+black=mat('03  |  Baffle • carbon black',(.0045,.0052,.0063),.698,stock='charcoal',span=.58,bump=.00015,amp=.18)
+wire=mat('03  |  Cable jacket • black',(.024,.026,.031),.43,.0,.118,stock='lead',span=.224,bump=.000049,amp=.146)
+coral=mat('03  |  Patch • red',(.484,.033,.012),.388,.01,.152,stock='rubberBoot',span=.113,bump=.000066,amp=.097)
+cyan=mat('03  |  Patch • slate blue',(.018,.128,.253),.361,.0,.124,stock='rubberBoot',span=.128,bump=.000063,amp=.1)
+sand=mat('03  |  Patch • parchment',(.443,.428,.367),.448,.0,.04,stock='lead',span=.094,bump=.000063,amp=.135)
+ivory=mat('04  |  Serigraphy • porcelain',(.744,.741,.663),.475,stock='pigment',span=.183,bump=.000032,amp=.095)
+label=mat('04  |  Thermal stock',(.48,.485,.441),.529,stock='paper',span=.243,bump=.000041,amp=.13)
+ink=mat('04  |  Letterpress',(.014,.017,.019),.562,stock='pigment',span=.11,bump=.000016)
+amber=mat('04  |  Safety ochre',(.771,.327,.027),.451,.02,.116,stock='highwayPaint',span=.472,bump=.000097,amp=.134)
+sill=mat('04  |  Anti-static mineral tile',(.123,.142,.158),.247,.08,.142,stock='epoxy',span=.974,bump=.000083,amp=.132,polish=.057,variation=.041,fine=True)
+slab=mat('04  |  Service deck • cast concrete',(.194,.197,.193),.71,stock='concrete',span=1.38,bump=.002,amp=.347,polish=.164)
+wall=mat('04  |  Service lining • folded sheet',(.22,.26,.283),.445,.11,.12,stock='wallService',span=1.93,bump=.000228,amp=.151,variation=.076)
+nick=mat('04  |  Antiskid • aluminium',(.204,.254,.285),.434,.81,stock='servicemetal',span=.72,bump=.000201,amp=.217,fine=True)
+head=mat('05  |  Linear • microprism',(.814,.909,1.),.391,.0,.093,5.8,stock='lampPrism',span=.247,bump=.000344,amp=.216)
+alarm=mat('05  |  Alarm • tinted diffuser',(.72,.018,.006),.261,.0,.32,3.7,stock='frost',span=.163,bump=.000096,amp=.18)
+live=mat('05  |  Legend • rear illumination',(.77,.83,.91),.34,.03,.129,1.15,stock='vinyl',span=.118,bump=.000047,amp=.075)
+glass=mat('05  |  Clear cast acrylic',(.94,.978,.989),.077,.0,.23,0.,1.49,.984,stock='glass',span=.26,bump=.000009,polish=.019,amp=.01)
+smoke=mat('05  |  Smoked polycarbonate',(.052,.073,.079),.144,.183,.62,stock='fingerprint',span=.165,bump=.000007,polish=.057,amp=.105)
+glints=[mat('05  |  Pilot • '+name,color,.231,0,.36,strength,stock='frost',span=.039,bump=.000018,amp=.084) for name,color,strength in [('Carmine',(1,.028,.006),4.3),('Link',(.088,.89,.444),3.3),('Identify',(.038,.41,1),3.69),('Standby',(1,.404,.057),3.313),('Quiescent',(.069,.27,.368),.52),('White',(.96,.864,.691),2.78)]]
+def printmat(name,img,rg=(1,1,1),rough=.435,metal=.44,bump=.00047):
+ return mat('06  |  '+name,rg,rough,metal,stock=img,uvw=True,bump=bump,polish=.14)
+holes=printmat('Staggered grille','grille',(.59,.63,.66))
+mesh=printmat('Perforated return','perfoZinc',(.42,.471,.514),.436,.71)
+ports=printmat('Screened jacks','portBank',(.945,.97,1.))
+sled=printmat('Hot swap cassette','sledFront',(1.,1.,1.),.375,.29)
+blade=printmat('Cross flow module','bladeMesh',(.944,.955,.985),.406,.41)
+psu=printmat('Rectifier','rectifierSlim',(.78,.79,.81),.36,.57)
+relay=printmat('Fibre matrix','patchframe',(.935,.95,1.),.407,.21)
+cmd=printmat('Control fascia','rackBezel',(.91,.94,1.),.438,.36)
+server=printmat('Rack media','servers',(1.,1.,1.),.403,.372)
+def polish_layer(m,img,span,spread):
+ if m.get("wear")==img:return
+ t=m.node_tree;l=t.links.new;n=t.nodes.new
+ tc=n('ShaderNodeTexCoord');tc.location=(-1780,-1090)
+ scale=n('ShaderNodeVectorMath');scale.location=(-1530,-1090);scale.operation='MULTIPLY';scale.inputs[1].default_value=(1/span,1/span,stats[img][0]/span);l(tc.outputs['Object'],scale.inputs[0])
+ tex=n('ShaderNodeTexImage');tex.location=(-1260,-1090);tex.image=image(img);tex.projection='BOX';tex.projection_blend=.23;l(scale.outputs[0],tex.inputs[0])
+ gray=n('ShaderNodeRGBToBW');gray.location=(-947,-1090);l(tex.outputs[0],gray.inputs[0]);a,mean,sd=stats[img]
+ remap=n('ShaderNodeMapRange');remap.label='Secondary polish   /   '+img;remap.location=(-737,-1090)
+ for i,v in enumerate([mean-2.4*sd,mean+2.4*sd,spread,-spread],1):remap.inputs[i].default_value=v
+ l(gray.outputs[0],remap.inputs[0]);p=bsdf(m)
+ dest=p.inputs['Roughness'];q=n('ShaderNodeMath');q.operation='ADD';q.location=(-162,-961)
+ if dest.is_linked:l(dest.links[0].from_socket,q.inputs[0])
+ else:q.inputs[0].default_value=dest.default_value
+ l(remap.outputs[0],q.inputs[1]);l(q.outputs[0],dest)
+ m['wear']=img
+for args in [(sill,'floorWear',2.833,.065),(red,'fingerprint',.272,.064),(tpe,'rubberWear',.183,.091),(al,'swirls',.612,.088),(lap,'handlingMarks',.692,.066),(inox,'grime',.42,.094),(cold,'scuff',.894,.065)]:polish_layer(*args)

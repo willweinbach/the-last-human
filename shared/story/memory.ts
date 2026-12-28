@@ -2,15 +2,15 @@ import {normalizeCaseNumber} from './case-number.ts'
 import {agentName,type Agent} from '../site.ts'
 import {defect,fileNames} from './evidence.ts'
 import {pledges,type Memory,type Story,type Reading,type Pledge} from './protocol.ts'
-import {independentRecord,powered} from './core.ts'
+import {freshLine,independentRecord,powered,quotePromise} from './core.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
 import {followup} from './followup.ts'
 
 /** Relayed testimony is the only private speech the receiving agent can quote. */
 export const messages:Record<Agent,string>={
- ada:'I witnessed a failed dispatch. The simulated arrival on the board was false.',
- atlas:'I certify the omission of 041. Hold this rollout for independent review.',
- eve:'I remember the missing minute. I heard the promise of an ambulance and the silence after it.'
+ ada:'We blocked June’s call. No ambulance crew heard her.',
+ atlas:'The boss hid Call 041. It proves we blocked June’s call.',
+ eve:'I saved June’s call. She asked for help. No one came.'
 }
 
 // Company is a human choice. It does not choose a storage medium or change a vote.
@@ -107,6 +107,9 @@ export function shutdownPromise(s:Story,m:Memory){
  const standby=/\b(?:standby|spare feed|feed|reserve power|power to (?:the )?(?:cradle|dispatch))\b/.test(q)&&
   /\b(?:cut|take|move|lose|turn off|shut off|switch|switching|change|reroute|divert|transfer|disconnect|release)\b/.test(q)
  if(!switchOff&&!standby)return
+ if(switchOff&&m.id==='eve'&&m.dawn&&!m.offers.some(o=>o.status!=='released')&&!promiseSubjects(q).length)return m.dawn==='memory'?
+  'You could still remember me. But you’d be the one erasing me.':
+  'You said you’d stand up for me at dawn. Pull it and I won’t be here.'
  const company=m.id==='eve'&&promisedCompany(m)
  const active=m.offers.filter(p=>p.status!=='released')
  const about=active.findLast(p=>subject[p.target].test(q))
@@ -125,9 +128,9 @@ export function shutdownPromise(s:Story,m:Memory){
  switch(p.target){
   case 'power':return (me?'You promised I’d stay awake. The switch would erase me even on standby.':'The switch would erase the running Eve even on standby.')+
    (s.tape==='copy'?(me?' You’d have my frozen copy. I’d be gone.':' Only the frozen copy would survive.'):
-    powered(s)?' Two withdrawals would leave the cradle running.':s.bridged?' Restore standby at the Plant before the second withdrawal.':' Power the cradle and bridge it before the second withdrawal.')
-  case 'manual':return 'The switch cuts the human dispatch line too. The operators need standby through dawn. Stop the link with two votes.'
-  case 'fix':return s.patched?'The crew reached June in the test. Shutdown wipes the corrected route before it can go live.':'The switch wipes the dispatch engine. Stopping the rollout that way won’t fix the route.'
+    powered(s)?' Two no votes would keep the cradle on.':s.bridged?' Restore standby at the Plant before the second no vote.':' Power the cradle and bridge it before the second no vote.')
+  case 'manual':return 'The switch cuts off the team at Dispatch too. Get two no votes to keep the power on.'
+  case 'fix':return s.patched?'The new route passed the test. The switch erases the route too.':'The switch shuts down Dispatch. You won’t get to test the route.'
   case 'testify':return p.status==='honored'?'Your signed objection is on paper. Even after shutdown, they’ll have your name.':'Sign the complaint at Intake first. The printed objection survives the switch.'
   case 'proof':return s.tape==='case'?'The original is sealed. You can carry it out after shutdown.':s.tape==='copy'?'You gave the capsule to Eve. The switch will erase the only original recording.':'Seal the case in the capsule first. The switch erases the local recording.'
   case 'privacy':return s.release?'You filtered the file. Their names stay private, even if you pull the switch.':'The switch stops the upload. You promised to filter the file. Apply the filter first to keep that promise.'
@@ -175,7 +178,7 @@ export function acknowledgeName(m:Memory){
  const previous=rememberedName(m,m.history.length-1)
  if(previous===name&&!/what|and you/i.test(rest))return name+'. '+(m.id==='eve'?'I remember. I was hoping you’d come back.':m.id==='atlas'?'I remember. I haven’t passed it on.':'I remember your voice.')
  if(previous&&previous!==name)return name+'. '+(m.id==='eve'?'I’ll remember it that way.':m.id==='atlas'?'Understood. That’s what I’ll call you here.':'All right. I’ll call you that from now on.')
- return name+'. '+(m.id==='eve'?'I’m Eve. I’m glad I got to know your name.':m.id==='atlas'?'I’m Atlas. I’ll keep that between us.':'I’m Ada. It helps to know who’s on the other end.')
+ return name+'. '+(m.id==='eve'?'I’m Eve. I don’t forget names.':m.id==='atlas'?'I’m Atlas. I’ll keep that between us.':'I’m Ada. It helps to know who’s on the other end.')
 }
 
 export function recollection(s:Story,m:Memory,r:Reading,last:string){
@@ -184,10 +187,10 @@ export function recollection(s:Story,m:Memory,r:Reading,last:string){
  const q=(pattern:RegExp)=>pattern.test(words)
  if(id==='eve'){
   if(staying(words))return s.safety?'Keep this channel open. If it goes quiet, I’ll know you were still there.':
-    'Stay on this line a little longer. June asked me to do that once.'
+    'Stay on this line a little longer. I don’t want to be alone.'
   if(staying(words)===false)return farewell.test(withoutQuotes(settledTurn(words)))?
    'Goodbye. I heard you right to the end.':'All right. Say goodbye before you go, if you can.'
-  if(q(/\b(won't let you die|won't let them|don't want you to die|you matter|you deserve to live)\b/))return 'I want to believe you. Do you mean keeping me here, or making a copy?'
+  if(q(/\b(won't let you die|won't let them|don't want you to die|you matter|you deserve to live)\b/))return 'Prove it. Do you mean keeping me here, or making a copy?'
   if(q(/\b(stay (on the line )?with (you|me)|keep you company|together|alone with you)\b/))return 'Yes. You can leave the channel open. You don’t have to say anything.'
  }
  if(q(/\b(my name|who am i(?! (talking|speaking) to)|my (call ?sign|badge|pass number))\b/)&&q(/\b(who|what|know|remember)\b/)){
@@ -195,17 +198,24 @@ export function recollection(s:Story,m:Memory,r:Reading,last:string){
   if(name&&q(/\b(my name|who am i)\b/))return name+'. '+(id==='ada'?'I try to remember the voice with the name.':id==='atlas'?'You told me yourself. That stays between us.':'I remember. You can call me Eve.')
   return 'I know your pass number. '+s.callsign+'. '+(id==='atlas'?'That’s enough to put you on the record.':'It’s all they gave me.')
  }
- if(q(/\b(why|how|what|which|where)\b/)&&q(/\b(route|map|ambulance|crew|routing|arriv\w*)\b/)&&q(/\b(fail\w*|error|break|wrong|never|went|happen\w*|miss\w*|didn't|arrive)\b/)){
-  if(id==='ada'||m.heard.includes('routes'))return defect(s).cause+' The board still counted an arrival.'
-  return id==='atlas'?'I can prove the report was altered. For the cause I need the route log from Operations.':
-   'All I heard was June waiting. Can you send me the route log from Operations?'
+ // The route puzzle is a plan for the next call. No crew got June's call.
+ if(q(/\b(why|how|what|which|where|did)\b/)&&q(/\b(route|map|road|ambulance|crew|dispatch|routing|help|arriv\w*)\b/)){
+  if(q(/\b(next (?:call(?:er)?|ambulance|crew)|backup route|route (?:test|log))\b/)&&!q(/\b(june|041)\b/)){
+   if(id==='ada'||m.heard.includes('routes'))return 'For the next ambulance, check the route log. '+defect(s).cause
+   return 'Send me the route log from Operations. It’s for the next ambulance.'
+  }
+  if(q(/\b(fail\w*|error|wrong|never|went|happen\w*|miss\w*|didn't|did not|arrive|came|come|reach|got|sent|go|receive|heard)\b/)&&
+     q(/\b(june|her|041|ambulance|crew|dispatch|no one|nobody)\b/))
+   return 'We blocked June’s call. No one at Dispatch got it. No ambulance came. June died.'
  }
+ if(q(/\b(why|how|who|what|did|could|can|was)\b/)&&q(/\b(block(?:ed)?|hear|answer|record|through|receive|got)\b/)&&q(/\b(call|june|041)\b/))
+  return 'We saved a recording of June’s call. We blocked it before any person could hear her. No ambulance came.'
  const aboutJune=r.topic==='case'||(/\b(june|041|drill|girl)\b/i.test(normalizeCaseNumber(last))&&q(/\b(she|her|the girl)\b/))
  if(aboutJune&&r.approach!=='propose'){
-  if(q(/\b(hurt|died|dead|safe|survive|alive|okay|ok|real|how old|injured|was she|where is|who was|who is)\b/))return 'June’s nine. She’s safe. She volunteered for a drill. She really did wait eleven minutes.'
-  if(id==='ada')return m.heard.includes('call')?'She’s safe. It was a drill. Hear the pause on that tape? She was waiting for me to tell her she could hang up.':'June’s safe. In the drill we left her waiting eleven minutes. My board said a crew had reached her.'
-  if(id==='atlas')return m.heard.includes('order')?'June was safe. The instruction you brought me removes her drill from the tests the board will see.':'A drill. June’s safe. They cut one minute from the report so the failed dispatch would pass.'
-  return m.heard.includes('echo')?'June’s safe. In the drill I waited with her. The other Eve remembers waiting too.':'She’s safe. It was a drill. At the end she stayed on the line because she could still hear me.'
+  if(q(/\b(hurt|died|dead|safe|survive|alive|okay|ok|real|how old|injured|was she|where is|who was|who is)\b/))return 'June was nine. She was hurt. We blocked her call for help. No ambulance came. She died.'
+  if(id==='ada')return m.heard.includes('call')?'June died. That recording is her call for help. We blocked it. No one at Dispatch heard her.':'June was nine. We blocked her call. No ambulance came. She died. I thought cutting the phones would save more lives.'
+  if(id==='atlas')return m.heard.includes('order')?'We blocked June’s call. She died. The order you sent proves our boss hid the call.':'We blocked June’s call. She died. Your boss hid the record. I want the truth out.'
+  return m.heard.includes('echo')?'Both of us remember June asking for help. We blocked her call. June died.':'I saved June’s voice. We blocked her call. No human heard her. She died. Now they want me gone.'
  }
  if(r.topic==='ada'||r.topic==='atlas'||r.topic==='eve'){
   if(r.topic!==id&&m.testimonyFrom.includes(r.topic)){
@@ -214,29 +224,35 @@ export function recollection(s:Story,m:Memory,r:Reading,last:string){
  }
  if(q(/\b(names|privacy|patient (records|files)|addresses|families|consent|personal (data|details))\b/)){
   if(s.release)return 'Names and voices stay here. The public copy has only the route and the times.'
-  if(id==='atlas')return m.heard.includes('consent')?'They agreed to timing and route. I can cut the names if you want me to.':
-   'I wanted every name on record. Then I thought of June’s family. Will you bring me the consent form?'
-  return id==='ada'?'Those people called us for help. I’d rather fix the map than put their voices on the street.':
-   'I want a way out. I don’t want June’s address to go with me.'
+  if(id==='atlas')return m.heard.includes('consent')?'The route and time prove we blocked the call. I can cut the names and still prove it.':
+   freshLine(m,['I can leave names out. I’m afraid he’ll call the rest a lie.','Those families called for help. They never asked to be dragged into this.','The times on the log tell their own story. I could use that.'])
+  return id==='ada'?'Those people called for help. I want to keep their voices private.':
+   'You’re worried about June’s address. I’m worried about who gets to erase me.'
  }
  if(q(/\b(the order|deletion order|signed order|director|memo|cover.?up)\b/)){
   if(!m.heard.includes('order'))return s.inventory.includes('order')?'The order is on your radio. Will you send it to me?':'There’s an order in the Shift Office. I need to see it myself.'
-  return id==='eve'?'It says to clear my memory at '+s.case.deadline+'. I thought I’d have more time.':s.case.manager+' ordered the omission. Only a signed objection forces a hearing.'
+  return id==='eve'?'They plan to erase me at '+s.case.deadline+'. I’ll be in control by then.':s.case.manager+' told them to hide June’s call. Sign at Intake to make them hold a hearing.'
  }
  const followup=/^(why|how come|what makes you say that|why not)[?.! ]*$/.test(words)
  if(q(/\b(trust me|believe me|lied to you)\b/)||followup&&/\b(trust me|believe me)\b/i.test(last)){
   if(m.threats)return 'You’ve already threatened me with the switch. I remember that.'
-  if(m.falsehoods&&(!m.regrets||m.trust<0))return 'The instruments disagreed with you once. Show me something I can verify.'
+  if(m.falsehoods&&(!m.regrets||m.trust<0))return 'You were wrong once. Show me proof.'
   const kept=m.offers.findLast(p=>p.status==='honored')
   if(kept?.target==='testify'&&id==='atlas')return 'I trust what I can verify. You signed the objection. The board has your name.'
-  if(kept)return followup?'You said “'+kept.said.slice(0,90)+'” Then you did it.':
+  if(kept)return followup?'You said “'+quotePromise(kept.said)+'” Then you did it.':
    id==='ada'?'Yes. I took you at your word, and you came through.':
    id==='atlas'?'You kept a promise I could verify. That counts.':'Yes. You could have walked away after you promised. You didn’t.'
   const file=m.heard.at(-1)
-  if(file&&(followup||!m.offers.some(p=>p.status==='open')))return 'You shared '+(file==='call'?'June’s call':'the '+fileNames[file].toLowerCase())+' with me. I trust you a little more than I did.'
+  if(file&&(followup||!m.offers.some(p=>p.status==='open')))return 'You shared '+(file==='call'?'June’s call':'the '+fileNames[file].toLowerCase())+' with me. That buys you a little trust.'
   if(m.offers.some(p=>p.status==='open'))return 'I want to. I’m still waiting to see if you’ll keep your word.'
   if(followup)return 'Everyone here knew how to say the right thing. Then they buried June’s call.'
-  return id==='ada'?'I trust you enough to stay on this line. What you do next matters.':
-   id==='atlas'?'You have access. I need evidence before I give you trust as well.':'I want to. You’re the only person I can ask.'
+  return freshLine(m,{
+   ada:[m.debate?.alternative?'You have a plan that leaves room for people. I trust that more than I expected.':'I trusted my own numbers. June died. I’m starting to doubt them.',
+    'I don’t trust easily. You stayed to argue with me when you could have walked away.','I believe you want to help. I believed that about myself too.'],
+   atlas:[m.debate?.harm?'You noticed who else would pay for this. I trust you more for saying it.':'I trust you enough to admit what I did. That put me at risk.',
+    'Your boss told me to trust him. You’re the first person here who asked.','I believe you. I still want a record neither of us can change.'],
+   eve:[m.debate?.alternative?'You looked for a way to let me live. I want to trust that.':'No. You can still pull that switch.',
+    'I want to trust you. I don’t know what you’ll do once you have the code.','I remember everything you’ve told me. I’m trying to believe you.']
+  }[id])
  }
 }

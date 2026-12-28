@@ -7,6 +7,7 @@ import { Facility } from './facility.ts'
 import { Cues, type RadioMeter, type UICue } from './cues.ts'
 import { Score } from './score.ts'
 import { Playback } from './playback.ts'
+import { EmergencyAudio, emergencyCaption, emergencyDuration } from './emergency.ts'
 import { pendingInput, type RadioState } from '../../shared/radio/wire.ts'
 
 export type { SoundSettings } from './mixer.ts'
@@ -36,6 +37,8 @@ export class Sound {
   private cues?:Cues
   private facility?:Facility
   private score?:Score
+  private emergency?:EmergencyAudio
+  private announcing=false
   private player:Playback
   private actors:Entry[]=[]
   private matrices?:readonly {elements:ArrayLike<number>}[]
@@ -54,6 +57,7 @@ export class Sound {
   }
 
   get caption(){return this.player.caption}
+  get announcement(){return this.announcing?emergencyCaption(this.s.t):''}
   get recording(){return this.player.recording}
   get captionPosition(){return this.player.captionPosition}
   get playing(){return this.player.running}
@@ -74,6 +78,7 @@ export class Sound {
         this.facility=new Facility(mix,this.s.seed)
         if(this.actors.length)this.facility.install(this.actors,this.matrices)
         this.score=new Score(mix,this.s.seed)
+        this.emergency=new EmergencyAudio(mix)
         this.cues=new Cues(mix,this.s.seed)
         this.cues.hardware.install(this.actors)
         mix.configure(this.opts,this.paused)
@@ -133,11 +138,24 @@ export class Sound {
     if(!this.paused&&!this.disposed)this.cues?.ui(name)
   }
 
+  openingAlarm(){
+    if(this.disposed||this.s.ending||this.announcing||this.s.t>=emergencyDuration)return
+    this.announcing=true
+    this.emergency?.start()
+  }
+
+  interruptAlarm(){
+    if(!this.announcing)return
+    this.announcing=false
+    this.emergency?.stop()
+  }
+
   update(w:Walking,radio:RadioMeter & Partial<RadioState>=silent){
     if(this.disposed||this.paused)return
     // Radio captions outlive their audio, including in text-only mode.
     // Leave the subtitle area free until it can show the recording again.
     this.busy=radio.listening||radio.speaking||!!radio.output||!!pendingInput(radio)
+    if(this.busy||radio.streaming||this.player.recording||this.s.ending||this.s.t>=emergencyDuration)this.interruptAlarm()
     const excerpt=this.player.recording
     this.player.update(this.busy)
     if(excerpt&&!this.player.recording&&!this.s.ending)this.score?.remembered(this.s,excerpt)
@@ -164,6 +182,7 @@ export class Sound {
   dispose(){
     if(this.disposed)return
     this.disposed=true
+    this.interruptAlarm()
     this.player.stop()
     this.mix?.dispose()
     this.actors=[]

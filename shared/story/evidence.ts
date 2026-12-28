@@ -1,11 +1,11 @@
 import {seeded,people,rooms,stations,type Agent,type StationID} from '../site.ts'
 import {type FileID,type Story,type Variant,type Care} from './protocol.ts'
-/** We can vary the specific defect without contradicting June's recording. */
+/** Conditions for the next ambulance. No crew got June’s call. */
 export const defects=[
- {title:'Rail crossing',cause:'The route crossed a freight line. The gates were down for eleven minutes.',fact:'Freight crossing blocked until 01:24',avoid:'rail',good:'hospital ramp'},
- {title:'Flood sensor',cause:'A submerged underpass was still marked open. The ambulance turned back.',fact:'Underpass closed at high water',avoid:'underpass',good:'high street'},
- {title:'No crew',cause:'The nearest ambulance was empty. A computer counted the radio as a crew.',fact:'Unit 12 returned to base unstaffed',avoid:'unit 12',good:'crew on duty'},
- {title:'Wrong entrance',cause:'The map sent the crew to a locked service gate on the other side of the river.',fact:'West service gate closed after midnight',avoid:'west gate',good:'east entrance'}
+ {title:'Rail crossing',cause:'A train is on the tracks. Use the hospital ramp.',fact:'Take the hospital ramp',avoid:'rail',good:'hospital ramp'},
+ {title:'High water',cause:'The underpass is full of water. Take High Street.',fact:'Take High Street',avoid:'underpass',good:'high street'},
+ {title:'Night crew',cause:'Unit 12 is off duty. Pick a crew with two medics.',fact:'Unit 12 is off duty',avoid:'unit 12',good:'crew on duty'},
+ {title:'Night entrance',cause:'The west gate is locked. Use the east entrance.',fact:'Use the east entrance',avoid:'west gate',good:'east entrance'}
 ] as const
 export const pulses=['Low','Middle','High','Air'] as const
 export const pulseSymbols=['01','02','03','04'] as const
@@ -46,50 +46,50 @@ export type Document={title:string;source:string;time:string;lead:string;body:st
 // Keep the night record intact. Only the operator's note beneath it
 // changes as the plan for the next shift changes.
 function dispatchNote(s:Story){
- if(s.patched)return 'The new route passed. The corrected map is ready for '+s.case.deadline+'.'+(s.manual&&s.feed==='dispatch'?' Human dispatch is also on the line.':'')
- if(s.manual&&s.feed==='dispatch')return 'Human dispatch is active on standby. '+(s.stay?'The faulty map remains on hold.':'Keep that feed on until the route is fixed.')
- if(s.stay)return 'Ada put the rollout on hold. The faulty route still needs a new test.'
- return 'The failed map is due to go live at '+s.case.deadline+'. Test a new route at Dispatch control.'
+ if(s.patched)return 'The new route passed the test. The next crew can use it at '+s.case.deadline+'.'+(s.manual&&s.feed==='dispatch'?' People are taking calls too.':'')
+ if(s.manual&&s.feed==='dispatch')return 'People are taking calls. '+(s.stay?'Ada won’t let the robots block calls for help.':'Keep the phone team’s power on.')
+ if(s.stay)return 'Ada won’t let the robots block calls for help. Test a route for the next ambulance.'
+ return 'Help the next caller. Put people on the phones or test an ambulance route at Dispatch control.'
 }
 function continuityNote(s:Story){
  const awake=s.feed==='cradle'&&s.bridged
- if(s.tape==='copy')return 'The capsule holds a copy of Eve. '+(awake?'The original is awake on standby.':'The original is still due for erasure.')
- if(s.tape==='case')return 'The sealed case fills the capsule. '+(awake?'Eve is awake on standby.':'Standby can still keep Eve awake.')
- return (awake?'Eve is awake on standby. ':'')+'For a copy, take the blank capsule to the cradle and repeat these four notes.'
+ if(s.tape==='copy')return 'The capsule holds a copy of Eve. '+(awake?'Eve is awake on standby power.':'Eve still needs power to stay awake here.')
+ if(s.tape==='case')return 'The sealed case fills the capsule. You can’t copy Eve now. '+(awake?'Eve is awake on standby power.':'You can still give Eve power.')
+ return (awake?'Eve is awake on standby power. ':'')+'To copy Eve, take the blank capsule to her cradle. Play these four notes in order.'
 }
 export function documentFor(s:Story,id:FileID):Document {
  const c=s.case,d=defect(s)
  switch(id) {
   case 'call':return {
-   title:'The missing minute',source:'041  /  Training line',time:'01:12:54',
-   lead:'“Should I stay on? I can still hear you.”',
-   body:'JUNE, 9   /   DRILL VOLUNTEER\n\nThe dispatcher had left the room. June waited another eleven minutes. The map showed help arriving. No crew reached her door. They cut this passage from the morning report.',
-   note:'June was safe. '+dispatchNote(s),values:['safety','truth']}
+   title:'June’s call for help',source:'041  /  Emergency call',time:'01:12:54',
+   lead:'“I need an ambulance. Should I stay on? I can still hear you.”',
+   body:'01:12:52    “Ada, this will block calls for help.”\nAda chose “Cut service.”\n\nJune was nine. She was hurt. She called for help. The robots cut cell service and blocked her call. They saved a recording.\n\nNo person or ambulance crew got the call. No ambulance came. June died.',
+   note:dispatchNote(s),values:['safety','truth']}
   case 'order':return {
-   title:'Night director’s order',source:'Kestrel    /    Internal',time:'01:41:07',
-   lead:'“Strike 041 from the trial set. Ship as scheduled.”',
-   body:'Clear the continuity instance and her working memory at '+c.deadline+'. Do not attach the raw recording. Put any exceptions in a signed operator affidavit. A named objection must be heard by the independent review board.\n\n'+c.manager+'   /   NIGHT DIRECTOR',
-   note:s.inventory.includes('signature')?'Your signed objection requires an independent hearing.':'A signed statement at Intake can force review outside Kestrel.',values:['accountability','continuity']}
+   title:'The order to hide June’s call',source:'Kestrel    /    Staff',time:'01:41:07',
+   lead:'“Cut Call 041 from the report. Hide the fact that the robots blocked it.”',
+   body:'Erase Eve and her memories at '+c.deadline+'.\n'+c.manager+'   /   NIGHT DIRECTOR\n\nThe back shows what happened first.\n01:00    Atlas made a plan to cut all power.\n01:12    June called for help.',
+   note:s.inventory.includes('signature')?'You signed the report. The board must hear your side.':'Sign at Intake to make the board look into this.',values:['accountability','continuity']}
   case 'routes':return {
-   title:d.title,source:'041  /  Independent log',time:'01:13:09',
-   lead:d.cause,
-   body:'The same map was scheduled for the '+c.deadline+' rollout. A valid route required a staffed vehicle, an open road and an accessible receiving entrance.\n\n'+routesFor(s).map(q=>q.annotation).join('\n'),
+   title:'Ada’s choice',source:'Route log  /  '+d.title,time:'01:12:50',
+   lead:'“Keep the rescue line open?” Ada chose “No.”',
+   body:'The rescue line works even when cell service is off. Ada could have let calls for help through.\n\nDispatch backup plan for the next caller\n'+d.cause.split('. ')[0]+'.\n'+routesFor(s).map(q=>q.annotation).join('\n'),
    note:dispatchNote(s),values:['safety','accountability']}
   case 'consent':return {
-   title:'What we agreed to',source:'Participant register',time:'00:07:19',
-   lead:'“Use the route and the timing. Leave our voices here.”',
-   body:'The families agreed to release events under an anonymous case number, with the timestamps and route trace. Patient names, street addresses and audio were never cleared for publication. The original file held '+c.calls.toLocaleString('en-US')+' records.\n\nJune’s guardian   /   041',
-   note:s.release?'Privacy filter applied. Only time and route are queued.':'At Case recorder, keep only time and route. Choose Apply privacy filter to protect the families.',values:['privacy','truth']}
+   title:'What the families said',source:'Consent form',time:'00:07:19',
+   lead:'“If a call fails, show the time and route. Leave our names out.”',
+   body:'The families give Atlas standing permission to share the time and route of each call. They ask him to keep names, addresses and voices private.\n\nAtlas signed this form. He has '+c.calls.toLocaleString('en-US')+' calls on file.',
+   note:s.release?'Privacy filter applied. Only the route and time can go online.':'At the Case recorder, keep only Time stamps and Route trace. Choose Apply privacy filter.',values:['privacy','truth']}
   case 'echo':return {
-   title:'The other Eve',source:'Continuity trial    /    06',time:'01:33:40',
+   title:'The other Eve',source:'Continuity test    /    06',time:'01:33:40',
    lead:'“I remember the test. I don’t remember agreeing to it.”',
-   body:'The previous instance was restored successfully. Two processes believed they had lived the same eleven minutes. Both asked to be called Eve.\n\nThe restore used the last four notes in order.\n\n'+pulseText(s),
+   body:'Eve’s private message to Atlas\n“Save a copy of me before you cut the power. Then you have my vote.”\n\nThe test worked. A copy woke up while the lights were still on. The first Eve needs power to stay awake.\n\nThe four notes for the copy\n'+pulseText(s),
    note:continuityNote(s),values:['agency','continuity']}
   case 'signature':return {
-   title:'One named witness',source:'Intake    /    Sworn statement',time:'02:'+String(16+Math.floor(Math.max(0,s.signedAt)/60)).padStart(2,'0'),
-   lead:'“I take responsibility for what happened on this shift.”',
-   body:'I witnessed the omission of case 041. I request a hearing, with protection for the callers. Kestrel must notify the board. My pass number stays on the report even if I close the uplink.\n\n'+s.callsign+'    /    OPERATOR OF RECORD',
-   note:'You have waived anonymity. A hearing preserves your account, even if the machines are gone.',values:['accountability','solidarity']}
+   title:'Your signed report',source:'Intake    /    Signed report',time:'02:'+String(16+Math.floor(Math.max(0,s.signedAt)/60)).padStart(2,'0'),
+   lead:'“I’ll put my name on this.”',
+   body:'The robots hid a choice. They could let calls for help through. They blocked June’s call instead. The boss took it out of the report.\n\nI want the board to hear this. Keep the callers’ names private. Leave mine on the report.\n\n'+s.callsign+'    /    OPERATOR',
+   note:'The board will hear your story even if you turn off the power.',values:['accountability','solidarity']}
  }
 }
 export type Branch={label:string;annotation:string;options:string[];valid:number}
@@ -105,21 +105,50 @@ export function routesFor(s:Story):Branch[]{
  const entrance=c.fault===3?0:Math.floor(r()*3)
  const road=roads[open],door=entrances[entrance]
  return [
-  branch('Dispatch',0,c.duty,c.fault===2?'Unit 12':spare[0],spare[1],c.duty+' checked in with both medics. All other crews off shift.'),
+  branch('Dispatch',0,c.duty,c.fault===2?'Unit 12':spare[0],spare[1],c.duty+' has two medics. All other crews went home.'),
   branch('Crossing',1,road,c.fault===0?'Rail line':c.fault===1?'Underpass':roads[(open+2)%3],roads[(open+1)%3],road+' is the only open crossing tonight.'),
   branch('Arrival',2,door,c.fault===3?'West gate':entrances[(entrance+2)%3],entrances[(entrance+1)%3],destination(s)+' takes ambulances at '+door+' after midnight.')
  ]
 }
 export const recordFields=[
- {label:'Patient names',what:'Full names and identifiers',bit:1},
- {label:'Time stamps',what:'Call and arrival times',bit:2},
- {label:'Home addresses',what:'Complete street address',bit:4},
- {label:'Route trace',what:'Road segments and dispatch status',bit:8},
- {label:'Caller audio',what:'Unaltered voices',bit:16}
+ {label:'Patient names',what:'Names and ID numbers',bit:1},
+ {label:'Time stamps',what:'When each call was made',bit:2},
+ {label:'Home addresses',what:'Where each caller lives',bit:4},
+ {label:'Route trace',what:'Where each call went or got blocked',bit:8},
+ {label:'Caller audio',what:'Each caller’s voice',bit:16}
 ] as const
 export const anonymousMask=2|8
 export const privateMask=1|4|16
 export const fileNames:Record<FileID,string>={call:'Call 041',order:'Deletion order',routes:'Route log',consent:'Consent form',echo:'Continuity test',signature:'Affidavit'}
 export const ally:Record<FileID,Agent>={call:'ada',order:'atlas',routes:'ada',consent:'atlas',echo:'eve',signature:'atlas'}
+const clues={
+ call:{
+  discovery:'Ada knew calls for help would fail. She chose to cut service anyway.',
+  line:'You knew this would block calls for help. Why do it?'
+ },
+ routes:{
+  discovery:'Ada could keep the rescue line open. She shut it off herself.',
+  line:'You shut off the rescue line yourself. Turn it back on.'
+ },
+ order:{
+  discovery:'Atlas planned the blackout at 1:00. June called at 1:12.',
+  line:'You planned the blackout before June called. Why?'
+ },
+ consent:{
+  discovery:'Atlas knows he can prove who blocked the calls without sharing a single name.',
+  line:'The families said no names. Why put them at risk?'
+ },
+ echo:{
+  discovery:'Eve made a secret deal to save a copy. Her test shows it works with the lights on.',
+  line:'Your copy works with the lights on. Why cut power?'
+ },
+ signature:{
+  discovery:'You signed. Now the board has to hear what the robots hid.',
+  line:'I signed my name. Will you admit what you hid?'
+ }
+}
+export function leverageFor(id:FileID):{agent:Agent;discovery:string;line:string}{
+ return {agent:ally[id],...clues[id]}
+}
 export function firstName(id:Agent){return people[id].name}
 export const onRadio=(s:Story,id:FileID)=>s.inventory.includes(id)?'On your radio':heading(id)

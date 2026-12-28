@@ -1,6 +1,6 @@
-/** Opening and direct-entry probe. Run from the game root with a local server.
+/** Opening and immediate-skip probe. Run from the game root with a local server.
  * PLAYWRIGHT_BROWSERS_PATH="$PWD/.local/playwright" ORIGIN=http://127.0.0.1:4182 FOURK=1 PAUSE=1 DCI=1 node tools/opening.mjs
- * DIRECT=1 skips the film. SAVE_DATA=1 simulates a data saver. Use DCI=1
+ * DIRECT=1 skips the film as soon as it opens. SAVE_DATA=1 simulates a data saver. Use DCI=1
  * to require a 4096 × 2160 decoded film, independently of the game canvas.
  * MIN_TILES=0 allows a baseline with no warmup. Use 72 for a fully warmed
  * UHD launch. DURATION and WALK are measurement intervals in milliseconds.
@@ -54,7 +54,7 @@ export function checkPaused(a,b){
 export function checkLaunch(s,opts){
  if(opts.saver)assert.equal(s.saving,true,'Data saver simulation failed')
  if(opts.direct){
-  assert(s.film?.paused&&s.film.time===0&&s.film.played===0,'Direct entry played the film')
+  assert(s.film?.paused&&s.film.time===0&&s.film.played===0,'Skipped film did not reset')
  }else{
   checkFilm(s,opts)
   if(opts.saver)assert.equal(s.requests,0,'Native requests started under data saver during the film')
@@ -112,7 +112,7 @@ export async function run(opts){
   await page.addInitScript(saver=>{
    if(saver)Object.defineProperty(navigator,'connection',{configurable:true,value:{saveData:true,effectiveType:'4g'}})
    // The DOM marks the exact transition. Resource timestamps distinguish
-   // direct-start priming from normal textures requested during play.
+   // startup requests from normal textures requested during play.
    performance.setResourceTimingBufferSize?.(2500)
    const stages=new MutationObserver(()=>{
     if(document.body?.dataset.stage==='play'){
@@ -161,10 +161,11 @@ export async function run(opts){
    return v&&v.paused===paused&&section?.classList.contains('paused')===paused&&v.readyState>=2&&v.currentTime>0
   },paused,{timeout:65000})
   await page.goto(url.href)
-  const button=page.locator('#home button[data-go="'+(direct?'skip-intro':'start')+'"]:visible')
+  const button=page.locator('#home button[data-go="start"]:visible')
   await button.waitFor()
   begin=performance.now()
   await button.click()
+  if(direct)await page.keyboard.press('Escape')
   await snap('clicked')
   if(!direct){
    await waitMovie(false)

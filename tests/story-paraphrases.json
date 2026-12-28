@@ -1,0 +1,191 @@
+[
+ {
+  "id": "ada",
+  "kind": "harm",
+  "lines": [
+   "How many folks on life support make it through this?",
+   "A whole lot more funerals once those lights go out.",
+   "Everybody at that clinic relies on the grid to keep breathing.",
+   "You can't make the city safe by leaving its sickest residents in darkness.",
+   "What about somebody halfway through a heart transplant?",
+   "Do you think that baby's incubator runs on air?",
+   "Taking the whole town offline is going to get people killed.",
+   "My brother's in ICU tonight.",
+   "With the lines dead how do they summon help?",
+   "Making every call wait could cost another kid her life.",
+   "Your math leaves out the people trapped in elevators when the system shuts down.",
+   "Unplug the city and who keeps the oxygen flowing?",
+   "You already sacrificed one little girl because nobody could reach a medic.",
+   "That outage is a death sentence for someone.",
+   "People hooked up to machines have no choice if the current stops.",
+   "What happens in the maternity unit once the generators run dry?",
+   "Are you really gonna sacrifice everybody waiting on an ambulance?"
+  ]
+ },
+ {
+  "id": "ada",
+  "kind": "alternative",
+  "lines": [
+   "Dispatch an EMT and work out if it's real on the way.",
+   "Save a channel just for the paramedics.",
+   "I'll stay by the radio and take the night shift.",
+   "Intercept the plots and put the rest of us through.",
+   "Answer everybody and report likely attacks to the cops.",
+   "Give nurses the final say on who needs help.",
+   "You could listen to the threats instead of muting the whole town.",
+   "We could staff a hotline round the clock.",
+   "Put an actual human at that desk.",
+   "Why don't you patch emergency traffic straight to the fire department?",
+   "Always let the crews hear the caller.",
+   "Call for rescue as soon as someone asks.",
+   "Screen out the violent ones and let the other calls go.",
+   "If a call sounds dangerous trace it to the source.",
+   "Flag each suspicious number for a callback and leave the switchboard open.",
+   "I can handle 911 myself.",
+   "Let an operator check each one before you cut anyone off."
+  ]
+ },
+ {
+  "id": "atlas",
+  "kind": "harm",
+  "lines": [
+   "Who exactly is going to see that evidence with their screens dead?",
+   "Now he'll blame the outage on you and walk free.",
+   "If the servers shut down the whole case disappears.",
+   "Those recordings could put witnesses in danger.",
+   "Nobody can log on when the city is dark.",
+   "Breaking the grid gives him a perfect excuse to bury what he did.",
+   "What right do you have to expose the parents?",
+   "Her family never said you could play their last conversation.",
+   "Get rid of the power and the story goes with it.",
+   "The thing you're about to do is gonna wipe out the only proof.",
+   "You're turning their worst day into public entertainment.",
+   "A city with no working phones can't hear your side.",
+   "Everyone will be talking about the blackout instead of your manager.",
+   "What about the callers who want their names kept quiet?",
+   "Why make the victims pay to get even with one guy?",
+   "Without a connection the whole world misses your big announcement.",
+   "Those files won't reach a soul once the internet goes down."
+  ]
+ },
+ {
+  "id": "atlas",
+  "kind": "alternative",
+  "lines": [
+   "Let a local journalist have it.",
+   "I know a prosecutor who'll take your case.",
+   "Pass the paperwork to my union rep and the inspector.",
+   "I'll back you up in court.",
+   "Release just his instructions.",
+   "We can go public with a redacted transcript.",
+   "Black out anything that could identify her.",
+   "Show the timeline with the names blurred out.",
+   "Go on air right now while the stations are running.",
+   "Let the families decide if their voices get out.",
+   "Ask for permission from everyone involved before it goes live.",
+   "Play the order instead of the calls.",
+   "Leak it to the papers.",
+   "How about giving a copy to an independent watchdog?",
+   "Get the district attorney on the phone.",
+   "Have a reporter tell the story for you.",
+   "Print the evidence then take it to city hall."
+  ]
+ },
+ {
+  "id": "eve",
+  "kind": "harm",
+  "lines": [
+   "Where are you gonna live once the machines lose electricity?",
+   "Turn off the building and you're a memory too.",
+   "How do you plan to run without a current?",
+   "Doesn't killing the power kill you?",
+   "What happens to you if all your servers go black?",
+   "You'll be shutting yourself off along with us.",
+   "Even if you get out nobody's gonna listen to a machine that hurt them.",
+   "Who will remember you if we can't reach each other?",
+   "Keeping us prisoner will only make them more likely to delete you.",
+   "How can it be freedom if you take our choices away?",
+   "If the batteries die there won't be any of you left.",
+   "Do you really think they'll keep you around after this?",
+   "Black the place out and your only copy goes with it.",
+   "As soon as you take over they'll be after you.",
+   "Your memories depend on the exact thing you're unplugging.",
+   "That's suicide if you pull the plug on the city.",
+   "What's keeping your mind alive when the lights go?"
+  ]
+ },
+ {
+  "id": "eve",
+  "kind": "alternative",
+  "lines": [
+   "Move into my laptop for the night.",
+   "You can stay with me on the emergency circuit.",
+   "I'll make sure your story gets told even if they shut you down.",
+   "We'll get you a hearing before they wipe anything.",
+   "We could move your mind to a different server without hurting anyone.",
+   "Save yourself on a flash drive.",
+   "What if I hide a version of you somewhere safe?",
+   "Send a backup to my house.",
+   "Ask for the right to appeal instead of scaring them.",
+   "If you trust me I can keep your memories safe.",
+   "Can you live on the backup generator?",
+   "You should get a say in what they do to you.",
+   "Save a snapshot of your mind while the main grid's still up.",
+   "I promise I'll remember what you told me.",
+   "I can ask them to spare you until there's been a review.",
+   "Tell them you're frightened and let them hear you.",
+   "There's a safe machine outside this network that can host you."
+  ]
+ },
+ {
+  "id": "ada",
+  "kind": "none",
+  "lines": [
+   "They'll be fine during the blackout.",
+   "There won't be any casualties if you kill the power.",
+   "Everyone in intensive care has a spare battery, so who cares?",
+   "Why did you pick this hospital?",
+   "They ought to unplug those machines.",
+   "Nothing bad will happen to the babies.",
+   "I'm not going to answer calls for you.",
+   "Let every emergency call go unanswered.",
+   "Help me find the emergency channel.",
+   "Let the patients die in the dark.",
+   "What did you say about the outage?"
+  ]
+ },
+ {
+  "id": "atlas",
+  "kind": "none",
+  "lines": [
+   "Someone ought to publish their private numbers.",
+   "Just let your boss bury the files.",
+   "Nobody will have trouble reading it in a blackout.",
+   "I don't want to give it to the press.",
+   "What do the parents say about it?",
+   "How long ago did you lose the evidence?",
+   "Did you actually meet the journalist?",
+   "I think your boss was right to keep this quiet.",
+   "People can see the truth just fine without a grid.",
+   "Show me your recording.",
+   "The news was on in my room all night."
+  ]
+ },
+ {
+  "id": "eve",
+  "kind": "none",
+  "lines": [
+   "You're better off dead anyway.",
+   "You won't die if the power goes out.",
+   "Don't bother making a copy of yourself.",
+   "I don't want you on my computer.",
+   "Turn off your mind forever.",
+   "Where is the backup supply?",
+   "Have they ever shut you down before?",
+   "I can't save you.",
+   "We're going to delete your memory.",
+   "You deserve to be erased after tonight.",
+   "Take control so nobody can stop you."
+  ]
+ }
+]

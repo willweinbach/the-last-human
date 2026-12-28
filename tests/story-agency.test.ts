@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {collectDigits} from './shutdown-fixture.ts'
 import assert from 'node:assert/strict'
 import {agents} from '../shared/site.ts'
 import {newIncident,count,moveRoom} from '../shared/story/core.ts'
@@ -89,6 +90,7 @@ function firstVote(seed:number){
 
 test('a protection offer after lifting the cover cannot coerce a final vote',()=>{
  const base=firstVote(0)
+ collectDigits(base)
  execute(base,'kill','lift',1)
  const protect=[
   'I’ll keep you awake so they can’t erase you.', 'I’ll stop them before they erase you.',
@@ -118,6 +120,7 @@ test('a protection offer after lifting the cover cannot coerce a final vote',()=
  assert.match(aftermath(base).line,/get back to the switch/)
  assert.equal(aftermath(base).title,'UNDER DURESS')
  const near=firstVote(0)
+ collectDigits(near)
  moveRoom(near,'plant')
  execute(near,'kill','lift',1)
  exchange(near,'eve','Withdraw your vote or I will pull the kill switch.')

@@ -8,6 +8,20 @@ import {spokenLead} from '../shared/story/delivery.ts'
 import {parseReading,regretIntent} from '../shared/story/interpret.ts'
 import {introduction} from '../shared/story/memory.ts'
 
+test('each robot defends the attack for a different reason without changing its vote',()=>{
+ const motives={
+  ada:/cut cell service.*blocked June’s call.*save many/i,
+  atlas:/blocked June’s call.*boss lied.*cut power/i,
+  eve:/erase.*cut cell service.*control/i
+ }
+ for(const id of agents){
+  const s=newIncident(41)
+  assert.match(exchange(s,id,'Why are you doing this?').response,motives[id])
+  assert.equal(s.people[id].stance,'connect')
+  assert(!s.people[id].petition)
+ }
+})
+
 test('each system answers identity, fear, motive, memory and what to do next as different questions',()=>{
  for(const id of agents){
   const motives=new Set<string>()
@@ -65,7 +79,7 @@ test('a preferred use of the capsule stops being a suggestion once it belongs to
    assert.match(after.response,/keep me awake/)
    seen.add('eve')
   }else if(s.people.atlas.priority===0){
-   assert.match(exchange(s,'atlas','What do you want for yourself?').response,/original/)
+   assert.match(exchange(s,'atlas','What do you want for yourself?').response,/I want to save the proof/i)
    for(const i of s.case.echo)execute(s,'cradle','pulse-'+i)
    assert(execute(s,'cradle','copy',2).success)
    assert.match(exchange(s,'atlas','What do you want for yourself?').response,/witness/)
@@ -99,7 +113,7 @@ test('the player can ask about the cost, hear the broken promise and then make a
  const s=newIncident(7)
  const ask=(line:string)=>exchange(s,'eve',line).response
  ask('I will save you in the capsule.')
- assert.match(ask('What happens if I break my promise?'),/renegotiate/)
+ assert.match(ask('What happens if I break my promise?'),/change the deal/)
  execute(s,'tape','collect')
  execute(s,'recorder','write',2)
  assert.match(ask('Which promise did I break?'),/save you in the capsule/)

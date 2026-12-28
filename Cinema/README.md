@@ -1,8 +1,45 @@
 # The Last Human · Opening film
 
-Kestrel 07, just before the handover. The [cut list](edit.json) has 23 shots and 2,160 pictures at 24 fps. The game starts its ten-minute clock after the film or a skip. The [dialogue track](src/dialogue.vtt) stays switchable.
+Start with [Signal](Signal/README.md), the 90-second opening for the negotiation game. Its 27 shots follow the robots from their first rescue to the night they block June’s call. The final scene leaves the player two choices. Change two votes or get three digits and pull the switch. The ten-minute clock starts in North Hall.
 
-## Open the cut
+## Earlier blackout cut
+
+The [blackout cut](recut.json) preceded Signal. Its final instructions lead the player to Call 041 and Ada. The publishing commands below replace the current game media with an older edition.
+
+Open **The Last Human - Blackout.blend** with the published game media in place. Channel 1 carries the [stereo mix](sound/blackout.flac), channel 2 the 39 shots and channel 3 the optional [English captions](src/blackout.vtt). The first 78 seconds use a new spoken performance. The mix keeps Eve’s original question and the title sound.
+
+### Rebuild the blackout cut
+
+Run from `Cinema` on the production Mac. The render needs the existing Blender stages, panel sequences, textures, game score, sound stems and the original print in `work/cut/source.mp4` or `../public/film/opening-preview.mp4`. The renderer uses Metal and Homebrew FFmpeg. Set `FFMPEG_PREFIX` for a different library path.
+
+```sh
+blender -b -t 6 --python-exit-code 1 -P src/principal.py -- outside
+blender -b -t 5 --python-exit-code 1 -P src/evidence.py -- june phone switch mic
+blender -b -t 6 --python-exit-code 1 -P src/tracking.py
+blender -b -t 6 --python-exit-code 1 -P src/operator_moves.py -- hall decision
+node src/city.mjs
+node src/jobs.mjs
+node src/rogue.mjs
+node src/blackout-titles.mjs
+node src/blackout-mix.mjs
+node src/recut.mjs finish
+```
+
+In the shot list, `start` is the zero-based timeline frame. `source` selects the first borrowed frame of the original print. `sequence` loads a run of frames, with an optional zero-based `offset`. The tracking shots use 2048 × 1080 Cycles renders scaled to the master. The other sequences use 4096 × 1844 frames. Each `plate` uses a full-size still, paired lighting exposures or separate titles and background. The optional `move` sets the starting and ending crop as two groups of scale, horizontal bias and vertical bias. The print pass applies diffusion and grading, then restores the bars.
+
+Check `work/cut/The Last Human.mp4` before installing both prints and their captions. Save any existing blackout timeline under another name before rebuilding it. The assembler refuses to overwrite a Blender edit.
+
+```sh
+node src/recut.mjs publish
+(cd .. && node tools/film-compatibility.mjs verify && npm run build)
+blender -b -t 4 --python-exit-code 1 -P src/edit_room.py -- --recut
+```
+
+## Original 23-shot production
+
+The remaining instructions cover the [first cut](edit.json). Publishing that cut replaces the director’s cut in the game. Its studio collector uses the original camera list.
+
+### Open the first cut
 
 The finished sequence is **The Last Human.blend** in this folder. The edit uses a 4096 × 2160 picture and [the original 48 kHz stereo mix](sound/print.flac). Each cut in the Video Sequencer has its source scene and local frame range recorded in its properties. The captions on channel three start muted so the film can also run without them. Keep the movie and sound in place when moving the sequence.
 

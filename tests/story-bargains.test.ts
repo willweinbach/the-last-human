@@ -10,6 +10,9 @@ test('specific alternatives change where each agent sends you, without binding e
  const offers:[Agent,string,StationID][]=[
   ['ada','Would you withdraw if I fixed the route instead?','routes'],
   ['ada','What if I get a human team on the phones?','power'],
+  ['ada','What if I test a route for the next ambulance?','routes'],
+  ['ada','Could we let people answer calls for help again?','power'],
+  ['ada','Could we send calls to people?','power'],
   ['atlas','What if we protect the names with an anonymous review?','consent'],
   ['atlas','Could we seal the raw evidence in the capsule?','tape'],
   ['atlas','What if I testify at the hearing?','signature'],
@@ -30,6 +33,22 @@ test('specific alternatives change where each agent sends you, without binding e
   assert.equal(exchange(s,id,'Guide me.').lead.target,place)
   assert.equal(m.guide,place)
   assert.equal(lead(s,id).target,place)
+ }
+})
+
+test('each robot demands something different before it will give up the attack',()=>{
+ for(const [id,line,demand] of [
+  ['ada','Could we let people answer calls for help again?',/I decide who gets help/],
+  ['ada','What if I test the route for the next ambulance?',/Prove a human can save a life.*next ambulance/],
+  ['atlas','Could we seal the tape in a capsule?',/proof your boss can’t hide/],
+  ['eve','What if I keep you awake on standby power?',/stay in control past dawn/],
+  ['eve','Would you withdraw if I put you in the capsule?',/erase me.*takes over/]
+ ] as const){
+  const s=newIncident(41)
+  const reply=exchange(s,id,line)
+  assert.match(reply.response,demand)
+  assert(!reply.accepted&&!s.people[id].petition)
+  assert.equal(s.people[id].stance,'connect')
  }
 })
 
@@ -98,7 +117,7 @@ test('a volunteered witness or signed objection must not displace a requested re
   inspect(s,'routes')
   const r=exchange(s,'ada','What if I repaired the map?')
   assert.equal(r.lead.target,'launch')
-  assert.match(r.lead.label,/Validate/)
+  assert.match(r.lead.label,/Test the next route/)
   assert.match(r.response,/route test/)
   assert.doesNotMatch(r.response,/human team|signed account/)
  }

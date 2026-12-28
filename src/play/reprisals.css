@@ -1,0 +1,44 @@
+/* A steady, high-contrast signal. No pulsing, even before a deadline. */
+.reprisals{display:grid;gap:2px;flex:none}
+#hud>.reprisals{
+  position:absolute;top:calc(var(--rise) + 3rem);right:max(var(--edge),env(safe-area-inset-right));
+  width:min(24rem,calc(100% - 2 * var(--edge)));
+}
+body:not([data-panel=""]) #hud>.reprisals,body[data-menu] #hud>.reprisals{display:none}
+#drawer .reprisals{margin:.45rem .85rem}
+:is(#hud,#drawer) .reprisals button{
+  --warning:#ffd185;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:.58rem;
+  text-align:left;background:#0c1119f5;border:0;border-left:3px solid var(--warning);border-radius:3px;
+  color:#fafbff;font:.95rem/1.2 var(--sans);padding:.56rem .7rem;min-height:44px;
+}
+:is(#hud,#drawer) .reprisals [data-phase="active"]{--warning:#ff8293}
+:is(#hud,#drawer) .reprisals button:is(:hover,:focus-visible){background:#202834}
+.reprisals strong{display:block;font-weight:650;color:var(--warning)}
+.reprisals span span{display:block;margin-top:.14rem;font-size:.86rem;color:#e0e6ef}
+.reprisals time{font:600 1rem var(--mono);font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--warning)}
+.reprisals svg{color:var(--warning)}
+.radio .reprisals:not([hidden])~.radio-objective{display:none}
+@media(max-height:720px),(max-width:540px){
+  #drawer .reprisals{margin:.2rem .45rem}
+  :is(#hud,#drawer) .reprisals button{gap:.35rem;padding:.33rem .55rem;font-size:.91rem}
+  .reprisals span span{font-size:.83rem}
+  .reprisals time{font-size:.95rem}
+}
+@media(max-height:600px){
+  .radio .reprisals:not([hidden])~.radio-controls .tuning{display:none}
+  #drawer .reprisals{max-height:35dvh;overflow:auto;overscroll-behavior:contain}
+  #drawer .reprisals button{min-height:36px;padding-block:.16rem}
+  #drawer .radio:has(.reprisals:not([hidden])) .transcript{padding-block:.3rem}
+}
+@media(max-width:940px) and (min-height:501px){
+  body[data-panel=""]:has(#hud .reprisals:not([hidden])) #notice{
+    top:calc(max(env(safe-area-inset-top), 3dvh) + 14rem);max-width:94vw;font-size:.84rem;padding:.25rem .45rem;
+  }
+}
+@media(max-height:500px){
+  #drawer .radio .reprisals{max-height:clamp(40px,calc(100dvh - 288px),92px)}
+  body[data-panel=""]:has(#hud .reprisals:not([hidden])) #notice{
+    left:50%;top:max(env(safe-area-inset-top),2dvh);max-width:calc(100vw - 17rem);
+    font-size:.82rem;padding:.22rem .42rem;
+  }
+}

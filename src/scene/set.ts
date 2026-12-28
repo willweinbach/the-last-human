@@ -2,13 +2,15 @@ import {Box3,Matrix4,Vector3,Frustum} from 'three'
 import {clamp,locations,gates,gateNames,people,roomAt,agentAt,agents,stations,stationNames,type Agent,type Room,type Vec,type Point,type GateID,type StationID} from '../../shared/site.ts'
 import {circuits,type Entry,type Batch,type LevelIndex,type Circuit} from '../../shared/level.ts'
 import {remaining,dispatch,powered,count,signed} from '../../shared/story/core.ts'
-import type {Story} from '../../shared/story/protocol.ts'
+import type {FileID,Story} from '../../shared/story/protocol.ts'
 import {angle,basis,Walking,type Pose} from '../../shared/walk.ts'
+import {blackoutLevel,mainsAt,reserveLight} from './blackout.ts'
 export type Direction={p:Vec;color:Vec}
 export interface Shot {
  frame:Pose;story:Story;walking:Walking;time:number;dt:number
  torch?:boolean; path?:Point[];guide?:Direction; focus?:StationID; hold?:number; writing?:number; station?:StationID
  dialogue?:Agent;transmitting?:boolean;strength?:number;endTime?:number;fov?:number;intro?:number;lowMotion?:boolean;tapeTime?:number
+ emergency?:number;inspectedFile?:FileID|Room
 }
 const A=new Matrix4(),B=new Matrix4()
 export const identity=new Matrix4()
@@ -31,7 +33,9 @@ export class Rig{
  circuits=new Float32Array(18)
  contactStroke=new Float32Array(3)
  dim=new Map<Room,number>()
+ blackout=0
  end=0
+ reserve?:ReturnType<typeof reserveLight>
  constructor(d:LevelIndex){
   this.level=d
   this.travel=d.actors.map(a=>a.rest)
@@ -82,7 +86,13 @@ export class Rig{
  frame(shot:Shot){
   this.cartridge(shot)
   const {frame,story:s,time:t,dt,walking:w,lowMotion}=shot
+  // Only a successful ballot restores the lights after a reprisal.
+  const loss=s.ending==='released'
+  const dark=this.blackout=s.ending?Math.max(0,this.blackout-(s.ending==='isolated'?dt:0)):blackoutLevel(s)
   const last=shot.endTime??0
+  if(loss){
+   this.reserve??=reserveLight(this.level.lamps??[],w.room,[frame.x,frame.y,frame.z],basis(frame.yaw,frame.pitch))
+  }else this.reserve=undefined
   this.end=last
   if(s.sequence.length!==this.notes){
    this.press=s.sequence.at(-1)??-1;this.notes=s.sequence.length;this.pulseAt=t
@@ -115,8 +125,9 @@ export class Rig{
     }
     case 'fan':{
      const agent=agentAt(actor.room)
-     const scale=s.ending==='shutdown'?Math.exp(-last*1.21):agent&&s.people[agent].stance==='withdraw'?.21:agent&&s.people[agent].acting?1.48:1
-     this.travel[j]+=spec.rate*dt*scale
+     const running=agent&&s.people[agent].stance==='withdraw'?.21:agent&&s.people[agent].acting?1.48:1
+     const scale=s.ending==='shutdown'?Math.exp(-last*1.21):loss?running*Math.exp(-last*1.62):running
+     this.travel[j]+=spec.rate*dt*scale*(1-.83*dark)
      rotate(spec.axis,this.travel[j]);break
     }
     case 'beacon':rotate('y',t*spec.rate+(j%20)*1.7);break
@@ -200,19 +211,23 @@ export class Rig{
    }
   }
   const warning=remaining(s)<60||s.safety
-  const cut=s.ending==='shutdown'?clamp(1-last*1.35):1
+  const cut=s.ending==='shutdown'?clamp(1-last*1.35):loss?mainsAt(last,!!lowMotion):1
   const ok=s.ending==='isolated'?clamp(1-last*1.6):1
-  const broadcast=s.ending==='released'?clamp(last*1.8):0
-  const phase=lowMotion?.56:.46+.45*Math.cos(t*(warning?3.1:1.67))
+  const broadcast=loss?clamp(last*1.8)*cut:0
+  const phase=lowMotion||loss?.56:.46+.1*dark+.45*(1-dark)*Math.cos(t*(warning?3.1:1.67))
+  const alarm=(shot.emergency??0)*(1-dark)+.78*dark
+  // Normal lights lose their supply. Backup lamps and control displays
+  // stay on separate circuits, independent of the room's baked lighting.
+  const mains=cut*(1-dark),equipment=cut*(1-.91*dark)
   const levels:Record<Circuit,number>={
-   always:1,house:cut,server:cut*(1-.4*broadcast),
-   hazard:(.28+phase*.86)*cut*ok,blink:cut,standby:(s.feed==='idle'?.21:1)*cut,
-   chase:cut,read:cut,work:cut,rada:1,ratlas:1,reve:1,
+   always:loss?cut:1,house:mains*(1-.19*alarm),server:equipment*(1-.4*broadcast),
+   hazard:(.28+phase*.86+2.7*alarm)*cut*ok,blink:equipment,standby:(s.feed==='idle'?.21:1)*cut,
+   chase:equipment,read:cut*(1-.25*dark),work:mains,rada:1,ratlas:1,reve:1,
    // A dim unpowered lens occupies one 8-bit radiance step. Drive the
    // talk lamp only while input is actually open, never on keydown,
    // permission prompts, transcription, typing or agent playback.
    pilot:shot.transmitting&&!s.ending?118:0,
-   alert:(warning?.87+.19*phase:.73+.19*phase)*ok*cut,blade:cut,switch:cut,outcome:broadcast,idle:cut
+   alert:((warning?.87+.19*phase:.73+.19*phase)+.82*alarm)*ok*cut,blade:cut,switch:cut,outcome:broadcast,idle:equipment
   }
   for(const a of agents){
    const k=s.people[a]
@@ -228,7 +243,7 @@ export class Rig{
     if(person.stance==='withdraw')value*=.73
     if(shot.dialogue===owner)value*=1+(shot.strength??0)*.17
    }
-   this.dim.set(room,Math.max(.043,value))
+   this.dim.set(room,Math.max(.043,value)*(1-.983*dark))
   }
  }
 }

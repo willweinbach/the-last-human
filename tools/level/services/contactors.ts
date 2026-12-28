@@ -172,5 +172,14 @@ export function lineCard(b:Model){
   b.cylinder(point(x,y,.073),point(x,y,.095),.009,satin,16)
   b.disc(point(x,y,.0952),Z,.006,M.spun,16)
  }
- b.box([0,0,.136],[.791,1.111,.008],M.clear,.002)
+ // The inspection window sits on four spacers and seals against a
+ // removable folded frame. Keep the window edge fully under the retainer.
+ b.face([0,0,.137],.774,1.075,M.clear)
+ for(const side of pair){
+  b.box([side*.385,0,.134],[.024,1.099,.014],M.rubber,.002)
+  b.box([side*.388,0,.143],[.024,1.104,.012],gun,.0024)
+  b.box([0,side*.544,.134],[.76,.025,.014],M.rubber,.002)
+  b.box([0,side*.546,.143],[.756,.023,.012],gun,.0024)
+  for(const y of [-.517,.517])stud(b,[side*.385,y,.149],.0041)
+ }
 }

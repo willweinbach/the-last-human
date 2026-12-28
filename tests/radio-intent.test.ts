@@ -68,6 +68,7 @@ test('clear pledges, protective refusals and requests in ordinary phrasing stay 
  for(const [promise,line] of [
   ['power','I give you my word. I will keep you awake on standby.'],
   ['copy','I will make a backup of Eve.'], ['proof','I promise to seal the case on that capsule.'],
+  ['manual','I will get people to answer calls.'], ['fix','I will test a route for the next ambulance.'],
   ['testify','I’ll put my name on the report.'], ['fix','I will validate a safe route.'],
   ['witness','I will preserve your account.'], ['manual','I will keep human dispatch on standby.'],
   ['privacy','I will never share their names.'], ['privacy','I won’t publish their voices.']

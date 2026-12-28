@@ -1,3 +1,4 @@
+import {collectDigits,unlockSwitch} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {agents,type Agent,type StationID,seeded} from '../shared/site.ts'
@@ -74,6 +75,8 @@ test('manual shutdown requires a cover and uninterrupted hold, including repeat 
  assert(!execute(s,'kill','lift',.02).success)
  assert(!s.safety)
  click(s,'kill','lift')
+ assert(!execute(s,'kill','pull',3).success)
+ unlockSwitch(s)
  for(const t of [0,.5,1,2.4,NaN,Infinity])assert(!execute(s,'kill','pull',t).success)
  assert(!s.ending)
  click(s,'kill','lower')
@@ -81,6 +84,8 @@ test('manual shutdown requires a cover and uninterrupted hold, including repeat 
  protect(s)
  advance(s,599)
  click(s,'kill','lift')
+ assert(!execute(s,'kill','pull',3).success)
+ unlockSwitch(s)
  click(s,'kill','pull')
  assert.equal(s.ending,'shutdown');assert(aftermath(s).facts.some(f=>f.head.includes('original')))
 })
@@ -171,7 +176,7 @@ test('voice interpretation preserves negation and distinguishes conditions from 
 test('switch intimidation is conditional and depends on personality',()=>{
  const reactions=new Set<boolean>()
  for(let k=0;k<30;k++){
-  const s=newIncident(k);click(s,'kill','lift')
+  const s=newIncident(k);collectDigits(s);click(s,'kill','lift')
   const r=exchange(s,'eve','Withdraw or I will pull the switch.')
   reactions.add(r.accepted)
   click(s,'kill','lower')

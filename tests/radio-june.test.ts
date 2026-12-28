@@ -12,14 +12,14 @@ import {committed} from '../server/bridge.ts'
 
 const question='Why did June stay on the line'
 const stale={reading:parseReading({approach:'personal',topic:'identity'}),
- reply:'She stayed because she could still hear me. The map told her she was safe.'}
+ reply:'I thought she wanted to say more.'}
 
-test('the unpunctuated voice question about June uses the same drill as the typed question',()=>{
+test('the unpunctuated voice question about June uses the same facts as the typed question',()=>{
  const s=newIncident(41)
  inspect(s,'call')
  playTurn(s,'ada','Here is Call 041.','voice')
  const expected=playTurn(structuredClone(s),'ada',question+'?','text')
- assert.match(expected.response,/safe.*drill.*pause on that tape.*hang up/i)
+ assert.match(expected.response,/June died.*recording.*blocked.*No one at Dispatch/i)
  for(const line of [question,question+'?','Ada, why did June stay on the line?',
   'Tell me why June stayed on the line','Why didn’t June hang up','What kept June on the phone']){
   const copy=structuredClone(s),before=parseScene(scene(copy,'ada'))
@@ -28,6 +28,28 @@ test('the unpunctuated voice question about June uses the same drill as the type
   const response=playTurn(copy,'ada',line,'voice',stale).response
   assert.equal(response,expected.response,line)
   assert.equal(committed(before,parseScene(scene(copy,'ada')),line,'voice'),response)
+ }
+})
+
+test('a live actor cannot change who blocked the call or why each robot fights the player',()=>{
+ for(const id of agents){
+  for(const line of ['Did her call get through?', 'Did you save her call?', 'Who blocked her call?',
+   'Why did you block June’s call?', 'Why did you go rogue?', 'What do you want most?', 'Was it worth it?']){
+   const s=newIncident(41)
+   const factual=/call/.test(line)
+   assert.equal(keepLocal(line,localReading(s,id,line),stale.reading,id),factual,id+' '+line)
+   const plain=playTurn(structuredClone(s),id,line,'text')
+   const live=playTurn(s,id,line,'voice',factual?stale:{...stale,reply:'We saved June. I vote no.'})
+   assert.equal(live.response,plain.response,line)
+   assert.notEqual(live.response,stale.reply,line)
+   assert.doesNotMatch(live.response,/bad map|wrong turn|got through|I vote no/i)
+   if(line==='Was it worth it?'){
+    assert.match(live.response,/we blocked June’s call/i)
+    assert.match(live.response,{ada:/save more/,atlas:/private call/,eve:/erase me/i}[id])
+   }
+   assert.equal(s.people[id].stance,'connect')
+   assert.equal(s.people[id].petition,false)
+  }
  }
 })
 
@@ -42,10 +64,16 @@ test('a file reaching a different channel cannot put June’s recording on Ada�
    assert.deepEqual(turn,expected)
    assert.deepEqual(s,before)
    assert.deepEqual(s.people[id].heard,id===recipient?['call']:[])
-   assert.match(turn.response,/drill/i)
-   if(id==='ada')assert.match(turn.response,recipient===id?/pause on that tape/:/eleven minutes/)
-   if(id==='atlas')assert.match(turn.response,/report/)
-   if(id==='eve')assert.match(turn.response,/hear me/)
+   assert.match(turn.response,/June.*died/i)
+   if(id==='ada'){
+    assert.match(turn.response,recipient===id?/recording.*blocked/:/blocked.*call.*No ambulance/)
+    if(id!==recipient)assert.doesNotMatch(turn.response,/recording/)
+   }
+   if(id==='atlas')assert.match(turn.response,/boss hid the (proof|record)/)
+   if(id==='eve'){
+    assert.match(turn.response,/saved (June’s|her) voice/i)
+    assert.match(turn.response,/blocked.*No human/)
+   }
   }
  }
 })
@@ -60,24 +88,4 @@ test('a question about feelings, another listener or a second request stays open
   const reply='I thought the silence was going to last forever.'
   assert.equal(playTurn(newIncident(41),id,line,'voice',{...stale,reply}).response,reply)
  }
-})
-
-test('named questions get facts from this listener, including the exact recording when shared',()=>{
- for(const id of agents)for(const line of ['Who is June','How old is June','Did June die?',
-  'Is June all right','Was June hurt','Who was on the call with June',
-  'Who did June speak to','What was the last thing June said','What did June ask you','What were June’s last words?']){
-  const s=newIncident(41)
-  inspect(s,'call')
-  playTurn(s,'eve','Here is Call 041.','voice')
-  const r=localReading(preview(parseScene(scene(s,id))),id,line)
-  assert(keepLocal(line,r,undefined,id),line)
-  const expected=playTurn(structuredClone(s),id,line,'text').response
-  const response=playTurn(s,id,line,'voice',stale).response
-  assert.equal(response,expected,line)
-  if(line.startsWith('What'))assert.equal(response.includes('Should I stay on?'),id==='eve',line)
-  else if(!/call|speak/.test(line))assert.match(response,/safe/i)
- }
- for(const id of agents)for(const line of ['Do you remember June','How do you feel about June',
-  'Is she safe','What did she say','Is June safe if you withdraw','What did June say? What do you think?'])
-  assert(!asksCallFact(line,id),line)
 })

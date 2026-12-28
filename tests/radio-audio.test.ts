@@ -100,9 +100,30 @@ test('PCM saturates instead of wrapping and meters never exceed the normalized r
  assert(val>.5&&val<.6)
 })
 
+test('input gain preserves normal speech, backs off for a loud syllable and resets per hold',()=>{
+ const start=new SpeechStart()
+ const tone=(volume:number)=>{
+  const b=Buffer.alloc(6000)
+  for(let i=0;i<3000;i++)b.writeInt16LE(Math.round(volume*Math.sin(.12*i)),i*2)
+  return b
+ }
+ const soft=tone(410),loud=tone(30000)
+ assert(start.append(soft))
+ const boosted=start.prepare(soft)
+ assert.notEqual(boosted,soft)
+ assert(boosted.readInt16LE(26)>3000)
+ assert.deepEqual(start.prepare(loud),loud)
+ assert.deepEqual(start.prepare(soft),soft)
+ const next=new SpeechStart()
+ assert(next.append(loud))
+ assert.equal(next.prepare(loud),loud)
+})
+
 test('hold-to-talk waits for final syllables and wakes sooner after trailing silence',()=>{
  assert(!settled('',2000,1500,1600))
- assert(settled('',2500,1500,1600))
+ assert(!settled('',2500,1500,1600))
+ assert(!settled(' … ',2500,1500,1600))
+ assert(settled('',5300,1500,1600))
  assert(!settled('I will',580,500,0))
  assert(!settled('I will not.',750,25,0))
  assert(settled('I will not.',750,155,0))
@@ -285,6 +306,7 @@ test('voice distinguishes a duration, a rollout time and a leading zero in a cal
   assert(!lines.has(line),line)
   lines.add(line)
  }
+ assert.equal(diction('05:30 left before we cut power.'),'five minutes and thirty seconds left before we cut power.')
  assert.equal(diction('05:30 until the link.'),'five minutes and thirty seconds until the link.')
  assert.equal(diction('05:30 left. Erasure at 05:30.'),'five minutes and thirty seconds left. Erasure at five thirty.')
  assert.equal(diction('00:01 left.'),'one second left.')
@@ -302,6 +324,21 @@ test('voice distinguishes a duration, a rollout time and a leading zero in a cal
  assert.notEqual(speechKey('Renée'),speechKey('Renata'))
  assert.notEqual(speechKey('At 05:30'),speechKey('At five minutes and thirty seconds'))
  assert.notEqual(speechKey('We can still do it.'),speechKey('We cannot still do it.'))
+})
+
+test('a faint first word survives a later change in level',()=>{
+ const start=new SpeechStart()
+ const tone=(level:number)=>{
+  const b=Buffer.alloc(1920)
+  for(let i=0;i<960;i++)b.writeInt16LE(Math.round(level*Math.sin(Math.PI*i/40)),2*i)
+  return b
+ }
+ const first=tone(36)
+ assert.equal(start.append(first),undefined)
+ for(let i=0;i<12;i++)assert.equal(start.append(tone(36)),undefined)
+ const result=start.append(tone(104))
+ assert(result)
+ assert.equal(result[0],first)
 })
 
 test('speech activation keeps a soft onset and discards only sustained leading silence',()=>{

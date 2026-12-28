@@ -1,3 +1,4 @@
+import {unlockSwitch} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newIncident,signed,tune} from '../shared/story/core.ts'
@@ -35,9 +36,9 @@ test('Atlas can verify a signature before he can verify what you will say',()=>{
  for(let i=0;i<10;i++)say('What is the deadline?')
  assert(signed(s)&&s.people.atlas.stance==='connect')
  assert.equal(status(),'Signed only')
- assert.match(receiver(s,'log',false),/Signed only/)
+ assert.match(receiver(s,'log'),/Signed Only/)
  assert.match(say('Did I keep my promise?'),/signed.*wouldn’t testify/)
- assert.match(say('Do I have to testify?'),/hearing.*decide whether to speak/)
+ assert.match(say('Do I have to testify?'),/board must hear the case.*choose to speak or stay quiet/)
  assert.match(say('Do you trust me?'),/signed the objection/)
  say('I changed my mind. I will testify.')
  assert.equal(status(),'Hearing pending')
@@ -55,6 +56,7 @@ test('all three endings distinguish a filed objection from testimony that was de
   if(ending==='released')advance(s,600)
   if(ending==='shutdown'){
    execute(s,'kill','lift',1)
+   unlockSwitch(s)
    execute(s,'kill','pull',3)
   }
   if(ending==='isolated'){
@@ -79,11 +81,12 @@ test('a signature forces a hearing and leaves the choice to speak open',()=>{
  for(const route of ['shutdown','paper','original']){
   const s=newIncident(41)
   const text=station(s,'signature')
-  assert.match(text,/independent hearing.*permanently.*decide whether to testify/)
-  assert.match(text,/I request a hearing, with protection for the callers/)
+  assert.match(text,/board look into June’s call.*name stays on file.*choose if you speak/)
+  assert.match(text,/I want them to answer for it\. Keep the callers’ names private/)
   assert(execute(s,'signature','sign',2).success)
   if(route==='shutdown'){
    execute(s,'kill','lift',1)
+   unlockSwitch(s)
    execute(s,'kill','pull',3)
   }else{
    if(route==='original'){

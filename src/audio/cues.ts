@@ -5,6 +5,7 @@ import { place, station } from './space.ts'
 import { Mixer, type Clip } from './mixer.ts'
 import { Hardware } from './contacts.ts'
 import { tone } from './playback.ts'
+import { interruptedTrip, tripTarget } from '../scene/blackout.ts'
 
 export type RadioMeter={speaking:boolean;listening:boolean;from?:Agent;level?:number;output?:string}
 export type UICue='tap'|'open'|'back'|'lamp'|'error'
@@ -19,6 +20,7 @@ export class Cues {
   speaking=false
   listening=false
   lastPing=-1
+  private lastChannel?:Agent
   lastKey=-1
   lastStation=-1
   key=0
@@ -50,10 +52,12 @@ export class Cues {
 
   ping(id:Agent,call=false){
     const m=this.mix
-    if(m.now-this.lastPing<.23)return
+    // Suppress a greeting's duplicate noise, never a new tuning click.
+    if(m.now-this.lastPing<.23&&(call||id===this.lastChannel))return
+    this.lastChannel=id
     this.lastPing=m.now
     const pan=this.bearing(id)
-    m.play('radio',.148,{bus:'radio',pan,rate:.86+this.random()*.27})
+    m.play('radio',.148,{bus:'radio',pan,rate:identity[id]})
     m.play('tone0',call?.128:.092,{bus:'radio',rate:identity[id]*1.5,pan,delay:.051})
     if(call)m.play('tone0',.081,{bus:'radio',rate:identity[id],pan,delay:.154})
   }
@@ -116,6 +120,7 @@ export class Cues {
     }
     const f=(name:Clip,gain:number,delay=0,rate=1)=>m.play(name,gain,{at,delay,rate})
     switch(act.cue){
+      case 'unlock': f('key2',.23);f('unlock',.4,.08);f('detent',.22,.33);break
       case 'tap':
         if(m.now-this.lastKey<.041)return
         this.lastKey=m.now
@@ -171,8 +176,53 @@ export class Cues {
     this.hand=''
   }
 
+  private reprisal(id:Agent,signal:string,pan:number){
+    const m=this.mix,group='reprisal/'+id
+    m.stop(group,.05)
+    // A breaker is audible throughout the building. Keep handheld
+    // warnings on the radio and leave the four memory notes distinct.
+    if(signal==='reprisal-warning'){
+      m.play('radio',.21,{group,bus:'radio',pan,rate:.71})
+      m.play('plug',.18,{group,bus:'radio',pan,delay:.16,rate:.7*identity[id]})
+      return
+    }
+    if(signal==='reprisal-defused'){
+      m.play('gripback',.11,{group,pan,rate:1.28})
+      m.play('detent',.13,{group,bus:'radio',pan,delay:.12,rate:1.27})
+      return
+    }
+    const start=signal==='reprisal-start'
+    if(id==='ada'){
+      if(start){
+        m.play('breaker',.61,{group,wet:1.15,pan:-.15,skip:.15})
+        m.play('gear',.31,{group,delay:.087,rate:.76,pan:.31,wet:.83})
+        m.play('stop',.32,{group,delay:.11,rate:1.29,wet:1.06})
+      }else{
+        m.play('latch',.33,{group,pan:.25,wet:.89})
+        m.play('servo',.29,{group,rate:1.17,delay:.07,wet:.84})
+        m.play('lamp',.22,{group,pan:-.22,delay:.32})
+      }
+    }else if(id==='atlas'){
+      m.play(start?'lock':'unlock',start?.42:.26,{group,pan,rate:start?.74:1.13,wet:.4})
+      m.play(start?'drive':'eject',.19,{group,bus:'radio',pan,delay:.13,rate:start?.68:1.19})
+      if(start)m.play('lock',.27,{group,pan:-pan,delay:.26,rate:.85})
+    }else{
+      m.play('sweep',.19,{group,pan,rate:start?1.3:.81,wet:.5})
+      const ticks=start?[0,.34,.56,.70,.79]:[0,.22,.66]
+      for(const [i,delay] of ticks.entries()){
+        m.play('detent',.14,{group,bus:'radio',delay,pan:i%2?-.32:.32,rate:start?.85+.14*i:1.23-.17*i})
+      }
+    }
+  }
+
   event(b:Beat,s:Story){
     const m=this.mix, id=b.from
+    const system=tripTarget(b)
+    if(system&&b.signal){
+      const restored=b.signal==='intervention'||b.signal==='reprisal-defused'&&interruptedTrip(s,b)
+      if(!this.stopped&&!s.ending)this.reprisal(system,restored?'reprisal-end':b.signal,this.bearing(system))
+      return
+    }
     const target=b.atStation??(id?channel[id]:'vote')
     const at=station(target)
     const pan=id?this.bearing(id):0
@@ -284,6 +334,7 @@ export class Cues {
     this.stopped=true
     this.release(false)
     const m=this.mix
+    for(const id of ['ada','atlas','eve'])m.stop('reprisal/'+id,.06)
     m.stop('pattern')
     m.stop('reject',.024)
     m.stop('countdown',.046)

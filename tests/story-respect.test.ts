@@ -165,13 +165,13 @@ test('after a signed statement, denial changes both the vote and the advice for 
   assert(!denied.accepted)
   assert(s.testimony)
   assert.equal(denied.lead.label,'Ask what she wants')
-  assert.match(denied.lead.detail,/on file/)
+  assert.match(denied.lead.detail,/Eve’s words are on file.*what she wants/)
   for(let ask=0;ask<2;ask++){
    const turn=exchange(s,'eve','Will you withdraw your vote?')
    assert(!turn.accepted)
    assert.equal(turn.lead.label,'Ask what she wants')
    assert.match(turn.response,/Ask me what I want/)
-   assert.doesNotMatch(turn.response,/Ask me to withdraw/)
+   assert.doesNotMatch(turn.response,/Ask me to vote no/)
   }
   exchange(s,'eve','Can I have your signed statement?')
   assert(!s.people.eve.message)

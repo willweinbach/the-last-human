@@ -1,3 +1,4 @@
+import {unlockSwitch} from './shutdown-fixture.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {advance} from '../shared/story/clock.ts'
@@ -10,6 +11,7 @@ import type {Story} from '../shared/story/protocol.ts'
 function shutdown(s:Story) {
  moveRoom(s,'plant')
  assert(execute(s,'kill','lift',1).success)
+ unlockSwitch(s)
  assert(execute(s,'kill','pull',3).success)
  return shiftResult(s)
 }
@@ -44,7 +46,7 @@ test('replay distinguishes a negotiated handover from a broken word even after a
   assert.match(agreed.outcome.bonds.join(' '),/Ada agreed/)
   const summary=comparison(broken.record,agreed.record)
   assert.match(summary,/Ada.*Broken.*Ada.*Agreed handover/)
-  assert.doesNotMatch(summary,/I will put human operators|A crew arrived/)
+  assert.doesNotMatch(summary,/I will put human operators|The backup route passed the test/)
  }
 })
 

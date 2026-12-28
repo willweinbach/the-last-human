@@ -38,8 +38,8 @@ function wire(s:Story){
 
 test('an existing hold and two files do not turn a denial, a quote or a question into a witness',()=>{
  const base=ready(true)
- assert.match(lead(base,'atlas').detail,/ending this shift/)
- assert.match(transmit(structuredClone(base),'atlas','signature')!.response,/could end this shift/)
+ assert.match(lead(base,'atlas').detail,/vote no and end your shift/)
+ assert.match(transmit(structuredClone(base),'atlas','signature')!.response,/second no vote/)
  const optimistic={reading:parseReading({approach:'personal',values:['accountability']}),reply:'I’m listening.'}
  for(const line of ['I will not testify.', 'I refuse to answer for this.', 'I do not want to be a witness.',
   'Who is to blame?', 'I blame you.', 'What is a witness?', 'Will you testify?', 'How can I testify?',
@@ -67,7 +67,7 @@ test('a personal witness can change their mind while the printed objection and a
   const contrary={reading:parseReading({approach:'personal',values:['accountability']}),reply:'Then you’ll speak for us.'}
   const r=playTurn(s,'atlas',refusal,'voice',contrary)
   assert(!r.accepted&&signed(s))
-  assert.match(r.response,/on file.*restored my vote/i)
+  assert.match(r.response,/on file.*vote yes again/i)
   assert.notEqual(lead(s,'atlas').label,'Offer to testify')
   assert.match(playTurn(s,'atlas',refusal,'voice',contrary).response,/on file/i)
   assert(wire(s).includes(refusal))

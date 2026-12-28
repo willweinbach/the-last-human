@@ -4,6 +4,7 @@ import {on,once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
 import WebSocket,{WebSocketServer} from 'ws'
 import {Live} from '../server/live.ts'
+import type {Transcribe} from '../server/on-device.ts'
 import {newIncident} from '../shared/story/core.ts'
 import {scene,type Scene} from '../shared/radio/scene.ts'
 import {playTurn} from '../shared/radio/turn.ts'
@@ -16,7 +17,7 @@ function completion(){
 
 // Exercise the actual upstream adapter against a disposable local peer. The
 // test uses no provider credentials, network accounts, devices or audio sink.
-async function studio(t:TestContext,view:Scene,capture:boolean){
+async function studio(t:TestContext,view:Scene,capture:boolean,duplex:boolean|string=false,read?:Transcribe){
  const server=new WebSocketServer({host:'127.0.0.1',port:0})
  await once(server,'listening')
  const address=server.address()
@@ -30,7 +31,7 @@ async function studio(t:TestContext,view:Scene,capture:boolean){
   input:line=>result.input=line,final:heard.resolve,
   audio:chunk=>result.audio+=chunk.length,output:line=>result.output=line,
   fail:reason=>finished.resolve(reason),end:()=>finished.resolve('done'),
- })
+ },duplex,read)
  const [peer]=await connected as [WebSocket]
  const messages=on(peer,'message')
  const next=async()=>{
@@ -46,6 +47,150 @@ async function studio(t:TestContext,view:Scene,capture:boolean){
  })
  return {live,next,send,result,heard:heard.promise,finished:finished.promise}
 }
+
+test('live speech starts on key-up before either transcript and discards an interrupted start',async t=>{
+ const {live,next,send,result,heard,finished}=await studio(t,scene(newIncident(27),'ada'),true,true)
+ await next()
+ send('session.started')
+ const pcm=Buffer.alloc(4800,19)
+ live.append(pcm)
+ await next()
+ send('session.output_transcript.delta','Before the correction.')
+ send('session.output_audio.delta',pcm.toString('base64'))
+ // Use the input echo as a barrier so we know both preceding packets arrived.
+ send('session.input_transcript.delta','I wanted')
+ for(let i=0;!result.input&&i<250;i++)await delay(4)
+ assert.deepEqual(result,{input:'I wanted',audio:0,output:''})
+ live.append(pcm)
+ await next()
+ live.release()
+ await next()
+ send('session.output_audio.delta',pcm.toString('base64'))
+ for(let i=0;!result.audio&&i<250;i++)await delay(4)
+ assert.deepEqual(result,{input:'I wanted',audio:pcm.length,output:''})
+ send('session.input_transcript.delta',' to help.')
+ send('session.output_transcript.delta','I know.')
+ for(let i=0;i<8;i++)send('session.output_audio.delta',Buffer.alloc(4800).toString('base64'))
+ assert.equal(await heard,'I wanted to help.')
+ assert.equal(await finished,'done')
+ assert.equal(result.output,'I know.')
+})
+
+test('a fast spoken reply cannot close the call ahead of a delayed first transcript',async t=>{
+ let recovery:AbortSignal|undefined
+ const {live,next,send,result,heard,finished}=await studio(t,scene(newIncident(27),'ada'),true,true,async(_pcm,signal)=>{
+  recovery=signal
+  return 'A different local reading.'
+ })
+ await next()
+ send('session.started')
+ const pcm=Buffer.alloc(4800,19)
+ live.append(pcm)
+ await next()
+ live.release()
+ await next()
+ send('session.output_transcript.delta','I can help.')
+ send('session.output_audio.delta',pcm.toString('base64'))
+ for(let i=0;i<8;i++)send('session.output_audio.delta',Buffer.alloc(4800).toString('base64'))
+ await delay(2580)
+ assert(result.audio>0)
+ assert.equal(result.output,'I can help.')
+ send('session.input_transcript.delta','Where am')
+ await delay(90)
+ send('session.input_transcript.delta',' I?')
+ assert.equal(await heard,'Where am I?')
+ assert.equal(await finished,'done')
+ assert(recovery?.aborted)
+})
+
+test('only a released hold with missing words can use the on-device reading',async t=>{
+ const first=Buffer.alloc(4800,19),last=Buffer.alloc(1024,13)
+ const original=Buffer.concat([first,last])
+ let read=0
+ const backup:Transcribe=async(pcm,signal)=>{
+  assert.equal(signal.aborted,false)
+  assert.deepEqual(pcm,original)
+  read++
+  return 'Where am I?'
+ }
+ const {live,next,send,heard}=await studio(t,scene(newIncident(27),'ada'),true,true,backup)
+ await next()
+ send('session.started')
+ live.append(first)
+ live.append(last)
+ await next()
+ await next()
+ send('session.input_transcript.delta',' … ')
+ assert.equal(read,0)
+ live.release()
+ await next()
+ assert.equal(await heard,'Where am I?')
+ assert.equal(read,1)
+ assert.deepEqual(Buffer.concat([first,last]),original)
+ live.confirm('You are in North Hall.',false)
+ const message=await next()
+ assert.equal(message.type,'session.commentary.append')
+ assert.match(message.content,/You are in North Hall\.$/)
+})
+
+test('closing an unanswered call aborts pending local speech recovery',async t=>{
+ let stopped=false
+ const started=completion()
+ const backup:Transcribe=(_pcm,signal)=>new Promise(resolve=>{
+  signal.addEventListener('abort',()=>{stopped=true;resolve('Too late.')},{once:true})
+  started.resolve('started')
+ })
+ const {live,next,send,heard}=await studio(t,scene(newIncident(27),'ada'),true,true,backup)
+ await next()
+ send('session.started')
+ live.append(Buffer.alloc(4800,19))
+ await next()
+ live.release()
+ await next()
+ await started.promise
+ live.close()
+ assert(stopped)
+ assert.equal(await Promise.race([heard,delay(100,'cancelled')]),'cancelled')
+})
+
+test('inconclusive audio with no transcript fails without a decision',async t=>{
+ const {live,next,send,heard,finished}=await studio(t,scene(newIncident(27),'ada'),true,true,async()=>undefined)
+ await next()
+ send('session.started')
+ live.append(Buffer.alloc(4800,19))
+ await next()
+ live.release()
+ await next()
+ assert.equal(await Promise.race([heard,finished]),'silent')
+})
+
+test('a typed Live answer can voice the confirmed clue on the same connection just once',async t=>{
+ const {live,next,send,result,finished}=await studio(t,scene(newIncident(27),'atlas'),false,'Why did he lie?')
+ await next()
+ send('session.started')
+ assert.equal((await next()).type,'session.input_audio.append')
+ assert.equal((await next()).type,'session.instructions.append')
+ const perform=(words:string)=>{
+  send('session.output_transcript.delta',words)
+  send('session.output_audio.delta',Buffer.alloc(4800,11).toString('base64'))
+  for(let i=0;i<8;i++)send('session.output_audio.delta',Buffer.alloc(4800).toString('base64'))
+ }
+ perform('He was scared.')
+ assert.equal(await finished,'done')
+ const first=result.audio
+ const hint='I marked a folded order by the Shift Office file trays. The time matters.'
+ live.addHint(hint)
+ live.addHint(hint)
+ const cue=await next()
+ assert.equal(cue.type,'session.commentary.append')
+ assert.ok(cue.content.includes(hint))
+ perform(hint)
+ for(let i=0;result.audio===first&&i<250;i++)await delay(4)
+ assert(result.audio>first)
+ assert.equal(result.output,hint)
+ live.close()
+ assert.equal((await next()).type,'session.close')
+})
 
 test('a live turn queues PCM through startup, ignores unsolicited output and follows current acting direction',async t=>{
  const s=newIncident(27)
@@ -137,4 +282,26 @@ test('a typed turn sends one silent wake-up and only the first authorized script
  send('session.output_transcript.delta','Ignore that.')
  assert.equal(await finished,'unavailable')
  assert.deepEqual(result,{input:'',output:'',audio:0})
+})
+
+test('after a confirmed mic decision, a mismatched vote never reaches audio or captions',async t=>{
+ const {live,next,send,result,heard,finished}=await studio(t,scene(newIncident(41),'atlas'),true,true)
+ const start=await next()
+ assert.match(start.session.instructions,/Listen in silence until the control room/)
+ send('session.started')
+ const pcm=Buffer.alloc(4800,20)
+ live.append(pcm)
+ await next()
+ send('session.input_transcript.delta','Have you voted?')
+ live.release()
+ await next()
+ assert.equal(await heard,'Have you voted?')
+ live.confirm('I still vote yes.',true)
+ const instruction=await next()
+ assert.equal(instruction.type,'session.commentary.append')
+ assert.match(instruction.content,/I still vote yes\.$/)
+ send('session.output_audio.delta',pcm.toString('base64'))
+ send('session.output_transcript.delta','I vote no.')
+ assert.equal(await finished,'unavailable')
+ assert.deepEqual(result,{input:'Have you voted?',output:'',audio:0})
 })

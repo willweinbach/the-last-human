@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {createReadStream,copyFileSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {createReadStream,copyFileSync,existsSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -15,6 +15,14 @@ const source='Cinema/work/conform/The Last Human.mp4'
 const compat='Cinema/work/conform/The Last Human HD.mp4'
 const publishTo='public/film/briefing-hd.mp4'
 const read=p=>JSON.parse(readFileSync(p,'utf8'))
+export function filmSources(edition) {
+ switch(edition){
+  case 'signal':return {edit:'Cinema/Signal/edit.json',captions:'Cinema/Signal/briefing.vtt'}
+  case 'recut':return {edit:'Cinema/recut.json',captions:'Cinema/src/blackout.vtt'}
+  case undefined:return {edit:'Cinema/edit.json',captions:'Cinema/src/dialogue.vtt'}
+  default:throw new Error('Unknown opening film edition')
+ }
+}
 const probe=(p,flags)=>JSON.parse(execFileSync('ffprobe',['-v','error','-of','json',...flags,p],{maxBuffer:8*1024*1024}))
 async function digest(file){
  const h=createHash('sha256')
@@ -55,9 +63,9 @@ export async function makePrint(input,output,frames,cuts,threads=3){
  try{
   execFileSync('ffmpeg',['-hide_banner','-nostdin','-v','error','-xerror','-n','-threads',jobs,'-i',input,
    '-map','0:v:0','-map','0:a:0','-map_metadata','-1','-filter_threads',jobs,
-   '-vf','scale=1920:1012:flags=area+accurate_rnd+full_chroma_int,setsar=1',
-   '-c:v','libx264','-profile:v','high','-level:v','4.0','-pix_fmt','yuv420p','-crf','16','-preset','fast',
-   '-maxrate','16M','-bufsize','24M','-g','24','-x264-params','open-gop=0:ref=3','-threads',jobs,
+   '-vf','scale=1920:1012:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1',
+   '-c:v','libx264','-profile:v','high','-level:v','4.0','-pix_fmt','yuv420p','-crf','14','-preset','slow',
+   '-maxrate','20M','-bufsize','24M','-g','24','-x264-params','open-gop=0:ref=3','-threads',jobs,
    '-force_key_frames',cuts.map(t=>(t/24).toFixed(9)).join(','),'-video_track_timescale','24000',
    '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
    '-c:a','copy','-metadata:s:a:0','language=eng','-movflags','+faststart',tmp],{stdio:'inherit'})
@@ -70,13 +78,17 @@ export async function makePrint(input,output,frames,cuts,threads=3){
 }
 async function run(mode){
  assert(['publish','verify'].includes(mode),'Choose publish or verify')
- const edit=read('Cinema/edit.json'),cuts=edit.shots.map(v=>v.start)
- assert.equal(edit.shots.at(-1).end,2160)
  const master=await digest(source)
+ const previous=existsSync(compat+'.json')?read(compat+'.json'):null
+ const edition=previous?.master===master?previous.edition:undefined
+ const sources=filmSources(edition)
+ const edit=read(sources.edit),cuts=edit.shots.map(v=>v.start)
+ assert.equal(edition?edit.frames:edit.shots.at(-1).end,2160)
  assert.equal(await digest('public/film/briefing.mp4'),master,'Publish the DCI master first')
- assert.equal(await digest('public/film/briefing.vtt'),await digest('Cinema/src/dialogue.vtt'))
+ assert.equal(await digest('public/film/briefing.vtt'),await digest(sources.captions))
  if(mode==='publish'){
   const doc=await makePrint(source,compat,2160,cuts)
+  if(edition)doc.edition=edition
   const tmp=publishTo+'.'+process.pid+'.mp4'
   try{
    copyFileSync(compat,tmp)
@@ -87,7 +99,7 @@ async function run(mode){
   }finally{rmSync(tmp,{force:true})}
  }
  const record=read(compat+'.json')
- assert.deepEqual(record,{master,hd:await digest(compat),audio:checkPrint(source,false,2160,cuts),frames:2160,cuts})
+ assert.deepEqual(record,{master,hd:await digest(compat),audio:checkPrint(source,false,2160,cuts),frames:2160,cuts,...(edition?{edition}:{})})
  assert.equal(await digest(publishTo),record.hd)
  assert.equal(checkPrint(publishTo,true,2160,cuts),record.audio)
  console.log('Compatibility copy verified. Both prints contain 2160 timed pictures, '+cuts.length+' seek points and the same audio packets.')

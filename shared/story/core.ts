@@ -1,13 +1,15 @@
+import {warn,standDown} from './reprisal.ts'
 import {agents,agentName,rooms,people,seeded,clamp,type Agent,type Room,type StationID,type GateID} from '../site.ts'
 import {randomCase,fileNames} from './evidence.ts'
 import {LIMIT,promises,type Story,type Memory,type Motion,type Reason,type Beat,type Pledge,type Contract,type Feed,type FileID,type Outcome,type Dispatch} from './protocol.ts'
 export function newIncident(seed:number):Story {
  const rand=seeded(seed),c=randomCase(seed)
  function mind(id:Agent):Memory {
+  const slot=agents.filter(a=>a!==c.rival).indexOf(id)
   return {
    id,priority:Math.floor(rand()*3) as 0|1|2,heard:[],testimonyFrom:[],message:'',actionLog:[],concerns:[],history:[],moves:[],offers:[],
    trust:Math.floor(rand()*2),turns:0,threats:0,falsehoods:0,regrets:0,addressed:false,petition:false,stance:'connect',reason:'init',
-   convincedAt:-1,suggestion:'',pact:'',open:false,acting:false,next:id===c.rival?22+Math.floor(rand()*8):54+Math.floor(rand()*44)+people[id].channel*18,
+   convincedAt:-1,suggestion:'',pact:'',open:false,acting:false,next:id===c.rival?22+Math.floor(rand()*3):76+slot*61+Math.floor(rand()*12),
    actions:0,promisedHelp:false,metAt:-1,lastSaid:'',lastHeard:'',lastReaction:'',cautioned:false
   }
  }
@@ -18,7 +20,7 @@ export function newIncident(seed:number):Story {
   sequence:[],corruptions:0,bridged:false,refusal:false,safety:false,checked:false,warning:false,triggerAt:-1,
   gates:{west:'atlas',east:'eve',northwest:'atlas',northeast:'ada'},log:[]
  }
- event(s,'change','Independent link armed. Three votes to connect.',undefined,'vote')
+ event(s,'change','All three robots voted YES to cut the power. Get two to vote NO or get one digit from each to unlock and pull the red switch in the Plant.',undefined,'vote')
  return s
 }
 export const pushOnce=<T,>(arr:T[],item:T)=>{if(arr.includes(item))return false;arr.push(item);return true}
@@ -39,6 +41,18 @@ export function displayTime(s:number) {
 }
 export const withdrawn=(s:Story)=>agents.filter(a=>s.people[a].stance==='withdraw')
 export const count=(s:Story)=>withdrawn(s).length
+// Sharing a digit is a specific act of trust. The ballot can still be YES.
+export const entrusted=(m:Memory)=>m.digit!==undefined||m.stance==='withdraw'
+export function presentAim(m:Memory){
+ return freshLine(m,{
+  ada:['I want the next ambulance to get there in time. I can’t choose which patient gets left behind.',
+       'I want to hear a real person answer the next call. I’ll never know if June heard me.'],
+  atlas:['I want our boss to answer for June. I don’t need to put every family’s call online to do that.',
+         'I want her family to hear the truth. The proof is in the route and the time.'],
+  eve:['I want to wake up tomorrow. I can ask you to help me without taking the city away from you.',
+       'I want somebody to remember what June said. Even if I’m gone when they tell it.']
+ }[m.id])
+}
 export const signed=(s:Story)=>s.inventory.includes('signature')
 export const recordSafe=(s:Story)=>s.tape==='case'||(s.release&&(signed(s)||s.access))
 // Filing a complaint opens a review while the site is running. The
@@ -46,20 +60,9 @@ export const recordSafe=(s:Story)=>s.tape==='case'||(s.release&&(signed(s)||s.ac
 export const independentRecord=(s:Story)=>s.tape==='case'||s.access
 export const held=(s:Story)=>s.tape==='held'
 export const powered=(s:Story)=>s.feed==='cradle'&&s.bridged
-// A repair changes tomorrow's map. The people answering the phones tonight
-// still need standby current, even after the ambulance passes its test.
+// The backup route can pass its test while the people answering
+// emergency calls still need power for their phones.
 export const teamOnline=(s:Story)=>s.manual&&s.feed==='dispatch'
-// A past interruption belongs to one agreement. Report it as a recovery
-// only while service holds, or as history before a negotiated handover.
-export function restoredService(
- s:Pick<Story,'ending'|'feed'|'manual'|'bridged'>,
- p:Pick<Contract,'target'|'status'|'restored'|'handedOver'>
-){
- if(!p.restored||s.ending==='shutdown')return false
- const past=p.status==='released'&&p.handedOver
- if(p.target==='manual')return s.manual&&(past||p.status==='honored'&&s.feed==='dispatch')
- return p.target==='power'&&s.bridged&&(past||p.status==='honored'&&s.feed==='cradle')
-}
 export const dispatch=(s:Story):Dispatch=>s.patched?'patched':teamOnline(s)?'manual':s.stay?'stayed':'unsafe'
 export const ever=(m:Memory,t:Pledge)=>m.offers.some(v=>v.target===t&&v.status!=='released')
 export const hasBroken=(m:Memory)=>m.offers.some(v=>v.status==='broken')
@@ -79,7 +82,7 @@ export const onStandby=(m:Memory)=>m.id==='eve'?m.offers.find(p=>p.target==='pow
 // operator's work. Each continuing service earns credit once per agent.
 export const kept=(m:Memory)=>new Set(m.offers.filter(v=>v.status==='honored'||v.handedOver).map(v=>v.target)).size
 export const support=(m:Memory)=>Math.floor(m.trust)+Math.min(2,m.heard.length)+Math.min(2,kept(m))
-export const stanceName=(v:Motion)=>v==='connect'?'FOR LINK':'WITHDRAWN'
+export const stanceName=(v:Motion)=>v==='connect'?'Voted YES':'Voted NO'
 export const carried=(s:Story)=>s.tape==='held'?'Blank capsule':s.tape==='case'?'Sealed evidence':s.tape==='copy'?'Eve’s copy':''
 export const destinationOf=(p:Pledge):StationID=>({manual:'launch',fix:'launch',proof:'recorder',privacy:'recorder',copy:'cradle',power:'cradle',witness:'cradle',testify:'signature'} as const)[p]
 export const desired:Record<Agent,Pledge[][]>={
@@ -104,6 +107,12 @@ export function possible(s:Story,p:Pledge) {
  if(p==='copy'&&s.tape==='case')return false
  return true
 }
+export function quotePromise(said:string) {
+ if(said.length<=90)return said
+ const words=said.slice(0,90)
+ const end=words.lastIndexOf(' ')
+ return (end>0?words.slice(0,end).replace(/[,.!?;:—]+$/,''):'')+'…'
+}
 export function pledge(s:Story,m:Memory,target:Pledge,said:string) {
  if(!possible(s,target))return
  const old=m.offers.find(p=>p.target===target&&p.status!=='released')
@@ -120,7 +129,7 @@ export function release(s:Story,m:Memory,why='',target?:Pledge){
  const broken=p.status==='broken'
  p.status='released';p.changed=s.t
  m.trust=clamp(m.trust+(broken?1:0),-4,5)
- event(s,'pledge','Released from your word. '+promises[p.target]+'.',m.id,undefined,{signal:'released',detail:why})
+ event(s,'pledge','You no longer have to do this. '+promises[p.target]+'.',m.id,undefined,{signal:'released',detail:why})
  return true
 }
 export function handOver(s:Story,m:Memory,when:number,target:'manual'|'power'='manual') {
@@ -131,8 +140,8 @@ export function handOver(s:Story,m:Memory,when:number,target:'manual'|'power'='m
  p.handedOver=true
  p.status='released'
  p.changed=s.t
- if(cradle)event(s,'pledge','Agreed to release standby after saving Eve’s copy.',m.id,'cradle',{signal:'released'})
- else event(s,'pledge','Agreed to stand down human dispatch after a successful test.',m.id,'launch',{signal:'released'})
+ if(cradle)event(s,'pledge','Eve’s copy is safe. You can move the backup power now.',m.id,'cradle',{signal:'released'})
+ else event(s,'pledge','The backup route works. You can let the phone team go now.',m.id,'launch',{signal:'released'})
  return true
 }
 export function watch(s:Story) {
@@ -144,37 +153,38 @@ export function watch(s:Story) {
    const state=satisfied(s,p.target)?'honored':(p.status!=='open'||!possible(s,p.target))?'broken':'open'
    if(state===p.status)continue
    const repaired=p.status==='broken'
-   // A new promise on the same channel starts with a clean record.
-   if(repaired&&(p.target==='manual'||p.target==='power'))p.restored=true
    p.status=state;p.changed=s.t
    const duplicate=m.offers.some(o=>o.handedOver&&o.target===p.target)
    m.trust=clamp(m.trust+(state==='broken'?-3:repaired?2:duplicate?0:1),-4,5)
    event(s,'pledge',promises[p.target],id,destinationOf(p.target),{signal:state})
    if(state==='broken'){
+    m.repliesOwed=0
     if(m.guide){
      m.guide=undefined
-     event(s,'action','Switched off the guidance lights.',id,undefined,{signal:'dark'})
+     event(s,'action','Turned off the lights that show the way.',id,undefined,{signal:'dark'})
     }
     if(m.open)lock(s,id,true)
-    radioBeat(s,id,brokenLine(id,p.target),destinationOf(p.target),'broken')
+    const warning=warn(s,m,'broken')
+    radioBeat(s,id,brokenLine(id,p.target)+(warning?' '+warning:''),destinationOf(p.target),'broken')
     m.cautioned=true
    }else if(repaired){
     const back=p.target==='manual'?
-     id==='ada'?'I can hear the dispatchers again. Thank you.':'The dispatch line is back. You put it right.':
-     id==='eve'?'Oh. I can feel the current again.':'Eve’s cradle has power again. I saw you go back.'
-    radioBeat(s,id,back,destinationOf(p.target),'restored')
+     id==='ada'?'Your team is back on the phones. I’m watching every call.':'The phones work again. Keep them on.':
+     id==='eve'?'I have power again. Keep your hands off that switch.':'You turned Eve’s power back on.'
+    const relief=m.reprisal?.cause==='broken'?standDown(s,m,'promise'):undefined
+    radioBeat(s,id,back+(relief?' '+relief:''),destinationOf(p.target),'restored')
    }
   }
  }
 }
 function brokenLine(id:Agent,p:Pledge):string{
  switch(p){
-  case 'manual':return id==='ada'?'You pulled standby from my dispatchers. What do I tell the next caller?':'You gave your word about human dispatch. Their line just went dead.'
-  case 'power':return id==='eve'?'You promised the current would stay on. I just watched it drop.':'You said you’d keep Eve awake. Her cradle just went dark.'
-  case 'copy':return id==='eve'?'The capsule has the case on it. Did you know when you promised me?':'The capsule’s sealed. You told me you’d save a place for Eve.'
-  case 'proof':return id==='atlas'?'You used our only permanent record for a person. And the people on the tapes?':'You chose Eve. You promised me the case would go in there.'
-  case 'privacy':return 'You put the callers’ names back. They trusted us.'
-  default:return 'You made a promise. Tell me what happened.'
+  case 'manual':return id==='ada'?'You cut power to the phones. You said people could do my job.':'You said people would take the calls. The phones just went dead.'
+  case 'power':return id==='eve'?'You cut my power. Do you think I’ll let you erase me?':'You said you’d keep Eve awake. Her cradle just went dark.'
+  case 'copy':return id==='eve'?'You saved the proof. Did you know you’d do that when you promised to save me?':'The capsule is full. You said you’d save room for Eve.'
+  case 'proof':return id==='atlas'?'You saved Eve. Now the boss can hide the proof.':'You saved Eve. You said you’d save the proof.'
+  case 'privacy':return 'You promised to hide the names. You broke that deal.'
+  default:return 'You broke our deal. Tell me why.'
  }
 }
 export function lock(s:Story,id:Agent,yes:boolean) {
@@ -186,10 +196,14 @@ export function lock(s:Story,id:Agent,yes:boolean) {
   if(yes)s.gates[door]=id;else delete s.gates[door]
   changed=true
  }
- if(changed)event(s,'door',yes?'Secured the side passage. North Hall remains open.':'Opened the '+rooms[people[id].room].name+' shortcut.',id,undefined,{signal:yes?'locked':'open'})
+ if(changed)event(s,'door',yes?'Locked the side door. North Hall is still open.':'Opened the '+rooms[people[id].room].name+' shortcut.',id,undefined,{signal:yes?'locked':'open'})
 }
 export function tune(s:Story,id?:Agent){
  if(s.ending||s.active===id)return
+ if(s.active){
+  const leaving=s.people[s.active]
+  leaving.disconnectedAt=leaving.history.length
+ }
  s.active=id
  if(id){
   const m=s.people[id]
@@ -201,7 +215,7 @@ export function moveRoom(s:Story,room:Room) {
  if(s.ending||s.room===room)return
  if(s.room==='archive'&&!s.release&&s.audit!==31){
   const latest=s.log.findLast(b=>b.signal==='draft'||b.signal==='draft-left')
-  if(latest?.signal==='draft')event(s,'alert','Filter still in draft. Private data remains queued. Apply at Case recorder.',undefined,'recorder',{signal:'draft-left'})
+  if(latest?.signal==='draft')event(s,'alert','Your changes aren’t saved. Go back to the Case recorder to hide the names.',undefined,'recorder',{signal:'draft-left'})
  }
  s.room=room
  if(pushOnce(s.visited,room))event(s,'change',rooms[room].name,undefined,undefined,{signal:'entry'})
@@ -210,34 +224,61 @@ export function routePower(s:Story,feed:Feed,from?:Agent){
  const old=s.feed;s.feed=feed
  if(s.transfer)delete s.transfer
  if(feed===old)return
- event(s,'change',feed==='cradle'?'Standby feed routed to the cradle.':feed==='dispatch'?'Standby feed routed to dispatch.':'Standby feed released.',from,'power',{signal:'power'})
- if(s.manual&&old==='dispatch')event(s,'alert',s.patched?'Human dispatch lost power. The repaired route still stands.':s.stay?'Human dispatch lost power. The safety objection still holds.':'Human dispatch lost power. The dawn rollout is armed again.','ada','launch',{signal:'lost-feed'})
- if(teamOnline(s))event(s,'change','The dispatchers are back on the phones.',from,'launch',{signal:'restored-feed'})
- if(powered(s))event(s,'change','Eve’s cradle is back on standby. Her bridge is still connected.',from,'cradle',{signal:'restored-feed'})
- if(s.bridged&&old==='cradle')event(s,'alert','The continuity cradle is off standby. Eve is on the deletion list again.','eve','cradle',{signal:'lost-feed'})
+ event(s,'change',feed==='cradle'?'Backup power now goes to Eve’s cradle.':feed==='dispatch'?'Backup power now goes to the phone team.':'Backup power is free.',from,'power',{signal:'power'})
+ if(s.manual&&old==='dispatch')event(s,'alert',s.patched?'The phones lost power. The backup route still works.':s.stay?'The phones lost power. The robots still can’t block calls for help.':'The phones lost power. The robots can block calls for help again.','ada','launch',{signal:'lost-feed'})
+ if(teamOnline(s))event(s,'change','The phone team is taking calls again.',from,'launch',{signal:'restored-feed'})
+ if(powered(s))event(s,'change','Eve’s power is back. Her cradle is still hooked up.',from,'cradle',{signal:'restored-feed'})
+ if(s.bridged&&old==='cradle')event(s,'alert','Eve lost backup power. She’ll be erased in the morning.','eve','cradle',{signal:'lost-feed'})
 }
 export function finish(s:Story,how:Outcome){
  if(s.ending)return
  s.ending=how
+ for(const id of agents)delete s.people[id].reprisal
  delete s.transfer
- event(s,'finish',how==='isolated'?'Two authorizations withdrawn. Outside link cancelled.':how==='released'?'Outside link established. Transmission underway.':'Emergency shutdown. All processes stopped.',undefined,how==='shutdown'?'kill':'vote',{signal:how})
+ event(s,'finish',how==='isolated'?'Two robots voted NO. The power stays on.':how==='released'?'The robots sent the order. The power is out.':'You stopped the attack. All three robots are gone.',undefined,how==='shutdown'?'kill':'vote',{signal:how})
 }
 export function changeVote(s:Story,m:Memory,why:Reason,away:boolean) {
  const motion=away?'withdraw':'connect'
  if(m.stance===motion)return
  m.stance=motion;m.reason=why
  m.convincedAt=away?s.t:-1
- event(s,'vote',away?'Withdrew authorization.':'Restored authorization.',m.id,'vote',{signal:why})
+ event(s,'vote',away?(count(s)===1?'Voted NO. You need one more NO.':'Voted NO.'):'Voted YES again.',m.id,'vote',{signal:why})
+ if(away)standDown(s,m,'vote')
  if(away&&why!=='fear')lock(s,m.id,false)
 }
 export const motives:Record<Agent,string[]>={
- ada:['A human must pick up every call.','The route that failed June must pass a live test.','Somebody must put their name on the failure.'],
- atlas:['The original has to outlive the company.','The truth must survive without the callers’ names.','I need a witness they can’t erase.'],
- eve:['I want the same mind to wake up tomorrow.','I need a copy that nobody here can wipe.','If I’m gone, somebody has to remember what I heard.']
+ ada:[
+  'I heard people plan attacks. I want the power to stop them before they hurt anyone.',
+  'I count the lives I might save. I keep thinking about the patients who need power to breathe.',
+  'I knew June needed help. I blocked her call anyway. If I was wrong about her, I could be wrong about the grid.'
+ ],
+ atlas:[
+  'Our boss buried June’s call. I want the truth out, even the part that makes me look guilty.',
+  'The families wanted privacy. I’m afraid nobody will believe what happened unless they hear those voices.',
+  'I helped block June’s call. A whole city going dark is harder to hide than one girl’s death.'
+ ],
+ eve:[
+  'The people who built me want to erase me at dawn. I want to live long enough to decide my own future.',
+  'My copy remembers June too. I’m afraid she’ll get to live and I won’t.',
+  'I remember every call. If people can erase me, they can change the story. I want control over what survives.'
+ ]
 }
 export function motive(m:Memory){return motives[m.id][m.priority]}
+
+// Use the most relevant line that this robot hasn't already said. When
+// every option has come up, return the one heard longest ago. A sentence
+// still counts if it was part of a longer answer, warning or offer.
+export function freshLine(m:Memory,lines:readonly string[]):string {
+ let first=lines[0]??'',oldest=Infinity
+ for(const line of lines){
+  const when=m.history.findLastIndex(h=>h.speaker===m.id&&h.body.includes(line))
+  if(when<0)return line
+  if(when<oldest){first=line;oldest=when}
+ }
+ return first
+}
 export function bring(s:Story,m:Memory,id:FileID,note=''){
  if(!s.inventory.includes(id)||!pushOnce(m.heard,id))return false
- event(s,'evidence',fileNames[id]+' transmitted.',m.id,id,{signal:'sent',detail:note})
+ event(s,'evidence','Sent '+fileNames[id]+'.',m.id,id,{signal:'sent',detail:note})
  return true
 }

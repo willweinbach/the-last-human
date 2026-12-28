@@ -99,6 +99,26 @@ Surface texel(uint i,device const Island *charts,device const uint *map,constant
  device const Vertex *vertices [[buffer(3)]],device const uint *indices [[buffer(4)]],device const Lamp *lamps [[buffer(5)]],\
  device const ushort *groups [[buffer(6)]],device const float4 *average [[buffer(7)]],device half4 *image [[buffer(8)]],\
  device half4 *out [[buffer(9)]],device uchar4 *bytes [[buffer(10)]],primitive_acceleration_structure env [[buffer(11)]],device half4 *corners [[buffer(12)]],device half4 *collected [[buffer(13)]],uint k [[thread_position_in_grid]]
+// Each fixture sees a hemisphere of static casters. The one-to-one
+// projection has no cube seams. Browser lookups use the same optical
+// axis even when a downward light has been packed for the fast path.
+kernel void fixtureDepth(constant Input &a [[buffer(2)]],device const Lamp *lamps [[buffer(5)]],
+ device ushort *depth [[buffer(10)]],primitive_acceleration_structure env [[buffer(11)]],uint k [[thread_position_in_grid]]){
+ if(k>=a.span)return;
+ uint i=a.offset+k;
+ constexpr uint side=160;
+ Lamp l=lamps[i/(side*side)];
+ float2 uv=(float2(i%side,(i/side)%side)+.5f)*(2.f/float(side))-1.f;
+ float2 xy=.5f*float2(uv.x-uv.y,uv.x+uv.y);
+ float3 u=normalize(l.u.xyz),v=normalize(l.v.xyz),n=cross(u,v);
+ if(n.y<-.99999f){u=float3(1,0,0);v=float3(0,0,1);}
+ float3 dir=normalize(u*xy.x+v*xy.y+n*(1.f-abs(xy.x)-abs(xy.y)));
+ // Avoid the lamp's own emitter plane, which sits within its diffuser.
+ float bias=.0025f;
+ Hit h=trace(env,l.p.xyz+dir*bias,dir,l.p.w);
+ float t=h.ok?min(1.f,(h.t+bias)/l.p.w):1.f;
+ depth[i]=ushort(round(t*4095.f))*16;
+}
 kernel void primary(BASIC){
  if(k>=a.span)return;
  uint i=a.offset+k;

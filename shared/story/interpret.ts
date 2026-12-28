@@ -329,6 +329,7 @@ function offerFor(action:string,id:Agent):Pledge|'none'{
     has(/\b(file|write|swear) (an? |the |my )?(affidavit|objection)\b/))return 'testify'
  if(has(/\b(redact|anonymi[zs]e|mask|protect|remove|strip|keep|hide|withhold|get rid of|get .+ out of)\b/)&&
     (has(personalData)||has(/\b(anonymous|private|anonymity|privacy|voice off)\b/)))return 'privacy'
+ if(id==='eve'&&has(/^record you(?: at the (?:cradle|hearing))?[.!]*$/))return 'witness'
  if(eve&&has(/\b(remember|preserve|save|record|keep|tell|pass on|carry|share|take|include|protect|store|write)\b/)&&
     has(/\b(statement|testimony|your story|your (voice|words)|remember you|your account|remember what you|what (you|she) heard)\b/))return 'witness'
  if(id==='ada'&&has(/^(?:open|reopen|restore) (?:the |that )?(?:rescue|emergency) line\b/))return 'fix'

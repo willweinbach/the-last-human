@@ -63,7 +63,6 @@ export async function hearing(page,{mark,report}){
  await approach(page,'signature',{report,sprint:false,lookCloser:true})
  await wait(380)
  await press('e')
- await get('.station-tools summary').click()
  const sign=get('[data-go="act/sign"]')
  await sign.waitFor()
  await mark('desk')

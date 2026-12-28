@@ -107,6 +107,10 @@ export function possible(s:Story,p:Pledge) {
  if(p==='copy'&&s.tape==='case')return false
  return true
 }
+// The terms survive a refresh. Quotation marks require the original words.
+export function recallPromise(p:Contract) {
+ return p.said?'You said “'+quotePromise(p.said)+'”':'You promised to '+promises[p.target].replace(/^./,c=>c.toLowerCase())+'.'
+}
 export function quotePromise(said:string) {
  if(said.length<=90)return said
  const words=said.slice(0,90)
@@ -165,7 +169,7 @@ export function watch(s:Story) {
     }
     if(m.open)lock(s,id,true)
     const warning=warn(s,m,'broken')
-    radioBeat(s,id,brokenLine(id,p.target)+(warning?' '+warning:''),destinationOf(p.target),'broken')
+    radioBeat(s,id,(warning?warning+' ':'')+brokenLine(id,p.target),destinationOf(p.target),'broken')
     m.cautioned=true
    }else if(repaired){
     const back=p.target==='manual'?
@@ -196,7 +200,14 @@ export function lock(s:Story,id:Agent,yes:boolean) {
   if(yes)s.gates[door]=id;else delete s.gates[door]
   changed=true
  }
- if(changed)event(s,'door',yes?'Locked the side door. North Hall is still open.':'Opened the '+rooms[people[id].room].name+' shortcut.',id,undefined,{signal:yes?'locked':'open'})
+ if(changed){
+  const passage={
+   ada:'Operations shortcut to Compute Hall',
+   atlas:'Archive Vault shortcuts to Shift Office and Operations',
+   eve:'Compute Hall shortcut to the Plant'
+  }[id]
+  event(s,'door',(yes?'Locked the ':'Opened the ')+passage+'.'+(yes?' North Hall is still open.':''),id,undefined,{signal:yes?'locked':'open'})
+ }
 }
 export function tune(s:Story,id?:Agent){
  if(s.ending||s.active===id)return

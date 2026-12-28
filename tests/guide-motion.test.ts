@@ -8,6 +8,8 @@ import {Navigation} from '../src/play/navigation.ts'
 test('the route light moves on every step between plans, then reaches the dispatch control', () => {
   for (const rate of [30, 60, 120]) {
     const w = new Walking([])
+    // This path follows the centreline. The first shift begins by the memo.
+    w.set(0, 11.62, 0, 0)
     const nav = new Navigation(w)
     const s = newIncident(41)
     tune(s, 'ada')

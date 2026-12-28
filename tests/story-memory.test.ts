@@ -81,7 +81,9 @@ test('a personal commitment to stay does not withdraw, cancel a request, or choo
   execute(v,'kill','lift',1)
   execute(v,'kill','lower')
   execute(v,'kill','lift',1)
-  assert.equal(v.log.filter(b=>b.type==='call'&&b.atStation==='kill').length,1)
+  const responses=v.log.filter(b=>b.type==='call'&&b.atStation==='kill')
+  assert.equal(responses.filter(b=>b.from==='eve'&&b.signal==='company').length,1)
+  assert.deepEqual(responses.map(b=>b.from),['eve','ada','atlas'])
   unlockSwitch(v)
   execute(v,'kill','pull',3)
  }

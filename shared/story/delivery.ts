@@ -15,7 +15,7 @@ import {askedToRemember,declinesQuestion,openingAnswer} from './question-pairs.t
 import {proposal,terms} from './bargain.ts'
 import {acknowledgeName,companyBargain,promisedCompany,staying,recollection,rememberedPromise,shutdownPromise} from './memory.ts'
 import {type Reading,type Story,type Memory,type Task,type FileID,type Approach,type Motion} from './protocol.ts'
-import {motive,hasBroken,count,possible,dispatch,teamOnline,powered,recordSafe,signed,freshLine,quotePromise,entrusted,presentAim} from './core.ts'
+import {motive,hasBroken,count,possible,dispatch,teamOnline,powered,recordSafe,signed,freshLine,recallPromise,entrusted,presentAim} from './core.ts'
 import {accepts,availableWitness,consentLine,currentVote} from './judgment.ts'
 import {defect,fileNames,heading} from './evidence.ts'
 type Situation={r:Reading;conflict:string;shown:FileID[];message:string;repaired:boolean;repeated:boolean;was:Motion;changed:boolean;last:string;priorMoves:Approach[];aim:Task}
@@ -183,6 +183,11 @@ function specificQuestion(s:Story,m:Memory,aim:Task){
   if(refs.length>1)return refs.map(f=>m.heard.includes(f)?'I have '+fileNames[f]+'.':'I haven’t received '+fileNames[f]+'.').join(' ')
   const f=refs[0]
   if(f){
+   if(f==='call'&&/^(?:did i play|have i played) /.test(question)&&s.playedCall)
+    return m.heard.includes(f)?'Yes. You played it and I have the recording.':'Yes. You played it. I don’t have a copy on this channel.'
+   if(f==='call'&&id==='ada'&&!m.heard.includes(f)&&/\b(?:hear|heard|listen|listened)\b/.test(question))
+    return s.playedCall?'I heard June the night she called. You played it here. I couldn’t listen again.':
+     'I heard her the night she called. I haven’t played the recording since.'
    if(m.heard.includes(f)){
     if(f==='call')return id==='eve'?'Yes. I remember June asking for help.':'Yes. I heard June ask for help. We blocked her call.'
     if(f==='order')return 'Yes. '+s.case.manager+' signed the deletion order.'
@@ -333,7 +338,7 @@ export function speak(s:Story,m:Memory,d:Situation):string {
  if(r.topic==='promise'&&r.promise==='none'&&r.approach!=='apology'&&r.approach!=='retract'&&!r.askVote){
   const p=rememberedPromise(m)
   if(p){
-   const quote='You said “'+quotePromise(p.said)+'” '
+   const quote=recallPromise(p)+' '
    if(p.status==='broken')return quote+'That’s the promise you broke. '+guidance
    if(p.handedOver&&p.target==='power')return quote+(lostStandby(s,p)?'You restored the feed. Then we agreed you could move it.':'You kept your word. I agreed you could move standby once my copy was safe.')
    if(p.handedOver)return quote+'You kept your word. We agreed the new route could take over.'
@@ -384,6 +389,9 @@ export function speak(s:Story,m:Memory,d:Situation):string {
   if(!possible(s,r.promise))return 'That capsule is already full. Tell me what you can still do.'
   const promise=m.offers.find(v=>v.target===r.promise&&v.status!=='released')
   if(promise?.status==='honored')return 'I can verify that. '+guidance
+  if(id==='eve'&&r.promise==='witness'&&promise?.status==='open'&&!s.testimony&&!m.heard.includes('echo')&&
+     /\b(?:record you|record your (?:statement|words|account|testimony)|put your (?:words|story|account) on (?:the )?record)\b/i.test(m.lastHeard))
+   return 'I choose the words. Bring me the earlier build. Meet me at the cradle.'
   return id==='atlas'?'I’ve marked that as a promise. '+guidance:id==='eve'?'I’ll remember you said that. '+guidance:'I’ll hold you to that. '+guidance
  }
  if(shown.length){

@@ -1,3 +1,5 @@
+import {depthMode,mirrorSide,reverseProjection} from './depth.ts'
+import {filmCube} from './film-cube.ts'
 import {trayLight} from './receipt.ts'
 import {atlasShader} from './atlas-layers.ts'
 import {sheetID,SURFACE_CAPACITY} from '../../shared/surface-id.ts'
@@ -8,7 +10,7 @@ import {finishSlot} from './finish-slot.ts'
 import {sheets,type Sheet} from '../../shared/library.ts'
 import {finish,finishIndex} from '../../shared/finish.ts'
 import {plates,PRINT} from '../../shared/plates.ts'
-import {remaining} from '../../shared/story/core.ts'
+import {finalMinute} from './set.ts'
 import {probes,type Grid} from '../../shared/probe.ts'
 import {basis} from '../../shared/walk.ts'
 import {prepareScene,startEarly} from './open-scene.ts'
@@ -33,12 +35,15 @@ const packedScene=(source:string)=>source.replace('#version 300 es','#version 30
 export class Camera {
  readonly firstVertex:boolean
  readonly motion17:boolean
- private restoreCorner?:()=>void
+ private corner?:{provokingVertexWEBGL(mode:number):void;LAST_VERTEX_CONVENTION_WEBGL:number}
+ private readonly clipControl:ReturnType<typeof depthMode>
+ private readonly negative=new Matrix4()
+ private readonly agx:WebGLTexture
  canvas:HTMLCanvasElement;gl:GL;q:Quality;hdr:boolean
  rig:Rig;level:LevelIndex;set:Program;glow:Program;grade:Program;textures:Textures
  private receipt?:{pose:Matrix4,roller:number}
  private reflectedClip=new Matrix4()
- groups:WebGLTexture;geo:ReturnType<typeof geometry>;pack:WebGLTexture
+ groups:WebGLTexture;shadow:WebGLTexture;geo:ReturnType<typeof geometry>;pack:WebGLTexture
  camera=new PerspectiveCamera(69,1,.041,94)
  clip=new Matrix4();eye=new Vector3();test=new Frustum();flip=new Matrix4().makeScale(1,-1,1)
  visibility:Visibility;pages:PagePool;portraits:Portraits
@@ -49,8 +54,9 @@ export class Camera {
  options:Required<Options>
  constructor(canvas:HTMLCanvasElement,gl:GL,q:Quality,b:Bundle,textures:Textures,options:Options,pages?:PagePool){
   this.canvas=canvas;this.gl=gl;this.q=q
+  this.clipControl=depthMode(gl)
   this.hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
-  this.options={fourK:false,sizing:'fixed',scale:1,exposure:1.26,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,pages:true,...options}
+  this.options={fourK:false,sizing:'fixed',scale:1,exposure:1.34,lux:2.78,glow:.38,mirror:q!=='compact',detail:q==='high'?3:q==='compact'?1:2,contact:q!=='compact',aa:q==='high'?4:0,gloss:1,pages:true,...options}
   this.fields=probes(b.level.solids).grids
   this.textures=textures;this.level=b.level;this.rig=new Rig(b.level)
   this.visibility=new Visibility(gl,b)
@@ -73,10 +79,12 @@ export class Camera {
   this.motion17=!!fast
   this.firstVertex=compatible&&usable&&(this.motion17||mode==='first')
   this.set=fast??new Program(gl,siteVS,fragment)
-  const lamps=cluster(gl,b.level,this.set.id,this.motion17)
+  const lamps=cluster(gl,b.level,this.set.id,this.motion17,b.depth)
+  this.shadow=lamps.shadow
   this.groups=lamps.groups;this.geo.buffers.push(...lamps.buffers)
   this.glow=new Program(gl,fullVS,shineFS)
   this.grade=new Program(gl,fullVS,finishFS)
+  this.agx=filmCube(gl)
   this.pages=pages??new PagePool(gl,q,textures.catalog)
   this.portraits=new Portraits(gl,q!=='compact'&&b.used.has(117))
   this.records=new Records(gl,q==='compact',b.level.lamps)
@@ -127,12 +135,17 @@ export class Camera {
   program.v4('uExtra',layer('vinyl'),layer('pigment'),layer('optical'),layer('charcoal'))
   program.v4('uTouch',layer('swirls'),layer('fingerprint'),layer('scuff'),layer('ventDust'))
   gl.clearColor(.003,.005,.009,1)
-  gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL)
+  const control=this.clipControl
+  control?.clipControlEXT(control.LOWER_LEFT_EXT,control.ZERO_TO_ONE_EXT)
+  gl.clearDepth(control?0:1)
+  gl.cullFace(gl.BACK);gl.depthFunc(control?gl.GEQUAL:gl.LEQUAL)
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   this.resize()
   if(this.firstVertex){
    ext.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL)
-   this.restoreCorner=()=>ext.provokingVertexWEBGL(ext.LAST_VERTEX_CONVENTION_WEBGL)
+   // A constructor closure also retains the decoded level and all
+   // three upload buffers. Keep only the extension for restoration.
+   this.corner=ext
   }
  }
  static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,{direct=false,...opts}:Options&{direct?:boolean}={},cached?:Bundle){
@@ -185,7 +198,7 @@ export class Camera {
   this.canvas.width=this.w=W;this.canvas.height=this.h=H
   for(const target of this.targets)target.dispose()
   const small=(k:number)=>new Target(gl,Math.max(2,W>>k),Math.max(2,H>>k),this.hdr)
-  this.targets=[new Target(gl,W,H,this.hdr,true,false,this.options.aa),new Target(gl,Math.max(2,W>>1),Math.max(2,H>>1),this.hdr,true,true),small(2),small(2),small(3),small(3)]
+  this.targets=[new Target(gl,W,H,this.hdr,true,false,this.options.aa),new Target(gl,mirrorSide(W,limit),mirrorSide(H,limit),this.hdr,true,true),small(2),small(2),small(3),small(3)]
  }
  draw(shot:Shot){
   this.drawCalls=this.physical=0
@@ -211,6 +224,7 @@ export class Camera {
   program.v4('uPanelRows',companion,first,panel.ratioY+first,1-panel.ratioY-first)
   const list=['uBase','uDetail','uText','uIrradiance','uSky','uPanels','uMachines']
   for(const [i,name] of list.entries())program.sampler(name,i,this.textures.stack[i],i<2||(i===3&&this.textures.maps.light)?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
+  program.sampler('uFixtures',7,this.shadow)
   program.sampler('uGroups',8,this.groups)
   program.sampler('uField',10,this.textures.stack[7],this.textures.maps.field?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D)
   program.sampler('uPhotographs',11,this.textures.stack[8],gl.TEXTURE_2D_ARRAY)
@@ -219,6 +233,7 @@ export class Camera {
   program.f('uSpecular',this.options.gloss)
   program.f('uTime',time);program.f('uGainLight',this.options.lux)
   program.f('uBlackout',rig.blackout)
+  program.f('uRestored',shot.story.ending==='isolated'?1:0)
   const failure=story.ending==='released'
   const battery=rig.reserve
   program.xy('uFailure',failure?rig.end:-1,shot.lowMotion?1:0)
@@ -234,9 +249,23 @@ export class Camera {
   // The operator's battery lamp comes on as the ceiling lights go out.
   // Keep a manual lamp setting authoritative when the caller provides it.
   program.xyz('uForward',...L)
-  program.f('uTorch',shot.torch===undefined ? .42*rig.blackout : +shot.torch)
+  program.f('uTorch',shot.torch===undefined ? (shot.walking.room==='compute'?.55:.42)*rig.blackout : +shot.torch)
+  const caller=!story.ending&&rig.blackout<.02&&(shot.dialogue||!shot.phone&&shot.caller)
   if(shot.guide){
    program.v4('uGuide',...shot.guide.p,1);program.xyz('uGuideColor',...shot.guide.color)
+  }else if(caller){
+   const strength=shot.dialogue?8+2*(shot.strength??0):1.6
+   if(caller==='ada'){
+    program.v4('uGuide',0,2.25,-12.5,strength);program.xyz('uGuideColor',1,.5,.17)
+   }else{
+    program.v4('uGuide',caller==='eve'?2.3:-2.3,2.25,-6.6,strength)
+    if(caller==='eve')program.xyz('uGuideColor',.51,.22,1)
+    else program.xyz('uGuideColor',.11,.73,1)
+   }
+  }else if(shot.phone&&!story.ending&&rig.blackout<.02){
+   if(shot.phone==='office')program.v4('uGuide',-2.45,1,6.6,2.6)
+   else program.v4('uGuide',0,1.6,-13,2.6)
+   program.xyz('uGuideColor',1,.6,.27)
   }else program.v4('uGuide',0,0,0,0)
   const reflection=this.options.mirror&&frame.pitch<camera.fov*.00873
   if(reflection){
@@ -251,7 +280,7 @@ export class Camera {
   primary.resolve()
   if(this.options.pages){
    const leaves=leafPhases(shot.walking.doors,rig.bridge)
-   this.pages.feedback(this.visibility,this.clip,this.pack,this.w,this.h,false,leaves)
+   this.pages.feedback(this.visibility,this.clipControl?this.negative:this.clip,this.pack,this.w,this.h,false,leaves)
   }
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND)
   gl.bindVertexArray(null)
@@ -264,12 +293,14 @@ export class Camera {
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,this.w,this.h)
   const finish=this.grade.bind()
   finish.sampler('uFrame',0,primary.tex);finish.sampler('uGlow',1,b.tex);finish.sampler('uWide',2,d.tex);finish.sampler('uDepth',3,primary.depth!)
+  finish.sampler('uAgX',4,this.agx,gl.TEXTURE_3D)
+  finish.f('uReversed',this.clipControl?1:0)
   finish.xy('uSize',this.w,this.h)
   finish.f('uPixelScale',2*Math.tan(camera.fov*Math.PI/360)/this.h)
   finish.f('uSmooth',primary.samples>1?1:0)
   finish.f('uSeconds',time);finish.f('uFlag',this.options.contact?2:this.q==='compact'?0:1)
   finish.f('uEmergency',(shot.emergency??0)*(1-rig.blackout))
-  finish.v4('uGrade',this.options.exposure,shot.intro??1,this.options.glow,remaining(story)<60&&!story.ending?1:0)
+  finish.v4('uGrade',this.options.exposure,shot.intro??1,this.options.glow,finalMinute(story))
   gl.drawArrays(gl.TRIANGLES,0,3)
  }
  pass(target:Target,shot:Shot,mirror:boolean,floor=true){
@@ -295,6 +326,7 @@ export class Camera {
    // the tile renderer to reject hidden pixels ahead of texture filtering.
    m[2]=-m[3];m[6]=scale-m[7];m[10]=-m[11];m[14]=-.024*scale-m[15]
   }
+  if(this.clipControl)projection=reverseProjection(projection,this.negative)
   p.matrix('uClip',projection);p.xyz('uEye',eye.x,mirror?-eye.y:eye.y,eye.z)
   p.i('uPass',+mirror);p.i('uLimit',this.options.detail);p.i('uFloor',+floor)
   test.setFromProjectionMatrix(clip)
@@ -324,9 +356,10 @@ export class Camera {
     }
     const field=this.fields[room]
     p.v4('uGrid',field.x,field.z,1/field.dx,1/field.dz)
-    p.v4('uShape',field.nx,field.nz,field.first,field.nx*field.nz)
+    p.v4('uShape',field.nx,field.nz,field.first,field.positions.length/3)
     p.xyz('uLow',...field.lo);p.xyz('uHigh',...field.hi)
     gl.uniform3fv(p.u('uSites[0]'),field.positions)
+    p.f('uSpine',room==='spine'?1:0)
     p.f('uDim',rig.dim.get(room)??1);prior=room
    }
   }
@@ -341,7 +374,8 @@ export class Camera {
      gl.bindVertexArray(this.geo.mesh);p.bind()
     }
     gl.depthMask(false);gl.enable(gl.BLEND)
-    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1)
+    const bias=this.clipControl?1:-1
+    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(bias,bias)
    }
    if(kind===1){
     gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.CULL_FACE)
@@ -355,9 +389,15 @@ export class Camera {
   gl.depthMask(true);gl.disable(gl.BLEND);gl.frontFace(gl.CCW)
  }
  dispose(){
-  this.restoreCorner?.()
+  this.corner?.provokingVertexWEBGL(this.corner.LAST_VERTEX_CONVENTION_WEBGL)
+  const control=this.clipControl
+  if(control&&!this.gl.isContextLost()){
+   control.clipControlEXT(control.LOWER_LEFT_EXT,control.NEGATIVE_ONE_TO_ONE_EXT)
+   this.gl.clearDepth(1)
+   this.gl.depthFunc(this.gl.LEQUAL)
+  }
   const gl=this.gl
-  for(const tex of new Set([...this.textures.stack,this.groups,this.pack]))gl.deleteTexture(tex)
+  for(const tex of new Set([...this.textures.stack,this.groups,this.shadow,this.pack,this.agx]))gl.deleteTexture(tex)
   for(const target of this.targets)target.dispose()
   this.portraits.dispose()
   this.records.dispose()

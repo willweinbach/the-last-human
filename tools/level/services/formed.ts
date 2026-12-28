@@ -1,7 +1,7 @@
 /** Rolled and moulded objects. The outline radius is independent of the lip
  * radius, so a thin lid can still have a generous corner and a crisp reveal. */
 import type {Vec} from '../../../shared/site.ts'
-import type {Model} from '../geometry.ts'
+import {lightRings,type Model} from '../geometry.ts'
 import type {Paint} from '../material.ts'
 import {stock} from '../suspension/metal.ts'
 import {O,TAU,basis,sub,len,unit,mul,offset,two} from '../frame.ts'
@@ -61,17 +61,24 @@ export function form(b:Model,p:Vec,d:Vec,m:Paint,radius:number,lip:number,opt:Tu
     spans.push([k,k+count],[k+count,k+count+1])
    }
   }else spans.push([0,N])
-  s.reserve((N+spans.length)*(2*steps+2),N*(2*steps+1)*6)
+  // The smooth rolls at both ends can be hidden under a pivot or a
+  // collar. Subdivide only the straight section. Retain the original
+  // arc length for UVs so the painted steel does not jump at the join.
+  const body=h-2*r
+  const rows=m.mode==='surface'&&!m.emit?Math.max(1,Math.ceil(body/b.lightPitch)):1
+  const last=2*steps+rows
+  s.reserve((N+spans.length)*(last+1),N*last*6)
   for(const [start,end] of spans){
    const center=(ring[start].arc+ring[end].arc)*.5,stride=end-start+1
    const A=s.vertices
    const shiftU=Math.round(phase+(opt.longitudinal?perimeter*.5:center)*m.repeat)
    const shiftV=Math.round((1-(opt.longitudinal?phase+center:perimeter*.5)*m.repeat)*scale)/scale
-   for(let j=0;j<=2*steps+1;j++){
-    const above=j>steps
-    const angle=(above?j-steps-1:j-steps)*Math.PI/(2*steps)
-    const y=(above?1:-1)*(h*.5-r)+r*Math.sin(angle)
-    const travel=r*(angle+Math.PI*.5)+(above?h-2*r:0)
+   if(rows>1)s.lightingRuns.push([A+steps*stride,stride,rows+1])
+   for(let j=0;j<=last;j++){
+    const axis=Math.min(1,Math.max(0,(j-steps)/rows))
+    const angle=(j-steps-axis*rows)*Math.PI/(2*steps)
+    const y=(axis-.5)*body+r*Math.sin(angle)
+    const travel=r*(angle+Math.PI*.5)+body*axis
     for(let i=start;i<=end;i++){
      const {x,z,nx,nz,arc,radius}=ring[i],t=radius-r+r*Math.cos(angle)
      const pos:Vec=[x+nx*t,y,z+nz*t]
@@ -152,6 +159,10 @@ export function form(b:Model,p:Vec,d:Vec,m:Paint,radius:number,lip:number,opt:Tu
 export function turned(b:Model,a:Vec,z:Vec,profile:[number,number][],m:Paint,n:number,caps=true,headRings=0){
  const d=sub(z,a),length=len(d),axis=unit(d),[U,V]=basis(axis)
  const {s,style}=stock(b,m)
+ if(!headRings&&length>b.lightPitch&&m.mode==='surface'&&!m.emit){
+  profile=lightRings(profile,length,b.lightPitch)
+  s.lightingRuns.push([s.vertices,n+1,profile.length])
+ }
  const travel=[0]
  for(let j=1;j<profile.length;j++){
   const [prev,r0]=profile[j-1],[t,r1]=profile[j]

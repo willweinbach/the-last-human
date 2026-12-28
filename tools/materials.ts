@@ -1,39 +1,21 @@
 /**
  * Bake source color, tangent slope and micro-roughness for WebGL.
- * Always start with the original GPT-Image-2.6 surface. No substitute solid colors.
+ * Use the certified photograph or the traceable native production artwork.
  */
+import {valley} from './surfaces/valley.ts'
+import {matchEdges} from './surfaces/edges.ts'
 import {readFileSync,writeFileSync,existsSync,mkdirSync,statSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import sharp from 'sharp'
-import {sourceReference} from './source-registry.ts'
+import {sourceFile,sourceReference} from './source-registry.ts'
 import {scans, sheets,type Sheet} from '../shared/library.ts'
 const folder='public/materials',original='output/imagegen'
 mkdirSync(folder,{recursive:true})
-const source=(id:string)=>original+'/'+id+'.png'
+const source=sourceFile
 const panels:Sheet[]=['servers','accelerators','switches','rackback','drives','distribution','transformer','heatexchanger','vaultDrives','patchframe','powerShelf','cooling','busbar','circuitBoard','airBank','patchRear']
 const clamp=(x:number,l=0,h=255)=>Math.min(h,Math.max(l,x))
-const lerp=(a:number,b:number,u:number)=>a+(b-a)*u
 const hash=(file:string)=>createHash('sha256').update(readFileSync(file)).digest('hex')
 const file=(id:string,layer:string)=>folder+'/'+id+'.'+layer+'.webp'
-// Screen seams at tile boundaries using a low-frequency blend toward the opposite value.
-// Do this in material space. Labels, actual panels and glass beads need their own boundaries.
-function matchEdges(rgb:Uint8Array,n:number) {
- const guard=Math.max(6,n>>>5)
- for(const axis of [1,n]){
-  const pitch=axis===1?n:1
-  for(let line=0;line<n;line++)for(let c=0;c<3;c++) {
-   const left=line*pitch*3+c, right=left+(n-1)*3*axis
-   let diff=0;for(let j=0;j<3;j++)diff+=(rgb[right-3*j*axis]-rgb[left+3*j*axis])/3
-   for(let j=0;j<guard;j++){
-    const x=j*axis*3,u=j/guard,w=.5*(1-u)*(1-u)*(1+2*u)
-    const delta=(rgb[right-x]-rgb[left+x])
-    let v=lerp(diff,delta,Math.exp(-j*.49))*w
-    rgb[left+x]=clamp(Math.round(rgb[left+x]+v))
-    rgb[right-x]=clamp(Math.round(rgb[right-x]-v))
-   }
-  }
- }
-}
 function gray(rgb:Uint8Array,n:number){
  const out=new Float32Array(n*n)
  for(let j=0;j<out.length;j++)out[j]=(rgb[j*3]*.2126+rgb[j*3+1]*.7152+rgb[j*3+2]*.0722)/255
@@ -87,7 +69,8 @@ const selection=piece.length?sheets.filter(i=>piece.includes(i)):sheets
 const results=[]
 for(let i=0;i<selection.length;i+=3)results.push(...await Promise.all(selection.slice(i,i+3).map(id=>bake(id))))
 if(!piece.length){
- for(let id of ['forest','horizon','clouds'])await sharp(source(id)).webp({quality:95,effort:6}).toFile(file(id,'sky'))
+ await valley(file('forest','sky'))
+ for(let id of ['horizon','clouds'])await sharp(source(id)).webp({quality:95,effort:6}).toFile(file(id,'sky'))
  const allFiles=readdirSync(original).filter(n=>n.endsWith('.png')).sort()
  let src=new Map<string,string>()
  for(let file of readdirSync('design').filter(v=>v.endsWith('.jsonl'))){
@@ -95,6 +78,6 @@ if(!piece.length){
  }
  for(let name of allFiles)if(!src.has(name))throw Error('Missing prompt: '+name)
  const manifest=results
- writeFileSync('design/materials.json',JSON.stringify({model:'gpt-image-2.6-sunburst',surfaces:manifest,sky:['forest','horizon','clouds']},null,2))
+ writeFileSync('design/materials.json',JSON.stringify({model:'gpt-image-2.6-sunburst',artwork:'See renderer on individually printed records',surfaces:manifest,sky:['forest','horizon','clouds']},null,2))
  console.log('verified',manifest.length,'material pairs.',results.reduce((s,r)=>s+r.colorBytes+r.detailBytes,0)/1e6,'MB')
 }

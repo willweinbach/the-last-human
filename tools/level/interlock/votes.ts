@@ -69,7 +69,7 @@ function stator(b:Model){
 function shoe(b:Model,id:Agent){
  // Upper tips enter the jaws at rest. With a 220 mm retraction there is
  // daylight between the captive blade and the supply on both poles.
- const circuit=('r'+id) as Circuit
+ const circuit=('v'+id) as Circuit
  const lamp=M.bright(people[id].color,1.79,circuit)
  b.act(O,{type:'uplink',id},()=>{
   b.at([0,.10,0],0,()=>{
@@ -161,7 +161,33 @@ function conductor(b:Model,i:number){
   for(const s of hands)cap(b,.1*s,0,.01125,screw,true,.0046)
  })
 }
+// White ceramic bezels and opaque, dyed lenses. The speech feed and
+// the vote have separate circuits even when the same person is on air.
+function telltale(b:Model,id:Agent,x:number,y:number,z:number,scale:number){
+ b.at([x,y,z],0,()=>{
+  const a=.085*scale
+  b.cylinder([0,0,-.016],[0,0,-.004],.112*scale,gas,64)
+  b.cylinder([0,0,-.004],[0,0,-.0012],.105*scale,M.surface('#f5f4ea',.31,.08),64)
+  b.cylinder([0,0,-.0012],O,a,M.bright(people[id].color,1.8,('v'+id) as Circuit),64)
+  b.text([0,-.16*scale,-.012],.243*scale,.065*scale,id.toUpperCase(),'#fffcf5','label',.25,'read')
+ })
+}
+export function gridRepeater(b:Model){
+ b.box([0,1.902,.107],[.85,.594,.076],dark,.006)
+ for(const s of hands)for(const t of hands)cap(b,.395*s,1.902+.265*t,.145,zinc,true,.006)
+ b.text([0,2.1,.147],.458,.045,'POWER GRID','#edf2f2','label',.23,'read')
+ for(const [i,id] of agents.entries())telltale(b,id,(i-1)*.27,1.91,.159,1)
+}
 export function voteCells(b:Model){
- for(const [i,id] of agents.entries())link(b,id,i-1)
+ b.box([0,2.055,.033],[.505,.105,.03],dark,.006)
+ b.text([0,2.055,.05],.427,.047,'POWER GRID','#edf2f2','label',.23,'read')
+ for(const [i,id] of agents.entries()){
+  const x=(i-1)*.354
+  link(b,id,i-1)
+  // Clip to the stationary top rail, above the moving bridge.
+  b.box([x,1.175,.029],[.269,.136,.026],dark,.005)
+  for(const s of hands)cap(b,x+.113*s,1.175,.042,zinc,true,.004)
+  telltale(b,id,x,1.193,.056,.423)
+ }
  for(const sign of hands)conductor(b,sign)
 }

@@ -2,7 +2,7 @@ import type {Quality} from './assets.ts'
 
 export type Sizing='fixed'|'native'|'reduced'
 export const highPixels=4450000
-export const pixelRatio=(q:Quality,ratio:number)=>Math.min(ratio||1,q==='compact'?1:q==='high'?2:1.5)
+export const pixelRatio=(q:Quality,ratio:number)=>Math.min(ratio||1,q==='standard'?1.5:2)
 
 /** High + 4K is a native render, independent of CSS scaling. Fill the UHD
  * pixel budget on ordinary displays. For a wider scope frame use up to the

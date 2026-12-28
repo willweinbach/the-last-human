@@ -107,20 +107,24 @@ export function readClue(s: Story, id: FileID) {
   </details>`
 }
 
-// Opening a station only brings the object into focus. Its optional
-// actions share a disclosure, with no recipient or next step selected.
-export function stationTools(title: string, options: string) {
+// The surface is a pointer target for the named control beside it. Keep it
+// out of the tab order and never preselect a recipient.
+export function stationTools(id: FileID, title: string, primary: string, options: string, hold?: number) {
   const name = esc(titleCase(title))
-  return `<section class="station-tools" role="dialog" aria-modal="true" aria-label="${name}">
+  const label = hold ? 'Terms' : 'Send to'
+  return `<div class="station-face" data-face="${id}" aria-hidden="true" ${hold
+    ? `tabindex="-1" data-go="face/sign" data-hold="${hold}"` : 'data-go="face/use"'}></div>
+  <section class="station-tools" role="dialog" aria-modal="true" aria-label="${name}">
+    ${primary}
     <details data-read="tools">
-      <summary aria-label="Options for ${name}" title="Options"><span aria-hidden="true"></span></summary>
+      <summary aria-label="${label} · ${name}">${label}</summary>
       <div class="clue-options scroll">
         <h2>${name}</h2>
-        <div class="response" role="status" hidden></div>
         ${options}
       </div>
     </details>
     ${stepAway}
+    ${id === 'call' ? '<span class="line-wait" role="status" hidden>Call 041 plays when the line is free.</span>' : ''}
   </section>`
 }
 
@@ -138,7 +142,8 @@ export function viewObject(s: Story, id: Readable) {
   const text = 'aside' in page ? [page.title, page.body, page.aside] : [page.title, page.lead, page.body]
   return `<div class="view-object" role="dialog" aria-modal="true" aria-label="${esc(propName(id))}" aria-describedby="object-text">
     <p class="sr" id="object-text">${esc(text.join(' '))}</p>
-    ${stepAway}
+    ${id === 'call' ? `<button data-go="play-file/call" data-shortcut="E">${key('E')} <span class="tape-label">▶ Hear June</span></button>
+    <button data-go="close" aria-label="Step away">Step Away</button>` : stepAway}
   </div>`
 }
 

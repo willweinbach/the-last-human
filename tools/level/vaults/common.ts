@@ -4,7 +4,8 @@ import {type Vec} from '../../../shared/site.ts'
 import {type Model} from '../geometry.ts'
 import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
-import {TAU,X,O,bezier} from '../frame.ts'
+import {X,O,bezier} from '../frame.ts'
+import {hoop} from '../hoop.ts'
 import {domeScrew} from '../wayplates.ts'
 import {circle,press} from '../formed.ts'
 import {form} from './fabrication.ts'
@@ -21,7 +22,7 @@ export const nickel=M.surface('#999791',.3,.75,'swirls')
 export const paper=M.surface('#fffcee',.918,.012,'paper')
 export const paperEdge=M.surface('#e0dac6',.908,.016,'paper',13)
 export const coal=M.surface('#16191e',.53,.36,'iron')
-export const oxidized=M.surface('#af7148',.387,.763,'drawnCopper')
+export const oxidized=M.surface('#f6c3ab',.253,.951,'drawnCopper')
 export const grip=M.surface('#343337',.563,.018,'grip')
 export const skin=M.surface('#d6d5c6',.443,.21,'machineSatin')
 export const sides=[-1,1]
@@ -40,9 +41,7 @@ export function rebate(b:Model,p:Vec,w:number,h:number,m:M.Paint,r=.039,screws=t
  })
 }
 export function ring(b:Model,p:Vec,r:number,t:number,m:M.Paint,count=40,profile=6){
- const line:Vec[]=[]
- for(let i=0;i<=count;i++)line.push([p[0]+r*Math.cos(TAU*i/count),p[1]+r*Math.sin(TAU*i/count),p[2]])
- b.tube(line,t,m,profile)
+ b.at(p,0,()=>hoop(b,0,r,t,m,count,profile))
 }
 /** Slot with exposed, folded louvers. All vanes sit in channels. */
 export function louver(b:Model,p:Vec,w:number,h:number,mat=M.darkSteel,count=Math.max(4,Math.round(h/.023))){

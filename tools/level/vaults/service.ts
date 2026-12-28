@@ -138,7 +138,7 @@ function driverKit(b:Model){
 }
 export function repairCart(b:Model){
  b.room='compute'
- b.part('compute/repair',()=>b.at([10.717,0,-7.702],-.428,()=>{
+ b.part('compute/repair',()=>b.at([10.717,0,-7.702],-3,()=>{
   cart(b)
   b.at([-.161,.8545,.011],-.047,()=>manifold(b))
   b.at([.232,.8545,-.009],-.131,()=>shield(b))

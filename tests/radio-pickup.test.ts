@@ -7,7 +7,9 @@ import {playTurn} from '../shared/radio/turn.ts'
 import {Radio} from '../src/radio/index.ts'
 
 for(const id of agents){
- test('answering an unsolicited call opens '+id+' once, even if the first transmission is over',()=>{
+ test('answering an unsolicited call opens '+id+' once, even if the first transmission is over',t=>{
+  let now=10
+  t.mock.method(performance,'now',()=>now)
   for(const seed of [1,7,41,91,9001,446138]){
    const s=newIncident(seed)
    const radio=new Radio(s,{online:false,localText:true,audible:false})
@@ -18,6 +20,8 @@ for(const id of agents){
     assert.equal(m.history.at(-1)?.via,'wire')
     radio.update()
     advance(s,13)
+    now+=13000
+    radio.update()
     const before=m.history.length
     radio.tune(id)
     assert.equal(m.history.length,before+1)

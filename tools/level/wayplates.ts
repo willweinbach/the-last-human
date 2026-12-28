@@ -9,6 +9,7 @@ import {intake,grille as registerGrille} from './chassis/returns.ts'
 import {formed} from './chassis/formed.ts'
 import {button,cap,lock,barrel,grip,lip,guide,stainless,elastomer,sides} from './chassis/hardware.ts'
 import {environmental} from './chassis/cladding.ts'
+import {gridRepeater} from './interlock/votes.ts'
 import {manifold} from './chassis/hydraulics.ts'
 import {rectifier,reserve} from './chassis/power.ts'
 const ink=M.surface('#282b2e',.426,.31,'machineSatin')
@@ -159,7 +160,8 @@ function ends(b:Model,no:number,edge:number){
   grille(.339,1.902,.184,.596)
  }else if(no===1||no===5){
   trimBox(0,1.902,.852,.596)
-  manifold(b,no)
+  if(no===1)gridRepeater(b)
+  else manifold(b,no)
  }else if(no===2){
   for(let i=0;i<3;i++){
    const y=1.692+i*.206

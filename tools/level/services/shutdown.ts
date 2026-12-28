@@ -6,6 +6,7 @@ import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
 import {linkWindow} from './links.ts'
 import {shutdownShelf} from './shelf.ts'
+import {keypad} from './keypad.ts'
 import {patch} from '../suspension/metal.ts'
 import {form,turned} from './formed.ts'
 import {winding,springStops} from './torsion.ts'
@@ -181,10 +182,7 @@ function relay(b:Model,x:number){
   b.box(O,[.454,.861,.026],gun,.006)
   b.box([0,0,.014],[.434,.838,.024],blueGrey,.006)
   panelScrews(b,[0,0,.026],.405,.813,.006)
-  if(side<0){
-   I.meter(b,[0,.188,.05],.356,'kill')
-   K.grille(b,[0,-.139,.041],.302,.119,true)
-  }else{
+  if(side>0){
    b.box([0,.15,.033],[.369,.412,.018],gun,.008)
    mountingSheet(b,[-.036,.15,.043],.274,.372)
    for(const s of pair){
@@ -228,6 +226,8 @@ function relay(b:Model,x:number){
      for(const s of pair)b.box([s*.028,.008,.006],[.01,.018,.015],satin,.002)
      b.box([0,.026,.016],[.171,.038,.012],M.labelWhite,.003)
      b.box([0,.034,.026],[.118,.013,.012],oxide,.003)
+     b.text([0,.0185,.0231],.069,.009,['ADA','ATLAS','EVE'][j],'#141617','wide')
+     for(const s of pair)domeScrew(b,[s*.073,.022,.022],.00246,.211*s+j)
     }))
     telltale(b,[.138,y,.043],.022,M.bright(['#ffae5e','#95eff9','#d1adff'][j],1.49,'server'))
    }
@@ -255,6 +255,17 @@ function enclosure(b:Model){
  }
  for(let j=0;j<6;j++)b.box([0,1.419+j*.019,-.065],[.224,.006,.006],M.darkSteel,.001)
 
+ // Enamel signs in the switch negative, on the fixed backplate.
+ b.box([0,1.788,-.0685],[.393,.0367,.004],navy,.0017)
+ b.text([.014,1.791,-.0654],.243,.0168,'EMERGENCY SHUTDOWN','#eef1e8','wide',.22,'read')
+ for(const s of pair)domeScrew(b,[.183*s,1.788,-.0665],.0041,.31*s)
+ b.box([0,1.626,-.036],[.192,.049,.069],satin,.003)
+ b.box([0,1.626,.001],[.1996,.0556,.006],M.rubber,.002)
+ b.box([0,1.626,.0089],[.198,.054,.010],navy,.0039)
+ b.text([0,1.626,.015],.133,.021,'PLANT','#edf2e7','wide',.22,'read')
+ for(const s of pair)domeScrew(b,[s*.084,1.626,.0139],.0054,1.22*s)
+
+ keypad(b)
  for(const s of pair){
   relay(b,s*.692)
   const x=s*.959
@@ -262,7 +273,9 @@ function enclosure(b:Model){
   for(const y of [.247,.865,1.882,2.167])stud(b,[x,y,-.067],.013)
   b.box([s*.687,.544,-.086],[.442,.683,.038],M.service,.009)
   b.face([s*.687,.543,-.066],.424,.66,M.photograph('gearDoor'))
-  for(const y of [.358,.698])K.grille(b,[s*.687,y,-.049],.321,.196)
+  K.grille(b,[s*.687,.358,-.049],.321,.196)
+  if(s<0)I.meter(b,[-.687,.698,-.036],.356,'kill')
+  else K.grille(b,[s*.687,.698,-.049],.321,.196)
   b.cylinder([s*.54,.534,-.066],[s*.54,.534,-.047],.019,satin,12)
   b.face([s*.54,.534,-.046],.006,.022,M.rubber)
   for(const y of [.309,.721])hinge(b,[s*.904,y,-.061],.111,.009)

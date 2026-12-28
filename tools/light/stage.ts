@@ -14,7 +14,11 @@ const raw=readFileSync(D+'indices.bin'),list=[]
 for(const seg of d.batches){
  if(seg.mode!=='surface')continue
  const actor=seg.actor===undefined?null:d.actors[seg.actor]
- if(actor&&['beacon','rain','droid','camera','reader'].includes(actor.spec.type))continue
+ if(actor&&['beacon','rain','droid','camera','reader','gate'].includes(actor.spec.type))continue
+ // The switch hood opens before the lever can be pulled. Its stationary
+ // imprint would cover the panel in shadow even with the guard raised.
+ // It receives baked light on its own surfaces and casts screen contact.
+ if(actor?.spec.type==='station'&&actor.spec.id==='kill'&&actor.spec.part==='cover')continue
  list.push(raw.subarray(seg.first*4,(seg.first+seg.count)*4))
 }
 const geo=Buffer.concat(list)
@@ -41,7 +45,7 @@ const count=24
 const lamps=d.lamps
 const floats=new Float32Array(lamps.length*16)
 for(const [i,l] of lamps.entries()){
- const strength=({hazard:.54,alert:.91,standby:.26,work:.94,blink:.57} as Record<string,number>)[l.circuit]??1
+ const strength=l.liveOnly?0:({hazard:.54,alert:.91,standby:.26,work:.94,blink:.57} as Record<string,number>)[l.circuit]??1
  const v=cross(l.n,l.u)
  floats.set([...l.p,l.range,...mul(l.color,l.watts*strength),circuits.indexOf(l.circuit),...mul(l.u,l.size[0]),l.size[0],...mul(v,l.size[1]),l.size[1]],i*16)
  if(Math.abs(dot(l.u,l.n))>.001||len(v)<.999)throw Error('bad light basis '+i)
@@ -52,6 +56,7 @@ for(let j=0;j<ids.length/count;j++){
  const p:Vec=[(j%24)*2-22,Math.floor(j/24)%4*2,Math.floor(j/96)*2-25]
  const r=roomAt(p[0],p[2])
  const scores=lamps.map((lamp,i)=>{
+  if(lamp.liveOnly)return {score:0,i}
   const v=sub(p,lamp.p)
   const distance=len(v),cos=dot(lamp.n,v)
   if(distance>lamp.range+2.5||cos<-2.5)return {score:0,i}

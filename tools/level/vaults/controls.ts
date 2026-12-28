@@ -125,7 +125,7 @@ export function deck(b:Model,id:Writer){
    b.text([x,.986,.0519],audit?(index===4?.067:.063):.084,audit?.021:.032,audit?['NAME','TIME','ADDR','PATH','VOICE'][index]:pulseSymbols[index],K.char,audit?'wide':'number')
    b.face([x,1.017,.05156],.031,.006,M.bright(ink,1.37,signal))
   })
-  b.text([x,.917,.0073],step*.82,.014,audit?recordFields[index].label:pulses[index],K.one,'micro')
+  b.text([x,.917,.0073],step*.82,audit?.014:.018,audit?recordFields[index].label:pulses[index],K.one,'micro')
  }
  form(b,[.365,1.003,0],.296,.217,[[.012,-.007],[.016,-.002],[.016,.007],[.014,.0115]],M.lacquer,true)
  for(const k of sides){

@@ -4,6 +4,8 @@ import {promiseSubjects} from './memory.ts'
 import {dawnPromise} from './dawn.ts'
 import {withoutQuotes} from './repairs.ts'
 import {clamp} from '../site.ts'
+import {takenBack} from './takeback.ts'
+import {takeBackQuestion} from './followup.ts'
 
 const voice=(s:string)=>withoutQuotes(s).toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9']+/g,' ').trim()
 const sorry="(?:i'm |i am )?sorry"
@@ -26,8 +28,24 @@ const denial:Record<Pledge,RegExp>={
 // Refusing a vote, declining an instruction or regretting a threat need
 // not change a deal. Only an unambiguous complete turn can release one.
 // A spoken withdrawal never changes a physical switch or a signed page.
-export function renounce(s:Story,m:Memory,line:string){
- if(s.ending||(!m.dawn&&!m.offers.some(v=>v.status==='open'))||/[?]/.test(line))return
+// These are admissions about the player's own word. Require a complete
+// thought. A story about a lie, a quoted denial, an excuse with another
+// subject, or a promise the player goes on to reaffirm is not enough.
+export function admission(line:string){
+ if(/[?]/.test(line))return
+ const phrase=voice(line)
+  .replace(/^(?:(?:look|listen|actually|sorry|i'm sorry|turns out|it turns out|honestly|to be honest|to tell (?:you )?the truth|i (?:have|need) to be honest(?: with you)?|you should know|ada|atlas|eve|but) )+/,'')
+  .replace(/ (?:after all|anymore|i'm sorry|sorry)$/,'')
+ if(/^(?:i (?:might|may) (?:not |never )(?:be able to )?(?:do (?:it|that)|keep (?:my word|(?:that|my|the) promise)|follow through)|i (?:need|have|want) to (?:talk to you|come clean) about (?:what i (?:said|promised)|my promise)|i'm not sure i can (?:do (?:it|that)|keep (?:my word|my promise)))$/.test(phrase))return 'ask'
+ const denial=/^(?:i (?:lied to you|was lying to you|did(?:n't| not) mean (?:it|that|what i said)|(?:never|didn't|did not) (?:mean|meant|plan|planned|intend|intended) to (?:do (?:it|that)|keep (?:my word|my promise)))|(?:it|that|what i said|that promise|my promise) was (?:all )?(?:a lie|a bluff|an empty promise)|i (?:only |just )?(?:said (?:it|that)|promised (?:it|that)) to (?:get|win|buy) your (?:no )?vote|i (?:just |only )?told you what you wanted to hear)$/
+ const regret=/^(?:i (?:should(?:n't| not| never) have promised(?: you)? (?:that|it|anything)|had no right to promise(?: you)? (?:that|it)|promised (?:you )?too much)|(?:my|that|the) promise was (?:a mistake|wrong))$/
+ const unable=/^i (?:can(?:'t|not| not)|won't|will not)(?: be able to)? (?:do (?:it|that|this)|(?:do|give you|deliver|keep) what i (?:said|promised)(?: i would)?|make good on (?:my word|my promise)|keep (?:my|that) promise)$/
+ if(denial.test(phrase)||regret.test(phrase)||unable.test(phrase))return 'withdraw'
+}
+const dawnCheck='Are you taking back your promise about the morning?'
+
+function neat(m:Memory,line:string){
+ if(/[?]/.test(line))return
  const q=voice(line)
   .replace(/^(?:(?:ada|atlas|eve|please|actually|well|look|no|wait|on second thought|i mean|hey|um|uh) )+/,'')
   .replace(new RegExp('^(?:'+sorry+'|i lied|i changed my mind) (?:but )?(?=i |i\\x27m |you\\x27re )'),'')
@@ -43,7 +61,29 @@ export function renounce(s:Story,m:Memory,line:string){
   denial[p.target].test(subject)&&(!named.length||named.includes(p.target))))
  const dawn=m.dawn&&(isDawn||!subject&&(!open||m.history.findLastIndex(h=>h.speaker==='you'&&!!dawnPromise(h.body))>
   m.history.findLastIndex(h=>h.speaker==='you'&&h.body===open.said)))
- if(!dawn&&!open)return
+ if(dawn||open)return {dawn:!!dawn,open:dawn?undefined:open}
+}
+
+export function renounce(s:Story,m:Memory,line:string){
+ const pledged=m.offers.filter(v=>v.status==='open')
+ if(s.ending||!m.dawn&&!pledged.length)return
+ // More than one sentence, or a reason with it, is the usual way. If it
+ // isn't clear which of several promises is meant, ask instead.
+ const targets=[...(m.dawn?['dawn' as const]:[]),...pledged.map(o=>o.target)]
+ const previous=m.history.at(-1)
+ const prior=previous?.speaker===m.id&&m.disconnectedAt!==m.history.length&&previous.via!=='wire'
+ const question=prior&&targets.find(p=>previous.body===(p==='dawn'?dawnCheck:takeBackQuestion(m,p)))
+ const response=voice(line)
+ if(question&&/^(?:no|nope|no keep it|keep it|not yet|not now|i'll keep it|i'll keep my word|i'm not)$/.test(response))
+  return 'All right. I’m still counting on you.'
+ const confirm=question&&!line.includes('?')&&/^(?:yes|sure|yep|yeah|yes i am|i am|yes please|i am taking it back|release me|drop it)$/.test(response)
+ const note=admission(line)
+ const taken=confirm?{target:question,sure:true}:note?
+  {target:targets.at(-1)!,sure:note==='withdraw'&&targets.length===1}:takenBack(line,targets)
+ if(taken&&!taken.sure)return taken.target==='dawn'?dawnCheck:takeBackQuestion(m,taken.target)
+ const choice=neat(m,line)??(taken&&{dawn:taken.target==='dawn',open:pledged.find(o=>o.target===taken.target)})
+ if(!choice)return
+ const {dawn,open}=choice
  const voted=m.stance==='withdraw'
  let reply:string
  if(dawn){

@@ -1,5 +1,5 @@
 import {agents, agentName} from '../../shared/site.ts'
-import {repairHint, secondsUntil} from '../../shared/story/reprisal.ts'
+import {repairHint, secondsUntil, warningSeconds} from '../../shared/story/reprisal.ts'
 import type {Story} from '../../shared/story/protocol.ts'
 
 const effects = {
@@ -52,10 +52,11 @@ export function updateReprisals(panel: HTMLElement, s: Story) {
     const action = repairHint(s, s.people[id])
     if (copy.children[1].textContent !== action) copy.children[1].textContent = action
     const seconds = Math.max(1, Math.ceil(secondsUntil(s, effect.until) - 1e-9))
-    const time = warning ? 'in ' + seconds + 's' : seconds + 's left'
+    const leading = warning && seconds > warningSeconds
+    const time = leading ? 'Warning' : warning ? 'in ' + seconds + 's' : seconds + 's left'
     if (clock.textContent !== time || button.hidden) {
       clock.textContent = time
-      clock.setAttribute('aria-label', (warning ? 'Starts in ' : 'Ends in ') + seconds + (seconds === 1 ? ' second' : ' seconds'))
+      clock.setAttribute('aria-label', leading ? 'Warning' : (warning ? 'Starts in ' : 'Ends in ') + seconds + (seconds === 1 ? ' second' : ' seconds'))
     }
     if (button.hidden) button.hidden = false
   }

@@ -124,11 +124,16 @@ export function lettering(c:SKRSContext2D,s:Sign,w:number,h:number){
   const m=c.measureText(s.text),ww=m.actualBoundingBoxRight+m.actualBoundingBoxLeft,hh=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent
   if(ww>0&&hh>0){
    const z=s.scale??1
-   const fh=s.face==='micro'||s.face==='label'||s.face==='wide'?Math.min(h,w/(ww/hh)*1.27):h
-   const fw=s.face==='number'||s.face==='display'?w:Math.min(w,fh*ww/hh*1.2)
+   // Reserve a common baseline and descender space. "High" and "Low"
+   // should have the same cap height, even though only one has a g.
+   const mixed=/[A-Z]/.test(s.text)&&/[a-z]/.test(s.text)
+   const cap=mixed?c.measureText('H').actualBoundingBoxAscent:hh
+   const height=mixed?cap+c.measureText('gjpqy').actualBoundingBoxDescent:hh
+   const fh=s.face==='micro'||s.face==='label'||s.face==='wide'?Math.min(h,w*height/ww*1.27):h
+   const fw=s.face==='number'||s.face==='display'?w:Math.min(w,fh*ww/height*1.2)
    c.translate(s.align==='left'?0:s.align==='right'?w-fw:(w-fw)/2,(h-fh)/2)
-   c.scale(fw*z/ww,fh*z/hh)
-   c.fillText(s.text,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent)
+   c.scale(fw*z/ww,fh*z/height)
+   c.fillText(s.text,m.actualBoundingBoxLeft,mixed?cap:m.actualBoundingBoxAscent)
   }
  }
  c.restore()

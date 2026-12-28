@@ -1,5 +1,6 @@
 {
   "model": "gpt-image-2.6-sunburst",
+  "artwork": "See renderer on individually printed records",
   "plates": [
     {
       "id": "wallService",
@@ -39,12 +40,12 @@
     },
     {
       "id": "longNote",
-      "promptFile": "native/proof.jsonl",
+      "renderer": "tools/surfaces/press.ts",
       "width": 3840,
       "height": 2160,
-      "sourceDigest": "e4421b5082a984a5884aed5df67ae03585b4d7e0103552388a848e3d34c91c9c",
+      "sourceDigest": "7c3c42466792fbca7e3320575d2adb9b030a8426b8278bcca828cd3e12041ce3",
       "verified4K": true,
-      "bytes": 2559364
+      "bytes": 2608578
     },
     {
       "id": "heldNote",
@@ -93,21 +94,21 @@
     },
     {
       "id": "order041",
+      "renderer": "tools/surfaces/press.ts",
       "width": 2160,
       "height": 3840,
-      "promptFile": "practical.jsonl",
-      "sourceDigest": "3f818d3301a2a1ba6f421eff3b5ba29a7b7b14c74ae7c7036d4f1562a5d2035d",
-      "bytes": 2183758,
-      "verified4K": true
+      "sourceDigest": "ff0aeb284d4ece8387411efb189e62ae9112dc7493498c9a277dbb5e85f87c87",
+      "verified4K": true,
+      "bytes": 2360074
     },
     {
       "id": "consentForm",
+      "renderer": "tools/surfaces/press.ts",
       "width": 2160,
       "height": 3840,
-      "promptFile": "practical.jsonl",
-      "sourceDigest": "057939a4b2bc1f2b44911898686c8ed55d255154d5029841b0eba610b1fbd6d7",
-      "bytes": 2117592,
-      "verified4K": true
+      "sourceDigest": "a98332b0cb5156ddae422f4ee7fbca53b22d845fc89652a62bcf59857a02c351",
+      "verified4K": true,
+      "bytes": 2363238
     },
     {
       "id": "tapeSpines",
@@ -237,12 +238,12 @@
     },
     {
       "id": "bayPerforated",
+      "renderer": "tools/surfaces/press.ts",
       "width": 2160,
       "height": 3840,
-      "promptFile": "equipment-skins.jsonl",
-      "sourceDigest": "6732c75717b8b0a0d06bb732a37e1fb086ce824a509494290378b7b6ca01d19f",
-      "bytes": 3338100,
-      "verified4K": true
+      "sourceDigest": "43103db50649d0ac282fcfe48f9aba1c3b5c7dfdef6f2bfcb9b6e1298b76ec81",
+      "verified4K": true,
+      "bytes": 4359996
     },
     {
       "id": "bayLoops",

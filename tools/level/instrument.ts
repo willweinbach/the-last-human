@@ -33,9 +33,9 @@ export function meter(b:Model,p:Vec,width:number,id:StationID|number,light=1.28,
 }
 export function pilot(b:Model,p:Vec,rad:number,col:M.Paint=M.pilot){
  b.at(p,0,()=>{
-  b.lathe([0,0,-.002],[0,0,.006],[[0,rad*1.31],[.46,rad*1.36],[1,rad*1.11]],M.ferrule,14)
-  b.cylinder([0,0,.006],[0,0,.008],rad*1.125,M.abs,14)
-  b.sphere([0,0,.008],[rad,rad,rad*.499],col,14,6)
+  b.lathe([0,0,-.002],[0,0,.006],[[0,rad*1.31],[.46,rad*1.36],[1,rad*1.11]],M.ferrule,40)
+  b.cylinder([0,0,.006],[0,0,.008],rad*1.125,M.abs,40)
+  b.sphere([0,0,.008],[rad,rad,rad*.499],col,40,12)
   b.face([-rad*.37,rad*.231,.008+rad*.501],rad*.29,rad*.12,M.clear)
  })
 }

@@ -1,3 +1,4 @@
+import {sourceFile} from '../source-registry.ts'
 import {surfaceID,isPrint,sheetIndex} from '../../shared/surface-id.ts'
 import {writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {fingerprint} from './fingerprint.ts'
@@ -17,7 +18,7 @@ export async function exportSite(m:Model){
  await labels(m,labelDim,dir)
  const parts=[...m.sections.values()].filter(v=>v.count>0).sort((a,b)=>a.mode.localeCompare(b.mode)||a.room.localeCompare(b.room)||a.distance-b.distance)
  const nVerts=parts.reduce((s,p)=>s+p.vertices,0),nIndices=parts.reduce((s,p)=>s+p.count,0)
- const batches:Batch[]=[]
+ const batches:Batch[]=[],runs:number[]=[]
  const vertices=Buffer.alloc(nVerts*STRIDE),indices=Buffer.alloc(nIndices*4)
  const ints=new Uint32Array(indices.buffer,indices.byteOffset,nIndices)
  let first=0,start=0
@@ -36,20 +37,22 @@ export async function exportSite(m:Model){
    const id=surfaceID(p.data.getUint8(k+15),p.data.getUint8(k+30))
    used.set(id,(used.get(id)??0)+1)
   }
+  for(const [local,pitch,rings] of p.lightingRuns)runs.push(local+start,pitch,rings)
   start+=count;first+=p.count
  }
  const semantic=new Map([[LETTERS,'applied type'],[DISPLAY,'instruments'],[AMBIENT,'working displays'],[WINDOW,'rain'],[SKY,'forest'],[ACTOR,'portrait'],[TAPE,'hardware']])
  const layers=[...used.keys()].sort((a,b)=>a-b).map(id=>{
   let name=isPrint(id)?plates[id-PRINT]:semantic.get(id)??sheets[sheetIndex(id)]
-  if(!name||!semantic.has(id)&&!existsSync('output/imagegen/'+name+'.png'))throw Error('Missing texture '+name+' at layer '+id)
+  if(!name||!semantic.has(id)&&!existsSync(sourceFile(name)))throw Error('Missing texture '+name+' at layer '+id)
   const treatment=finish(id)
-  if(!existsSync('output/imagegen/'+treatment.image+'.png'))throw Error('Missing second texture for '+name)
+  if(!existsSync(sourceFile(treatment.image)))throw Error('Missing second texture for '+name)
   return {id,name,vertices:used.get(id),finish:treatment}
  })
  const data:LevelIndex={version:LEVEL_VERSION,nVerts,nIndices,stride:STRIDE,atlasDim:1024,labelDim,pages:1, ...map,batches,actors:m.actors,solids:m.solids,lamps:m.lamps,schema:sheets.join(','),prints:plates.join(','),fingerprint:'stage',manifest:''}
  const manifest=data.manifest=fingerprint(data,vertices,indices)
  const meta=Buffer.from(JSON.stringify(data))
  writeFileSync(dir+'/site.json',meta)
+ writeFileSync(dir+'/runs.bin',Buffer.concat([Buffer.from(manifest,'hex'),new Uint8Array(Uint32Array.from(runs).buffer)]))
  writeFileSync(dir+'/vertices.bin',vertices);writeFileSync(dir+'/indices.bin',indices)
  writeFileSync(dir+'/layers.json',JSON.stringify({sheets,plates,semantic:Object.fromEntries(semantic),layers},null,1))
  console.log(nVerts.toLocaleString(),'vertices,',(nIndices/3).toLocaleString(),'triangles,',parts.length,'draws across all rooms')

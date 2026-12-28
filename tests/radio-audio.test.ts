@@ -8,6 +8,43 @@ import {Headset,level} from '../src/radio/audio.ts'
 import {diction,speechKey} from '../server/diction.ts'
 import {displayTime} from '../shared/story/core.ts'
 
+test('voice remains queued while resume is pending, including a second pause',async t=>{
+ const original=Object.getOwnPropertyDescriptor(globalThis,'AudioContext')
+ let state='running'
+ const wake:(()=>void)[]=[]
+ class Clock {
+  get state(){return state}
+  async suspend(){state='suspended'}
+  resume(){return new Promise<void>(ok=>wake.push(ok))}
+  async close(){state='closed'}
+ }
+ Object.defineProperty(globalThis,'AudioContext',{configurable:true,value:Clock})
+ t.after(()=>{
+  if(original)Object.defineProperty(globalThis,'AudioContext',original)
+  else Reflect.deleteProperty(globalThis,'AudioContext')
+ })
+ const h=new Headset()
+ assert(await h.enable())
+ h.holdLine(true)
+ await Promise.resolve()
+ assert(h.ready)
+ h.holdLine(false)
+ assert(h.ready)
+ h.holdLine(true)
+ wake.shift()!()
+ await Promise.resolve()
+ assert(h.ready)
+ h.holdLine(false)
+ assert(h.ready)
+ state='running'
+ wake.shift()!()
+ await Promise.resolve()
+ assert(h.ready)
+ state='suspended'
+ assert(!h.ready)
+ h.dispose()
+})
+
 test('an unanswered prompt releases the hold, blocks a duplicate prompt and stops a late grant',async t=>{
  const fake=(target:object,key:string,value:unknown)=>{
   const previous=Object.getOwnPropertyDescriptor(target,key)

@@ -12,6 +12,7 @@ import {note,coffee,pen,penInk,stack,credentials,print,form,coral,china,flask} f
 import {bin} from './paper.ts'
 import {fabric} from './shape.ts'
 import {bezel,push,gripMarks,lightSlot} from './switches.ts'
+import {selector} from './selector.ts'
 import {consoleRail} from './mount.ts'
 
 const ivory=M.surface('#d3c8ad',.482,.018,'keycap')
@@ -260,6 +261,7 @@ export function dispatch(b:Model){
   manualKeys(b)
   voteFlag(b,[.661,top,.052])
   radio(b,[1.156,top,.079],-.24)
+  selector(b,top)
   display(b,[1.176,1.318,-.057],-.248,.531,7,-.096,1.05,1.25)
   keyboard(b,[-.032,top+.004,.36],-.014,true,true,true)
   mouse(b,[.352,top,.366],-.136,true,0,true)

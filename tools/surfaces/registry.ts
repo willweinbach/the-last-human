@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import sharp from 'sharp'
 import {sheets} from '../../shared/library.ts'
 import {plates} from '../../shared/plates.ts'
-import {sourceReference} from '../source-registry.ts'
+import {sourceFile,sourceReference} from '../source-registry.ts'
 import {treatment,type Name} from './maps.ts'
 import {fit} from './relief.ts'
 import {codec,count,layout,nativeH,nativeW,sheetCodec} from './tiles.ts'
@@ -31,14 +31,15 @@ export function records():Records{
  return Object.fromEntries(names.filter(name=>Object.hasOwn(cached.entries,name)).map(name=>[name,cached.entries[name]]))
 }
 export async function original(name:Name){
- const source=readFileSync(join('output/imagegen',name+'.png'))
+ const source=readFileSync(sourceFile(name))
  const {width,height,format}=await sharp(source).metadata()
  const portrait=height>width
  if(format!=='png'||(portrait?height:width)!==nativeW||(portrait?width:height)!==nativeH)throw Error('Expected native 4K PNG for '+name)
  const sourceDigest=sha(source)
  if(!sourceReference(name,sourceDigest,width,height).verified4K)throw Error('Uncertified source '+name)
  const t=treatment(name)
- const hash=sha(JSON.stringify({recipe,t,sourceDigest,sheetCodec:t.sheet?{sheetCodec,fit}:undefined}))
+ // Only invalidate repeating finishes when the wrap correction changes.
+ const hash=sha(JSON.stringify({recipe,t,sourceDigest,sheetCodec:t.sheet?{sheetCodec,fit}:undefined,edges:t.blend?2:undefined}))
  return {source,sourceDigest,width,height,portrait,t,hash}
 }
 export function matches(folder:string,previous:Entry|undefined,ref:Pick<Entry,'sourceDigest'|'hash'|'portrait'>,photo:boolean){

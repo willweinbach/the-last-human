@@ -1,7 +1,8 @@
 /** Surface treatments, fasteners and marked equipment shared by Plant and Intake. */
 import type {Vec} from '../../../shared/site.ts'
 import type {Model} from '../geometry.ts'
-import {O,TAU} from '../frame.ts'
+import {O} from '../frame.ts'
+import {hoop} from '../hoop.ts'
 import * as M from '../material.ts'
 import * as K from '../sitekit.ts'
 import {domeScrew} from '../wayplates.ts'
@@ -23,9 +24,7 @@ export const tread=M.surface('#afb7b9',.374,.524,'diamond')
 export const printInk='#1e2628'
 export const fingerprint=M.surface('#cdd3d8',.26,.67,'fingerprint')
 export function ring(b:Model,p:Vec,r:number,wire:number,m:M.Paint,N=32,steps=6){
- const pts:Vec[]=[]
- for(let i=0;i<=N;i++)pts.push([p[0]+r*Math.cos(TAU*i/N),p[1]+r*Math.sin(TAU*i/N),p[2]])
- b.tube(pts,wire,m,steps)
+ b.at(p,0,()=>hoop(b,0,r,wire,m,Math.max(40,N),Math.max(8,steps)))
 }
 export function panelScrews(b:Model,p:Vec,w:number,h:number,r=.005,m=M.ferrule){
  for(const a of pair)for(const s of pair)

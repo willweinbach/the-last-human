@@ -18,7 +18,18 @@ function crown(b:Model,id:Writer){
  // ID display and vote slide are bolted to the same cross-arm as the sensor.
  b.box([0,1.959,-.241],[2.748,.119,.321],mat,.013)
  b.box([0,1.935,-.077],[1.188,.038,.149],nickel,.006)
- louver(b,[-.246,1.773,-.089],.532,.214,M.darkSteel,10)
+ // The camera is just above the terminal, so looking at the case
+ // doesn't put either face under the clock or behind the station tray.
+ const x=-.258, y=1.748
+ b.box([x,y,-.086],[.526,.318,.157],mat,.015)
+ b.box([x,y,-.004],[.509,.301,.042],coal,.009)
+ b.face([x,y,.0184],.468,.26325,M.identity(a?1:2))
+ b.face([x,y,.022],.47,.265,M.clear)
+ for(const u of sides){
+  b.box([x+u*.243,y,.019],[.015,.284,.019],M.darkSteel,.002)
+  for(const v of sides)domeScrew(b,[x+u*.243,y+v*.128,.0285],.0042,u*v*.48)
+ }
+ b.box([x,y-.142,.019],[.118,.005,.008],M.bright(a?'#91cdef':'#e0bfe8',1.83,a?'ratlas':'reve'),.001)
  b.box([.273,1.774,-.092],[.443,.263,.079],coal,.007)
  if(a){
   // Six complete exhaust rows, four above the patch rail and two below.
@@ -47,19 +58,15 @@ function crown(b:Model,id:Writer){
   b.cylinder([x-.071,1.931,.007],[x-.071,1.931,.018],.0077,grip,10,true,.006)
   b.cable(flex([x,y,-.021],[x,y,.122],[x-.071,1.931,.135],[x-.071,1.931,.016]),.0051,coat,8)
  }
- visor(b,[0,1.975,-.055],1.075,a?'#fff0d7':'#edf5ff',6.1,[.0435,-.07])
+ visor(b,[0,1.975,-.055],1.075,a?'#fff0d7':'#dfceff',a?6.1:31.5,[.0435,-.07])
  b.box([0,2.013,-.208],[.45,.101,.286],M.darkSteel,.007)
  sight(b,id)
  authority(b,id)
+ // The displaced exhaust bank occupies the old upper housing.
  b.box([-.98,2.194,-.242],[.706,.469,.241],mat,.021)
- b.box([-.98,2.197,-.101],[.679,.435,.072],coal,.014)
- b.face([-.98,2.197,-.06446],.613,.345,M.identity(a?1:2))
- b.face([-.98,2.197,-.061],.616,.348,M.clear)
- for(const s of sides){
-  b.box([-.98+s*.322,2.197,-.064],[.022,.395,.026],M.darkSteel,.004)
-  for(const t of sides)domeScrew(b,[-.98+s*.324,2.197+t*.179,-.05],.0056,s*t*.48)
- }
- b.box([-.98,2.004,-.066],[.172,.008,.007],M.bright(a?'#91cdef':'#e0bfe8',1.83,a?'ratlas':'reve'),.002)
+ b.box([-.98,2.197,-.105],[.679,.435,.06],coal,.014)
+ louver(b,[-.98,2.222,-.075],.584,.273,M.darkSteel,12)
+ b.text([-.98,2.043,-.0735],.277,.025,a?'CALL RECORDS':'MEMORY BACKUP',K.one,'micro')
  for(const s of sides){
   const x=s*.982
   for(const t of sides){

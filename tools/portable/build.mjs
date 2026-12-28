@@ -139,7 +139,7 @@ const modules={
   server:'bridge cast context diction direct game http intent live reading',
   shared:'discoveries fn-key note-placements room-notes site startup-image',
   'shared/radio':'turn wire',
-  'shared/story':'aftermath argument argument-language bargain blackout case-number clarification control-question conversation core dawn debate delivery directions disclosure evidence followup ideas incident interpret judgment landmarks listening markers memory order other-votes protocol question-pairs questions quotation renounce repairs reprisal reservations shutdown word-features word-score word-weights',
+  'shared/story':'aftermath argument argument-language bargain blackout case-number choice clarification control-question conversation core dawn debate delivery directions disclosure evidence followup ideas incident interpret judgment landmarks listening markers memory order other-votes protocol question-pairs questions quotation renounce repairs reprisal reservations shutdown takeback word-features word-score word-weights',
 }
 export const portableModules=Object.freeze(Object.entries(modules).flatMap(([dir,list])=>list.split(' ').map(id=>dir+'/'+id+'.ts')))
 const notices=['three','meshoptimizer','ws','vite','rolldown','@fontsource-variable/inter','@fontsource-variable/archivo',

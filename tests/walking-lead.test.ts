@@ -14,6 +14,7 @@ function walkLead() {
   exchange(s, 'ada', 'What do you need to vote no?')
   const w = new Walking([])
   const nav = new Navigation(w)
+  assert.equal(nav.hint(s).target, 'vote')
   assert.equal(nav.hint(s).target, 'routes')
   nav.update(s, false)
   function step(seconds: number, direction: 'follow' | 'wait' | 'leave' | 'cross') {

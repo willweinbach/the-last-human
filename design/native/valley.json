@@ -1,0 +1,29 @@
+{
+  "original": "c9ee835fc0d59cb7d3df2819af8ae8dd31b08beec1aadd84fd92fd8f32a94fde",
+  "scene": "d7d4f6ceb0f84746a86aa40e785f2de1bb0787dd2e783df7304652419f772dd8",
+  "blender": "6dba84d904e6",
+  "projection": "EQUIRECTANGULAR",
+  "size": [
+    3840,
+    2160
+  ],
+  "samples": 12,
+  "objects": 1252,
+  "loads": 72,
+  "exposures": {
+    "lit": "2b4e485eb5aec66c395d9ca1f17f2854bd54fbae65cea5e5a4f966a2509915c2",
+    "dark": "c490e0148f7f1fb6442decfff85f58ab8dd4a2f5b234395f1ff3ca95c8de0010"
+  },
+  "renderer": "Cinema/Signal/src/native/revision/waterfront.py",
+  "forest": "3a5d2b89ce3796044d14bdec68fe1f82b39388f4f403f9792cd8c62fe1e317ce",
+  "highlights": 16333,
+  "trees": 2621744,
+  "texture": {
+    "file": "output/press/valley-4c857a957f7973f5.png",
+    "digest": "4c857a957f7973f5524aa3e9f86cfaf84b875741f450414baac84d46ce710ace"
+  },
+  "film": {
+    "file": "output/press/valley-film-81a74a573ec87448.png",
+    "digest": "81a74a573ec87448f81e66c89ae71921de54ee7c959b6830b828a329fcad23e1"
+  }
+}

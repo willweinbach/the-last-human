@@ -24,8 +24,8 @@ const positions: Record<HiddenFile, Point> = {
   call: [-4.53, 9.85],
   order: [-19.55, 4.71],
   routes: [9.81, -18.07],
-  consent: [-7.19, -5.39],
-  echo: [12.01, -7.11]
+  consent: [-5.35, -4.97],
+  echo: [9.31, -7.50]
 }
 
 function aim(w: Walking, [x,z]: Point, target: Vec) {

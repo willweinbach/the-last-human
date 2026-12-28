@@ -306,7 +306,7 @@ function deskDivision(b:Model,s:number){
    }
   }
   for(const t of pair){
-   b.box([.665*t,.494,0],[.013,.972,.018],gun,.002)
+   b.box([.665*t,.49,0],[.013,.98,.018],gun,.002)
    for(const j of [.057,.928])b.box([.664*t,j,0],[.022,.042,.026],bronze,.004)
   }
  })

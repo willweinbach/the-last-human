@@ -8,7 +8,10 @@ import {settledTurn,withoutQuotes} from './repairs.ts'
 import type {Memory,Reprisal,Story} from './protocol.ts'
 
 type Cause=Reprisal['cause']
-const warningSeconds=15
+// Give the robot four seconds to deliver the first sentence. The same
+// lead and countdown apply to text, silent play and a delayed voice.
+export const warningSeconds=15
+const warningLead=4
 export const activeSeconds=30
 const reasons:Record<Cause,string>={
  threat:'You threatened me.',lie:'You lied to me.',insult:'You insulted me.',broken:'You broke your word.'
@@ -280,11 +283,11 @@ export function warn(s:Story,m:Memory,cause:Cause){
   const left=Math.max(1,Math.ceil(secondsUntil(s,m.reprisal.until)-1e-9))
   return active[m.id]+' '+left+(left===1?' second':' seconds')+' left. '+remedy(s,m)
  }
- setEffect(s,m,{phase:'warning',since:s.t,until:afterSeconds(s,warningSeconds),cause})
+ setEffect(s,m,{phase:'warning',since:s.t,until:afterSeconds(s,warningLead+warningSeconds),cause})
  const previous=s.log.findLast(e=>e.from===m.id&&e.signal?.startsWith('reprisal-'))
  const apology=previous?.signal==='reprisal-defused'&&previous.detail==='apology'
  const why=cause==='insult'?(apology?'You told me you were sorry.':insult[m.id]):cause==='broken'?'':reasons[cause]
- const line=(why?why+' ':'')+warnings[m.id]+' '+remedy(s,m)
+ const line=warnings[m.id]+' '+(why?why+' ':'')+remedy(s,m)
  event(s,'alert',line,m.id,undefined,{signal:'reprisal-warning',detail:cause})
  return line
 }

@@ -10,8 +10,8 @@ import {execute,inspect} from '../shared/story/consoles.ts'
 import {exchange,transmit} from '../shared/story/conversation.ts'
 import {createGame} from '../server/game.ts'
 import type {LiveHooks} from '../server/live.ts'
-import {newIncident} from '../shared/story/core.ts'
-import {lastWords} from '../src/play/screens.ts'
+import {newIncident,radioBeat} from '../shared/story/core.ts'
+import {history,lastWords} from '../src/play/screens.ts'
 import {advance} from '../shared/story/clock.ts'
 import {Radio} from '../src/radio/index.ts'
 import {Headset} from '../src/radio/audio.ts'
@@ -19,9 +19,9 @@ import {playTurn,unchangedPin} from '../shared/radio/turn.ts'
 import {voiceReady} from '../shared/radio/wire.ts'
 
 async function until(predicate:()=>boolean) {
- const start=performance.now()
+ const start=Date.now()
  while(!predicate()){
-  assert(performance.now()-start<1800,'Local turn did not settle')
+  assert(Date.now()-start<2200,'Local turn did not settle')
   await delay(4)
  }
 }
@@ -42,6 +42,55 @@ async function loopback(t:TestContext,model:Backend) {
  }
  t.mock.property(globalThis,'WebSocket',Loopback as unknown as typeof WebSocket)
 }
+
+test('server recovery does not mark the mic as refused or make another recording',async t=>{
+ let hook:LiveHooks|undefined,captures=0,editors=0
+ let input!:(samples:ArrayBuffer)=>void
+ await loopback(t,{
+  read:async()=>assert.fail('no submitted text'),
+  live:()=>assert.fail('no output'),
+  voice:(_v,h)=>{
+   hook=h
+   return {append:()=>{},release:()=>{},close:()=>{},say:()=>{}}
+  }
+ })
+ t.mock.method(Headset.prototype,'capture',async(_signal:AbortSignal,send:(packet:ArrayBuffer)=>void)=>{
+  input=send
+  captures++
+  return {stop:()=>{},release:async()=>{}}
+ })
+ const s=newIncident(41)
+ const r=new Radio(s,{online:true,audible:false,onTextInput:()=>editors++})
+ t.after(()=>r.dispose())
+ await r.enable()
+ r.tune('atlas',false)
+ const start=async()=>{
+  hook=undefined
+  await r.talk(true)
+  const packet=Int16Array.from({length:2400},(_,i)=>Math.round(3800*Math.sin(i*.09)))
+  input(packet.buffer)
+  await until(()=>!!hook)
+  assert(r.state.listening)
+ }
+ await start()
+ hook!.fail('unavailable')
+ await until(()=>!r.state.online)
+ assert(!r.state.inputUnavailable&&r.state.retryVoice)
+ assert.equal(editors,1)
+ // Explicit retry works immediately. The next failure recovers on
+ // the quiet capability check without opening a third microphone.
+ await start()
+ hook!.fail('unavailable')
+ await until(()=>!r.state.online)
+ const realNow=performance.now.bind(performance)
+ t.mock.method(performance,'now',()=>realNow()+10200)
+ r.update()
+ await until(()=>voiceReady(r.state))
+ assert.equal(r.state.notice,'Voice is back.')
+ assert(!r.state.retryVoice)
+ assert.equal(captures,2)
+ assert.equal(s.people.atlas.turns,0)
+})
 
 test('a failed microphone leaves text on the right channel and only a working input restores Talk',async t=>{
  await loopback(t,{
@@ -959,4 +1008,273 @@ test('an invented pin cannot enter either typed radio history or change the map'
  assert.equal(m.lastSaid,unchangedPin)
  assert.equal(r.state.output,unchangedPin)
  assert.deepEqual(spoken,[unchangedPin])
+})
+
+test('a silent line prints at 2.5 s, accepts late sound and never rewinds or cuts queued audio',async t=>{
+ let now=100,playing=false,played=0,live!:LiveHooks
+ t.mock.method(performance,'now',()=>now)
+ await loopback(t,{
+  read:async()=>assert.fail(),live:()=>assert.fail(),
+  message:(_v,_words,h)=>{
+   live=h;h.output('I remember the rain.',0,1600)
+   return {append:()=>{},release:()=>{},say:()=>{},close:()=>{}}
+  }
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.getter(Headset.prototype,'playing',()=>playing)
+ t.mock.getter(Headset.prototype,'playedMs',()=>100)
+ t.mock.method(Headset.prototype,'playback',()=>{played++;playing=true;return true})
+ const s=newIncident(17),r=new Radio(s,{online:true})
+ t.after(()=>r.dispose());await r.enable();r.tune('atlas',false)
+ assert(r.send('Do you like the rain?'))
+ await until(()=>s.people.atlas.lastSaid==='I remember the rain.')
+ now+=2499;r.update();assert.equal(r.state.output,'')
+ r.pause(true)
+ now+=6000;r.update();assert.equal(r.state.output,'')
+ r.pause(false)
+ now++;r.update();assert.equal(r.state.output,'I remember the rain.')
+ assert(r.state.written)
+ live.audio(Buffer.alloc(9600))
+ await until(()=>played===1)
+ now+=16100;r.update();assert(r.playing)
+ assert.equal(r.state.output,'I remember the rain.')
+ live.end();await delay(40)
+ r.update();assert(r.state.speaking)
+ playing=false;r.update()
+ assert(!r.state.speaking&&!r.state.busy&&!r.state.streaming)
+ assert.equal(r.state.output,'I remember the rain.')
+})
+
+test('no packets falls back locally once, and a broken phrase cannot become a repeated answer',async t=>{
+ let now=100,attempt=0,spoken=0,broken!:LiveHooks
+ const echo='Do you like the rain?'
+ t.mock.method(performance,'now',()=>now)
+ await loopback(t,{
+  read:async()=>assert.fail(),live:()=>assert.fail(),
+  message:(_v,_words,h)=>{
+   attempt++;broken=h
+   return {append:()=>{},release:()=>{},say:()=>{},close:()=>{}}
+  }
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.getter(Headset.prototype,'playedMs',()=>500)
+ t.mock.method(Headset.prototype,'playback',()=>{spoken++;return true})
+ const s=newIncident(17),r=new Radio(s,{online:true})
+ t.after(()=>r.dispose());await r.enable();r.tune('atlas',false)
+ const m=s.people.atlas
+ assert(r.send(echo))
+ await until(()=>attempt===1)
+ const first=m.lastSaid
+ now+=2600;r.update();assert.equal(r.state.output,first)
+ now+=4500;r.update()
+ assert(!r.state.streaming&&!r.state.busy)
+ assert.equal(m.turns,1)
+ for(const method of ['cancel','stall','outage']){
+  assert(r.send(echo))
+  const count=attempt+1
+  await until(()=>attempt===count)
+  const expected=m.lastSaid
+  broken.output('I remember the',0,350)
+  broken.audio(Buffer.alloc(9600))
+  await until(()=>spoken===count-1)
+  r.update();assert.equal(r.state.output,'I remember the')
+  if(method==='cancel')r.interrupt()
+  else if(method==='outage'){broken.fail('unavailable');await until(()=>!r.state.streaming)}
+  else {now+=2501;r.update()}
+  assert.equal(m.lastSaid,expected)
+  assert.equal(m.history.at(-1)?.body,expected)
+  assert.equal(playTurn(structuredClone(s),'atlas','Sorry. You broke up. Say again?','text').response,expected)
+  assert(!r.state.busy&&!r.state.speaking)
+  if(method!=='cancel')assert.match(history(s),/I remember the… \[signal lost\]/)
+  assert(!JSON.stringify(s).includes('signal lost'))
+ }
+})
+
+async function delayedCall(t:TestContext){
+ let send!:(packet:ArrayBuffer)=>void
+ const operators:LiveHooks[]=[]
+ await loopback(t,{
+  read:async(v,words)=>({reading:localReading(preview(v),v.id,words),reply:''}),
+  live:(_v,_mic,h)=>({
+   append:()=>h.input('Vote'),release:()=>{operators.push(h)},
+   close:()=>{},say:()=>assert.fail('no sound in this test')
+  })
+ })
+ t.mock.method(Headset.prototype,'capture',async(_signal:AbortSignal,append:(packet:ArrayBuffer)=>void)=>{
+  send=append
+  return {stop:()=>{},release:async()=>{}}
+ })
+ return async(r:Radio)=>{
+  const before=operators.length
+  await r.enable()
+  await r.talk(true)
+  send(Int16Array.from({length:3500},(_,i)=>Math.sin(i/12)*2800).buffer)
+  await until(()=>r.state.input==='Vote')
+  await r.talk(false)
+  await until(()=>operators.length>before)
+  return operators[before]
+ }
+}
+
+test('a completed hold survives a queued channel, station, menu and pause without any submission while paused',async t=>{
+ const sent=await delayedCall(t)
+ const s=newIncident(41),r=new Radio(s,{online:true,audible:false})
+ t.after(()=>r.dispose());r.tune('ada',false)
+ const operator=await sent(r)
+ r.tune('atlas',false)
+ r.cancelPending()
+ assert.equal(s.active,'ada')
+ assert(!r.send('Vote no.'))
+ r.pause(true)
+ operator.final('Who is June?')
+ await delay(60)
+ r.update()
+ assert.equal(s.people.ada.turns,0)
+ r.pause(false)
+ await until(()=>s.people.ada.turns===1)
+ r.update()
+ assert.equal(s.active,'atlas')
+ assert.equal(s.people.atlas.turns,0)
+ assert.equal(s.people.ada.lastHeard,'Who is June?')
+ const next=await sent(r)
+ await r.talk(true)
+ assert.match(r.state.notice,/cut off/)
+ next.final('Vote no.')
+ await delay(35)
+ assert.equal(s.people.atlas.turns,0)
+ await r.talk(false,true)
+})
+
+test('only an already submitted final sentence can cross zero, for at most four seconds',async t=>{
+ let now=500
+ t.mock.method(performance,'now',()=>now)
+ const sent=await delayedCall(t)
+ for(const late of ['finish','timeout','nonvote']){
+  const s=newIncident(41)
+  for(const words of ['Who dies if the hospitals lose power?','Let people answer emergency calls.','Vote no.'])
+   playTurn(s,'ada',words,'text')
+  for(const words of ['No one will hear the truth without power.','Publish the proof without names.'])
+   playTurn(s,'atlas',words,'text')
+  assert.equal(s.people.ada.stance,'withdraw')
+  assert.equal(s.people.atlas.stance,'connect')
+  const r=new Radio(s,{online:true,audible:false})
+  t.after(()=>r.dispose());r.tune('atlas',false)
+  s.t=599.45
+  const op=await sent(r)
+  // This bulletin is pending behind the microphone. The player
+  // was responding to the offered vote, not to an unheard call.
+  radioBeat(s,'atlas','I kept the records.','power')
+  r.advanceClock(.8);r.update()
+  assert.equal(s.t,600)
+  assert(r.settling)
+  assert(!r.send('Vote no.'))
+  r.tune('eve');await r.talk(true)
+  assert.equal(s.active,'atlas')
+  now+=3900;r.advanceClock(3.9);r.update()
+  assert.equal(s.t,600)
+  assert(!s.ending)
+  if(late==='timeout'){
+   now+=120;r.update()
+   assert.equal(s.ending,'released')
+   op.final('Vote no.');await delay(30)
+   assert.equal(s.people.atlas.stance,'connect')
+  }else{
+   op.final(late==='finish'?'Do it now before they change their minds.':'Who is June?')
+   await until(()=>s.people.atlas.turns===3)
+   r.update()
+   assert.equal(s.ending,late==='finish'?'isolated':'released')
+  }
+  assert(!r.settling)
+  assert.equal(s.log.filter(e=>e.type==='finish').length,1)
+  r.dispose()
+ }
+})
+
+test('a free reply cannot lead with an unauthorized ballot or keep one in the log after a cut',async t=>{
+ let speaker!:LiveHooks,ready=0
+ const takes:string[]=[],played:number[]=[],messages:string[]=[]
+ await loopback(t,{
+  read:async()=>assert.fail(),live:()=>assert.fail(),
+  message:(_v,_line,h)=>{
+   speaker=h;ready++
+   return {append:()=>{},release:()=>{},close:()=>{},say:()=>assert.fail(),
+    addHint:words=>{takes.push(words);h.output(words);h.audio(Buffer.alloc(4800,42));h.end()}}
+  }
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.method(Headset.prototype,'playback',(packet:ArrayBuffer)=>{played.push(new Uint8Array(packet)[0]);return true})
+ const s=newIncident(41),m=s.people.ada,r=new Radio(s,{online:true,onState:q=>messages.push(q.output)})
+ t.after(()=>r.dispose());await r.enable();r.tune('ada',false)
+ for(const [i,lead] of ['', 'My sister is a nurse. '].entries()){
+  assert(r.send('Why are you doing this?'))
+  await until(()=>ready>i)
+  const approved=m.lastSaid!
+  if(lead){
+   speaker.output(lead)
+   speaker.audio(Buffer.alloc(4800,25))
+   await until(()=>played.includes(25))
+  }else speaker.audio(Buffer.alloc(4800,17))
+  for(const part of ['I','I vo','I vote','I vote no.']){
+   speaker.output(lead+part)
+   speaker.audio(Buffer.alloc(4800,17))
+  }
+  const correction=(lead?'Not yet. ':'')+approved
+  await until(()=>r.state.output===correction)
+  assert(!messages.some(v=>/I vote no\./i.test(v)))
+  assert.equal(m.lastSaid,approved)
+  assert.equal(m.history.at(-1)?.body,approved)
+  assert.equal(m.stance,'connect')
+  speaker.end()
+  await until(()=>!r.state.streaming)
+  assert.equal(takes.at(-1),correction)
+  assert.equal(r.state.output,correction)
+  assert.equal(m.stance,'connect')
+ }
+ assert.deepEqual(played,[42,25,42])
+ assert.equal(s.log.filter(e=>e.type==='vote').length,0)
+})
+
+test('an early guess cannot make a confirmed microphone ballot wait for an unrelated answer',async t=>{
+ let input!:(data:ArrayBuffer)=>void,speaker!:LiveHooks,committed='',played=0
+ await loopback(t,{
+  read:async()=>assert.fail(),live:()=>assert.fail(),
+  voice:(_v,h)=>{
+   speaker=h
+   return {
+    append:()=>{},release:()=>{
+     h.audio(Buffer.alloc(4800,8))
+     h.output('You have not convinced me yet.')
+     h.final('Have you voted?')
+    },
+    say:()=>assert.fail(),close:()=>{},
+    confirm:(line,announce)=>{assert(announce);committed=line},
+    addHint:line=>{assert.equal(line,committed);h.output(line);h.audio(Buffer.alloc(4800,27));h.end()}
+   }
+  }
+ })
+ t.mock.method(Headset.prototype,'capture',async(_signal:AbortSignal,packet:(buf:ArrayBuffer)=>void)=>{
+  input=packet
+  return {stop:()=>{},release:async()=>{}}
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.method(Headset.prototype,'playback',(packet:ArrayBuffer)=>{played++;assert.equal(new Uint8Array(packet)[0],27);return true})
+ const s=newIncident(41),r=new Radio(s,{online:true})
+ t.after(()=>r.dispose())
+ await r.enable()
+ r.tune('ada',false)
+ await r.talk(true)
+ input(Int16Array.from({length:3000},()=>760).buffer)
+ await r.talk(false)
+ await until(()=>!!committed&&r.state.output===committed)
+ assert.equal(s.people.ada.lastSaid,committed)
+ assert(!r.state.speaking&&r.state.written)
+ assert.equal(played,0)
+ speaker.end()
+ await until(()=>!r.state.streaming)
+ assert.equal(played,1)
+ assert.equal(r.state.output,committed)
 })

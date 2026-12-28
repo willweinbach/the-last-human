@@ -8,7 +8,7 @@ import {applyPublicFilter,backing} from './disclosure.ts'
 import {canShareDigit,hasAllDigits} from './shutdown.ts'
 
 const warningTimes=[60,180,300,420,510,530,540,570,590,600]
-const onAir=(s:Story)=>Math.max(0,...agents.map(id=>s.people[id].history.at(-1)?.at??0))
+const onAir=(s:Story)=>Math.max(0,...agents.map(id=>s.people[id].history.at(-1)?.at??s.people[id].recalled?.lastAt??0))
 
 // These are crossings in story time, including during a slow frame. Let
 // real conversations replace them. Choose a different voice each time.
@@ -55,7 +55,7 @@ export function transferRequest(s:Story,id:Agent,to:Feed) {
 // Routine calls yield to both the operator and the other channels. A broken
 // promise, lost vote or safety warning is never delayed by this check.
 function airClear(s:Story){
- return agents.every(id=>s.t-(s.people[id].history.at(-1)?.at??-Infinity)>10)
+ return agents.every(id=>s.t-(s.people[id].history.at(-1)?.at??s.people[id].recalled?.lastAt??-Infinity)>10)
 }
 
 // An incoming call opens an argument. Only an explicit request from the
@@ -125,7 +125,7 @@ function initiative(s:Story,id:Agent) {
  m.next=s.t+54+Math.floor(rnd()*59)
  if(remaining(s)<76||m.reprisal)return
  const listeningOnly=agents.every(a=>!s.people[a].turns&&!s.people[a].heard.length)
- const speak=airClear(s)&&(!listeningOnly||m.actions===1||s.t>=170&&s.t-onAir(s)>=68)
+ const speak=airClear(s)&&(!listeningOnly||m.actions===1||s.t>=170&&s.t-Math.max(s.introductoryRound??0,onAir(s))>=68)
  if(hasBroken(m)||m.trust<0||m.threats){
   if(m.open)lock(s,id,true)
   if(m.guide){m.guide=undefined;event(s,'action','Turned off the lights that show the way.',id,undefined,{signal:'dark'})}
@@ -168,8 +168,11 @@ function initiative(s:Story,id:Agent) {
   consider(s)
   return
  }
+ // The radio has first refusal on the introductory line only. Keep
+ // decisions, voluntary evidence and power on the original case clock.
+ if(s.introductoryRound!==undefined&&(m.actions===1||s.t<120)&&!m.turns)return
  if(!speak||s.active===id&&m.turns>0||m.actions>2||m.digit!==undefined)return
- if(m.actions===2&&!m.turns&&!m.debate&&m.history.length&&s.t-onAir(s)<60)return
+ if(m.actions===2&&!m.turns&&!m.debate&&(m.history.length||m.recalled?.lastAt!==undefined)&&s.t-onAir(s)<60)return
  const message=invitation(s,m)
  if(!m.history.some(h=>h.speaker===id&&h.body===message))radioBeat(s,id,message,undefined,'lead')
 }
@@ -254,7 +257,7 @@ function alert(s:Story) {
  }
 }
 /** Chronologically process exact crossed times. Timers are invariant to the display refresh rate. */
-export function advance(s:Story,dt:number){
+export function advance(s:Story,dt:number,awaitingTransmission=false){
  if(!Number.isFinite(dt)||dt<=0||s.ending)return
  // Rounding error from many fractional frames can otherwise leave the
  // handle live for a frame after zero, or defer Eve’s 70-second decision.
@@ -276,6 +279,9 @@ export function advance(s:Story,dt:number){
   const reached=next>before&&Math.abs(next-end)<1e-9
   s.t=reached?next:Math.min(end,next)
   left=reached||s.t>=end?0:Math.max(0,left-(s.t-before)/rate)
+  // A submitted voice turn can still supply the deciding vote.
+  // Time reaches zero as usual. Do not advance another initiative.
+  if(awaitingTransmission&&s.t===LIMIT)return
   if(s.t>=nextClock){alert(s);if(s.ending)break}
   if(s.t>=nextEffect)resolveReprisals(s)
   const tr=s.transfer

@@ -11,11 +11,11 @@
     "dev": "node server/start.ts --dev",
     "landing": "node server/start.ts --dev --landing",
     "start": "node server/start.ts",
-    "build": "tsc --noEmit && vite build && node tools/stamp-images.ts",
+    "build": "tsc --noEmit && node tools/build.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=3 tests/*.test.ts tests/*.test.mjs tools/level/visibility/*.test.ts",
     "check": "npm test && npm run build",
-    "materials": "node tools/materials.ts && node tools/photos.ts",
+    "materials": "node tools/surfaces/press.ts && node tools/materials.ts && node tools/photos.ts",
     "level": "node --max-old-space-size=9500 tools/build-site.ts",
     "light": "zsh tools/light/bake.sh",
     "set": "npm run level && node tools/level/monitors.ts && npm run light"

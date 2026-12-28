@@ -60,7 +60,9 @@ export function cabinet(b:Model,p:Vec,yaw:number,kind:'data'|'power'|'cool'|'shu
   const a=w-.112,d=h-.264,y=h*.536,z=.336
   if(kind==='shut'||kind==='cool'){
    b.box([0,y,z],[a,d,.029],gunmetal,.004)
-   b.face([0,y,z+.015],a-.009,d-.01,M.photograph(kind==='shut'?'baySkin':'bayPerforated','#e0e3e6',.528,.261))
+   const face=M.photograph(kind==='shut'?'baySkin':'bayPerforated','#e0e3e6',.528,.261)
+   const u=(a-.009)/(d-.01)*16/9
+   b.face([0,y,z+.0156],a-.009,d-.01,kind==='cool'?M.portion(face,(1-u)/2,0,u,1):face)
    if(kind==='cool'){
     for(const s of [-1,1])b.box([0,y+s*.164*d,.357],[a,.021,.027],black,.003)
    }else K.grille(b,[0,.433,.36],a*.814,.309)

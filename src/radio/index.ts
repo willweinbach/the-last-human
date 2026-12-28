@@ -1,6 +1,8 @@
+import {lostTakes} from './lost.ts'
+import {Arrival,type Bed,type OpeningRecord} from './arrival.ts'
 import {secondsUntil} from '../../shared/story/reprisal.ts'
 import {isAgent,type Agent} from '../../shared/site.ts'
-import {tune,radioBeat,destinationOf} from '../../shared/story/core.ts'
+import {tune,radioBeat,destinationOf,finish} from '../../shared/story/core.ts'
 import {initialLine,transmit} from '../../shared/story/conversation.ts'
 import {clean} from '../../shared/story/interpret.ts'
 import {LIMIT,type Beat,type FileID,type Story,type Talk} from '../../shared/story/protocol.ts'
@@ -22,6 +24,7 @@ export type RadioOptions={
  onState?:(state:RadioState)=>void
  onTextInput?:(id:Agent)=>void
  onChange?:()=>void
+ opening?:{first:boolean; air:()=>Bed; resume?:OpeningRecord}
 }
 
 type Turn={
@@ -35,7 +38,15 @@ type Turn={
  held:boolean
  words:string
  availableAtSend:readonly FileID[]
+ heardThrough?:number
  answer:string
+ approved?:string
+ sentAt:number
+ answeredAt?:number
+ drainedAt?:number
+ printed?:boolean
+ zeroAt?:number
+ onReturn?:ServerMessage[]
  timer?:ReturnType<typeof setTimeout>
  received:boolean
  audio:boolean
@@ -88,6 +99,8 @@ export class Radio {
  private disposed=false
  private probe=0
  private checking=false
+ private retryAt=Infinity
+ private probed=false
  private headset=new Headset()
  private current?:Turn
  private snapshot={...idle}
@@ -99,10 +112,22 @@ export class Radio {
  private airing?:Beat
  private own=new WeakSet<Beat>()
  private greeted=new Set<Agent>()
+ private afterAnnouncement?:Agent
+ private suspendedAt=0
+ private advancedBy=0
+ private parked=new WeakMap<Beat,number>()
+ private invitations=new WeakSet<Beat>()
+ private interrupted=new WeakMap<Beat,number>()
+ private airingSince=0
+ readonly arrival?:Arrival
 
  constructor(story:Story,options:RadioOptions={}) {
   this.s=story
   this.options=options
+  if(options.opening)this.arrival=new Arrival(story,options.opening.first,options.opening.resume)
+  if(options.opening?.resume){
+   for(const id of options.opening.resume.introduced)this.greeted.add(id)
+  }
   this.audible=options.audible??true
   this.live=options.online??false
   this.cursor=story.log.length
@@ -112,10 +137,19 @@ export class Radio {
    document.addEventListener('visibilitychange',this.visibility)
   }
  }
+ get playing(){return this.headset.playing}
  get state():RadioState{return this.snapshot}
  get waitingForMicrophone(){return this.headset.waitingForInput}
  private scene(id:Agent){return scene(this.s,id,!this.options.localText)}
  private get active(){return !this.disposed&&!this.paused&&!this.s.ending}
+ private get submitted(){
+  const t=this.current
+  return t?.kind==='voice'&&!t.held&&!!t.mic&&!t.received
+ }
+ // Let only the last sentence already sent cross zero. The game clock
+ // reads 00:00 and controls stay closed while its final words arrive.
+ get settling(){return this.s.t>=LIMIT&&!this.s.ending}
+ private retune?:{id?:Agent;greet:boolean;greeting?:string}
  private get delivering(){return Boolean(this.current?.answer&&this.current.link&&this.current.audible&&this.sound)}
  // A pause may preserve a line already committed to the radio log. After
  // isolation, only the deciding line may finish and no new input can start.
@@ -126,7 +160,10 @@ export class Radio {
  private get sound(){return this.audible&&this.volume>0}
  private get playbackLost(){return this.sound&&this.state.online&&!this.headset.ready}
  private get play(){return this.receiving&&this.sound&&this.headset.ready}
- private blur=()=>{if(this.current&&!this.delivering)this.suspend()}
+ recoverOutput(){
+  if(this.active&&this.sound)this.headset.recoverOutput()
+ }
+ private blur=()=>{if(this.current&&!this.delivering&&!this.submitted)this.suspend()}
  private visibility=()=>{if(document.hidden)this.blur()}
  private publish(change:Partial<RadioState>) {
   if(this.disposed)return
@@ -144,13 +181,36 @@ export class Radio {
   const audio=this.sound?this.headset.enable():Promise.resolve(true)
   const online=await available()
   if(this.disposed||token!==this.probe||!this.live)return
-  this.publish({online,notice:online?'':notices.unavailable})
+  // A resume probes capability again. Leave a stable local session
+  // alone, including an unrelated message the player is still reading.
+  const changed=!this.probed||this.state.online!==online
+  this.probed=true
+  if(changed){
+   if(online)this.recovered()
+   else this.publish({online,notice:notices.unavailable})
+  }
   const canPlay=await audio
   if(this.disposed||token!==this.probe||!this.live)return
   this.checking=false
   if(!canPlay && online && this.sound)this.publish({notice:playbackNotice})
   const queued=this.current
   if(queued?.kind==='cue'&&!queued.link)this.playCue(queued)
+ }
+ private recovered(){
+  this.retryAt=Infinity
+  const notify=this.state.retryVoice&&!this.state.inputUnavailable
+  this.publish({online:true,retryVoice:false,notice:notify?'Voice is back.':''})
+ }
+ // A capability read does not open a microphone, create a session token
+ // or ask for audio. Retry only after the service fails during play.
+ private async checkAgain(){
+  const token=this.probe
+  this.retryAt=performance.now()+10000
+  if(await available()&&token===this.probe&&this.active&&this.live&&this.state.retryVoice&&!this.current)
+   this.recovered()
+ }
+ deferEditor(key:string){
+  this.publish({notice:'Voice unavailable. '+key+' · Type a reply.'})
  }
  setOnline(flag:boolean) {
   if(this.disposed)return
@@ -159,7 +219,8 @@ export class Radio {
   this.checking=false
   if(!flag){
    this.interrupt()
-   this.publish({online:false,notice:''})
+   this.retryAt=Infinity
+   this.publish({online:false,retryVoice:false,notice:''})
   } else void this.enable()
  }
  setAudible(flag:boolean) {
@@ -182,9 +243,31 @@ export class Radio {
    } else if(this.state.speaking)this.publish({speaking:false,level:0})
   } else if(this.live&&this.active)void this.headset.enable()
  }
- tune(id?:Agent,greet=true,greeting?:string) {
-  if(!this.active||id!==undefined&&!isAgent(id))return
-  if(this.s.active!==id&&(!this.delivering||this.current?.stream))this.interrupt()
+ tune(id?:Agent,greet=true,greeting?:string,keepReply=false) {
+  if(!this.active||this.settling||id!==undefined&&!isAgent(id))return
+  if(this.submitted){
+   this.retune={id,greet,greeting}
+   return
+  }
+  this.arrival?.select()
+  // The PA has the floor. Remember only the last deliberate selection.
+  // Wait to compose a greeting until the line actually opens. Tuning
+  // past someone must not create a call or change their conversation.
+  this.afterAnnouncement=undefined
+  if(id&&greet&&this.options.opening?.air().announcing){
+   this.afterAnnouncement=id
+   greet=false
+  }
+  // A number key can pick up an unsolicited transmission while its
+  // audio is still connecting, playing or waiting to be read. Keep the
+  // same line and subtitle. A deliberate change away still hangs up.
+  if(id&&this.state.from===id&&(this.state.output||this.current?.kind==='cue')){
+   tune(this.s,id)
+   this.greeted.add(id)
+   this.changed()
+   return
+  }
+  if(!keepReply&&this.s.active!==id&&(!this.delivering||this.current?.stream))this.interrupt()
   tune(this.s,id)
   if(id&&greet&&!this.greeted.has(id)&&!this.s.people[id].history.some(h=>h.speaker==='you')&&
      !this.s.log.some(e=>e.from===id&&e.signal==='contact')){
@@ -197,22 +280,26 @@ export class Radio {
     this.pending=this.pending.filter(e=>!stale(e))
     for(let i=this.cursor;i<this.s.log.length;i++)if(stale(this.s.log[i]))this.own.add(this.s.log[i])
    }
-   const line=greeting??(returningCall&&m.stance==='connect'&&!m.heard.length?pickup[id]:initialLine(this.s,id))
+   const line=greeting??(returningCall&&m.stance==='connect'&&!m.heard.length?pickup[id]:
+     this.arrival?.greeting(id)??initialLine(this.s,id))
    radioBeat(this.s,id,line,undefined,'contact')
    const beat=this.s.log.at(-1)!
    this.own.add(beat)
-   if(this.delivering)this.pending.push(beat)
+   if(this.delivering||this.arrival&&(!this.arrival.quiet||this.options.opening?.air().recording))this.pending.push(beat)
    else this.cue(id,line)
   }
   this.changed()
  }
  private begin(kind:Turn['kind'],id:Agent,words='') {
+  if(kind!=='cue')this.afterAnnouncement=undefined
+  const cut=this.submitted
   const availableAtSend=kind==='text'?this.s.inventory.slice():[]
   this.interrupt()
-  const t:Turn={id,kind,controller:new AbortController(),held:kind==='voice',micBytes:0,micLevel:0,words,availableAtSend,answer:'',received:false,
+  const heardThrough=kind==='cue'?undefined:this.s.people[id].history.length
+  const t:Turn={id,kind,heardThrough,sentAt:performance.now(),controller:new AbortController(),held:kind==='voice',micBytes:0,micLevel:0,words,availableAtSend,answer:'',received:false,
    audio:false,audioParts:[],audioBytes:0,audible:this.play,done:false}
   this.current=t
-  this.publish({phase:kind==='voice'?'connecting':'thinking',busy:true,from:id,input:kind==='text'?words:'',output:'',notice:'',level:0})
+  this.publish({microphoneTurn:kind==='voice',written:false,phase:kind==='voice'?'connecting':'thinking',busy:true,from:id,input:kind==='text'?words:'',output:'',notice:cut?'Your last sentence was cut off. Say it again.':'',level:0})
   return t
  }
  private connect(t:Turn) {
@@ -236,8 +323,10 @@ export class Radio {
   const map=t.stream&&(mapRequest(t.id,t.words,owner.lastSaid)!==undefined||!!clueFollowup(owner,t.words))
   const ready=persuaded(owner)
   const control=t.stream&&(map||readBack(this.s,t.id,t.words))
-  const answer=playTurn(this.s,t.id,t.words,t.kind,result,t.availableAtSend)
-  t.answer=answer.response
+  const answer=playTurn(this.s,t.id,t.words,t.kind,result,t.availableAtSend,t.heardThrough)
+  t.approved=t.answer=answer.response
+  t.answeredAt=performance.now()
+  this.arrival?.spoken(t.id)
   // Local playtest only. No persistence or network. Never log audio,
   // voice transcripts, votes, private digits or the contents of saves.
   if(typeof location!=='undefined'&&/^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)&&
@@ -291,7 +380,7 @@ export class Radio {
  // is opening the channel. Tie its display to the Web Audio play head.
  private syncWords(t:Turn){
   const q=t.stream?.captions
-  if(!q?.length||t.audible&&!t.audio&&this.play)return
+  if(t.printed||!q?.length||t.audible&&!t.audio&&this.play)return
   const now=t.audible&&this.play?this.headset.playedMs??Infinity:Infinity
   let caption
   while(q.length&&q[0].time<=now)caption=q.shift()
@@ -320,12 +409,24 @@ export class Radio {
   if(unverified)this.showMapAnswer(t)
  }
  private receive(t:Turn,msg:ServerMessage|ArrayBuffer) {
-  if(t!==this.current||!this.receiving||t.done)return
+  if(t!==this.current||t.done)return
+  if(this.paused&&this.submitted){
+   // A voluntarily released line belongs to its original channel.
+   // Decode it on return, never behind a pause menu. Voice PCM is held
+   // at the bridge until the client confirms the complete transcript.
+   if(msg instanceof ArrayBuffer)return
+   const queue=t.onReturn??=[]
+   if(msg.type==='input'&&queue.at(-1)?.type==='input')queue.pop()
+   if(queue.length<10)queue.push(msg)
+   return
+  }
+  if(!this.receiving)return
   if(msg instanceof ArrayBuffer) {
    if(!this.play||!t.audible||(!t.stream&&!t.answer))return
    t.audioBytes+=msg.byteLength
    if(t.audioBytes>maxReplyBytes){this.failed(t,'unavailable');return}
    if(t.stream){
+    t.drainedAt=undefined
     if(this.headset.playback(msg)&&!t.audio){
      t.audio=true
      this.publish({speaking:true,busy:false,phase:'speaking',input:'',from:t.id})
@@ -341,6 +442,29 @@ export class Radio {
      if(t.kind!=='cue')this.markStream(t)
     }
     break
+   case 'verified': {
+    if(!t.stream||!t.received||!t.approved)break
+    // Stop queued samples on this turn, never an unrelated channel.
+    // The bridge reports a conflict, the local case supplies the answer.
+    // No microphone text, vote, private digit or case state in diagnostics.
+    if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('playtest')==='dialogue'&&
+       /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))
+     console.debug('[dialogue] voice correction',msg.reason,msg.cut?'cut':'held')
+    if(t.audio){
+     this.headset.silence()
+     t.audio=false
+     t.drainedAt=undefined
+    }
+    const words=(msg.cut?'Not yet. ':'')+t.approved
+    this.recoverLine(t)
+    t.stream.announcement=true
+    t.stream.captions=[]
+    t.stream.spoken=''
+    t.printed=true
+    t.answer=words
+    this.publish({input:'',output:words,from:t.id,written:true,speaking:false,level:0})
+    break
+   }
    case 'input':
     if(t.kind==='voice'&&!t.received&&!t.words&&!t.audio&&!t.stream?.spoken)this.publish({input:clean(msg.words)})
     break
@@ -361,7 +485,7 @@ export class Radio {
       break
      }
      this.updateSpoken(t)
-     if(t.stream.mapAnswer)break
+     if(t.stream.mapAnswer||t.printed)break
      // One network delta can contain several words. Spread only those
      // words across its own interval and keep audio playback independent.
      const words=t.stream.spoken
@@ -421,12 +545,17 @@ export class Radio {
    (reason==='offline'||reason==='unavailable'||reason==='limit')
   const fallback=!t.received&&(t.kind==='text'||finalized)
   if(fallback)this.apply(t)
+  this.recoverLine(t,true)
   this.finish(t)
   if((reason==='unavailable'||reason==='offline')&&t.answer&&!fallback){
    this.publish({notice:'Voice unavailable. The reply is in your radio log.'})
    return
   }
-  if(reason==='limit'||reason==='unavailable'||reason==='offline')this.publish({online:false})
+  if(reason==='limit'||reason==='unavailable'||reason==='offline'){
+   const retryVoice=reason!=='limit'
+   this.retryAt=retryVoice?performance.now()+10000:Infinity
+   this.publish({online:false,retryVoice})
+  }
   if(fallback&&finalized&&t.received){
    const why=reason==='limit'?'Live radio limit reached.':'Live connection lost.'
    this.publish({notice:why+' Your full line went through locally.'})
@@ -435,11 +564,54 @@ export class Radio {
   this.publish({notice:reason==='silent'&&t.kind==='voice'?voiceNotice(t):notices[reason]??notices.unavailable})
   const muted=reason==='silent'&&!t.micLevel&&t.micBytes>=hz*2*.1
   if(t.kind==='voice'&&!t.received&&(muted||['offline','unavailable','limit','busy'].includes(reason))){
-   this.publish({inputUnavailable:true})
+   if(muted)this.publish({inputUnavailable:true})
    this.options.onTextInput?.(t.id)
   }
  }
+ // An interrupted take never becomes the answer to "Say that again".
+ // Keep the complete reply that was committed with the player's action.
+ private recoverLine(t:Turn,lost=false){
+  const record=t.stream?.record
+  if(t.done||!record||!t.approved)return
+  if(lost&&t.audio&&this.state.output&&this.state.output!==t.approved)
+   lostTakes.set(record,this.state.output)
+  const m=this.s.people[t.id]
+  if(m.history.at(-1)===record&&m.lastSaid===record.body){
+   if(m.lastReaction===record.body)m.lastReaction=t.approved
+   m.lastSaid=t.approved
+  }
+  record.body=t.answer=t.approved
+ }
+ private checkSilence(t:Turn,now:number){
+  if(this.paused||t.held||t.done||this.headset.playing){
+   if(this.headset.playing)t.drainedAt=undefined
+   return
+  }
+  if(t.audio){
+   // Network packets are often slightly farther apart than a packet's
+   // duration. Time a stall after the last scheduled sample has played.
+   t.drainedAt??=now
+   if(now-t.drainedAt>=2500){
+    this.recoverLine(t,true)
+    this.finish(t)
+   }
+   return
+  }
+  if(t.answer&&!t.printed&&now-(t.answeredAt??t.sentAt)>=2500){
+   const words=t.stream?.spoken
+   // Don't replay the caption from the start if a late voice catches up.
+   t.printed=true
+   const line=words&&/[.!?…]["'”’)]?$/.test(words)?t.answer:t.approved||t.answer
+   this.publish({input:'',output:line,from:t.id,written:true})
+  }
+  if(now-t.sentAt<7000)return
+  // A provisional recognition packet is never a submitted sentence.
+  if(!t.answer&&!t.words){this.failed(t,'silent');return}
+  if(!t.answer)this.apply(t)
+  this.finish(t)
+ }
  private cleanup(t:Turn) {
+  this.recoverLine(t)
   clearTimeout(t.timer)
   this.current=undefined
   t.controller.abort()
@@ -456,7 +628,7 @@ export class Radio {
   // the player to the recorded reply in Radio.
   const lost=!!t.answer&&this.playbackLost
   this.captionUntil=t.answer?(this.paused?this.pausedAt:performance.now())+(t.audio&&t.done&&!lost?1900:captionLength(t.answer)):0
-  this.publish({streaming:false,streamingAt:undefined,streamingIndex:undefined,busy:false,listening:false,speaking:false,level:0,input:'',output:t.answer,from:t.id,
+  this.publish({written:!!t.answer&&(!t.audio||lost||!!t.printed||!t.done),streaming:false,streamingAt:undefined,streamingIndex:undefined,busy:false,listening:false,speaking:false,level:0,input:'',output:t.answer,from:t.id,
    phase:this.state.online?'idle':'offline',...(lost?{notice:playbackNotice}:{})})
   if(lost)this.noticeUntil=Math.max(this.noticeUntil,this.captionUntil)
  }
@@ -464,6 +636,8 @@ export class Radio {
   if(!this.active||!line)return
   const t=this.begin('cue',id)
   this.airing=event
+  this.airingSince=performance.now()
+  this.arrival?.spoken(id,event?.signal)
   t.answer=line
   if(this.play&&this.state.online)this.markStream(t,this.s.people[id].history.findLast(h=>h.speaker===id&&h.body===line))
   else this.publish({output:line,from:id})
@@ -478,7 +652,7 @@ export class Radio {
  send(line:string,restore?:(id:Agent,words:string)=>void) {
   const id=this.s.active
   const words=clean(line,maxLine)
-  if(!this.active||!id||!words||this.delivering&&!this.current?.stream)return false
+  if(!this.active||this.settling||this.submitted||!id||!words||this.delivering&&!this.current?.stream)return false
   if(line.length>maxLine){this.publish({notice:notices.length});return false}
   if(this.current?.kind==='text'&&!this.current.received)return false
   const t=this.begin('text',id,words)
@@ -495,7 +669,7 @@ export class Radio {
  }
  relay(item:FileID|Agent) {
   const id=this.s.active
-  if(!this.active||!id||this.delivering)return false
+  if(!this.active||this.settling||this.submitted||!id||this.delivering)return false
   const response=transmit(this.s,id,item)
   if(!response)return false
   this.cue(id,response.response)
@@ -513,6 +687,7 @@ export class Radio {
    const t=this.current
    if(!t?.held||t.kind!=='voice')return
    t.held=false
+   t.sentAt=performance.now()
    // A device loss or a canceled touch is never consent to send the
    // unfinished line. An old input event must not cut off a newer reply.
    if(cancelled||!t.mic){
@@ -530,11 +705,11 @@ export class Radio {
    catch{this.inputLost(t);return}
    if(this.current!==t)return
    t.link?.send({type:'release',scene:submitted})
-   t.timer=setTimeout(()=>this.failed(t,'unavailable'),39000)
+   t.timer=setTimeout(()=>this.receive(t,{type:'error',reason:'unavailable'}),39000)
    return
   }
   const id=this.s.active
-  if(!this.active||!id||this.current?.held||this.delivering&&!this.current?.stream)return
+  if(!this.active||this.settling||!id||this.current?.held||this.delivering&&!this.current?.stream)return
   if(!this.live){
    this.publish({notice:'Voice is offline. Type to talk to the robots.'})
    this.options.onTextInput?.(id)
@@ -553,7 +728,7 @@ export class Radio {
     const online=await available(t.controller.signal)
     if(t!==this.current||!t.held||!this.active||!this.live)return
     if(!online){this.failed(t,'offline');return}
-    this.publish({online:true,notice:''})
+    this.recovered()
    }
    const capture=await this.headset.capture(t.controller.signal,buf=>{
     if(t===this.current&&this.active){
@@ -578,6 +753,15 @@ export class Radio {
  }
  interrupt() {
   const t=this.current
+  const call=this.airing
+  // A few syllables while reaching for a file are not an introduction.
+  // Give an unattended call one more chance, without another case entry.
+  if(call?.from&&this.invitations.has(call)&&!this.interrupted.has(call)&&!this.s.ending&&
+     !this.s.people[call.from].turns&&this.s.t<120&&
+     (t?.kind==='cue'&&!t.audio||performance.now()-this.airingSince<1550)){
+   this.interrupted.set(call,this.s.t+3)
+   this.pending.push(call)
+  }
   if(t)this.cleanup(t)
   this.headset.silence()
   this.airing=undefined
@@ -587,7 +771,7 @@ export class Radio {
   })
  }
  cancelPending() {
-  if(!this.delivering)this.interrupt()
+  if(!this.delivering&&!this.submitted)this.interrupt()
  }
  // The operator can change a physical switch during an incoming line.
  // Keep the original event in the log but never report obsolete conditions.
@@ -602,6 +786,14 @@ export class Radio {
   if(e.signal==='withdrawn')return m.stance==='withdraw'
   if(e.signal==='recall')return m.stance==='connect'
   if(e.signal==='filtered')return this.s.release
+  if(e.signal==='cover'||e.signal==='company')return this.s.safety
+  if(e.atStation==='power'&&!e.signal)
+   return this.s.transfer?.from===e.from&&this.s.transfer.until>this.s.t
+  if(this.interrupted.has(e)){
+   if(m.turns||m.threats||m.reprisal||m.stance!=='connect'||this.s.t>=120)return false
+   if(e.from==='eve'&&(this.s.feed==='cradle'||this.s.tape==='copy'))return false
+   if(e.from==='atlas'&&(this.s.release||this.s.tape==='case'))return false
+  }
   return true
  }
  // A frame can straddle both the end of the network grace period and the
@@ -609,11 +801,12 @@ export class Radio {
  // advance an agent decision or grant time beyond the ten-minute boundary.
  advanceClock(seconds:number) {
   if(!Number.isFinite(seconds)||seconds<=0||this.s.ending)return
+  this.advancedBy+=seconds
   const deadline=secondsUntil(this.s,localDeadline)
   if(this.current&&this.active&&seconds>=deadline){
    if(deadline>0)advance(this.s,deadline)
    this.finalizeTurn()
-   advance(this.s,seconds-deadline)
+   advance(this.s,seconds-deadline,this.submitted)
   }else advance(this.s,seconds)
  }
  private finalizeTurn(){
@@ -650,7 +843,7 @@ export class Radio {
   this.playCue(t)
  }
  update() {
-  if(this.disposed)return
+  if(this.disposed||this.paused&&this.submitted)return
   this.closingCall()
   if(!this.receiving){
    if(this.current)this.interrupt()
@@ -660,9 +853,27 @@ export class Radio {
   const now=performance.now()
   this.finalizeTurn()
   if(!this.receiving)return
+  if(this.settling){
+   const last=this.current
+   if(last&&this.submitted){
+    last.zeroAt??=now
+    if(now-last.zeroAt>=4000||now-last.sentAt>=7000)this.finish(last)
+   }
+   if(!this.submitted){
+    finish(this.s,'released')
+    if(this.current)this.interrupt()
+    return
+   }
+  }
+  if(this.retune&&!this.submitted){
+   const next=this.retune
+   this.retune=undefined
+   this.tune(next.id,next.greet,next.greeting,true)
+  }
   if(this.airing&&!this.state.speaking&&!this.stillTrue(this.airing))this.interrupt()
   const turn=this.current
   if(turn?.stream)this.syncWords(turn)
+  if(turn)this.checkSilence(turn,now)
   if(turn&&(turn.done&&!this.headset.playing||turn.answer&&turn.link&&this.playbackLost))this.finish(turn)
   if(this.state.speaking&&now-this.lastLevel>=30) {
    this.lastLevel=now
@@ -670,6 +881,7 @@ export class Radio {
    if(Math.abs(power-this.state.level)>.012)this.publish({level:power})
   }
   if(!this.active)return
+  if(this.live&&this.state.retryVoice&&!this.current&&!this.checking&&now>=this.retryAt)void this.checkAgain()
   if(this.state.notice&&now>=this.noticeUntil)this.publish({notice:''})
   if(!this.current&&this.state.output&&now>=this.captionUntil){
    this.airing=undefined
@@ -679,21 +891,64 @@ export class Radio {
    const e=this.s.log[this.cursor++]
    if(e.type!=='call'||!e.from||this.own.has(e)||!this.stillTrue(e))continue
    if(urgent(e)){
-    if(!this.delivering&&(this.current?.kind==='cue'||this.current?.received))this.interrupt()
+    if(!this.arrival){
+     if(!this.delivering&&(this.current?.kind==='cue'||this.current?.received))this.interrupt()
+     this.captionUntil=0
+    }
     this.pending.unshift(e)
-    this.captionUntil=0
    } else this.pending.push(e)
   }
+  const intro=this.arrival,bed=this.options.opening?.air()
+  const occupied=!!(this.current||this.state.output||this.state.listening||this.state.speaking)
+  if(intro&&bed)intro.observe(bed,occupied,this.state.from)
+  // Expire routine traffic after eleven seconds of available air. Don't
+  // spend those seconds in another conversation or under Eve's fast clock.
+  // Never change a recorded event time or play a superseded request.
+  const elapsed=this.s.t-this.suspendedAt
+  const extra=this.advancedBy?Math.max(0,elapsed-this.advancedBy):0
+  if(elapsed>0&&(occupied||intro?.reserved||extra)){
+   for(const event of this.pending){
+    const age=Math.max(0,this.s.t-Math.max(this.suspendedAt,event.at))
+    const parked=occupied||intro?.reserved?age:Math.min(age,extra)
+    this.parked.set(event,(this.parked.get(event)??0)+parked)
+   }
+  }
+  this.suspendedAt=this.s.t
+  this.advancedBy=0
+  if(intro&&!intro.quiet)return
   if(this.current||now<this.captionUntil)return
-  while(this.pending.length){
+  for(let left=this.pending.length;left>0;left--){
    const e=this.pending.shift()!
-   if(!e.from||!this.stillTrue(e)||this.s.t-e.at>(urgent(e)?56:11))continue
+   const age=this.s.t-e.at
+   if(!e.from||!this.stillTrue(e)||age>90||age-(this.parked.get(e)??0)>(urgent(e)?56:11))continue
+   if(this.s.t<(this.interrupted.get(e)??0)){this.pending.push(e);continue}
    // A pending question has already been answered if the player has
    // addressed this character since the original call.
    const history=this.s.people[e.from].history
    if(history.findLast(h=>h.speaker==='you'&&h.at>e.at))continue
    this.cue(e.from,e.text,e)
-   break
+   return
+  }
+  if(intro&&bed){
+   const picked=this.afterAnnouncement
+   if(picked){
+    this.afterAnnouncement=undefined
+    const m=this.s.people[picked]
+    if(this.s.active===picked&&!m.turns&&m.stance==='connect'){
+     this.tune(picked)
+     if(this.current||this.state.output)return
+    }
+   }
+   const call=intro.take(bed)
+   if(call){
+    radioBeat(this.s,call.id,call.text,undefined,call.signal)
+    const event=this.s.log.at(-1)!
+    this.own.add(event)
+    if(call.signal==='contact')this.greeted.add(call.id)
+    if(call.signal==='contact'||call.signal==='lead')this.invitations.add(event)
+    this.cue(call.id,call.text,event)
+    this.changed()
+   }
   }
  }
  // Return a still-pending typed submission to its editor on forced pauses.
@@ -704,19 +959,38 @@ export class Radio {
   this.interrupt()
   if(t?.kind==='text'&&!t.received)t.restore?.(t.id,t.words)
  }
+ // A hidden epilogue must keep its final audio under the same cursor
+ // as the caption. No new input can start once the vote is settled.
+ holdLine(hidden:boolean) {
+  if(this.s.ending)this.headset.holdLine(hidden)
+ }
  pause(on:boolean) {
   if(this.paused===on)return
   this.paused=on
+  this.headset.holdLine(on)
   if(on){
    this.pausedAt=performance.now()
-   if(this.current&&!this.delivering)this.suspend()
-   this.pending=this.pending.filter(urgent)
+   if(this.current&&!this.delivering&&!this.submitted)this.suspend()
+   // Pausing freezes both the room and unanswered transmissions.
   }else{
    // Completed local replies and notices have no audio playhead. Keep
    // the time left to read them across menus and graphics recovery.
    const gap=performance.now()-this.pausedAt
+   if(this.current){
+    this.current.sentAt+=gap
+    if(this.current.zeroAt!==undefined)this.current.zeroAt+=gap
+    if(this.current.answeredAt!==undefined)this.current.answeredAt+=gap
+    if(this.current.drainedAt!==undefined)this.current.drainedAt+=gap
+   }
+   if(this.airing)this.airingSince+=gap
    if(this.captionUntil>0)this.captionUntil+=gap
    if(this.noticeUntil>0)this.noticeUntil+=gap
+   const t=this.current
+   if(t?.onReturn){
+    const packets=t.onReturn
+    delete t.onReturn
+    for(const packet of packets)this.receive(t,packet)
+   }
   }
  }
  dispose() {

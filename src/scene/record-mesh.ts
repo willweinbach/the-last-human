@@ -29,7 +29,7 @@ export function recordMesh(){
    color:number,coat=0,map=0) {
    const W=width*.5,H=height*.5
    const bevel=Math.min(depth*.3,r*.48,.0016)
-   const corners=r>.003?4:r>.0009?2:1
+   const corners=r>.003&&Math.abs(W-r)<.0001&&Math.abs(H-r)<.0001?10:r>.003?4:r>.0009?2:1
    const face=vertex(x,y,z,[0,0,1],.5,.5,color,coat,map)
    const back=vertex(x,y,z-depth,[0,0,-1],.5,.5,color,coat,0)
    for(let j=0;j<4*(corners+1);j++){
@@ -70,7 +70,18 @@ export function recordMesh(){
   if(isNote(id)){
    // Pin a sheet of cream stock to the panel. The two rubber caps
    // stand proud of the printed face and catch the corridor lighting.
-   plate(0,0,-.001,w+.008,h+.008,d-.001,.003,black,.24)
+   // Keep the paper and its backing thin. A bent hanger and small
+   // rubber buffers span the recesses around vents and rack handles.
+   const thick=Math.min(.004,d)
+   plate(0,0,-.001,w+.008,h+.008,thick-.001,.002,black,.24)
+   if(d>thick){
+    for(const s of [-1,1]){
+     plate(s*.122,-h*.39,-thick,.023,.021,d-thick+.0007,.004,rubber)
+     plate(s*.048,h/2-.007,-thick,.016,.019,d-thick+.0007,.002,silver,steel)
+    }
+   }
+   plate(0,h/2-.006,.002,.119,.021,.006,.003,silver,steel)
+   plate(0,h/2-.014,.0033,.109,.006,.002,.001,rubber)
    plate(0,0,0,w,h,.001,.001,paper,0,1)
    for(const side of [-1,1]){
     const x=side*(w/2-.017),y=h/2-.014
@@ -86,20 +97,29 @@ export function recordMesh(){
    for(const side of [-1,1]){
     for(const end of [-1,1])screw(.051*side,.093*end,.0017)
     plate(.033*side,-.012,.004,.019,.031,.004,.003,rubber)
-    plate(.033*side,-.012,.005,.01,.003,.002,.001,silver,steel)
+    plate(.033*side,-.012,.0055,.01,.0024,.002,.001,silver,steel)
+    if(side===1)plate(.033,-.012,.0059,.0024,.01,.002,.001,silver,steel)
    }
    plate(0,-.012,.005,.036,.036,.005,.018,silver,steel)
    plate(0,-.012,.007,.03,.03,.003,.015,rubber)
    plate(0,-.012,.008,.019,.019,.002,.0095,0xff1420,2.2)
-   plate(.043,.089,.003,.009,.009,.003,.0045,0xff1307,8)
+   plate(.043,.089,.003,.009,.009,.003,.0045,0xff911a,5.2)
+   // Knurled gain wheel in the upper right return of the housing.
+   plate(.024,.102,-.006,.024,.024,.011,.012,silver,steel)
+   plate(.024,.102,-.0048,.019,.019,.003,.0095,rubber)
+   for(let i=0;i<24;i++){
+    const a=2*Math.PI*i/24
+    plate(.024+.0116*Math.cos(a),.102+.0116*Math.sin(a),-.006,.0016,.0016,.01,.0008,black,.34)
+   }
+   plate(.024,.107,-.0037,.0016,.007,.002,.0006,silver,steel)
    for(let i=0;i<5;i++)plate(-.059,.026-i*.009,-.008,.005,.005,.013,.001,black,.5)
   }else if(id==='order'){
    plate(-.002,-.002,-.002,w,h,d-.002,.001,0xcabc9b)
    plate(.001,.001,-.001,w,h,.001,.001,paper)
    plate(0,0,0,w,h,.001,.001,paper,0,1)
    // A bent wire paperclip, catching the edge of a folded stack.
-   for(const x of [-.067,-.053])plate(x,.117,.0016,.0017,.043,.0017,.0008,silver,steel)
-   for(const y of [.096,.138])plate(-.06,y,.0016,.014,.0017,.0017,.0008,silver,steel)
+   for(const x of [.082,.096])plate(x,.117,.0016,.0017,.043,.0017,.0008,silver,steel)
+   for(const y of [.096,.138])plate(.089,y,.0016,.014,.0017,.0017,.0008,silver,steel)
   }else if(id==='routes'){
    plate(0,0,0,w,h,d,.009,0xe79e22,.1,1)
    plate(.017,.045,.0006,.035,.01,.001,.005,rubber,.4)

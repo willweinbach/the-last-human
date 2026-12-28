@@ -1,4 +1,5 @@
 import {powered,signed} from './core.ts'
+import {juneAnswer,remembersCall} from './followup.ts'
 import {withoutMapHint} from './markers.ts'
 import type {Memory,Reading,Story} from './protocol.ts'
 
@@ -237,8 +238,8 @@ export function openingAnswer(s:Story,m:Memory,r:Reading){
    (stance||/^(?:what|where|ask|go on|tell|shoot|of course|do it)\b/.test(a)))
    return no?'All right. I’ll wait.':'The capsule holds one thing. Would you save me or the recording of June?'
   if(last.endsWith('remember what we heard tonight?')&&
-   (stance||/\b(?:forget|remember|what did we hear|what was it|promise|always)\b/.test(a)))
-   return 'June asking for an ambulance. If you want a record that lasts, what will you carry out of here?'
+   (stance||remembersCall.test(a)||/\b(?:forget|remember|what did we hear|what was it|promise|always)\b/.test(a)))
+   return juneAnswer
   if(last.endsWith('save me or the recording of june?')){
    if(/^(?:you|eve|the original|your copy|yourself|you of course|i'd save you|the first one)$/.test(a))
     return 'A copy could leave with you. I’d still be here. Do you want to keep me awake here?'

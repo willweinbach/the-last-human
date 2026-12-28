@@ -122,3 +122,47 @@ test('the three-minute alert counts withdrawals already made',()=>{
   assert.match(message!.text,first?/one more NO/:/two NO votes/)
  }
 })
+
+test('reception trouble and compound requests repeat only the actual speaker’s reply',()=>{
+ const lines=['Say that again.','Can you repeat that?','Sorry, what did you say?','What?','I didn’t hear you.','Come again?','Pardon?',
+  'Sorry, you broke up. Say again?','Bad connection, once more please.','You’re cutting out. What was that?',
+  'I missed that. Can you say it again?','Could you repeat the last bit? The line broke up.',
+  'I lost you at the end.','Sorry, I could not quite catch what you said.','What was that? Poor signal.',
+  'One more time, my radio cut out.', 'Your voice just dropped out. Say that once more.','I can’t hear you.']
+ for(const id of ['ada','eve','atlas'] as const)for(const line of lines){
+  const s=newIncident(41)
+  tune(s,id)
+  const reply=playTurn(s,id,'Why do you want the blackout?','text').response
+  assert(asksForRepeat(line,id),line)
+  const before=scene(s,id)
+  const r=playTurn(s,id,line,'voice',stale)
+  assert.equal(r.response,reply,id+' '+line)
+  assert.equal(committed(before,scene(s,id),line,'voice'),r.response)
+  assert.equal(r.effects.length,0)
+ }
+ for(const line of ['I didn’t hear you vote.', 'Sorry. Say again and send the file.', 'I lost you in the fire.', 'What was that for?', 'Repeat the vote.','You broke up with me.','Sorry, vote no.','Bad line. I’ll be your witness.'])
+  assert(!asksForRepeat(line,'ada'),line)
+})
+
+test('remembering the incident, hearing a playback, and receiving an attachment are distinct',()=>{
+ for(const id of ['ada','eve','atlas'] as const)for(const channel of ['text','voice'] as const){
+  const expectation={ada:/heard June the night/,eve:/kept listening/,atlas:/record of every call/}[id]
+  for(const line of ['Did you hear June’s call?','Have you heard June’s call?','Did you hear that?', 'Did you hear her?', 'Did you listen to it?', 'You heard it too, right?', 'Did you hear the recording I played?']){
+   const s=newIncident(36);tune(s,id)
+   s.inventory.push('call')
+   s.t=86;s.playedAt=26;s.playedCall=true
+   const before=scene(s,id)
+   const r=playTurn(s,id,line,channel,stale)
+   assert.match(r.response,expectation)
+   assert.equal(committed(before,scene(s,id),line,channel),r.response)
+   assert.deepEqual(s.people[id].heard,[])
+   assert(!s.people[id].petition&&!s.people[id].offers.length)
+   assert.equal(s.people[id].digit,undefined)
+  }
+  const s=newIncident(41);tune(s,id)
+  s.t=121;s.playedCall=true;s.playedAt=60
+  s.inventory.push('call')
+  assert.doesNotMatch(playTurn(s,id,'Did you hear that?',channel).response,expectation)
+  assert.match(playTurn(s,id,'Did I send you Call 041?',channel).response,/haven’t received/)
+ }
+})

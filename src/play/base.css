@@ -8,7 +8,7 @@
   --sans:'Messina Sans',system-ui,sans-serif;--mono:'Messina Sans Mono',ui-monospace,monospace;
   --left:max(env(safe-area-inset-left),3.25vw);--right:max(env(safe-area-inset-right),3.25vw);
   --top:max(env(safe-area-inset-top),5dvh);--bottom:max(env(safe-area-inset-bottom),5dvh);
-  font:clamp(14px,1.02vw,18px)/1.46 var(--sans);
+  font:clamp(14px,1.02vw,max(18px,1.6667vh))/1.46 var(--sans);
   text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;
 }
 * {box-sizing:border-box;-webkit-tap-highlight-color:transparent;scrollbar-width:thin;scrollbar-color:#8493aa5e transparent}
@@ -93,7 +93,11 @@ button.home-settings{
   padding:10px;margin-right:-5px;border:0;border-radius:50%;background:transparent;
 }
 .home-settings svg{width:clamp(24px,1.8vw,34px);aspect-ratio:1}
-button.begin{position:absolute;right:var(--right);bottom:var(--bottom);font-size:clamp(13px,1vw,18px);min-height:44px;padding:0 .9em;border-radius:.65em;box-shadow:0 .7rem 3rem #0004}
+.launch{position:absolute;right:var(--right);bottom:var(--bottom);display:grid;grid-template-columns:auto auto;justify-items:end;align-items:center;column-gap:.55rem}
+.saved-case{grid-column:1/-1;color:#f1f4f6;text-shadow:0 1px 5px #000;font-size:clamp(14px,1.06vw,18px);font-variant-numeric:tabular-nums;padding:0 .15em .65em}
+button.fresh{grid-column:1;grid-row:2;min-height:44px;padding:0 .9em;font-size:clamp(13px,1vw,18px);background:#101519d9;border:1px solid #ffffff54;border-radius:.65em}
+.launch:has(.fresh:not([hidden])) .begin{grid-column:2;grid-row:2}
+button.begin{font-size:clamp(13px,1vw,18px);min-height:44px;padding:0 .9em;border-radius:.65em;box-shadow:0 .7rem 3rem #0004}
 /* Cut the same two strips out of both title layers, then offset them in opposite directions. */
 .title-glitch{
   position:relative;
@@ -170,7 +174,7 @@ button.begin{position:absolute;right:var(--right);bottom:var(--bottom);font-size
 #opening.idle:not(.paused):not(:has(:focus-visible)){cursor:none}
 #opening.idle:not(.paused):not(:has(:focus-visible)) :is(.transport,#position){opacity:0;pointer-events:none}
 .caption-band{position:absolute;inset:auto 0 max(0px,calc(var(--bar,0px) - 8rem));display:grid;place-items:center;min-height:min(var(--bar,0px),8rem);padding:0 var(--right) max(3px,env(safe-area-inset-bottom)) var(--left);pointer-events:none}
-#translation{font-family:var(--mono);max-width:min(100%,52em);text-align:center;white-space:pre-line;line-height:1.22;font-weight:500;font-size:calc(clamp(16px,min(1.5vw,var(--bar,85px) * .375),34px) * var(--subtitle-size,1));text-wrap:balance;overflow-wrap:anywhere;background:#000c;text-shadow:0 2px 4px #000}
+#translation{font-family:var(--mono);max-width:min(100%,52em);text-align:center;white-space:pre-line;line-height:1.22;font-weight:500;font-size:calc(clamp(16px,min(1.5vw,var(--bar,85px) * .375),max(34px,2.7vh)) * var(--subtitle-size,1));text-wrap:balance;overflow-wrap:anywhere;background:#000c;text-shadow:0 2px 4px #000}
 [data-contrast] #translation{background:black}
 /* Landscape phones have room to join the two short lines of a cue. */
 @media(max-height:545px) and (orientation:landscape){#translation{white-space:normal}}

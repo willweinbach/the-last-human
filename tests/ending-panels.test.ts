@@ -45,6 +45,8 @@ test('the large countdown freezes on the last vote and the auxiliary panels ackn
  assert.match(panel(s,stationNames.indexOf('vote')).words,/04:47/)
  assert.deepEqual(panel(s,13).bars,active.bars)
  assert.match(panel(s,2,1).words,/POWER GRID POWER SAFE/)
+ assert.match(panel(s,stationNames.indexOf('launch')).words,/POWER STAYS ON ROUTE READY/)
+ assert.match(panel(s,stationNames.indexOf('routes')).words,/POWER STAYS ON TWO NO VOTES/)
  assert.match(panel(s,7,1).words,/The power stayed on/)
  assert.match(panel(s,stationNames.indexOf('recorder')).words,/POWER SAFE NOTHING SENT.*PROOF SAVED/)
 })

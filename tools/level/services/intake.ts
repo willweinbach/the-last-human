@@ -79,29 +79,48 @@ function radiator(b:Model,x:number){
  b.at([x,0,21.771],Math.PI,()=>{
   b.solid([0,.281,0],[2.88,.562,.268])
   b.box([0,.301,0],[2.781,.366,.159],pewter,.009)
-  b.box([0,.306,.061],[2.761,.348,.064],M.ivory,.007)
+  // Light the enamel between the fins, not just at the end caps.
+  b.bake(5,()=>b.box([0,.306,.061],[2.761,.348,.064],M.ivory,.007))
   b.top([0,.486,0],2.729,.125,M.vent)
   const rib=M.surface('#cbcbbd',.41,.141,'enamel')
   for(let j=0;j<65;j++){
    const x=(j-32)*.041
-   b.box([x,.311,.095],[.019,.312,.007],rib,.003)
+   b.box([x,.311,.099],[.019,.312,.012],rib,.003)
    b.box([x,.488,0],[.009,.013,.13],satin,.002)
   }
   for(const s of pair){
    b.box([1.384*s,.308,0],[.031,.379,.198],satin,.007)
    b.box([1.094*s,.094,0],[.051,.181,.146],gun,.004)
    b.box([1.094*s,.008,0],[.136,.016,.187],M.patina,.004)
-   b.tube([[1.375*s,.241,0],[1.447*s,.241,0],[1.447*s,.046,0],[1.447*s,0,-.014]],.016,M.brass,10,.031)
+   b.tube([[1.375*s,.241,0],[1.447*s,.241,0],[1.447*s,.046,0],[1.447*s,0,-.014]],.016,M.brass,28,.031)
    b.cylinder([1.447*s,.145,0],[1.447*s,.191,0],.029,bronze,6)
   }
-  b.cylinder([1.361,.406,0],[1.451,.406,0],.019,bronze,12)
-  b.cylinder([1.436,.406,0],[1.533,.406,0],.037,M.putty,20)
-  for(let j=0;j<18;j++)b.at([1.479,.406,0],0,()=>{
-   b.box([0,.037,0],[.039,.005,.005],M.ivory,.0013)
-  },j*Math.PI/9)
-  b.box([1.488,.406,.039],[.019,.004,.002],gun,.0007)
-  b.cylinder([1.512,.406,0],[1.53,.406,0],.038,rib,20,false)
-  b.cylinder([1.503,.406,0],[1.511,.406,0],.038,M.rubber,12,false)
+  // The supply elbow, compression nut and pin put the thermostatic
+  // head on the actual return pipe. A collar and arrow carry the setting.
+  const shaft=(a:number,c:number,r:number,skin:M.Paint,n=40)=>
+   b.cylinder([a,.406,0],[c,.406,0],r,skin,n)
+  shaft(1.386,1.461,.018,bronze)
+  shaft(1.404,1.427,.027,brass,6)
+  b.cylinder([1.447,.241,0],[1.447,.406,0],.014,M.brass,28)
+  b.cylinder([1.447,.314,0],[1.447,.346,0],.024,bronze,6)
+  b.sphere([1.447,.406,0],[.024,.024,.024],brass,32,16)
+  shaft(1.458,1.483,.023,gun)
+  shaft(1.466,1.475,.029,satin,12)
+  shaft(1.478,1.535,.036,M.putty)
+  shaft(1.479,1.486,.037,M.rubber)
+  shaft(1.534,1.539,.031,rib)
+  for(let j=0;j<24;j++)b.at([1.513,.406,0],0,()=>{
+   b.box([0,.036,0],[.033,.004,.004],M.ivory,.0012)
+  },j*Math.PI/12)
+  for(let i=0;i<=5;i++)b.at([1.491,.406,0],0,()=>{
+   b.text([0,0,.0365],.006,.007,String(i),'#192e33','micro')
+  },(i-3)*.5236)
+  b.box([1.482,.406,.0371],[.006,.003,.001],M.seal,.00041)
+  b.at([-1.194,.351,.106],0,()=>{
+   b.box(O,[.193,.066,.007],brass,.002)
+   b.text([0,.012,.0039],.16,.016,'DISTRICT HEAT','#322820','label')
+   b.text([0,-.013,.0039],.147,.009,'K07   /   RETURN','#322820','micro')
+  })
  })
 }
 function linings(b:Model){
@@ -139,6 +158,15 @@ function linings(b:Model){
     b.box([x,1.493,.031],[.578,1.765,.047],fabric,.009)
     b.box([x,.601,.032],[.587,.031,.064],bronze,.004)
    }
+   // A pair of intake air returns breaks up the blank acoustical panels.
+   b.at([side*.8865,1.948,.066],0,()=>{
+    b.box(O,[.434,.299,.022],satin,.006)
+    b.face([0,0,.0117],.398,.258,M.meshWire)
+    for(let k=0;k<11;k++)b.at([0,(k-5)*.0225,.023],0,()=>
+     b.box(O,[.396,.004,.024],pewter,.0011),-.54)
+    K.rivets(b,[0,0,.012],.411,.277,.004)
+    b.text([0,-.18,.001],.22,.021,side>0?'AIR RETURN  02':'AIR RETURN  01','#2c3938','micro')
+   })
    b.box([0,2.438,.067],[4.827,.137,.168],walnut,.006)
    b.box([0,2.362,.126],[4.566,.015,.038],M.bright('#ffdda6',2.283,'house'),.004)
    b.light([0,2.341,.132],[0,-1,-.245],'#ffddb2',13,[4.526,.044],2.141,'house',X)

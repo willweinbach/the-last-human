@@ -17,7 +17,9 @@ test('Automatic renders physical display pixels without oversampling a smaller s
   assert.deepEqual(pictureSize(p, sizing, 3840, 2160, 1, 2048), [2048, 1152])
   const touch = restorePreferences({}, true, false)
   assert.equal(touch.quality, 'compact')
-  assert.deepEqual(pictureSize(touch, timing.sizing(touch, false), 390, 844, 3), [390, 844])
+  assert.deepEqual(pictureSize(touch, timing.sizing(touch, false), 390, 844, 3), [780, 1688])
+  const [tw, th] = pictureSize(touch, timing.sizing(touch, false), 834, 1194, 2)
+  assert(tw * th <= 1450000 && tw * th > 1440000)
 })
 
 test('the three manual choices persist and pin the render setting', () => {

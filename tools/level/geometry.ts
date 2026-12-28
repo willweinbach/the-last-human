@@ -8,6 +8,31 @@ export type Stamp={v:number;sign:Sign;w:number;h:number}
 const round=Math.round,min=Math.min,max=Math.max
 const bytes=(x:number)=>round(clamp(x)*255)
 const MIN_F=1e-8
+/** A print over an opaque face still needs clearance on 24-bit cameras. */
+export function facing(base:number,face:number){
+ if(face-base<.001-1e-9)throw Error('Printed layer is less than one millimetre off its backing')
+ return face
+}
+
+/** Sample the field along a turned part. Preserve shoulders, the meridian
+ * and the authored UV range. The first extra ring clears a buried collar. */
+export function lightRings(profile:[number,number][],length:number,step=.4){
+ const rings:[number,number][]=[profile[0]]
+ for(let j=1;j<profile.length;j++){
+  const [t0,r0]=profile[j-1],[t1,r1]=profile[j]
+  const dist=Math.abs(t1-t0)*length
+  if(dist>step){
+   const insert=(u:number)=>rings.push([t0+(t1-t0)*u,r0+(r1-r0)*u])
+   const edge=Math.min(.125,Math.min(step*.4,.047)/dist)
+   insert(edge)
+   const n=Math.ceil(dist*(1-2*edge)/step)
+   for(let i=1;i<n;i++)insert(edge+i/n*(1-2*edge))
+   insert(1-edge)
+  }
+  rings.push(profile[j])
+ }
+ return rings
+}
 
 export const sides={right:1,left:2,up:4,down:8,front:16,back:32,all:63,open:47}
 const planes:[Vec,Vec,Vec,number,number,number][]=[
@@ -88,6 +113,8 @@ export class Segment {
  room:Room; actor?:number;mode:Coating;distance:number
  charts:Chart[]=[];stamps:Stamp[]=[]
  bevels:number[]=[]
+ // Bake-only adjacency. Never sent to the game.
+ lightingRuns:[number,number,number][]=[]
  finishBevels(){
   if(!this.bevels.length)return
   const words=new Uint32Array(this.buffer)
@@ -136,6 +163,9 @@ export class Model{
  distance=0;quality=1
  leads=0;leadMetres=0
  object?:string
+ // Long spans inside the guard need to clear their fasteners. At the
+ // other stations sample a hand length, on the ceiling a pipe bracket.
+ get lightPitch(){return this.object==='station/kill'?.015:this.object?.startsWith('station/')?.091:.32}
  #segment(m:Paint){
   const key=this.name+'/'+this.room+'/'+m.mode+'/'+(this.actorID??'')+'/'+this.distance
   let s=this.sections.get(key)
@@ -172,10 +202,10 @@ export class Model{
   if(d.some(v=>!(v>0)))throw Error('Bad collision extents')
   this.solids.push({x,z,hw:d[0]*.5,hd:d[2]*.5,angle:a,low:y-d[1]*.5,high:y+d[1]*.5,kind,object:this.object})
  }
- light(p:Vec,n:Vec,color:string,watts:number,size:[number,number],range:number,circuit:Circuit='house',u?:Vec){
+ light(p:Vec,n:Vec,color:string,watts:number,size:[number,number],range:number,circuit:Circuit='house',u?:Vec,liveOnly=false){
   const c=colorInt(color)
   const rgb:Vec=[((c>>16)/255)**2.2,(((c>>8)&255)/255)**2.2,((c&255)/255)**2.2]
-  this.lamps.push({room:this.room,p:vFixed(this.frame.world(p)),n:vFixed(unit(this.frame.axis(n))),u:vFixed(unit(this.frame.axis(u??basis(n)[0]))),color:rgb,watts,size,range,circuit})
+  this.lamps.push({room:this.room,p:vFixed(this.frame.world(p)),n:vFixed(unit(this.frame.axis(n))),u:vFixed(unit(this.frame.axis(u??basis(n)[0]))),color:rgb,watts,size,range,circuit,...(liveOnly?{liveOnly}:{} )})
  }
  #face(seg:Segment,p:Vec,U:Vec,T:Vec,n:Vec,w:number,h:number,m:Paint,sty:Style) {
   const first=seg.vertices
@@ -213,7 +243,7 @@ export class Model{
   // A moving door's corner points may be wholly hidden by its stiles.
   // Give large panels the same spatially varying illumination as a static
   // surface. Store the local occlusion on the leaf so it travels with it.
-  if(this.quality>0&&m.mode==='surface'&&!m.emit&&min(w,h)>=.036&&w*h>.008){
+  if(this.quality>0&&m.mode==='surface'&&!m.emit&&((min(w,h)>=.031&&w*h>.008)||(this.object==='station/kill'&&min(w,h)>=.006&&max(w,h)>=.064))){
    const motion=this.actorID===undefined?undefined:this.actors[this.actorID].spec.type
    if(!motion||motion==='gate'||motion==='chair'||motion==='station'||motion==='shutter'||motion==='uplink')
     seg.charts.push({v:first,p,u:mul(i,2),t:mul(j,2),density:this.quality})
@@ -290,6 +320,11 @@ export class Model{
   const m=parseMat(material),seg=this.#segment(m),sty=style(m)
   const axis=sub(b,a),L=len(axis),N=unit(this.frame.axis(axis)),p=this.frame.world(a)
   if(L<MIN_F||profile.length<2||n<3)throw Error('Bad cylinder')
+  const pitch=this.lightPitch
+  if(L>pitch&&m.mode==='surface'&&!m.emit){
+   profile=lightRings(profile,L,pitch)
+   seg.lightingRuns.push([seg.vertices,n+1,profile.length])
+  }
   const [u,v]=basis(N)
   seg.reserve((n+1)*profile.length,n*6*(profile.length-1))
   // Radial shoulders can have negligible axial travel. Use the actual
@@ -358,7 +393,16 @@ export class Model{
  /** Rotation-minimizing frame keeps a braided cable's weave continuous around a bend. */
  tube(input:Vec[],radius:number,material:Mat,n=7,rounding=0,caps=false){
   const m=parseMat(material),seg=this.#segment(m),sty=style(m)
-  const points=(rounding?fillet(input,rounding):input).map(p=>this.frame.world(p))
+  const path=(rounding?fillet(input,rounding):input).map(p=>this.frame.world(p))
+  const points=[path[0]]
+  for(let k=1;k<path.length;k++){
+   const a=path[k-1],delta=sub(path[k],a),L=len(delta)
+   const n=Math.ceil(L/this.lightPitch)
+   for(let j=1;j<n;j++)points.push(offset(a,delta,j/n))
+   points.push(path[k])
+  }
+  if(points.length>path.length&&m.mode==='surface'&&!m.emit)
+   seg.lightingRuns.push([seg.vertices,n+1,points.length])
   const axis=unit(sub(points[1],points[0]))
   let [u,v]=basis(axis),arc=0
   // A woven grounding sleeve meets its own pattern at the join. Choose

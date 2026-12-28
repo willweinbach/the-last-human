@@ -1,9 +1,8 @@
 import {readFileSync,writeFileSync,existsSync,mkdirSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import sharp from 'sharp'
-import {sourceReference} from './source-registry.ts'
+import {sourceFile,sourceReference} from './source-registry.ts'
 import {plates} from '../shared/plates.ts'
-const root='output/imagegen/'
 mkdirSync('public/plates',{recursive:true})
 const prompts=new Map<string,string>()
 for(const f of readdirSync('design').filter(f=>f.endsWith('.jsonl'))){
@@ -12,7 +11,7 @@ for(const f of readdirSync('design').filter(f=>f.endsWith('.jsonl'))){
 const records=[]
 const previous=existsSync('design/plates.json')?JSON.parse(readFileSync('design/plates.json','utf8')).plates:[]
 for(const name of plates){
- const out=name+'.png',file=root+out
+ const out=name+'.png',file=sourceFile(name)
  if(!existsSync(file)&&process.env.PARTIAL)continue
  const promptFile=prompts.get(out)
  if(!promptFile)throw Error('Unmapped architectural plate '+name)
@@ -28,4 +27,4 @@ for(const name of plates){
  records.push({id:name,...sourceReference(name,sourceDigest,width,height),bytes:obj.size})
 }
 console.log('Photographed components',records.length,Math.round(records.reduce((acc,r)=>acc+r.bytes,0)/1000),'kB')
-writeFileSync('design/plates.json',JSON.stringify({model:'gpt-image-2.6-sunburst',plates:records},null,2))
+writeFileSync('design/plates.json',JSON.stringify({model:'gpt-image-2.6-sunburst',artwork:'See renderer on individually printed records',plates:records},null,2))

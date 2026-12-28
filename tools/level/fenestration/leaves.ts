@@ -3,7 +3,7 @@
  * Corresponding pulls on opposite faces are isolated by a central steel web. */
 import {gates,gateNames,type GateID,type Room} from '../../../shared/site.ts'
 import {Vector2} from 'three'
-import type {Model} from '../geometry.ts'
+import {facing,type Model} from '../geometry.ts'
 import {Z,O} from '../frame.ts'
 import * as M from '../material.ts'
 import {press,round,circle} from '../formed.ts'
@@ -107,12 +107,12 @@ function shoe(b:Model,width:number,k:number){
  const skin=M.photograph('kickWear','#ebedf0',.468,.688)
  const cw=.832+.071*Math.sin(1.457*k),ch=cw*h/w*16/9
  b.box([0,y,.031+thick*.5],[w,h,thick],anodized,.000245)
- b.face([0,y,.031+thick+.000081],w-.00054,h-.00054,
+ b.face([0,y,facing(.031+thick,.03339)],w-.00054,h-.00054,
   M.portion(skin,.033+.024*Math.sin(k),.975-ch-.022*Math.cos(k*1.367),cw,ch))
  const n=w>.94?6:5
  for(let i=0;i<n;i++)for(const j of [-1,1]){
   const x=(w-.030)*(i/(n-1)-.5)
-  fixing(b,[x,y+j*(h/2-.013),.03236],.00345,(k+i*4.27+j)*1.19)
+  fixing(b,[x,y+j*(h/2-.013),.03343],.00345,(k+i*4.27+j)*1.19)
  }
 }
 /** Local +X follows the header. A translating actor groups the entire leaf. */
@@ -165,7 +165,7 @@ export function leaf(b:Model,id:GateID,h:number,side:1|-1){
    for(const j of [-1,1])b.box([x,.984+j*.0274,.01004],[span-.042,.004,.00856],seal,.00072)
   }else{
    b.box([x,(low+top)/2,.02982],[span-.0018,top-low-.0018,.00164],trim,.00067)
-   b.bake(1.61,()=>b.face([x,(low+top)/2,.03077],span-.00335,top-low-.00335,inset(b,id,room,seeded)))
+   b.bake(1.61,()=>b.face([x,(low+top)/2,facing(.02982+.00164/2,.03174)],span-.00335,top-low-.00335,inset(b,id,room,seeded)))
   }
   // A thin extrusion traps the leading-edge gasket and hides the return seam.
   const noseX=-sign*(L-.0069)

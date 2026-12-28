@@ -8,6 +8,7 @@ import {scoreWords,semanticPoint} from './word-score.ts'
 import {dawnPromise} from './dawn.ts'
 import {staying} from './memory.ts'
 import {withoutMapHint} from './markers.ts'
+import {agrees,pickFrom,postponedChoice} from './choice.ts'
 
 export const argumentExamples:Record<Agent,{harm:string;alternative:string}>={
  ada:{harm:'Who dies if the hospitals lose power?',alternative:'Let people answer emergency calls.'},
@@ -219,11 +220,14 @@ export function voteQuestion(m:Memory){
 export function answerOffer(m:Memory,line:string){
  const body=heardOffer(m)
  if(!body)return
- const either=body===chooseOne||body.endsWith(choices[m.id])
+ // clock.ts and aftermath.ts also volunteer both without this question.
+ const either=body===chooseOne||body.endsWith(choices[m.id])||/\bmy vote or my digit\b/i.test(body)
  const digit=body.endsWith(bargain[m.id])&&m.debate?.clue
  const vote=voteQuestion(m)
  if(!either&&!digit&&!vote)return
+ if(postponedChoice(line))return 'hold'
  const q=plain(line).replace(new RegExp('^'+m.id+' '),'').replace(/ please$/,'')
+ if(/\?/.test(line)&&/^(?:yes|yep|yeah|sure|vote|digit|your vote|your digit|i do|please|do it|of course|now)$/.test(q))return 'hold'
  if(/^(?:no|no thanks|no thank you|not now|not yet|neither|i don't|i do not|hold off|let me think)$/.test(q))return 'decline'
  const yes=/^(?:yes|yep|yeah|please|ok|okay|i do|i would|i will|sure|of course|go ahead|yes go ahead|that's right|absolutely|yes i do)$/.test(q)
  if(either&&(yes||/^(?:both|i want both|i need both|why choose|both please|all of it)$/.test(q)))return 'choose'
@@ -233,6 +237,11 @@ export function answerOffer(m:Memory,line:string){
   if(/^(?:ok|okay|wait|hang on|hold on|one second|give me a second|maybe|i'm not sure|not sure)$/.test(q))return 'hold'
   if(/^(?:yes|yep|yeah|sure|i do|go ahead|absolutely|of course|please|now|please do|do it|i want it|(?:yes|yep|yeah|sure|ok|okay) (?:please do|do it|now|go ahead|i do|i want it|i want your vote))$/.test(q))return 'vote'
  }
+ // Anything longer than those short replies: read what it names.
+ const pick=either||vote?pickFrom(line,m.id):undefined
+ if(either)return pick
+ if(vote&&(pick==='vote'||pick==='decline'))return pick
+ if(vote&&!pick&&agrees(line))return 'vote'
 }
 
 function answer(s:Story,m:Memory,point:Argument,words:string,added:boolean){

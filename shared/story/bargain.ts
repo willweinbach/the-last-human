@@ -86,6 +86,7 @@ export function preferred(m:Memory){
   const suggestion=proposal(m.id,h.body)??followup(m,h.body,i)?.preference
   if(suggestion)return suggestion
  }
+ if(m.history.length<12)return m.recalled?.preference
 }
 
 export const terms:Record<Pledge,string>={

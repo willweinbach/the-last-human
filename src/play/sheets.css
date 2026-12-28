@@ -1,4 +1,4 @@
-#game{--panel-edge:clamp(.55rem,1.4vw,1.2rem);--panel-top:calc(var(--rise) + 2.45rem + 3rem * var(--subtitle-size,1))}
+#game{--panel-edge:clamp(.55rem,1.4vw,1.2rem);--panel-top:calc(var(--rise) + 2.45rem + 3.95rem * var(--subtitle-size,1))}
 #drawer,#modal{
   display:grid;justify-items:center;align-items:center;grid-template-rows:minmax(0,1fr);
   padding:max(var(--panel-edge),env(safe-area-inset-top)) max(var(--panel-edge),env(safe-area-inset-right))
@@ -350,13 +350,43 @@ q{overflow-wrap:anywhere}
   min-height:0;gap:.52rem;
   border-radius:.55rem;padding:.55rem;
 }
-.plan .destinations{max-height:min(25dvh,10rem)}
+.plan .destinations{max-height:min(30dvh,14rem)}
+.diagram em{border-top:3px solid #65f6de;display:inline-block;width:1rem;vertical-align:middle}
+.station-icon{pointer-events:none;display:block}
+.destinations .station-icon{width:1.06rem;height:1.06rem;min-width:15px;min-height:15px}
+.diagram .marker{color:#fff}
+.diagram .marker[data-active=true] .marker-pin,
+.diagram .marker[aria-pressed=true] .marker-pin{fill:#65f6de;stroke:#111e25;stroke-width:.11}
+.diagram .marker:is(:hover,[data-active=true],[aria-pressed=true]) .station-icon{color:#0a151f}
+.plan .room button[aria-pressed="true"] b{color:#071918;background:#65f6de}
 :is(.pause,.plan) .diagram small{font-size:.64rem;}
 :is(.pause,.plan) .destinations{padding:.12rem .4rem .4rem .1rem}
 :is(.pause,.plan) .destinations>p{color:#aebbce;font-size:.78rem}
 :is(.pause,.plan) .room small{margin:.88rem 0 .26rem;color:#adb2b8;font-size:.68rem}
 :is(.pause,.plan) .room button{min-height:36px;padding:.44rem .22rem;font-size:.87rem;gap:.42rem}
-:is(.pause,.plan) .room button[aria-pressed="true"]{background:#d5193926;color:#fff;border-top-color:#d5193990}
+:is(.pause,.plan) .room button[aria-pressed="true"]{background:#65f6de1c;color:#fff;border-top-color:#65f6de75}
+@media(min-width:880px) and (min-height:600px){
+  .plan>.map-grid{grid-template-columns:minmax(0,1fr) minmax(29rem,47%);grid-template-rows:minmax(0,1fr);gap:1rem}
+  .plan .destinations{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;min-height:0;align-content:space-between;gap:.35rem 1rem}
+  .plan .destinations>.room small{font:600 max(.78rem,11px)/1.25 var(--mono);color:#bdcad4;margin:.1rem 0 .22rem;letter-spacing:.035em}
+  .plan .destinations>.room button{font-size:max(.87rem,12px);padding:.3rem .25rem;min-height:clamp(31px,4.7dvh,3.2rem);line-height:1.2}
+  .plan .destinations>.room[data-room=lobby]{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plan .destinations>.room[data-room=lobby] small{grid-column:1/-1}
+  .plan .map-contacts{display:flex;align-items:stretch;overflow-x:auto;scroll-snap-type:x proximity;margin:0}
+  .plan .map-contact{flex:1 0 min(100%,15rem);scroll-snap-align:start}
+  .plan .map-contact button:first-child{padding:.3rem .45rem}
+  .plan .diagram small{font-size:max(.68rem,11px)}
+  .plan.sheet>header{padding-block:.68rem}
+  .plan.sheet>footer{padding-block:.25rem}
+}
+@media(min-width:880px) and (max-height:740px){
+  .plan .map-contact .map-nearby{display:none}
+}
+@media(max-width:879px){
+  .plan>.map-grid{grid-template-rows:minmax(16rem,1fr) auto}
+  .plan .destinations{grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem .6rem}
+  .plan .room button{overflow-wrap:anywhere}
+}
 :is(.pause,.plan) .room button:focus-visible{outline-offset:-2px}
 .pause>.pause-close{
   position:absolute;z-index:1;top:max(var(--map-edge),env(safe-area-inset-top));

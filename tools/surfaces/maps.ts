@@ -1,6 +1,7 @@
 /** CPU material conversion in the native UV basis. Keep this aligned with the
  * resident maps in tools/materials.ts. Compute gradients before subdividing
  * the scan so a tile boundary can never appear in its tangent field. */
+import {matchEdges} from './edges.ts'
 import {scans,type Sheet} from '../../shared/library.ts'
 import {type Plate} from '../../shared/plates.ts'
 
@@ -19,25 +20,6 @@ export function treatment(name:Name):Treatment{
 }
 const clamp=(x:number,l=0,h=255)=>Math.min(h,Math.max(l,x))
 
-/** Match opposite edges only on seamless substrates. Panels retain the
- * photographed borders, exactly as in their coarse resident representation. */
-function matchEdges(rgb:Uint8Array,w:number,h:number){
- for(const [step,pitch,n,lines] of [[3,w*3,w,h],[w*3,3,h,w]]){
-  const guard=Math.min(n>>1,Math.max(6,n>>>5))
-  for(let line=0;line<lines;line++)for(let c=0;c<3;c++){
-   const left=line*pitch+c,right=left+(n-1)*step
-   let diff=0
-   for(let j=0;j<3;j++)diff+=(rgb[right-step*j]-rgb[left+step*j])/3
-   for(let j=0;j<guard;j++){
-    const x=j*step,u=j/guard,weight=.5*(1-u)*(1-u)*(1+2*u)
-    const delta=rgb[right-x]-rgb[left+x]
-    const v=(diff+(delta-diff)*Math.exp(-j*.49))*weight
-    rgb[left+x]=clamp(Math.round(rgb[left+x]+v))
-    rgb[right-x]=clamp(Math.round(rgb[right-x]-v))
-   }
-  }
- }
-}
 function taps(n:number,pitch:number,wrap:boolean){
  const positions=new Int32Array(n+6)
  for(let i=-3;i<n+3;i++)positions[i+3]=(wrap?(i+n)%n:clamp(i,0,n-1))*pitch

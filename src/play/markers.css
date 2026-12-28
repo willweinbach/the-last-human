@@ -1,4 +1,4 @@
-/* Keep the station number legible. The agent name sits outside the disk. */
+/* Keep the station icon legible. The agent name sits outside the disk. */
 .diagram .marker-agent{pointer-events:none}
 .diagram .marker .marker-agent text{font-family:var(--sans);font-weight:700;fill:#0a0e16}
 .map-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.35rem;margin-bottom:.45rem}

@@ -116,7 +116,7 @@ test('an original safer plan or counterexample earns a truce on one channel, wit
   const before=m.trust
   exchange(s,id,c.threat)
   exchange(s,other,'I own you.')
-  advance(s,17)
+  advance(s,21)
   assert(blocked(s,id))
   const line=kind==='alternative'?c.plan:c.harm
   const out=playTurn(s,id,line,'voice')
@@ -170,13 +170,13 @@ test('a safer proposal cannot undo a lie, an armed threat or a broken deal',()=>
  exchange(deal,'eve',cases.eve.plan)
  assert.equal(deal.people.eve.reprisal?.cause,'broken')
  const eve=deal.people.eve
- advance(deal,17)
+ advance(deal,21)
  const trust=eve.trust
  assert(override(deal,'eve','ada'))
  assert.equal(eve.reprisal,undefined)
  assert.equal(eve.offers[0].status,'broken')
  assert.equal(eve.trust,trust)
- advance(threat,17)
+ advance(threat,21)
  assert(override(threat,'ada','atlas'))
  assert.equal(threat.people.ada.threats,1)
  assert.equal(threat.safety,true)
@@ -190,7 +190,7 @@ test('an ally restores the affected system with one event, its own sound and a s
   assert.equal(override(s,target,ally),undefined)
   warn(s,m,'insult')
   assert.equal(override(s,target,ally),undefined)
-  advance(s,17)
+  advance(s,21)
   assert(blocked(s,target))
   const before=s.log.length
   assert.equal(override(s,target,target),undefined)
@@ -224,9 +224,9 @@ test('an ally restores the affected system with one event, its own sound and a s
 test('a clock override preserves every other real deadline and the endpoints stay final',()=>{
  const s=newIncident(41)
  warn(s,s.people.eve,'insult')
- advance(s,17)
+ advance(s,21)
  warn(s,s.people.ada,'threat')
- advance(s,4)
+ advance(s,8)
  const lights=s.people.ada.reprisal!
  assert.equal(secondsUntil(s,lights.until),11)
  assert(override(s,'eve','atlas'))

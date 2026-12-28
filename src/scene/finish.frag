@@ -4,7 +4,9 @@ in vec2 v;
 uniform sampler2D uFrame;
 uniform sampler2D uGlow;
 uniform sampler2D uWide;
-uniform sampler2D uDepth;
+uniform highp sampler2D uDepth;
+uniform highp sampler3D uAgX;
+uniform float uReversed;
 uniform vec2 uSize;
 uniform vec4 uGrade;
 uniform float uSeconds;
@@ -19,28 +21,14 @@ float R(vec2 a){
  return fract((p.x+p.y)*p.z);
 }
 vec3 film(vec3 c){
- // AgX-inspired highlight compression and restrained contrast in log exposure.
- const mat3 inMat=mat3(.842479,.042328,.042375,.078433,.878469,.078434,.079224,.079166,.879142);
- const mat3 outMat=mat3(1.196879,-.052896,-.052971,-.098021,1.151904,-.098043,-.099029,-.098961,1.151074);
- c=inMat*c;
- vec3 x=clamp((log2(max(c,vec3(.000012)))+12.47393)/16.5,0.,1.);
- vec3 a=x*x,b=a*a;
- x=15.5*b*a-40.14*b*x+31.96*b-6.868*a*x+.4298*a+.1191*x-.00232;
- // The black and white points must stay put. A pivoted contrast line was
- // cutting off everything darker than -7.5 EV, including stamped black steel.
- x=clamp(x,0.,1.);
- x+=.49*x*(1.-x)*(x-.48)*smoothstep(.016,.26,x);
- float y=luma(x);
- // Give low values the deeper toe of the film. This is a single
- // luminance gain, leaving channel ratios and the black point intact.
- float headroom=1.-y;
- return clamp(outMat*mix(vec3(y),x,1.095)*(1.-.274*headroom*headroom),0.,1.);
+ vec3 t=log2(1.+max(c,vec3(0.))*2048.)/16.;
+ return texture(uAgX,(t*32.+.5)/33.).rgb;
 }
 // Reconstruct a metric, view-space neighbourhood. For webs, grilles and
 // the edge of the desk, estimate the tangent from the nearer depth match
 // on *each* axis so the silhouette cannot borrow the wall behind it.
 uniform float uPixelScale;
-float zAt(vec2 uv){float d=texture(uDepth,uv).x;return .041/(1.+d*(.041/94.-1.));}
+float zAt(vec2 uv){float d=texture(uDepth,uv).x;return .041/(uReversed>.5?.041/94.+d*(1.-.041/94.):1.+d*(.041/94.-1.));}
 vec3 relativeAt(vec2 uv,vec2 px,vec2 o,vec3 ray,float z){
  float h=zAt(uv+px*o);
  return ray*(h-z)+vec3(o*(uPixelScale*h),0.);
@@ -102,9 +90,9 @@ void main(){
  vec3 glow=texture(uGlow,v).rgb*.105+texture(uWide,v).rgb*.138;
  c+=glow*uGrade.z;
  c*=uGrade.x*(1.-.52*dot(frame,frame));
- c+=vec3(.11,.006,.009)*uGrade.w*smoothstep(.04,.56,dot(frame,frame));
- float alarmBounce=.043+.52*clamp(luma(c),0.,.7);
- c=mix(c,c*vec3(1.13,.48,.45)+vec3(alarmBounce,.004,.006),uEmergency);
+ c+=vec3(.04,.003,.003)*uGrade.w*smoothstep(.04,.56,dot(frame,frame));
+ float alarmBounce=.10*clamp(luma(c),0.,.7);
+ c=mix(c,c*vec3(1.13,.48,.45)+vec3(alarmBounce,0.,0.),uEmergency);
  c=film(c);
  float grain=(R(gl_FragCoord.xy+floor(uSeconds*24.)*.723)+R(gl_FragCoord.yx*.81+71.)-1.);
  c+=grain*.008;

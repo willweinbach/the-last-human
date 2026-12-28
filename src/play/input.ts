@@ -70,8 +70,16 @@ export class Input {
   frameTime = 0
   sprint = false
   private captured = false
+  private relock?: number
+  private hover?: {x: number; y: number}
   private touchSelection = false
   private talkKey?: string
+  get occupied() {
+    // Space may be the failed push-to-talk itself. Only locomotion,
+    // steering or a live station hold keeps the fallback editor closed.
+    return !!(this.holding || this.stick || this.padMove.forward || this.padMove.right ||
+      movement.some(key => !key.startsWith('Shift') && key !== 'KeyC' && this.keys.has(key)))
+  }
   get selectingByTouchOrPad() {
     return this.touchSelection || this.padController.mode
   }
@@ -196,6 +204,10 @@ export class Input {
       return
     }
     if (top.id === 'drawer') {
+      if (index === 8) {
+        this.h.key('KeyM')
+        return
+      }
       if (index === 4 || index === 5) {
         this.h.go(index === 4 ? 'previous' : 'next')
         return
@@ -424,6 +436,10 @@ export class Input {
       if (e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8)
         this.cancelHold()
     }
+    const previous = this.hover
+    const looking = this.h.free() && !this.opts.drag && !this.opts.touch && !document.pointerLockElement &&
+      !this.drag && e.pointerType === 'mouse' && e.target === this.canvas && !e.buttons
+    this.hover = looking ? {x: e.clientX, y: e.clientY} : undefined
     if (!this.h.free()) return
     if (this.stick?.id === e.pointerId) {
       const r = this.pad.getBoundingClientRect(),
@@ -439,6 +455,10 @@ export class Input {
     const k = this.opts.sensitivity * (e.pointerType === 'touch' ? 0.005 : 0.0021)
     const dy = this.opts.invert ? k : -k
     if (document.pointerLockElement === this.canvas) this.h.turn(e.movementX * k, e.movementY * dy)
+    // The first hover after a film, lost capture or menu can be a
+    // large pointer warp. Only measure travel across the actual picture.
+    else if (looking && previous)
+      this.h.turn((e.clientX - previous.x) * k, (e.clientY - previous.y) * dy)
     else if (this.drag?.id === e.pointerId) {
       this.h.turn((e.clientX - this.drag.x) * k, (e.clientY - this.drag.y) * dy)
       this.drag.x = e.clientX
@@ -461,6 +481,15 @@ export class Input {
       if (this.h.free() && e.pointerType === 'mouse') this.lock()
     }
   }
+  resumeLook() {
+    // A browser can reject an immediate recapture on Escape. Allow the
+    // panel release to settle and keep free look if capture is declined.
+    clearTimeout(this.relock)
+    this.relock = window.setTimeout(() => {
+      this.relock = undefined
+      if (document.hasFocus() && !document.hidden && !this.selectingByTouchOrPad) this.lock()
+    }, 250)
+  }
   lock() {
     if (this.opts.drag || this.opts.touch || document.pointerLockElement || !this.h.free()) return
     try {
@@ -470,9 +499,12 @@ export class Input {
     }
   }
   unlock() {
+    clearTimeout(this.relock)
+    this.relock = undefined
     // Intentional releases (station, map, controller) leave play live.
     // A browser-initiated release is the player's Escape command.
     this.captured = false
+    this.hover = undefined
     if (document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
   releaseStick() {
@@ -480,6 +512,8 @@ export class Input {
     $('i', this.pad).style.removeProperty('transform')
   }
   private lose(reason: InputLoss) {
+    clearTimeout(this.relock)
+    this.relock = undefined
     this.talkKey = undefined
     const talking = this.ptt !== undefined
     this.clear()
@@ -490,6 +524,7 @@ export class Input {
     this.pressed.clear()
     this.pending.clear()
     this.sprint = false
+    this.hover = undefined
     this.drag = undefined
     this.releaseStick()
     this.cancelHold()

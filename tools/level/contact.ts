@@ -9,6 +9,10 @@ import type {Chart,Segment} from './geometry.ts'
  * allocations refer to the stock, so a new desk still receives the same
  * detail when moved. The reference pitch across the building is 30/m. */
 export function contactPitch(stock:Sheet|Plate,base:number,y:number,up:number){
+ if(Math.abs(up)<.035){
+  if(stock==='officeCork')return 216
+  if(base>=6&&(stock==='wallGuard'||stock==='serviceKick'))return 204
+ }
  if(up<.966||y<.65||y>1.29)return 0
  switch(stock){
   case 'deskWear':case 'beechDesk':return 340

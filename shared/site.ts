@@ -87,7 +87,7 @@ export function planWalls() {
  return result;
 }
 export const walls=planWalls();
-export const spawn={x:0,z:11.62,yaw:0,pitch:0};
+export const spawn={x:.45,z:10.8,yaw:0,pitch:0};
 export const agents=['ada','atlas','eve'] as const;
 export type Agent=typeof agents[number];
 export const people={
@@ -115,7 +115,7 @@ export const stations={
   tape:{label:'Witness capsule',room:'spine',p:[-1.53,1.32,2.1],yaw:Math.PI/2,type:'tape',hint:'This capsule can hold the proof or a copy of Eve. You can only use it once.'},
   call:{label:'Call 041',room:'staff',p:[-10.1,1.07,6.5],yaw:Math.PI/2,type:'player',hint:'Listen to June’s call. Send it to Ada.'},
   order:{label:'Deletion order',room:'staff',p:[-17.9,1.02,10.25],yaw:Math.PI,type:'print',hint:'See what the boss hid from the report.'},
-  power:{label:'Standby feed',room:'plant',p:[9.92,1.34,6.6],yaw:-Math.PI/2,type:'switch',hint:'Give backup power to Eve or the phone team.'},
+  power:{label:'Standby feed',room:'plant',p:[9.92,1.34,8.37],yaw:-Math.PI/2,type:'switch',hint:'Give backup power to Eve or the phone team.'},
   kill:{label:'Red switch',room:'plant',p:[19.9,1.4,6.6],yaw:-Math.PI/2,type:'switch',hint:'The red switch keeps the lights on. It erases all three robots and the files here.'},
   signature:{label:'Operator affidavit',room:'lobby',p:[0,1.17,18.86],yaw:Math.PI,type:'screen',hint:'Sign your name to make the board look into June’s call.'},
   vote:{label:'Uplink panel',room:'spine',p:[1.53,1.42,2.1],yaw:-Math.PI/2,type:'board',hint:'See who voted to cut the power. You need two no votes.'},
@@ -125,6 +125,8 @@ export const stations={
 } as const satisfies Record<string,Station>;
 export type StationID=keyof typeof stations;
 export const stationNames=Object.keys(stations) as StationID[];
+/** Stable station identifiers are shared by the plates, the map and the operating panels. */
+export const stationCode=(id:StationID)=>String(stationNames.indexOf(id)+1).padStart(2,'0')
 export function approach(id:StationID,distance=1.15):Point{
  const {p,yaw}=stations[id];
  return [p[0]+Math.sin(yaw)*distance,p[2]+Math.cos(yaw)*distance]

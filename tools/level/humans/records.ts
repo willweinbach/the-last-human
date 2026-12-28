@@ -13,6 +13,8 @@ import {display,keyboard,mouse,lamp} from './terminal.ts'
 import {paper,note,coffee,kraft,pen,stack,pencilCup,green,credentials,print,form,souvenir,coral} from './traces.ts'
 import {printer} from './printer.ts'
 import {fabric} from './shape.ts'
+import {triangulate} from '../formed.ts'
+import {Vector2} from 'three'
 import {bezel,push,lightSlot} from './switches.ts'
 
 const bakelite=M.surface('#302826',.421,.16,'varnish')
@@ -59,12 +61,52 @@ function flange(b:Model,z:number,front:boolean,alloy:M.Paint){
     const i=Math.round(u*n)
     return polar(inner+(.117-inner)*v,a+(v?(i-web/2)*sweep/n:arc(i,tip)),h)
    },land,false,back,uv)
-   fabric(b,web,m,(u,v)=>{
+   const spoke=(u:number,v:number)=>{
     const [r,w]=rows[Math.round(v*m)]
     const s=2*u-1
     const radius=r+.23*(hub+(inner-hub)*v-r)*(1-s*s)
     return polar(radius,a+s*w,h)
-   },land,false,back,uv)
+   }
+   if(!front||back)fabric(b,web,m,spoke,land,false,back,uv)
+   else{
+    // Press the bead out of the face itself. A separate tube embedded in
+    // a coarse fan left dark teeth between the irradiance samples.
+    const count=72
+    const die=[[-.00479,0],[-.00179,0],[-.0009,0],[-.00068,.00014],
+     [-.00046,.00061],[-.00023,.00084],[0,.0009],[.00023,.00084],
+     [.00046,.00061],[.00068,.00014],[.0009,0],[.00179,0],[.00479,0]]
+    const ring=(i:number,j:number):Vec=>{
+     const [offset,dz]=die[j]
+     const theta=i*TAU/count
+     const x=(.0093+offset)*Math.sin(theta),y=.078+(.021+offset)*Math.cos(theta)
+     return [x*Math.cos(a)+y*Math.sin(a),y*Math.cos(a)-x*Math.sin(a),h+dz]
+    }
+    // Explicit 1 and 4 mm lands on either side carry light across the
+    // stamped ridge. Match the untouched web, including all punched edges.
+    fabric(b,count,die.length-1,(u,v)=>ring(Math.round(u*count)%count,Math.round(v*(die.length-1))),land,true,false,uv)
+    const border:Vec[]=[]
+    for(let j=0;j<m;j++)border.push(spoke(0,j/m))
+    for(let i=0;i<web;i++)border.push(spoke(i/web,1))
+    for(let j=m;j>0;j--)border.push(spoke(1,j/m))
+    for(let i=web;i>0;i--)border.push(spoke(i/web,0))
+    const hole=Array.from({length:count},(_,i)=>ring(i,die.length-1))
+    const xy=([x,y]:Vec)=>new Vector2(x,y)
+    const faces=triangulate(border.map(xy),[hole.map(xy)])
+    const {s,style}=b.patchData(land)
+    const [u0,v0,du,dv]=land.uv??[0,0,1,1]
+    const put=(p:Vec)=>{
+     const [u,v]=uv(p)
+     s.put(b.frame.world(p),b.frame.axis(Z),u0+u*du,v0+v*dv,style)
+    }
+    s.reserve(border.length+2*count+1,(faces.length+count)*3)
+    const base=s.vertices
+    border.forEach(put);hole.forEach(put)
+    for(const [a,b,c] of faces)s.tri(base+a,base+b,base+c)
+    const center=s.vertices
+    put(polar(.078,a,h))
+    for(let i=0;i<count;i++)put(ring(i,0))
+    for(let i=0;i<count;i++)s.tri(center,center+1+(i+1)%count,center+1+i)
+   }
   }
   const hole:Vec[]=[]
   for(const [r,w] of rows)hole.push(polar(r,a+w,z))
@@ -84,12 +126,7 @@ function flange(b:Model,z:number,front:boolean,alloy:M.Paint){
    return [x+dx*d,y+dy*d,z+dz]
   },rim,true)
   if(front)b.at(O,0,()=>{
-   // Stiffening rib swaged into the web and a retained pivot screw.
-   const ring:Vec[]=Array.from({length:65},(_,i)=>{
-    const a=TAU*i/64
-    return [.0093*Math.cos(a),.078+.021*Math.sin(a),z+t+.00016]
-   })
-   b.tube(ring,.00079,M.ferrule,8)
+   // Retained pivot screw at the root of the stamped web.
    b.cylinder([0,.038,z+t],[0,.038,z+t+.0011],.005,M.darkSteel,32)
    domeScrew(b,[0,.038,z+t+.0011],.0033,.677*k)
    if(k===0){
@@ -334,7 +371,7 @@ export function recording(b:Model){
   desk(b,2.82,false,1,.128)
   voiceDeck(b)
   wings(b)
-  lamp(b,[-1.204,top,-.148],.602,M.ochre,6.1)
+  lamp(b,[-1.204,top,-.148],.602,M.ochre,6.1,true)
   telephone(b,[-.779,top,.169],.016,true,true)
   keyboard(b,[-.086,top,.353],.025,false)
   mouse(b,[.219,top,.359],-.054,true,1,true)
@@ -362,7 +399,7 @@ function printStand(b:Model){
   b.box([0,0,-.004],[.293,.403,.003],paper,.001)
   fabric(b,10,12,(u,v)=>[(u-.5)*.286,(v-.5)*.394,
    -.00177+.00052*Math.sin(10*u+4*v)+.00123*Math.exp(-Math.abs(v-.36)*76)+.0042*Math.max(0,(u+v-1.82)*5.5)**2
-  ],M.portion(print('order041'),.004,0,.992,.779))
+  ],print('order041'))
   b.box([0,-.215,.009],[.328,.009,.04],M.ferrule,.002)
   b.box([0,-.211,.027],[.308,.012,.005],gunmetal,.002)
   b.box([0,.199,.003],[.142,.024,.014],M.darkSteel,.004)
@@ -378,7 +415,7 @@ export function order(b:Model){
   printStand(b)
   display(b,[.548,1.053,.007],-.25,.52,'order')
   printer(b,[-.926,top,-.091],.068)
-  lamp(b,[-.433,top,-.154],.756,green,5.72)
+  lamp(b,[-.433,top,-.154],.756,green,5.72,true)
   pencilCup(b,[-.518,top,.13])
   keyboard(b,[.585,top,.343],-.074,true)
   mouse(b,[.971,top,.36],-.213,true,2,true)

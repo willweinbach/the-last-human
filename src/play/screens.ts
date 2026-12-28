@@ -4,6 +4,7 @@ import {
   people,
   rooms,
   stations,
+  stationCode,
   isAgent,
   type Agent,
   type StationID
@@ -27,6 +28,7 @@ import {titleCase} from '../../shared/title-case.ts'
 import {currentObjective} from './objective.ts'
 import {codeSlots, keypad} from './keypad.ts'
 import {stationTools, readClue} from './inspection.ts'
+import {lostTakes} from '../radio/lost.ts'
 import type {RadioState} from '../../shared/radio/wire.ts'
 
 export const portrait = (id: Agent) => `<span aria-hidden="true" class="headshot ${id}"></span>`
@@ -98,9 +100,13 @@ function recorderPanel(s: Story) {
 
 function fileOptions(s: Story, id: FileID, controls: Choice[]) {
   if (id === 'signature' && !signed(s)) {
-    return `<blockquote class="clue-context">The robots blocked June’s call. The boss hid it. I want them to answer for it. Keep the callers’ names private.</blockquote>
-      <p class="clue-context">${esc(description(s, id))}</p>
-      ${controls.map(c => choice(c, voteWarning(s, id, c))).join('')}`
+    const sign = controls.find(c => c.id === 'sign')
+    const terms = `<blockquote class="clue-context">The robots blocked June’s call. The boss hid it. I want them to answer for it. Keep the callers’ names private.</blockquote>
+      <p class="clue-context">${esc(description(s, id))}</p>`
+    const primary = sign ? `<button class="choice" data-go="act/sign" data-hold="${sign.hold}" aria-description="${esc(sign.explanation ?? '')}">
+      <span>${esc(sign.title)}</span><small><span class="continuous">Hold </span><span class="tap-confirm">Arm </span>${sign.hold}s</small>
+    </button>` : ''
+    return stationTools(id, stations[id].label, primary, terms, sign?.hold)
   }
   const recipients = controls.map(c => {
     const agent = c.id.slice(5)
@@ -116,20 +122,21 @@ function fileOptions(s: Story, id: FileID, controls: Choice[]) {
   }).join('')
   const playback = id === 'call' || id === 'echo' ? `
     <button data-go="${id === 'call' ? 'act/play' : 'echo-play'}" aria-label="${id === 'call' ? 'Play June’s Call' : 'Play Eve’s Message'}">
-      <span class="play-shape" aria-hidden="true"></span> Play recording
+      <span class="play-shape" aria-hidden="true"></span> Play
     </button>
     <button data-go="stop-recording" data-shortcut="X" aria-label="Stop Playback" hidden>
       <span class="stop-shape" aria-hidden="true"></span> Stop playback ${key('X')}
     </button>` : ''
-  return `${readClue(s, id)}${playback}
-    <div class="file-recipients" role="group" aria-label="Send to"><span>Send to</span>${recipients}</div>`
+  const primary = playback || '<button data-go="read-station">Read</button>'
+  return stationTools(id, stations[id].label, primary,
+    `<div class="file-recipients" role="group" aria-label="Send to">${recipients}</div>${readClue(s, id)}`)
 }
 
 export function station(s: Story, id: StationID, navigation = '') {
   const node = stations[id],
     room = rooms[node.room]
   const control = buttons(s, id)
-  if (isFile(id)) return stationTools(node.label, fileOptions(s, id, control))
+  if (isFile(id)) return fileOptions(s, id, control)
   let body = `<p class="desc">${esc(description(s, id))}</p>`
   if (id === 'kill') body += keypad(s)
   if (id === 'power') body = feedPanel(s)
@@ -161,7 +168,7 @@ export function station(s: Story, id: StationID, navigation = '') {
   }
   return shell(
     'terminal',
-    `${room.name} &nbsp; / &nbsp; ${room.number}`,
+    `${room.name} &nbsp; / &nbsp; ${stationCode(id)}`,
     node.label,
     `<div class="response" role="status" hidden></div><div class="scroll stack" style="--accent:${id === 'kill' ? '#ff697b' : room.color}">${body}</div>
     <footer><button data-go="close" class="minor">${key('E')} Step Away</button><button class="minor" data-go="map">Floor Plan</button></footer>`,
@@ -230,8 +237,9 @@ export function history(s: Story, radio?: Partial<RadioState>) {
   const rows = s.people[id].history.map(t => {
     if (t.speaker === 'you' && t.via === 'voice') return ''
     if (t === current) return live(t.at)
+    const interrupted = lostTakes.get(t)
     return `<li class="${t.speaker}"><small>${t.speaker === 'you' ? 'You' : agentName(t.speaker)} &nbsp; ${clockAt(t.at)}</small>
-      <div>${esc(t.body)}</div></li>`
+      <div>${interrupted ? esc(interrupted.replace(/[… .]+$/, '')) + '… [signal lost]<br>' : ''}${esc(t.body)}</div></li>`
   })
   // Live can begin talking before the input transcript or game result exists.
   if (streaming && !current) rows.push(live(radio.streamingAt ?? s.t))
@@ -389,7 +397,7 @@ function record(s: Story, radio?: Partial<RadioState>) {
   const offers = agents.flatMap(id =>
     s.people[id].offers.map(
       o =>
-        `<div><small>${agentName(id)} &nbsp; / &nbsp; ${esc(titleCase(testimonyStatus(s.people[id], o) ?? o.status))}</small><p>${promises[o.target]}</p><q>${esc(o.said)}</q></div>`
+        `<div><small>${agentName(id)} &nbsp; / &nbsp; ${esc(titleCase(testimonyStatus(s.people[id], o) ?? o.status))}</small><p>${promises[o.target]}</p>${o.said ? `<q>${esc(o.said)}</q>` : ''}</div>`
     )
   )
   if (s.people.eve.dawn) offers.push(
@@ -425,7 +433,7 @@ export function report(s: Story, previous?: ShiftRecord, current = shiftResult(s
     <div class="report scroll" tabindex="0" ${id ? tint(id) : ''}>
     <div class="report-title">
       <div class="code">${esc(titleCase(a.label))} &nbsp; / &nbsp; ${a.time}</div>
-      <h2>${esc(titleCase(a.title))}</h2>
+      <h2 tabindex="-1">${esc(titleCase(a.title))}</h2>
       <p>${esc(a.short)}</p>
       <blockquote>“${esc(a.line)}”</blockquote>
       <small>${id ? agentName(id) : 'Operator ' + s.callsign}</small>

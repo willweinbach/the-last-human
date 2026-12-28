@@ -1,15 +1,15 @@
 import {CaptionFlow} from './captions.ts'
-import {aimTilt, inReach, nearDiscovery} from './aim.ts'
+import {aimTilt, inReach, nearDiscovery, pickRadio} from './aim.ts'
 import {Minimap, minimapMarkup} from './minimap.ts'
-import {people, agentName, stations, type StationID} from '../../shared/site.ts'
+import {people, agentName, stations, type Agent, type StationID} from '../../shared/site.ts'
 import {displayTime, remaining} from '../../shared/story/core.ts'
 import {isFile, LIMIT, type Story, type Beat} from '../../shared/story/protocol.ts'
 import {propName, type Readable} from '../../shared/room-notes.ts'
 import {discoveryFor} from '../../shared/story/discovery.ts'
 import {titleCase} from '../../shared/title-case.ts'
 import type {Navigation} from './navigation.ts'
-import {voiceReady, type RadioState} from '../../shared/radio/wire.ts'
-import {labels} from './keyboard.ts'
+import {voiceReady, pendingInput, type RadioState} from '../../shared/radio/wire.ts'
+import {label, labels} from './keyboard.ts'
 import type {Preferences} from './preferences.ts'
 import type {Walking} from '../../shared/walk.ts'
 import {$, key, show, text, channel} from './view.ts'
@@ -36,6 +36,8 @@ export class Instruments {
   // Reading time advances only during an active shift. The deadline can
   // run twice as fast or jump after a reprisal, but the reader never has to.
   private readingTime = 0
+  private waitingNotice = false
+  private audioInterrupted = false
   lastNotice = ''
   lastCaption = ''
   private progressive = ''
@@ -84,23 +86,45 @@ export class Instruments {
     this.voiceNotice = ''
     this.until = 0
     this.readingTime = 0
+    this.waitingNotice = false
+    this.audioInterrupted = false
     show(this.notice, false)
     show(this.reprisals, false)
     show(this.speech, false)
     show(this.focus, false)
   }
   hide() {
+    this.lastCaption = ''
+    text(this.alert, '')
     show(this.root, false)
+    text($('small', this.speech), '')
+    show($('small', this.speech), false)
     show(this.speech, false)
     show(this.notice, false)
   }
   advance(seconds: number) {
-    if (seconds > 0 && Number.isFinite(seconds)) this.readingTime += seconds
+    if (!(seconds > 0 && Number.isFinite(seconds))) return
+    if (this.waitingNotice && this.until > this.readingTime) this.until += seconds
+    this.readingTime += seconds
   }
   toast(_s: Story, words: string, duration = 4) {
     text(this.notice, words)
-    this.until = this.readingTime + duration
+    this.until = this.readingTime + Math.max(duration, Math.min(10.5, 1.15 + words.length * .048))
     show(this.notice)
+  }
+  // A failed reach is a hint, never grounds for replacing an event.
+  reachHint(s: Story, words: string) {
+    if (this.until <= this.readingTime) this.toast(s, words)
+  }
+  audioStatus(s: Story, interrupted: boolean) {
+    const message = 'Sound interrupted. Pause and resume to reconnect.'
+    if (!interrupted) {
+      if (this.audioInterrupted) this.dismiss(message)
+      this.audioInterrupted = false
+    } else if (!this.audioInterrupted && this.until <= this.readingTime) {
+      this.audioInterrupted = true
+      this.toast(s, message, 7)
+    }
   }
   dismiss(words?: string) {
     if (!words || this.notice.textContent !== words) return
@@ -120,6 +144,14 @@ export class Instruments {
       // show the temporary message where there is no persistent timer.
       const panel = document.body.dataset.panel
       if (panel === 'station' || panel === 'map' || panel === 'inspect') this.toast(s, from + b.text)
+      return
+    }
+    if (b.signal === 'entry') {
+      if (this.until <= this.readingTime) this.toast(s, b.text, 3)
+      return
+    }
+    if (b.type === 'evidence' && b.signal === 'picked') {
+      this.toast(s, b.text + ' It’s in Files.', 6)
       return
     }
     switch (b.type) {
@@ -154,12 +186,14 @@ export class Instruments {
       } else this.event(s, b)
     }
   }
-  channel(s: Story, r: RadioState, p: Preferences) {
+  channel(s: Story, r: RadioState, p: Preferences, caller?: Agent) {
     const voice = voiceReady(r)
     const shortcut = voice ? 'V' : 'T'
-    const id = s.active ?? 'ada'
+    const id = caller ?? s.active ?? 'ada'
+    const air = r.listening ? 'listening' : r.speaking || r.output ? 'receiving' : caller ? 'open' : ''
+    if (this.talk.dataset.air !== air) this.talk.dataset.air = air
     const name = agentName(id)
-    const action = 'Talk to ' + name
+    const action = (caller && caller !== s.active ? 'Answer ' : 'Talk to ') + name
     const label = action + (voice ? ' · Hold to speak' : ' · Type a reply')
     if (this.talk.dataset.agent !== id) {
       this.talk.dataset.agent = id
@@ -177,36 +211,49 @@ export class Instruments {
     const status = r.phase === 'connecting' ? 'Opening Mic' : r.listening ? 'Listening' : r.speaking ? 'Receiving' : r.busy ? 'Waiting' : ''
     text($('span', this.talk), status ? name + ' · ' + status : action)
   }
-  captions(s: Story, r: RadioState, sound: string, p: Preferences, inTalk: boolean, source?: string, position?: number, announcement = '') {
+  captions(s: Story, r: RadioState, sound: string, p: Preferences, inTalk: boolean, source?: string, position?: number, announcement = '', caller?: Agent, phone?: 'office' | 'ops') {
     if (!r.notice && this.voiceNotice) this.dismiss(this.voiceNotice)
-    if (r.notice && r.notice !== this.voiceNotice) this.toast(s, r.notice, 6)
-    this.voiceNotice = r.notice
-    this.channel(s, r, p)
+    const notice = r.notice === 'Voice is back.' ? r.notice + ' Hold ' + label(p.keys, 'V') + '.' : r.notice
+    if (notice && notice !== this.voiceNotice) this.toast(s, notice, 6)
+    this.voiceNotice = notice
+    this.channel(s, r, p, caller)
     if (r.listening) this.talk.style.setProperty('--mic-level', r.level.toFixed(3))
     else this.talk.style.removeProperty('--mic-level')
-    const words = r.output || sound || announcement
+    const lineHeld = phone && !r.output && !sound && !announcement && !source && !r.busy
+    const words = r.output || sound || announcement || (lineHeld ? (phone === 'office' ? '[Phone on hold, Shift Office]' : '[Phone on hold, Operations]') : '')
     const panel = document.body.dataset.panel
-    const recordingName = announcement ? 'Alert' : source === 'call' ? 'June’s call' : source === 'echo' ? 'Earlier Eve' : 'Radio'
+    const recordingName = lineHeld ? '' : announcement ? 'Alert' : source === 'call' ? 'June’s call' : source === 'echo' ? 'Earlier Eve' : 'Radio'
     const name = r.output && r.from
       ? (r.from === s.active ? '' : channel(r.from) + ' ') + agentName(r.from)
       : recordingName
     if (words !== this.lastCaption && !r.listening) {
       this.lastCaption = words
-      text(this.alert, words ? name + ' · ' + words : '')
+      text(this.alert, name && words ? name + ' · ' + words : words)
     }
     const showText = p.captions || p.muted || !p.audible || p.voice * p.master === 0
     const written = inTalk && r.from && r.from === s.active && (r.streaming || s.people[r.from].history.at(-1)?.body === r.output)
-    const captions = r.output ? !written && (showText || !r.online || !!r.notice) : showText
+    const captions = r.output ? !written && (showText || !!r.written || !r.online || !!r.notice) : showText
     const line = captions && !r.listening ? words : ''
-    const monitoring = !line && !!panel && !inTalk && (r.listening || (panel === 'map' && r.busy && !r.output))
-    text($('strong', this.speech), monitoring ? phase(r) : name)
+    // Only the operator's current transmission. Avoid duplicating text
+    // chat, which already has a permanent line in the radio transcript.
+    const heard = r.microphoneTurn ? pendingInput(r) : ''
+    const input = $('small', this.speech)
+    text(input, heard ? 'You · ' + heard : '')
+    show(input, !!heard)
+    const monitoring = !heard && !line && !!panel && !inTalk && (r.listening || (panel === 'map' && r.busy && !r.output))
+    text($('strong', this.speech), monitoring ? phase(r) : line ? name : '')
     // Hold the last spoken page during the fade after playback. Returning
     // to the first page would repeat the line when the stream closes.
     if (r.streaming) this.progressive = r.output
     else if (this.progressive !== r.output) this.progressive = ''
     text($('span', this.speech), this.flow.current(name, line, this.readingTime, !!this.progressive, p.captionSize, r.output ? undefined : position))
     this.speech.style.setProperty('--accent', r.output && r.from ? people[r.from].color : '#d8dfef')
-    show(this.speech, !!line || monitoring)
+    show(this.speech, !!heard || !!line || monitoring)
+    // Radio, quick replies and the map share a narrow strip with
+    // captions. Give the notice its full reading time once it is free.
+    this.waitingNotice = (panel === 'radio' || panel === 'quick' || panel === 'map') &&
+      (!!heard || !!line || monitoring)
+    show(this.notice, !this.waitingNotice && this.until > this.readingTime)
   }
   nearItem(s: Story, w: Walking, touch: boolean) {
     return nearDiscovery(s, w, touch, this.focusedItem)
@@ -233,16 +280,23 @@ export class Instruments {
     if (panel) return
     const blocker = w.gateInSight()
     const item = this.nearItem(s, w, p.touch)
-    const id = item ? undefined : this.reachable(s, w, p.touch)
+    const deck = !item && pickRadio(w, p.touch)
+    const id = item || deck ? undefined : this.reachable(s, w, p.touch)
     const blocked = blocker && s.gates[blocker]
     this.focusID = id
     this.focusedItem = item
-    const tilt = !item && !id && !blocked && aimTilt(s, w, p.touch, route.target)
-    show(this.focus, !!(id || blocked || item || tilt))
+    const tilt = !item && !id && !deck && !blocked && aimTilt(s, w, p.touch, route.target)
+    show(this.focus, !!(id || blocked || item || deck || tilt))
     if (item) {
       if (this.focus.dataset.id !== 'item-' + item) {
         this.focus.dataset.id = 'item-' + item
         this.focus.innerHTML = `<button data-go="use">${key('E', p.keys)} View ${propName(item).toLowerCase()}</button>`
+      }
+    } else if (deck) {
+      const name = deck.channel ? 'Radio · ' + agentName(deck.channel) : 'Radio'
+      if (this.focus.dataset.id !== name) {
+        this.focus.dataset.id = name
+        this.focus.innerHTML = `<button data-go="use">${key('E', p.keys)} ${name}</button>`
       }
     } else if (id) {
       if (this.focus.dataset.id !== id) {
@@ -250,8 +304,10 @@ export class Instruments {
         this.focus.innerHTML = `<button data-go="use">${key('E', p.keys)} ${titleCase(stations[id].label)}</button>`
       }
     } else if (blocked) {
-      this.focus.dataset.id = 'lock'
-      text(this.focus, `Locked · Ask ${agentName(blocked)} to open it`)
+      if (this.focus.dataset.id !== 'lock-' + blocked) {
+        this.focus.dataset.id = 'lock-' + blocked
+        this.focus.innerHTML = `<button data-go="use">${key('E', p.keys)} Locked · Ask ${agentName(blocked)} to open it</button>`
+      }
     } else if (tilt) {
       const id = 'look-' + tilt + (p.invert ? '-inverted' : '')
       if (this.focus.dataset.id !== id) {

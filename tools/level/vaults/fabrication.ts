@@ -124,7 +124,6 @@ export function form(b:Model,p:Vec,spanX:number,spanY:number,section:Point[],m:P
    put(x*side,topY)
    put(-x*side,topY)
    s.quad(k,k+1,k+2,k+3)
-   s.charts.push({v:k,p:b.frame.world([ox,oy,oz+z]),u:b.frame.axis([spanX*side,0,0]),t:b.frame.axis([0,2*topY,0]),density:b.quality})
    // Give each quarter-round its own centre, with a straight return
    // in between. Keeping the tiny corners out of the long central fan
    // preserves the metric UVs in half precision at both ends of a desk.
@@ -145,6 +144,12 @@ export function form(b:Model,p:Vec,spanX:number,spanY:number,section:Point[],m:P
     triangle(root,far-1,far+1)
     triangle(root,far+1,far)
    }
+   // One irradiance field across both shoulders and the centre.
+   // Keep each sealed UV island for material precision, including the
+   // opposite winding on the back face.
+   s.charts.push({v:k,p:b.frame.world([ox,oy,oz+z]),
+    u:b.frame.axis([(spanX+2*r)*side,0,0]),t:b.frame.axis([0,2*topY,0]),
+    density:b.quality,patch:Uint32Array.from({length:s.vertices-k},(_,i)=>i+k)})
   }else{
    put(0,0)
    for(let i=0;i<L;i++){

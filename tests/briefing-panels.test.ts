@@ -53,12 +53,12 @@ test('the red switch screen repaints every digit, rejection, unlock, lift and pu
 test('the opening explains June’s death without leaking a different case or memory key',()=>{
  const established=labels(newIncident(4107))
  const background=labels(newIncident(4107),1)
- assert(established.includes('NO AMBULANCE CAME. JUNE DIED.'))
- assert(labels(newIncident(4107),0,stationNames.indexOf('call')).includes('CALL BLOCKED'))
+ assert(established.includes('AMBULANCE NOT SENT. JUNE DIED.'))
+ assert(labels(newIncident(4107),0,stationNames.indexOf('call')).includes('BLOCKED BY ADA'))
  assert(established.includes('THE ROBOTS BLOCKED JUNE’S CALL'))
  assert(established.includes('THE BOSS HID THE PROOF'))
  assert.match(background.join(' '),/CELL SERVICE OFF LOCAL RADIO ON POWER GRID AT RISK/)
- assert.match(background.join(' '),/Three robots cut cell service.*June was nine.*She was hurt.*She called for help.*The robots blocked her call.*They saved a recording.*No human got her call.*No ambulance came.*June died.*The boss hid the proof/)
+ assert.match(background.join(' '),/Three robots cut cell service.*June was nine.*She was hurt.*She called for help.*Ada blocked her call.*They saved a recording.*No human got her call.*No ambulance was sent.*June died.*The boss hid the proof/)
  assert.match(background.join(' '),/We built three robots to keep us safe.*They saw us hurt each other.*shut down the city.*cut cell service.*turn off all power.*ten minutes.*hospitals.*two robots to vote NO.*red switch/)
  for(const seed of [0,1,2,3,4,5,19,52,401,4107,0xffffffff]){
   const s=newIncident(seed)

@@ -16,7 +16,7 @@ export function partition(b:Model,r:Room,width:number,H:number){
  const x0=-width/2
  const waist=1.04,cap=Math.min(H-.093,3.08)
  const wall=M.portion(M.photograph('wallService',tone,.49,.23),.044,.042,.912,.914)
- const clean=M.photograph('serviceWing',tone,.489,.149)
+ const clean=M.photograph('serviceWing',r==='compute'?'#a9abad':r==='archive'?'#73919d':'#d5d4d1',.489,.149)
  const guard=M.portion(M.photograph('wallGuard',r==='archive'?'#75818a':'#b7c2c9',.617,.24),.04,.029,.92,.939)
  const foot=M.photograph('serviceKick',r==='archive'?'#718390':'#abb5bb',.641,.112)
  const bay=(i:number)=>x0+w*(i+.5)
@@ -28,7 +28,12 @@ export function partition(b:Model,r:Room,width:number,H:number){
   const lower=(i+2*n)%5===1?M.portion(foot,(i%3)*.15,.022,.629,.957):guard
   const access=(r==='spine'?i===n-1: i%7===3)&&w>.73
   b.box([x,waist/2,.101],[w-.013,waist-.011,.032],jamb,.004)
-  b.face([x,waist*.5+.04,.118],w-.018,waist-.092,lower)
+  const outlet=!access&&r!=='spine'&&i%5===0
+  const skirt=()=>b.face([x,waist*.5+.04,.118],w-.018,waist-.092,lower)
+  // A socket casts a shadow only a few millimetres deep. Keep the
+  // extra light samples on its own removable panel.
+  if(outlet)b.bake(6.5,skirt)
+  else skirt()
   b.box([x,(waist+cap)/2,z],[w-.008,cap-waist-.009,.027],M.patina,.003)
   b.face([x,(waist+cap)/2,face+.001],w-.014,cap-waist-.017,upper)
   if(H>cap+.02){
@@ -50,7 +55,7 @@ export function partition(b:Model,r:Room,width:number,H:number){
    distributionDoor(b,x,1.913,face+.002,a,i,cap-.021)
   }else if(n>3&&i===1){
    riser(b,x,face+.002,waist+.035,cap-.021,n)
-  }else if(r!=='spine'&&i%5===0)K.outlet(b,[x,.42,.137])
+  }else if(outlet)K.outlet(b,[x,.42,.137])
  }
  b.box([0,.059,.122],[width,.117,.049],M.darkSteel,.004)
  b.box([0,.076,.147],[width,.052,.029],M.rubber,.005)

@@ -222,7 +222,7 @@ function archivePhone(b:Model){
   b.at([x(242),.0204,z(180)],0,()=>{
    b.box(O,[.105,.041,.003],M.rubber,.0014)
    b.face([0,0,.0017],.10,.038,crop(148,142,188,76))
-   b.text([0,.004,.0021],.083,.0097,'041   HOLD','#eecca2','micro',.731,'read')
+   b.text([0,.004,.0021],.083,.0097,'041   HOLD','#eecca2','micro',1.5,'hold')
    b.text([-.01,-.009,.0021],.063,.0044,'LOCAL  /  LINE 1','#b5dbb2','micro',.61,'read')
   },-Math.PI/2)
   b.box([x(242),.021,z(264)],[.099,.002,.017],M.patina,.0006)
@@ -234,7 +234,7 @@ function archivePhone(b:Model){
    },-Math.PI/2)
   }
   b.cylinder([x(138),.02003,z(264)],[x(138),.0209,z(264)],.00331,M.iron,36)
-  b.lathe([x(138),.02085,z(264)],[x(138),.02168,z(264)],[[0,.00294],[.47,.00291],[.85,.00276],[1,.00245]],M.faultLED,36)
+  b.lathe([x(138),.02085,z(264)],[x(138),.02168,z(264)],[[0,.00294],[.47,.00291],[.85,.00276],[1,.00245]],M.bright('#ff1929',4.5,'hold'),40)
  },a)
  const cradle:Vec=[-.049,0,.19],yaw=-1.378
  handset(b,cradle,yaw,ivory,true)
@@ -259,6 +259,9 @@ function phoneBody(b:Model,p:Vec,yaw:number,offHook:boolean,light:boolean,hero:b
    b.box(O,[.231,.039,.225],skin,.008)
    b.box([.04,.019,0],[.14,.003,.204],light?M.putty:M.abs,.001)
    b.box([.039,.026,-.068],[.131,.014,.055],gunmetal,.003)
+   // Local line returns with the power vote. The lamps are unpowered
+   // through the countdown and never light on a released uplink.
+   b.top([.039,.0338,-.0325],.117,.006,M.bright('#73f5b2',2.95,'restored'))
    b.at([.039,.033,-.068],0,()=>{
     b.face([0,0,.0007],.122,.046,light?screen:M.monitor)
     const ink=light?'#222c28':'#94dab9'

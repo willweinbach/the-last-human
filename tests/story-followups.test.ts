@@ -27,7 +27,7 @@ function answer(s:Story,id:Agent,line:string,expected:RegExp){
 }
 test('opening questions give short replies a referent, then yield the next turn',()=>{
  for(const [id,priority,line,expect] of [
-  ['eve',1,'Yes, go ahead.',/capsule/],['eve',2,'I will.',/choose the words/],
+  ['eve',1,'Yes, go ahead.',/capsule/],['eve',2,'I will.',/^June asking for an ambulance\./],
   ['atlas',0,'No. What does it prove?',/Nothing/],['atlas',1,'None of them.',/route and the time/]
  ] as const){
   const s=newIncident(41)

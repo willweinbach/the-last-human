@@ -1,6 +1,6 @@
 /** Molded case cartridges. Source bounds measured in the 718-square contact
  * proof. Isolate the rating panel on each device below its inventory sticker. */
-import type {Model} from '../geometry.ts'
+import {facing,type Model} from '../geometry.ts'
 import type {Vec} from '../../../shared/site.ts'
 import * as M from '../material.ts'
 import {O,Z} from '../frame.ts'
@@ -32,9 +32,10 @@ export function cartridge(b:Model,p:Vec,col:number,row:number,off:boolean,scale=
   // of the individual miniature adjusters are circular at this pitch.
   const k=scale,w=.251*k,h=w*9/16/(c-a)
   const x=(u:number)=>w*((u-a)/(c-a)-.5),y=(v:number)=>h*((t+crop)/2-v)
-  b.box([0,0,.007*k],[.263*k,.204*k,.018*k],jacket,.005*k)
+  const plate=.01625*k,front=plate-.00112
+  b.box([0,0,front-.009*k],[.263*k,.204*k,.018*k],jacket,.005*k)
   const l=a+9,r=c-10
-  b.face([x((l+r)/2),0,.01625*k],x(r)-x(l),y(t)-y(crop),M.portion(bank,l/718,t/718,(r-l)/718,(crop-t)/718))
+  b.face([x((l+r)/2),0,facing(front,plate)],x(r)-x(l),y(t)-y(crop),M.portion(bank,l/718,t/718,(r-l)/718,(crop-t)/718))
   for(const side of pair){
    b.box([0,side*.088*k,.016*k],[.242*k,.007*k,.004*k],gate,.001*k)
    // Moulded terminal shields, one inspection well per pole. Leave

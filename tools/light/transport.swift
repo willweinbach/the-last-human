@@ -139,6 +139,13 @@ func save(_ buffer:MTLBuffer,_ name:String){
  let blob=Data(bytesNoCopy:buffer.contents(),count:buffer.length,deallocator:.none)
  try! blob.write(to:URL(fileURLWithPath:base+name),options:.atomic)
 }
+do {
+ let cells=lamps.length/64*160*160
+ let shadow=allocate(cells*2,"fixture visibility",false)
+ run("fixtureDepth",items:cells,output:shadow)
+ save(shadow,"fixtures.raw")
+}
+if settings["FIXTURES_ONLY"] == "1" { exit(0) }
 run("raster",items:Int(params.charts),output:raw,step:Int(params.charts))
 run("primary",items:count,output:raw)
 run("incident",items:meta.nVerts,output:raw)

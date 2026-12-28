@@ -55,10 +55,25 @@ export function reelCan(b:Model,p:Vec,openTop:boolean,tone=silicate){
 }
 /** Drop-front folders have narrow metal stays at the corners and
  * a separate deep overhanging lid. No glued-on facility labels. */
-function fileBox(b:Model,p:Vec,i:number,turn:number){
+function fileBox(b:Model,p:Vec,i:number,turn:number,serial:number){
  b.at(p,turn,()=>{
   const w=.367,d=.254,h=.127
   b.box([0,.059,0],[w,.118,d],board[i],0,59)
+  // Opposite the terminal, the missing call is still in the archive.
+  // Sliding cards sit between folded steel rails. The tab is a cut
+  // extension of the card; there is no printing on the outer box.
+  const no=String(serial).padStart(3,'0')
+  const tag=serial===41?M.seal:serial%17===0?verde:serial%9===0?M.ochre:null
+  const date=serial===41?'01:12:54':String(1+Math.floor((serial-1)/84)).padStart(2,'0')+' / '+String((serial-1)%28+1).padStart(2,'0')
+  b.box([0,.041,.128],[.154,.052,.004],nickel,0,31)
+  b.face([0,.041,.1313],.145,.042,M.ivory)
+  for(const t of sides){
+   b.box([.074*t,.041,.131],[.005,.049,.006],pin,0,31)
+   b.box([0,.041+.023*t,.131],[.15,.005,.006],pin,0,31)
+  }
+  if(tag)b.box([.085,.044,.13],[.016,.03,.002],tag,0,31)
+  b.text([-.035,.041,.1326],.044,.018,no,K.char,'label')
+  b.text([.031,.041,.1326],.059,.0093,date,K.char,'micro')
   b.box([0,h-.026,0],[w+.006,.052,d+.006],board[i],.0015)
   for(const s of sides){
    // Formed sheet wraps the corners of the box and its overhanging
@@ -77,7 +92,7 @@ function fileBox(b:Model,p:Vec,i:number,turn:number){
   b.box([0,.075,d*.5+.002],[w-.018,.002,.004],scuffed,0,24)
  })
 }
-function stack(b:Model,x:number,y:number,i:number,seed:number){
+function stack(b:Model,x:number,y:number,i:number,seed:number,first:number){
  const rand=seeded(seed)
  const n=i===3?7:6
  const parts=[carcass,ash,silicate,M.patina]
@@ -85,7 +100,7 @@ function stack(b:Model,x:number,y:number,i:number,seed:number){
   const z=.154+rand()*.009
   const v=(k-(n-1)/2)*(n===7?.329:.39)
   // One or two stacks are being returned. Empty spaces reveal shelf depth.
-  if(rand()<.102)continue
+  if(rand()<.132&&first+k*2!==41)continue
   if(n===7){
    const count=2+Math.floor(4*rand())
    for(let j=0;j<count;j++){
@@ -95,7 +110,7 @@ function stack(b:Model,x:number,y:number,i:number,seed:number){
    const count=rand()<.18?1:2
    const ix=rand()>.78?Math.floor(rand()*5):i%5
    for(let j=0;j<count;j++){
-    fileBox(b,[x+v+rand()*.009,y+j*.127,z+rand()*.003-.002],ix,rand()*.045-.022)
+    fileBox(b,[x+v+rand()*.009,y+j*.127,z+rand()*.003-.002],ix,rand()*.045-.022,first+k*2+j)
    }
   }
  }
@@ -109,7 +124,11 @@ function shelving(b:Model,face:number,i:number){
    b.box([0,y-.005,.309],[depth,.035,.014],k===0?slate:ash,0,31)
    if(k<7){
     const id=(k===3||k===5&&i%3===1)?3:(k+i)%3
-    stack(b,0,y+.012,id,15131+k*137+i*3457+face*179)
+    const aisle=[3,6,2,7,0,9].indexOf(i)
+    // June's tray is in the first open aisle. Skip the reel shelf
+    // when numbering, but leave a missing box's number unassigned.
+    const first=1+aisle*84+12*(k>3?k-1:k)
+    stack(b,0,y+.012,id,15131+k*137+i*3457+face*179,first)
    }
   }
   for(const s of sides){

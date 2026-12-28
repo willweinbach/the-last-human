@@ -23,6 +23,7 @@ export type Fault = 'busy' | 'silent' | 'length' | 'limit' | 'unavailable' | 'in
 export type Result = {reading:Reading; reply:string}
 export type ServerMessage =
  | {type:'stream'}
+ | {type:'verified';reason:'decision'|'early';cut:boolean}
  | {type:'input'|'recognized'; words:string}
  | {type:'output'; words:string; atMs?:number; endMs?:number}
  | {type:'result'; words:string; result?:Result}
@@ -30,11 +31,14 @@ export type ServerMessage =
  | {type:'error'; reason:Fault}
 
 export interface RadioState {
+ microphoneTurn?:boolean
+ written?:boolean
  streaming?:boolean
  streamingAt?:number
  streamingIndex?:number
  online:boolean
  inputUnavailable?:boolean
+ retryVoice?:boolean
  phase:'idle'|'connecting'|'listening'|'thinking'|'delivered'|'speaking'|'offline'
  listening:boolean
  speaking:boolean

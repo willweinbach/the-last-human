@@ -4,12 +4,34 @@ import {Box3,Vector3} from 'three'
 import {Model} from '../tools/level/geometry.ts'
 import {tapeSocket} from '../tools/level/interlock/cartridge.ts'
 import {voteCells} from '../tools/level/interlock/votes.ts'
-import {Rig} from '../src/scene/set.ts'
+import {Rig,voteLight} from '../src/scene/set.ts'
 import {agents,stations,type StationID} from '../shared/site.ts'
 import {newIncident} from '../shared/story/core.ts'
 import {Walking} from '../shared/walk.ts'
-import {LEVEL_VERSION,STRIDE,type LevelIndex} from '../shared/level.ts'
+import {circuits,LEVEL_VERSION,STRIDE,type LevelIndex} from '../shared/level.ts'
 import {O} from '../tools/level/frame.ts'
+
+test('the vote lenses dim twice before going dark and a vote takes precedence over the alarm',()=>{
+ const s=newIncident(61)
+ for(const [i,id] of agents.entries()){
+  assert.equal(circuits[18+i],'v'+id)
+  const m=s.people[id]
+  s.t=18
+  const light=()=>voteLight(s,id,false)
+  assert.equal(light(),1)
+  m.debate={harm:'Her ambulance never came.'}
+  assert.equal(light(),.4)
+  m.debate.alternative='Let the dispatcher hear appeals.'
+  assert.equal(light(),.12)
+  m.debate.clue='call'
+  assert.equal(light(),.12)
+  m.stance='withdraw'
+  assert.equal(light(),0)
+  s.t=6.15
+  assert.equal(light(),0)
+  assert.equal(voteLight(s,id,true),0)
+ }
+})
 
 function study(){
  const b=new Model()

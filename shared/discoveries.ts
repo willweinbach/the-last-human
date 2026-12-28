@@ -56,8 +56,8 @@ export const discoveries: Record<HiddenFile, Discovery> = {
     room: 'ops', p: [10.66, top + 0.006, -18.067], yaw: -1.77, flat: true,
     width: 0.222, height: 0.142, depth: 0.006
   },
-  consent: hanging('archive', -6.51, -4.16, 2.073, 0.251, 0.344, 0.015),
-  echo: hanging('compute', 10.717, -7.702, -0.428, 0.142, 0.211, 0.031)
+  consent: hanging('archive', -6.51, -4.16, 0.61, 0.251, 0.344, 0.015),
+  echo: hanging('compute', 10.717, -7.702, -3, 0.142, 0.211, 0.031)
 }
 export const hiddenFiles = Object.keys(discoveries) as HiddenFile[]
 
@@ -67,6 +67,6 @@ export const clueApproach: Record<HiddenFile, Point> = {
   call: [-4.53, 9.85],
   order: [-19.55, 4.71],
   routes: [9.81, -18.07],
-  consent: [-7.19, -5.39],
-  echo: [12.01, -7.11]
+  consent: [-5.35, -4.97],
+  echo: [9.31, -7.50]
 }

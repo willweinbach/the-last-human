@@ -91,7 +91,7 @@ for(const via of ['text','voice'] as const)for(const id of agents){
    const s=newIncident(41)
    tune(s,id)
    playTurn(s,id,'I’ll shut you down.',via)
-   advance(s,16)
+   advance(s,20)
    assert.ok(blocked(s,id))
    const response=playTurn(s,id,line,via).response
    assert.equal(s.people[id].reprisal,undefined,id+' '+line+' → '+response)

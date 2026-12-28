@@ -1,10 +1,12 @@
 import {choices, commands, glyph, labels, rebind, standard, type Command} from './keyboard.ts'
 import {Film} from './film.ts'
+import {restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
+import {carriedKey} from './transition.ts'
 import {AdaOrbit} from './ada-orbit.ts'
 import {Camera} from '../scene/camera.ts'
 import {firstFrame, readyForRehearsal} from '../scene/first-frame.ts'
 import {Rig} from '../scene/set.ts'
-import {agents, agentName, people, isAgent, stations, type Agent, type StationID} from '../../shared/site.ts'
+import {agents, agentName, rooms, people, isAgent, stations, type Agent, type StationID} from '../../shared/site.ts'
 import {Walking} from '../../shared/walk.ts'
 import {newIncident, moveRoom, displayTime, remaining, stanceName} from '../../shared/story/core.ts'
 import {shiftResult, type ShiftRecord} from './comparison.ts'
@@ -37,14 +39,14 @@ import {
   transferClock,
   type RadioTab
 } from './screens.ts'
-import {aimTilt, nearbyStation, pick, pickDiscovery, ray} from './aim.ts'
+import {aimTilt, nearbyStation, pick, pickDiscovery, pickRadio, ray} from './aim.ts'
 import {viewObject, inspection} from './inspection.ts'
 import {CloseUp} from './close-up.ts'
 import {codeSlots, keypadAction} from './keypad.ts'
 import {Input, focusFirst} from './input.ts'
 import {FnKey} from './fn-key.ts'
 import {Instruments, phase} from './hud.ts'
-import {emergencyDuration, emergencyLight} from '../audio/emergency.ts'
+import {emergencyLight} from '../audio/emergency.ts'
 import {voiceReady} from '../../shared/radio/wire.ts'
 
 type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'ending'
@@ -78,6 +80,9 @@ export class Client {
   opening = $('#opening')
   film = new Film(failed => this.skipFilm(failed))
   private needsBriefing = false
+  private shiftsPlayed = 0
+  private pressedAt?: number
+  private arrivedAt = 0
   load = $('#wait')
   stage = $('#stage')
   canvas = $<HTMLCanvasElement>('#view')
@@ -119,10 +124,13 @@ export class Client {
         const direction = ray(pose, this.lens, width, height, x - left, y - top)
         const item = pickDiscovery(this.w, this.s, direction, touch, pose)
         if (item) return this.viewItem(item)
+        const deck = pickRadio(this.w, touch, direction, pose)
+        if (deck) return this.deskChannel(deck.channel)
         const id = pick(this.w, this.s, direction, touch, pose)
         if (id) this.use(true, id)
       },
-      capture: code => this.bindKey(code) || this.keypadKey(code),
+      capture: code => carriedKey(this.status, performance.now() - this.arrivedAt, code,
+        document.activeElement?.id === 'view-report') || this.bindKey(code) || this.keypadKey(code),
       key: code => this.key(code),
       turn: (dx, dy) => {
         if (this.free) this.w.look(dx, dy)
@@ -146,8 +154,25 @@ export class Client {
       }
     })
     window.addEventListener('blur', () => this.fnKey.watch(false))
+    window.addEventListener('pagehide', () => this.checkpoint())
+    const recoverAudio = () => {
+      if (this.status === 'play' && !this.menu) {
+        this.sound?.recoverOutput()
+        this.radio?.recoverOutput()
+      }
+    }
+    window.addEventListener('pointerdown', recoverAudio)
+    window.addEventListener('keydown', e => { if (!e.repeat) recoverAudio() })
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.fnKey.watch(false)
+      if (document.hidden) {
+        this.fnKey.watch(false)
+        this.checkpoint()
+      }
+      if (this.status === 'outro' || this.status === 'ending') {
+        this.sound?.pause(document.hidden)
+        this.radio?.holdLine(document.hidden)
+        this.previous = performance.now()
+      }
     })
     const resize = () => {
       this.timing.reset()
@@ -162,6 +187,14 @@ export class Client {
       if (this.menu === 'settings') this.displaySize()
     }
     window.addEventListener('resize', resize)
+    // macOS can change the drawable scale without a CSS resize.
+    const watchDensity = () => {
+      matchMedia('(resolution: ' + devicePixelRatio + 'dppx)').addEventListener('change', () => {
+        watchDensity()
+        resize()
+      }, {once: true})
+    }
+    watchDensity()
     this.watchGraphics()
     document.addEventListener('fullscreenchange', () => {
       this.fullscreenControl()
@@ -178,8 +211,7 @@ export class Client {
         if (event !== 'pointermove' || id !== this.previewed) this.preview(id)
       })
     this.drawer.addEventListener('pointerleave', () => this.preview())
-    // Paper records open on the object. The first action there is the
-    // disclosure itself. Enter reveals its controls without sending a file.
+    // Opening the recipient list never transfers a file.
     this.drawer.addEventListener('toggle', event => {
       const target = event.target
       if (target instanceof HTMLDetailsElement && target.open && target.matches('.station-tools>details') &&
@@ -267,11 +299,14 @@ export class Client {
     }
   }
   get free() {
-    return this.status === 'play' && !this.menu && !this.panel
+    return this.status === 'play' && !this.menu && !this.panel && !this.radio?.settling
   }
   enter(stage: Stage) {
     if (this.status === 'home' && stage !== 'home') this.orbit.stop()
     this.status = stage
+    if (stage === 'home') this.mainMenu()
+    if (stage === 'outro' || stage === 'ending') this.discard()
+    this.arrivedAt = performance.now()
     document.body.dataset.stage = stage
     const playing = stage === 'play'
     show(this.home, stage === 'home')
@@ -293,27 +328,71 @@ export class Client {
       this.open(undefined)
     }
   }
-  start(film: boolean, needsBriefing = false) {
+  private saved?: Resume
+  private restoring?: Resume
+  private savedAt = -Infinity
+  private warn = (event: BeforeUnloadEvent) => {
+    if (this.status === 'play' && !this.s.ending) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+  }
+  private checkpoint() {
+    if (this.status !== 'play' || !this.w || !this.radio?.arrival || this.radio.settling) return
+    this.savedAt = this.s.t
+    // A private browser may deny sessionStorage or run out of room.
+    // Only subscribe to beforeunload while there isn't a working save.
+    const stored = storeShift(saveShift(this.s, this.w, this.radio.arrival.checkpoint(), this.nav.pin))
+    if (!stored) window.addEventListener('beforeunload', this.warn)
+    else window.removeEventListener('beforeunload', this.warn)
+  }
+  private discard() {
+    storeShift('')
+    window.removeEventListener('beforeunload', this.warn)
+    this.saved = this.restoring = undefined
+  }
+  private mainMenu() {
+    this.saved = tabShift(caseSeed(query.get('seed')))
+    const shift = this.saved?.story
+    const button = $('.begin', this.home)
+    text(button, shift ? 'Resume Shift' : 'Begin Shift')
+    show($('.fresh', this.home), !!shift)
+    const info = $('.saved-case', this.home)
+    if (shift) text(info, rooms[shift.room].name + '  ·  ' + displayTime(remaining(shift)))
+    show(info, !!shift)
+  }
+  private launch() {
+    if (this.saved) this.start(false, false, this.saved)
+    else this.start(true)
+  }
+  start(film: boolean, needsBriefing = false, resume?: Resume) {
     if (this.loading) return
     this.needsBriefing = needsBriefing
     this.dispose()
+    this.savedAt = -Infinity
+    if (resume) this.seed = resume.story.seed
+    else this.discard()
+    this.restoring = resume
     this.ending.replaceChildren()
     this.epilogue = undefined
     if (this.previousShift?.seed !== this.seed) this.previousShift = undefined
-    this.incident = newIncident(this.seed)
+    this.incident = resume?.story ?? newIncident(this.seed)
     this.timing = new PictureTiming()
     this.lastFilmDraw = -Infinity
-    this.time = this.endTime = 0
+    this.time = this.s.t
+    this.endTime = 0
     this.draft = {}
     this.lastChange = ''
     this.error = ''
     this.hud.reset()
+    if (resume) this.hud.pointer = this.s.log.length
     this.radio = new Radio(this.s, {
       online: true,
+      opening: {first: this.shiftsPlayed === 0, air: () => this.sound!.air, resume: resume?.opening},
       audible: this.pref.audible,
       onTextInput: id => {
         if (this.status === 'play' && !this.menu && !this.s.ending && this.s.active === id)
-          this.radioOpen(true)
+          this.voiceFallback()
       },
       onChange: () => {
         this.lastChange = ''
@@ -383,7 +462,12 @@ export class Client {
       this.sound?.scene(this.camera.level.actors, this.camera.rig.transforms)
       if (!this.recovering) {
         this.w = new Walking(this.camera.level.solids)
+        if (this.restoring) restorePosition(this.w, this.restoring)
         this.nav = new Navigation(this.w)
+        if (this.restoring) {
+          this.nav.mark(this.s, this.restoring.pin)
+          this.nav.update(this.s, this.pref.autoRoute, true)
+        }
       }
       await Promise.all([
         document.fonts.load('400 18px "Messina Sans Mono"'),
@@ -466,9 +550,12 @@ export class Client {
     if (!current() || camera.gl.isContextLost()) return
     this.enter('play')
     this.canvas.focus({preventScroll: true})
-    this.radio!.tune('ada', false)
+    this.shiftsPlayed++
+    if (!this.restoring) this.radio!.tune('ada', false)
     this.hud.channel(this.s, this.radio!.state, this.pref)
-    this.sound?.openingAlarm()
+    if (!this.restoring) this.sound?.openingAlarm()
+    this.restoring = this.saved = undefined
+    this.checkpoint()
     this.previous = performance.now()
     if (document.hidden) this.overlay('pause')
   }
@@ -661,9 +748,11 @@ export class Client {
   }
   open(panel?: Panel, focus = false) {
     if (panel && this.status !== 'play') return
+    const returning = !!this.panel && !panel
     const fromNavigation = !!document.activeElement?.closest('.drawer-nav')
     this.controls.clear()
     this.controls.unlock()
+    if (this.panel === 'station' && this.station === 'call' && panel !== 'station') this.sound?.leaveDeck()
     if (this.status === 'play' && this.station === 'recorder' && panel !== 'station') {
       const reminder = pendingFilter(this.s)
       if (reminder) this.hud.toast(this.s, reminder, 6)
@@ -678,7 +767,10 @@ export class Client {
     if (!panel) {
       this.drawer.innerHTML = ''
       this.markup = ''
-      if (this.free) this.canvas.focus({preventScroll: true})
+      if (this.free) {
+        this.canvas.focus({preventScroll: true})
+        if (returning) this.controls.resumeLook()
+      }
       return
     }
     this.nav.update(this.s, this.pref.autoRoute, true)
@@ -696,7 +788,7 @@ export class Client {
       else focusFirst(this.drawer, '.radio-tabs [aria-pressed="true"]')
     }
     else if (panel === 'station') {
-      focusFirst(this.drawer, '.station-tools>details>summary, [data-go^="act/"]:enabled, [data-go="echo-play"]:enabled')
+      focusFirst(this.drawer, '.station-tools>button:first-child:enabled, .station-tools>details>summary, [data-go^="act/"]:enabled, [data-go="echo-play"]:enabled')
       if (!this.drawer.contains(document.activeElement)) focusFirst(this.drawer)
     }
     else if (fromNavigation) focusFirst(this.drawer, '.drawer-nav [aria-current="page"]')
@@ -769,7 +861,7 @@ export class Client {
     ].join(':')
   }
   refresh() {
-    if (!this.panel || this.panel === 'view') return
+    if (!this.panel || this.panel === 'view' && this.closeUp?.prop !== 'call') return
     const tag = this.change()
     const inTalk = this.panel === 'radio' && this.radioTab === 'talk'
     let follow = false
@@ -787,13 +879,14 @@ export class Client {
         if (this.markup !== markup) this.rebuild(markup)
       }
     }
-    if (this.panel === 'inspect') {
+    if (this.panel === 'inspect' || this.panel === 'view' && this.closeUp?.prop === 'call') {
       const play = $('[data-go^="play-file/"]', this.drawer)
       if (play) {
-        const playing = this.sound?.recording === this.item?.id
+        const playing = this.sound?.recording === (this.panel === 'view' ? 'call' : this.item?.id)
         if (play.getAttribute('aria-pressed') !== String(playing)) {
           play.setAttribute('aria-pressed', String(playing))
-          text(play, playing ? 'Stop Playback' : this.item?.id === 'call' ? '▶ Hear June' : '▶ Hear Eve')
+          const label = play.querySelector<HTMLElement>('.tape-label') ?? play
+          text(label, playing ? 'Stop Playback' : this.panel === 'view' || this.item?.id === 'call' ? '▶ Hear June' : '▶ Hear Eve')
         }
       }
     }
@@ -804,6 +897,8 @@ export class Client {
         const play = $('[data-go="act/play"], [data-go="echo-play"]', this.drawer)
         const switchFocus = document.activeElement === (recording ? play : stop)
         show(stop, recording)
+        const waiting = $('.line-wait', this.drawer)
+        if (waiting) show(waiting, !!this.sound?.waitingForCall)
         if (play) {
           show(play, !recording)
           if (switchFocus) (recording ? stop : play).focus({preventScroll: true})
@@ -850,7 +945,7 @@ export class Client {
       )
       const call = $('[data-go="ptt"]', this.drawer)
       if (call) text(call, state.listening ? 'Release to Finish' : state.phase === 'connecting' ? 'Opening Mic' :
-        voiceReady(state) ? 'Hold to Talk' : 'Hold to Retry Voice')
+        state.inputUnavailable || state.retryVoice ? 'Hold to Retry Voice' : 'Hold to Talk')
       const cue = $('.cue-notice', this.drawer)
       if (cue) {
         text(cue, state.notice)
@@ -887,7 +982,7 @@ export class Client {
       document.activeElement?.scrollIntoView({block: 'nearest'})
   }
   tune(id: Agent) {
-    this.radio?.tune(id, this.s.t >= emergencyDuration)
+    this.radio?.tune(id)
     if (this.radio) this.hud.channel(this.s, this.radio.state, this.pref)
     if (this.panel === 'radio' || this.panel === 'quick') {
       const compose = this.radioTab === 'talk' && !this.controls.selectingByTouchOrPad
@@ -900,15 +995,35 @@ export class Client {
     this.radioTab = tab
     this.open('radio', type)
   }
+  private answerCaller() {
+    const caller = this.free && this.radio?.arrival?.answer
+    if (caller) this.radio?.tune(caller, false)
+  }
+  private voiceFallback() {
+    if (this.controls.occupied) this.radio?.deferEditor(glyph(this.pref.keys.KeyT))
+    else this.radioOpen(true)
+  }
   talk(on: boolean, cancelled = false) {
     if (!on) {
-      void this.radio?.talk(false, cancelled)
+      const since = this.pressedAt
+      this.pressedAt = undefined
+      const tap = since !== undefined && performance.now() - since < 350
+      void this.radio?.talk(false, cancelled || tap)
+      if (!cancelled && since !== undefined && this.free) {
+        if (tap) this.open('quick')
+        else if (this.radio && !voiceReady(this.radio.state)) this.voiceFallback()
+      }
       return
     }
     if (this.status !== 'play' || this.menu) return
+    this.answerCaller()
     if (!this.s.active) this.radio?.tune('ada', false)
-    if (this.radio && !voiceReady(this.radio.state) && this.panel !== 'radio') {
-      this.radioOpen(true)
+    this.pressedAt = this.free ? performance.now() : undefined
+    if (this.sound?.recording === 'call') return
+    const state = this.radio?.state
+    if (state && !voiceReady(state) && this.panel !== 'radio' &&
+      (state.inputUnavailable || !state.retryVoice)) {
+      if (state.inputUnavailable || !this.free) this.voiceFallback()
       return
     }
     void this.radio?.talk(true)
@@ -917,7 +1032,12 @@ export class Client {
     const ok = this.radio?.send(line, (id, words) => {
       if (!this.draft[id]) this.draft[id] = words
     })
-    if (ok) this.sound?.interruptAlarm()
+    if (ok) {
+      // An explicit answer takes the line. A refused send must not
+      // interrupt June, nor should a chosen interruption count as heard.
+      if (this.sound?.recording) this.sound.stopRecording()
+      this.sound?.interruptAlarm()
+    }
     if (!ok) this.hud.toast(this.s, 'The radio is busy. Stop the voice or wait for the reply.')
     else if (this.panel === 'radio' && this.radioTab === 'talk') {
       const transcript = $('.transcript', this.drawer)
@@ -933,16 +1053,25 @@ export class Client {
     if (!this.free) return
     const item = !hit && this.hud.nearItem(this.s, this.w, this.pref.touch)
     if (item) return this.viewItem(item)
+    const deck = !hit && pickRadio(this.w, this.pref.touch)
+    if (deck) return this.deskChannel(deck.channel)
     const id = hit ?? this.hud.reachable(this.s, this.w, this.pref.touch)
     if (!id) {
-      if (!quiet && !aimTilt(this.s, this.w, this.pref.touch, this.nav.target) && !this.w.gateInSight()) {
+      const gate = this.w.gateInSight()
+      const owner = gate && this.s.gates[gate]
+      if (owner) return this.deskChannel(owner)
+      if (!quiet && !aimTilt(this.s, this.w, this.pref.touch, this.nav.target) && !gate) {
         const near = nearbyStation(this.s, this.w)
-        this.hud.toast(this.s, near ? 'Face the ' + stations[near].label.toLowerCase() + '.' :
+        this.hud.reachHint(this.s, near ? 'Face the ' + stations[near].label.toLowerCase() + '.' :
           'Move closer and face an item or a station.')
       }
       return
     }
     this.inspectStation(id)
+  }
+  private deskChannel(channel?: Agent) {
+    if (channel && channel !== this.s.active) this.tune(channel)
+    this.radioOpen()
   }
   private viewItem(id: Readable) {
     if (!this.free) return
@@ -977,6 +1106,7 @@ export class Client {
     } else this.hud.toast(this.s, response.message)
   }
   act(action: string, held = 0) {
+    if (this.radio?.settling) return
     const id = this.station
     if (this.menu || this.panel !== 'station' || !id || this.s.ending) return
     if (!held) this.controls.cancelHold()
@@ -1027,6 +1157,7 @@ export class Client {
       return
     }
     if (!this.radio?.relay(item)) this.hud.toast(this.s, 'Wait for the reply. Then send it again.')
+    else if (this.sound?.recording) this.sound.stopRecording()
   }
   hint() {
     const task = this.nav.hint(this.s)
@@ -1034,6 +1165,7 @@ export class Client {
     this.hud.toast(this.s, task.detail, 7)
   }
   key(code: string) {
+    if (this.radio?.settling && !this.menu && code !== 'KeyP') return true
     if (this.status === 'opening') {
       if (['Escape', 'Enter'].includes(code)) this.skipFilm()
       else if (code === 'Space') this.go('playback')
@@ -1041,7 +1173,7 @@ export class Client {
       else return false
       return true
     }
-    if (this.status === 'outro' && ['Escape', 'Space', 'Enter'].includes(code)) {
+    if (this.status === 'outro' && code === 'Escape') {
       this.finish()
       return true
     }
@@ -1054,7 +1186,8 @@ export class Client {
       return code === 'KeyP'
     }
     if (this.status === 'home' && code === 'Enter') {
-      this.start(true)
+      if (document.activeElement instanceof HTMLButtonElement) return false
+      this.launch()
       return true
     }
     if (this.status !== 'play') return false
@@ -1064,6 +1197,10 @@ export class Client {
     }
     if (code === 'KeyP') {
       this.overlay('pause')
+      return true
+    }
+    if (code === 'KeyE' && this.panel === 'view' && this.closeUp?.prop === 'call') {
+      this.go('play-file/call')
       return true
     }
     if (code === 'KeyE' && (this.panel === 'view' || this.panel === 'station' || this.panel === 'inspect')) {
@@ -1096,9 +1233,13 @@ export class Client {
     return false
   }
   go(action: string) {
+    if (this.radio?.settling && !this.menu) return
     const [op, v, option] = action.split('/')
     switch (op) {
       case 'start':
+        this.launch()
+        break
+      case 'fresh':
         this.start(true)
         break
       case 'playback':
@@ -1120,7 +1261,7 @@ export class Client {
         if (this.loading) break
         selectPicture(this.pref, 'light')
         if (this.recovering) void this.prepare()
-        else this.start(false, this.needsBriefing)
+        else this.start(false, this.needsBriefing, this.restoring)
         break
       case 'bind': {
         const id = v as Command
@@ -1155,6 +1296,7 @@ export class Client {
         this.back()
         break
       case 'home':
+        if (this.status === 'play' || this.recovering) this.discard()
         this.dispose()
         this.enter('home')
         focusFirst(this.home)
@@ -1174,6 +1316,7 @@ export class Client {
         break
       case 'radio':
       case 'type':
+        this.answerCaller()
         this.radioOpen(op === 'type')
         break
       case 'respond':
@@ -1182,6 +1325,7 @@ export class Client {
         this.open('quick')
         break
       case 'quick':
+        this.answerCaller()
         this.open('quick')
         break
       case 'say': {
@@ -1211,7 +1355,8 @@ export class Client {
         }
         break
       case 'play-file':
-        if (!this.menu && this.panel === 'inspect' && this.item?.id === v && (v === 'call' || v === 'echo')) {
+        if (!this.menu && (this.panel === 'inspect' && this.item?.id === v ||
+            this.panel === 'view' && this.closeUp?.prop === 'call' && v === 'call') && (v === 'call' || v === 'echo')) {
           if (this.sound?.recording === v) this.sound.stopRecording()
           else {
             this.radio?.cancelPending()
@@ -1274,6 +1419,29 @@ export class Client {
       case 'use-focus':
         this.use(op === 'use-focus')
         break
+      case 'face':
+        if (this.menu || this.panel !== 'station' || !isFile(this.station) || v !== 'use') break
+        if (this.station === 'call' || this.station === 'echo') {
+          if (this.sound?.recording === this.station) this.sound.stopRecording()
+          else if (this.station === 'call') this.act('play')
+          else this.go('echo-play')
+          break
+        }
+        this.go('read-station')
+        break
+      case 'read-station': {
+        if (this.menu || this.panel !== 'station') break
+        const tools = this.drawer.querySelector<HTMLDetailsElement>('.station-tools>details')
+        const record = tools?.querySelector<HTMLDetailsElement>('.clue-reading')
+        if (tools && record) {
+          tools.open = record.open = !(tools.open && record.open)
+          if (tools.open) {
+            focusFirst(record, 'summary')
+            record.scrollIntoView({block: 'nearest'})
+          } else focusFirst(this.drawer, '[data-go="read-station"]')
+        }
+        break
+      }
       case 'act':
         this.act(v)
         break
@@ -1288,7 +1456,7 @@ export class Client {
     this.previousShift = current.record
     this.enter('ending')
     this.ending.scrollTop = 0
-    focusFirst(this.ending, 'button')
+    focusFirst(this.ending, '.report-title h2')
   }
   tick(now: number) {
     requestAnimationFrame(t => this.tick(t))
@@ -1318,33 +1486,32 @@ export class Client {
       return
     }
     if (this.status === 'play') {
-      const before = this.s.t
       this.hud.advance(delta)
       this.radio.advanceClock(delta)
+      if (this.radio.settling) this.controls.clear()
       const move = this.controls.step(dt)
-      this.w.step(dt, move, this.s.gates, startYaw)
-      moveRoom(this.s, this.w.room)
+      const arrival = this.radio.arrival
+      this.w.officeOnHold = arrival?.phone === 'office'
+      if (!this.radio.settling) {
+        this.w.step(dt, move, this.s.gates, startYaw)
+        moveRoom(this.s, this.w.room)
+      }
       this.radio.update()
       this.hud.events(this.s)
       this.nav.update(this.s, this.pref.autoRoute)
       this.sound.update(this.w, this.radio.state)
+      this.hud.audioStatus(this.s, this.sound.interrupted)
+      if (this.s.t - this.savedAt >= 3) this.checkpoint()
       if (this.sizing === 'native') {
-        const r = this.radio.state
-        const hall = this.free && this.w.room === 'spine' && !this.s.ending && !this.controls.holding &&
-          !this.sound.recording && !r.busy && !r.listening && !r.speaking && !r.output &&
-          !document.hidden && document.hasFocus()
-        if (this.timing.sample(delta, hall)) {
+        // Judge the picture players actually see, including a busy radio
+        // and walks between rooms. A menu or lost focus interrupts the run.
+        const watching = this.free && !this.loading && !this.s.ending && !document.hidden && document.hasFocus()
+        if (this.timing.sample(delta, watching)) {
           this.camera.options.sizing = 'reduced'
           this.camera.resize()
         }
       }
-      const activeChannel = this.s.active
-      if (before < emergencyDuration && this.s.t >= emergencyDuration && !this.s.ending && !this.sound.recording &&
-          activeChannel && !this.s.people[activeChannel].history.length) {
-        const {busy, listening, speaking} = this.radio.state
-        if (!busy && !listening && !speaking)
-          this.radio.tune(activeChannel, true)
-      }
+      this.sound.ring(arrival?.phone, arrival?.ring ?? 0)
       if (this.s.ending) {
         this.epilogue = lastWords(this.s)
         this.enter('outro')
@@ -1360,11 +1527,14 @@ export class Client {
           this.panel === 'radio' && this.radioTab === 'talk',
           this.sound.recording,
           this.sound.captionPosition,
-          this.sound.announcement
+          this.sound.announcement,
+          this.free ? arrival?.answer : undefined,
+          arrival?.phone && arrival.quiet && !this.radio.state.busy ? arrival.phone : undefined
         )
       }
     } else if (this.status === 'outro') {
-      this.endTime += delta
+      if (document.hidden) return
+      this.endTime += dt
       this.radio.update()
       this.sound.update(this.w, this.radio.state)
       const final = this.epilogue
@@ -1379,18 +1549,20 @@ export class Client {
         text($('strong', caption), name)
         text($('span', caption), page)
         text(this.hud.alert, line ? name + ' · ' + line : '')
-        show(caption, !!line && (!streaming || this.pref.captions || this.pref.muted || !this.pref.audible || !this.pref.voice || !this.pref.master))
+        show(caption, !!line && (!streaming || state.written || this.pref.captions || this.pref.muted || !this.pref.audible || !this.pref.voice || !this.pref.master))
       }
       const duration = final ? Math.max(4.1, Math.min(11, 1.85 + final.body.length * 0.048)) :
-        this.s.ending === 'released' ? 3.15 : 3.6
+        this.s.ending === 'released' ? 6.5 : 3.6
       const {busy, speaking} = this.radio.state
-      const waitForReply = final && (busy || speaking || streaming)
+      // A stalled voice connection may not strand the report. Preserve
+      // the full spoken decision when sound really is playing.
+      const waitForReply = final && (this.radio.playing || this.endTime < 14 && (busy || speaking || streaming))
       if (this.endTime > duration && !waitForReply) {
         this.finish()
         return
       }
     } else if (this.status === 'ending') {
-      this.sound.update(this.w, this.radio.state)
+      if (!document.hidden) this.sound.update(this.w, this.radio.state)
       return
     } else return
     this.time += dt
@@ -1420,6 +1592,9 @@ export class Client {
       guide: this.nav.lights,
       endTime: this.endTime,
       tapeTime: this.sound?.tapeTime,
+      phoneHold: this.radio?.arrival?.phone === 'office' ? (low ? .84 : this.radio.arrival.ring) : 0,
+      phone: this.radio?.arrival?.phone,
+      caller: this.radio?.arrival?.answer,
       writing:
         hold?.action === 'write' || hold?.action === 'copy'
           ? Math.min(1, Math.max(0, (performance.now() - hold.start) / 1000 / hold.duration))

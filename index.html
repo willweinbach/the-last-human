@@ -19,7 +19,11 @@
         <canvas id="ada-orbit" hidden></canvas>
         <img class="ada-still" src="/src/play/ada-still.webp" fetchpriority="high" alt="">
       </div>
-      <button class="primary begin" data-go="start">Begin Shift</button>
+      <div class="launch">
+        <span class="saved-case" id="saved-case" hidden></span>
+        <button class="primary begin" data-go="start" aria-describedby="saved-case">Begin Shift</button>
+        <button class="fresh" data-go="fresh" hidden>New Shift</button>
+      </div>
       <div class="home-tools">
         <h1 class="loading-logo" aria-label="The Last Human">
           <span class="loading-logo-prefix">The Last</span>
@@ -65,7 +69,7 @@
     <section id="ending" aria-label="Case report" hidden></section>
     <section id="drawer" hidden></section>
     <section id="modal" role="dialog" aria-modal="true" hidden></section>
-    <aside id="speech" hidden><strong></strong><span></span></aside>
+    <aside id="speech" hidden><small hidden></small><strong></strong><span></span></aside>
     <output id="notice" hidden></output>
     <div class="sr" id="alert" aria-live="polite" aria-atomic="true"></div>
   </main>

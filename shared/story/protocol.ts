@@ -52,6 +52,9 @@ export type Reprisal={
  cause:'threat'|'lie'|'insult'|'broken'
 }
 export type Memory={
+ // Decisions that outlive a page reload. The tab has no transcript of
+ // the previous connection, so these can never count as a new reply.
+ recalled?:{lastAt?:number;company?:number;choice?:boolean;witness?:boolean;appearance:number[];preference?:Pledge}
  dawn?:import('./dawn.ts').DawnPromise
  dawnRetraction?:{promise:import('./dawn.ts').DawnPromise;afterVote:boolean}
  mark?:StationID
@@ -122,6 +125,11 @@ export type Variant={
 }
 export type PowerOverride={from:Agent;for:Feed;until:number}
 export type Story={
+ // In a live shift the radio times the first three calls to the audio playhead.
+ introductoryRound?:number
+ // A completed local playback is distinct from a file sent over the radio.
+ playedCall?:boolean
+ playedAt?:number
  unlocked?:boolean
  codeEntry?:string
  codeError?:boolean

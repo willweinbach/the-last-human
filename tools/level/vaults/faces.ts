@@ -1,6 +1,6 @@
 /** Register flat manufactured surfaces against their actual photographed
  * aspect. All instruments and transport shells retain independent geometry. */
-import type {Model} from '../geometry.ts'
+import {facing,type Model} from '../geometry.ts'
 import * as M from '../material.ts'
 import {sides,nickel,grip,slate} from './common.ts'
 import {Z,unit} from '../frame.ts'
@@ -86,11 +86,12 @@ function tab(b:Model,x:number,y:number,z:number,w:number,h:number){
 }
 export function driveBank(b:Model,x:number,y:number,z:number,w:number,h:number,rows:number,phase=0){
  const u=w/1000,step=h/rows
- b.box([x,y,z-.009],[w,h,.0177],slate,0,31)
+ const back=z-.01
+ b.box([x,y,back],[w,h,.0177],slate,0,31)
  for(let j=0;j<rows;j++){
   const cuts=carriers[(j+phase)%4],t=y+h*.5-j*step
   const center=t-step*.5,top=cuts[0],span=cuts[4]-top
-  b.face([x,center,z],w,step-.0007,M.portion(M.storage,0,top/1000,1,span/1000))
+  b.face([x,center,facing(back+.0177/2,z)],w,step-.0007,M.portion(M.storage,0,top/1000,1,span/1000))
   for(let k=0;k<2;k++){
    const start=cuts[k+1],height=cuts[k+2]-start-4
    const mid=t-(start+height*.5-top)*step/span,hh=height*step/span

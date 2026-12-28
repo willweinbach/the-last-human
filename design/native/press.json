@@ -1,0 +1,42 @@
+{
+  "order041": {
+    "id": "order041",
+    "sourceDigest": "ff0aeb284d4ece8387411efb189e62ae9112dc7493498c9a277dbb5e85f87c87",
+    "width": 2160,
+    "height": 3840,
+    "file": "output/press/order041-ff0aeb284d4ece83.png",
+    "renderer": "tools/surfaces/press.ts"
+  },
+  "consentForm": {
+    "id": "consentForm",
+    "sourceDigest": "a98332b0cb5156ddae422f4ee7fbca53b22d845fc89652a62bcf59857a02c351",
+    "width": 2160,
+    "height": 3840,
+    "file": "output/press/consentForm-a98332b0cb5156dd.png",
+    "renderer": "tools/surfaces/press.ts"
+  },
+  "bayPerforated": {
+    "id": "bayPerforated",
+    "sourceDigest": "43103db50649d0ac282fcfe48f9aba1c3b5c7dfdef6f2bfcb9b6e1298b76ec81",
+    "width": 2160,
+    "height": 3840,
+    "file": "output/press/bayPerforated-43103db50649d0ac.png",
+    "renderer": "tools/surfaces/press.ts"
+  },
+  "oxideWind": {
+    "id": "oxideWind",
+    "sourceDigest": "e38149d631682b0bb5ded2daeedde538c98b882d543aeef804c96ed33ff6b2cb",
+    "width": 3840,
+    "height": 2160,
+    "file": "output/press/oxideWind-e38149d631682b0b.png",
+    "renderer": "tools/surfaces/press.ts"
+  },
+  "longNote": {
+    "id": "longNote",
+    "sourceDigest": "7c3c42466792fbca7e3320575d2adb9b030a8426b8278bcca828cd3e12041ce3",
+    "width": 3840,
+    "height": 2160,
+    "file": "output/press/longNote-7c3c42466792fbca.png",
+    "renderer": "tools/surfaces/press.ts"
+  }
+}

@@ -13,7 +13,7 @@ import {form,elbows,flex} from './fabrication.ts'
 import {worktop} from './worktop.ts'
 import {repairs} from './bench.ts'
 
-const sink=M.surface('#edab79',.26,.83,'drawnCopper')
+const sink=M.surface('#f6c3ab',.227,.95,'drawnCopper')
 const chalk=M.surface('#d4d1c3',.46,.16,'abs')
 const switchBody=M.surface('#45494a',.428,.16,'keycap')
 const pcb=M.surface('#1e473b',.39,.22,'resistFilm')
@@ -120,7 +120,9 @@ function probe(b:Model){
   b.lathe([-.139,.191,-.12],[.139,.191,-.12],[
    [0,.011],[.012,.016],[.032,.017],[.069,.015],[.931,.015],[.968,.017],[.988,.016],[1,.011]
   ],grip,20)
-  b.face([.069,-.091,.0094],.029,.027,M.seal)
+  b.box([.069,-.091,.0106],[.031,.029,.0045],under,.002)
+  b.box([.069,-.091,.014],[.025,.023,.008],M.seal,.002)
+  b.text([.069,-.091,.0189],.019,.0061,'RST','#ffe8db','micro')
   b.box([-.07,-.052,-.316],[.061,.047,.016],slate,.004)
   b.box([-.07,-.052,-.327],[.041,.026,.047],grip,.004)
   b.cable(bezier([-.07,-.052,-.349],[-.071,-.052,-.381],[-.034,-.129,-.349],[-.034,-.178,-.343],24),.0065,M.conduit,10)

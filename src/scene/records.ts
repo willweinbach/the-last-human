@@ -126,7 +126,7 @@ export class Records{
     p.matrix('clip',clip)
     p.xyz('eye',frame.x,mirror?-frame.y:frame.y,frame.z)
     p.xyz('forward',...basis(frame.yaw,frame.pitch))
-    p.f('torch',mirror?0:shot.torch===undefined?.42*rig.blackout:+shot.torch)
+    p.f('torch',mirror?0:shot.torch===undefined?(shot.walking.room==='compute'?.55:.42)*rig.blackout:+shot.torch)
     p.f('phase',shot.lowMotion?1:.83+.17*Math.sin(shot.time*3.6))
    }
    if(reading!==close){

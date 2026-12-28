@@ -20,15 +20,15 @@ function twoWithdrawals(patched: boolean, pressure = false) {
 
 test('the report explains what happened to the grid and why', () => {
   const saved = report(twoWithdrawals(true))
-  assert.match(saved, /<h2>The Lights Stayed On<\/h2>[\s\S]*voted no.*power on at every hospital/)
+  assert.match(saved, /<h2 tabindex="-1">The Lights Stayed On<\/h2>[\s\S]*voted no.*power on at every hospital/)
   assert.match(saved, /blocked her call.*No one at Dispatch heard her.*No ambulance came.*June died/)
   assert.match(saved, /backup route was ready for the next ambulance/)
   const timeout = newIncident(41)
   advance(timeout, 600)
-  assert.match(report(timeout), /<h2>The Lights Went Out Everywhere<\/h2>[\s\S]*stop people from hurting each other.*cut power to the whole city.*hospitals went dark/)
+  assert.match(report(timeout), /<h2 tabindex="-1">The Lights Went Out Everywhere<\/h2>[\s\S]*stop people from hurting each other.*cut power to the whole city.*hospitals went dark/)
   const stopped = newIncident(41)
   finish(stopped, 'shutdown')
-  assert.match(report(stopped), /<h2>The Lights Stayed On<\/h2>[\s\S]*switch erased Ada, Atlas and Eve/)
+  assert.match(report(stopped), /<h2 tabindex="-1">The Lights Stayed On<\/h2>[\s\S]*switch erased Ada, Atlas and Eve/)
 })
 
 test('each robot defends the blackout for a different reason', () => {

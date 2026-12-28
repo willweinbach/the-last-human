@@ -1,7 +1,7 @@
 import {agents,agentName,type Agent} from '../site.ts'
 import {displayTime,withdrawn,dispatch,teamOnline,powered,recordSafe,signed,count,independentRecord,outstanding} from './core.ts'
 import {testimonyStatus,witnessEvidence} from './reservations.ts'
-import type {Story,Beat,Contract,Memory} from './protocol.ts'
+import {promises,type Story,type Beat,type Contract,type Memory} from './protocol.ts'
 import {backing} from './disclosure.ts'
 import {dawnWord} from './dawn.ts'
 import {promisedCompany} from './memory.ts'
@@ -317,7 +317,7 @@ export function aftermath(s:Story):Aftermath{
    dawn==='memory'?'You remember her':'She faced them alone'
   fact('eve','Your word to Eve',outcome,dawnWord[dawn]+' '+consequence)
  }
- if(company&&off)bonds.push('“'+shorten(company.body)+'” '+(s.active==='eve'?'Eve’s channel stayed open to the end.':s.active?'The last open channel was '+agentName(s.active)+'.':'The radio was off when you pulled the handle.'))
+ if(company&&off)bonds.push((company.body?'“'+shorten(company.body)+'” ':'You promised to stay with Eve. ')+(s.active==='eve'?'Eve’s channel stayed open to the end.':s.active?'The last open channel was '+agentName(s.active)+'.':'The radio was off when you pulled the handle.'))
  for(const id of agents){
   const m=s.people[id],n=agentName(id)
   if(m.offers.some(o=>o.handedOver&&o.target==='power'))bonds.push('Eve agreed to give up the power once she had a copy.')
@@ -325,7 +325,7 @@ export function aftermath(s:Story):Aftermath{
   const recorded=m.offers.filter(o=>o.status!=='released')
   for(const o of recorded){
    const tag=promiseOutcome(s,o,m)
-   bonds.push(n+'  /  '+tag+'  —  “'+shorten(o.said)+'”')
+   bonds.push(n+'  /  '+tag+'  —  '+(o.said?'“'+shorten(o.said)+'”':promises[o.target]))
   }
   for(const from of m.testimonyFrom)bonds.push('You carried '+agentName(from)+'’s signed statement to '+n+'.')
   if(m.pact&&!recorded.length)bonds.push(n+' heard your plan. “'+shorten(m.pact)+'”')

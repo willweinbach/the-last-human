@@ -1,5 +1,6 @@
 {
   "model": "gpt-image-2.6-sunburst",
+  "artwork": "See renderer on individually printed records",
   "surfaces": [
     {
       "id": "porcelain",
@@ -9,11 +10,11 @@
       "height": 2160,
       "sourceDigest": "d6cf9b5e63c46056599d77db8be1ba721d29eff75104c962cc73447377d31309",
       "verified4K": true,
-      "colorBytes": 247126,
-      "detailBytes": 105550,
+      "colorBytes": 246714,
+      "detailBytes": 105538,
       "neutral": false,
       "meanLuma": 0.7229,
-      "lumaSD": 0.0289
+      "lumaSD": 0.0288
     },
     {
       "id": "concrete",
@@ -23,11 +24,11 @@
       "height": 2160,
       "sourceDigest": "df90c21723d2f19a403c1797e36f2b797923ab4ff9c0d4680243f92fa8871206",
       "verified4K": true,
-      "colorBytes": 350888,
-      "detailBytes": 162334,
+      "colorBytes": 349472,
+      "detailBytes": 162744,
       "neutral": false,
       "meanLuma": 0.6838,
-      "lumaSD": 0.045
+      "lumaSD": 0.0449
     },
     {
       "id": "paint",
@@ -37,11 +38,11 @@
       "height": 2160,
       "sourceDigest": "b5f7b3bfa9f132435ef52f2afb3887bb35d872e3f719761cc087ef1383b137fa",
       "verified4K": true,
-      "colorBytes": 124626,
-      "detailBytes": 128612,
+      "colorBytes": 124054,
+      "detailBytes": 128166,
       "neutral": false,
       "meanLuma": 0.8744,
-      "lumaSD": 0.0131
+      "lumaSD": 0.013
     },
     {
       "id": "powder",
@@ -51,11 +52,11 @@
       "height": 2160,
       "sourceDigest": "f17905457b52b8f080f903d4e1ea9c34944ce29a0b00058e027da75032443260",
       "verified4K": true,
-      "colorBytes": 105604,
-      "detailBytes": 93010,
+      "colorBytes": 105086,
+      "detailBytes": 92314,
       "neutral": false,
       "meanLuma": 0.2732,
-      "lumaSD": 0.0114
+      "lumaSD": 0.0113
     },
     {
       "id": "steel",
@@ -65,11 +66,11 @@
       "height": 2160,
       "sourceDigest": "64fa253f17b5cce9b1449d466b87326e7aa06990158f931cd085d92a3092b2f9",
       "verified4K": true,
-      "colorBytes": 261798,
-      "detailBytes": 89410,
+      "colorBytes": 261568,
+      "detailBytes": 88916,
       "neutral": false,
       "meanLuma": 0.5529,
-      "lumaSD": 0.0398
+      "lumaSD": 0.0397
     },
     {
       "id": "wood",
@@ -79,11 +80,11 @@
       "height": 2160,
       "sourceDigest": "b745bf5da5bcd8d46f13a9ddc8900eb56978a4b9b5637ca5fb593b5f72e887d5",
       "verified4K": true,
-      "colorBytes": 322216,
-      "detailBytes": 91882,
+      "colorBytes": 321740,
+      "detailBytes": 91392,
       "neutral": false,
       "meanLuma": 0.6396,
-      "lumaSD": 0.0436
+      "lumaSD": 0.0434
     },
     {
       "id": "epoxy",
@@ -93,11 +94,11 @@
       "height": 2160,
       "sourceDigest": "ab5c5367d49c5d06f64fd4ce5681a3490b579d58f60c90100351a90a5e001866",
       "verified4K": true,
-      "colorBytes": 218130,
-      "detailBytes": 98732,
+      "colorBytes": 217636,
+      "detailBytes": 99340,
       "neutral": false,
       "meanLuma": 0.4986,
-      "lumaSD": 0.0254
+      "lumaSD": 0.0253
     },
     {
       "id": "rubber",
@@ -107,8 +108,8 @@
       "height": 2160,
       "sourceDigest": "6cfc6d5caf28c3c4971bf6d601ddd5ffcd68ef926eedb5553a5cbf03f0dae6b0",
       "verified4K": true,
-      "colorBytes": 217102,
-      "detailBytes": 94598,
+      "colorBytes": 216668,
+      "detailBytes": 94732,
       "neutral": false,
       "meanLuma": 0.2665,
       "lumaSD": 0.0733
@@ -233,11 +234,11 @@
       "height": 2160,
       "sourceDigest": "2473ebe4bc3df1aa349bbc9f9554f5dda6f9766039444acef878b7c1a01c4520",
       "verified4K": true,
-      "colorBytes": 180162,
-      "detailBytes": 23812,
+      "colorBytes": 179492,
+      "detailBytes": 27480,
       "neutral": true,
       "meanLuma": 0.112,
-      "lumaSD": 0.012
+      "lumaSD": 0.0119
     },
     {
       "id": "fabric",
@@ -247,11 +248,11 @@
       "height": 2160,
       "sourceDigest": "4504943641af4611c12bfc134cc1ccb4dbc7cf8bc7316bc6da83de689191d0f6",
       "verified4K": true,
-      "colorBytes": 346968,
-      "detailBytes": 156588,
+      "colorBytes": 347670,
+      "detailBytes": 156756,
       "neutral": false,
       "meanLuma": 0.1549,
-      "lumaSD": 0.0355
+      "lumaSD": 0.0356
     },
     {
       "id": "paper",
@@ -261,11 +262,11 @@
       "height": 2160,
       "sourceDigest": "35425c4cc6f73c8f27326d1ebc65b7cbd0c32316245ba1e61a6e4117062a97d6",
       "verified4K": true,
-      "colorBytes": 199582,
-      "detailBytes": 98262,
+      "colorBytes": 197792,
+      "detailBytes": 96990,
       "neutral": false,
       "meanLuma": 0.8884,
-      "lumaSD": 0.0198
+      "lumaSD": 0.0197
     },
     {
       "id": "grille",
@@ -275,11 +276,11 @@
       "height": 2160,
       "sourceDigest": "727d17577b507c86f82f04865406a74cd77419ba3a72808a9b07b711c7fe1705",
       "verified4K": true,
-      "colorBytes": 442718,
-      "detailBytes": 192818,
+      "colorBytes": 443346,
+      "detailBytes": 193050,
       "neutral": false,
-      "meanLuma": 0.3175,
-      "lumaSD": 0.1927
+      "meanLuma": 0.3172,
+      "lumaSD": 0.1914
     },
     {
       "id": "asphalt",
@@ -289,11 +290,11 @@
       "height": 2160,
       "sourceDigest": "dbc0f83b0ae1564b19b1a1c8bc1199cfff2144d17023912c1834a1753fbf91fb",
       "verified4K": true,
-      "colorBytes": 493502,
-      "detailBytes": 212914,
+      "colorBytes": 491892,
+      "detailBytes": 212992,
       "neutral": false,
       "meanLuma": 0.2579,
-      "lumaSD": 0.0757
+      "lumaSD": 0.0754
     },
     {
       "id": "blackCeramic",
@@ -303,8 +304,8 @@
       "height": 2160,
       "sourceDigest": "c25aa405b5b6c7c07b200d6215e9d0a0debc49b832c674a9c88cde0bd8780c31",
       "verified4K": true,
-      "colorBytes": 59736,
-      "detailBytes": 10804,
+      "colorBytes": 59476,
+      "detailBytes": 10710,
       "neutral": true,
       "meanLuma": 0.2201,
       "lumaSD": 0.0049
@@ -317,11 +318,11 @@
       "height": 2160,
       "sourceDigest": "884b9d5516360ff905987caa7a9a2830b62de7efec9107010299c085cb76122b",
       "verified4K": true,
-      "colorBytes": 341504,
-      "detailBytes": 119138,
+      "colorBytes": 344754,
+      "detailBytes": 118984,
       "neutral": true,
       "meanLuma": 0.7765,
-      "lumaSD": 0.0212
+      "lumaSD": 0.0211
     },
     {
       "id": "iron",
@@ -331,11 +332,11 @@
       "height": 2160,
       "sourceDigest": "2a2e21950697d106c2e951bf098e29c308d7777337a1f2898e4242a498e0a355",
       "verified4K": true,
-      "colorBytes": 438512,
-      "detailBytes": 125382,
+      "colorBytes": 437204,
+      "detailBytes": 125108,
       "neutral": true,
       "meanLuma": 0.3511,
-      "lumaSD": 0.0443
+      "lumaSD": 0.0442
     },
     {
       "id": "drawnCopper",
@@ -346,10 +347,10 @@
       "sourceDigest": "265e38727f8fdd22fe1902bb7be27e256e2ff5cdefb10be60acf8dea9ca28e32",
       "verified4K": true,
       "colorBytes": 351438,
-      "detailBytes": 79192,
+      "detailBytes": 79150,
       "neutral": true,
       "meanLuma": 0.4986,
-      "lumaSD": 0.0434
+      "lumaSD": 0.0433
     },
     {
       "id": "lead",
@@ -359,8 +360,8 @@
       "height": 2160,
       "sourceDigest": "78eaeea55fb8f05187d1d4cb6087dd8c208d61bba3cde6c44084c88111b36846",
       "verified4K": true,
-      "colorBytes": 205728,
-      "detailBytes": 101322,
+      "colorBytes": 205410,
+      "detailBytes": 100918,
       "neutral": true,
       "meanLuma": 0.177,
       "lumaSD": 0.0099
@@ -373,11 +374,11 @@
       "height": 2160,
       "sourceDigest": "078eee9373cb48c44ee615d80912fa7c0a966db8512ca42c834ef6f498585997",
       "verified4K": true,
-      "colorBytes": 386622,
-      "detailBytes": 93788,
+      "colorBytes": 386538,
+      "detailBytes": 93674,
       "neutral": true,
       "meanLuma": 0.6825,
-      "lumaSD": 0.0293
+      "lumaSD": 0.0292
     },
     {
       "id": "titan",
@@ -387,11 +388,11 @@
       "height": 2160,
       "sourceDigest": "ef355664783961fc41640bbafefafb06e2b5e5b31dead047fb05f248eb450dd6",
       "verified4K": true,
-      "colorBytes": 420244,
-      "detailBytes": 124092,
+      "colorBytes": 420096,
+      "detailBytes": 124616,
       "neutral": true,
       "meanLuma": 0.5701,
-      "lumaSD": 0.0258
+      "lumaSD": 0.0257
     },
     {
       "id": "plexi",
@@ -401,8 +402,8 @@
       "height": 2160,
       "sourceDigest": "5b26982389a82f12185af0a775b240a254f925e334c703ec50b99be82cfa0242",
       "verified4K": true,
-      "colorBytes": 54570,
-      "detailBytes": 8356,
+      "colorBytes": 54128,
+      "detailBytes": 8324,
       "neutral": true,
       "meanLuma": 0.0092,
       "lumaSD": 0.0067
@@ -415,11 +416,11 @@
       "height": 2160,
       "sourceDigest": "aad0b335aed6855f947584221d0e6a0c40aa922cfecb16bad7daf1ee6ef91f7e",
       "verified4K": true,
-      "colorBytes": 241280,
-      "detailBytes": 93460,
+      "colorBytes": 241176,
+      "detailBytes": 91930,
       "neutral": true,
       "meanLuma": 0.8306,
-      "lumaSD": 0.0118
+      "lumaSD": 0.0117
     },
     {
       "id": "charcoal",
@@ -429,11 +430,11 @@
       "height": 2160,
       "sourceDigest": "e1912855fc1160f5faa62511a1eb9a7141a387fb7da370ce44a9e2fad2a22af6",
       "verified4K": true,
-      "colorBytes": 414446,
-      "detailBytes": 163464,
+      "colorBytes": 414140,
+      "detailBytes": 162700,
       "neutral": true,
       "meanLuma": 0.1168,
-      "lumaSD": 0.0388
+      "lumaSD": 0.0386
     },
     {
       "id": "nylon",
@@ -443,11 +444,11 @@
       "height": 2160,
       "sourceDigest": "d2042bb31c848bc3fc110ce9105740f736109956a71048b8cf9004564ebab00d",
       "verified4K": true,
-      "colorBytes": 447816,
-      "detailBytes": 193984,
+      "colorBytes": 447628,
+      "detailBytes": 193940,
       "neutral": true,
-      "meanLuma": 0.1646,
-      "lumaSD": 0.1008
+      "meanLuma": 0.1645,
+      "lumaSD": 0.1004
     },
     {
       "id": "aluminum",
@@ -457,11 +458,11 @@
       "height": 2160,
       "sourceDigest": "f18723dfb460cd52c93b8c5181b72240cba5f3463bf63e903cf0ea81931ed1a1",
       "verified4K": true,
-      "colorBytes": 393742,
-      "detailBytes": 84124,
+      "colorBytes": 391680,
+      "detailBytes": 83542,
       "neutral": true,
       "meanLuma": 0.7033,
-      "lumaSD": 0.0319
+      "lumaSD": 0.0318
     },
     {
       "id": "abs",
@@ -471,11 +472,11 @@
       "height": 2160,
       "sourceDigest": "00644c8c4d53507e9757312b439593cdeed7f844a9465e9f2e54bb7f46a2822b",
       "verified4K": true,
-      "colorBytes": 361840,
-      "detailBytes": 141376,
+      "colorBytes": 361190,
+      "detailBytes": 141076,
       "neutral": true,
       "meanLuma": 0.5192,
-      "lumaSD": 0.0194
+      "lumaSD": 0.0192
     },
     {
       "id": "vinyl",
@@ -485,11 +486,11 @@
       "height": 2160,
       "sourceDigest": "09a7c9572c31b5b11a17efab430448aaf428f87a0f325edd3eeb89771dd2aa54",
       "verified4K": true,
-      "colorBytes": 199702,
-      "detailBytes": 71080,
+      "colorBytes": 192418,
+      "detailBytes": 70618,
       "neutral": true,
       "meanLuma": 0.8991,
-      "lumaSD": 0.0099
+      "lumaSD": 0.0098
     },
     {
       "id": "enamel",
@@ -499,11 +500,11 @@
       "height": 2160,
       "sourceDigest": "a9480246397896b6d8bf74a1f598eac2f501f1f50398dd811af958d9d38d8d9e",
       "verified4K": true,
-      "colorBytes": 271508,
-      "detailBytes": 131318,
+      "colorBytes": 268856,
+      "detailBytes": 130826,
       "neutral": true,
       "meanLuma": 0.6257,
-      "lumaSD": 0.0167
+      "lumaSD": 0.0166
     },
     {
       "id": "grip",
@@ -513,11 +514,11 @@
       "height": 2160,
       "sourceDigest": "f6dadf30d536e7db71033b50b5728d44578d40a0149ebfbc1af2d58e035105b7",
       "verified4K": true,
-      "colorBytes": 396642,
-      "detailBytes": 188858,
+      "colorBytes": 400362,
+      "detailBytes": 189010,
       "neutral": true,
       "meanLuma": 0.247,
-      "lumaSD": 0.0886
+      "lumaSD": 0.0879
     },
     {
       "id": "glass",
@@ -527,8 +528,8 @@
       "height": 2160,
       "sourceDigest": "289dcb4a1abb35e3f6c6eb9f790102dd17fa5ca083333bc01d103c90f0f82e48",
       "verified4K": true,
-      "colorBytes": 102144,
-      "detailBytes": 10660,
+      "colorBytes": 101526,
+      "detailBytes": 10628,
       "neutral": true,
       "meanLuma": 0.0491,
       "lumaSD": 0.008
@@ -555,11 +556,11 @@
       "height": 2160,
       "sourceDigest": "41b41c53b78c5829a6aa26771e061ad3a5fe24cd27e23d76402e380ba133c8a8",
       "verified4K": true,
-      "colorBytes": 419076,
-      "detailBytes": 152966,
+      "colorBytes": 418042,
+      "detailBytes": 153020,
       "neutral": true,
       "meanLuma": 0.1515,
-      "lumaSD": 0.0355
+      "lumaSD": 0.0354
     },
     {
       "id": "chair",
@@ -569,11 +570,11 @@
       "height": 2160,
       "sourceDigest": "7617707f0b165113c16fc57115bdff1ab510807533b2e32cedf5316cd924375d",
       "verified4K": true,
-      "colorBytes": 475696,
-      "detailBytes": 207872,
+      "colorBytes": 475444,
+      "detailBytes": 207874,
       "neutral": true,
       "meanLuma": 0.2341,
-      "lumaSD": 0.078
+      "lumaSD": 0.0776
     },
     {
       "id": "hide",
@@ -583,11 +584,11 @@
       "height": 2160,
       "sourceDigest": "7ae1fc9612e827f9b95310d75112cdbe8c3ced09466403dd54887fc28e185562",
       "verified4K": true,
-      "colorBytes": 413818,
-      "detailBytes": 161258,
+      "colorBytes": 413464,
+      "detailBytes": 160458,
       "neutral": true,
       "meanLuma": 0.194,
-      "lumaSD": 0.0342
+      "lumaSD": 0.0341
     },
     {
       "id": "diamond",
@@ -597,11 +598,11 @@
       "height": 2160,
       "sourceDigest": "451592f5952570cb9f3fe182231e4fcf8465a6209b2388056a02b721103b33ee",
       "verified4K": true,
-      "colorBytes": 314974,
-      "detailBytes": 185572,
+      "colorBytes": 316776,
+      "detailBytes": 185566,
       "neutral": false,
       "meanLuma": 0.3274,
-      "lumaSD": 0.0797
+      "lumaSD": 0.0792
     },
     {
       "id": "ceiling",
@@ -611,11 +612,11 @@
       "height": 2160,
       "sourceDigest": "193d04518f23a8ac3f6cdd2fc97030c008e25f57ebcba07023b530265d427c99",
       "verified4K": true,
-      "colorBytes": 314730,
-      "detailBytes": 191788,
+      "colorBytes": 314538,
+      "detailBytes": 191956,
       "neutral": false,
       "meanLuma": 0.8572,
-      "lumaSD": 0.0378
+      "lumaSD": 0.0376
     },
     {
       "id": "pigment",
@@ -625,11 +626,11 @@
       "height": 2160,
       "sourceDigest": "1244e37a88fb3e64de6aadd2c4e2fd62a24c13c70a9ccb44023457a4a2572d45",
       "verified4K": true,
-      "colorBytes": 336468,
-      "detailBytes": 177734,
+      "colorBytes": 334910,
+      "detailBytes": 177682,
       "neutral": true,
       "meanLuma": 0.8708,
-      "lumaSD": 0.028
+      "lumaSD": 0.0278
     },
     {
       "id": "zinc",
@@ -639,11 +640,11 @@
       "height": 2160,
       "sourceDigest": "897794a273c1c480fff016e4d93a85b82b37b587ed5a5ba8546a6d677a0061f3",
       "verified4K": true,
-      "colorBytes": 351636,
-      "detailBytes": 95820,
+      "colorBytes": 351792,
+      "detailBytes": 95816,
       "neutral": false,
       "meanLuma": 0.6747,
-      "lumaSD": 0.0573
+      "lumaSD": 0.0571
     },
     {
       "id": "batt",
@@ -653,11 +654,11 @@
       "height": 2160,
       "sourceDigest": "1174399d34855c5b6d0f940cd71020e891dd97114851109fb86e0156ec449e4b",
       "verified4K": true,
-      "colorBytes": 413244,
-      "detailBytes": 180906,
+      "colorBytes": 413412,
+      "detailBytes": 180560,
       "neutral": false,
       "meanLuma": 0.2244,
-      "lumaSD": 0.0484
+      "lumaSD": 0.0482
     },
     {
       "id": "mesh",
@@ -667,11 +668,11 @@
       "height": 2160,
       "sourceDigest": "e29443a7d56ce861cd9f386f315fde0dcf411b71a49cd439340750b23cd1e1bc",
       "verified4K": true,
-      "colorBytes": 267636,
-      "detailBytes": 148146,
+      "colorBytes": 268124,
+      "detailBytes": 150348,
       "neutral": false,
-      "meanLuma": 0.1548,
-      "lumaSD": 0.1734
+      "meanLuma": 0.1551,
+      "lumaSD": 0.1731
     },
     {
       "id": "filter",
@@ -681,8 +682,8 @@
       "height": 2160,
       "sourceDigest": "c9159764dbd7edb1ca592cc606b52c8a43ef04e83a0897f324540ebd67d96700",
       "verified4K": true,
-      "colorBytes": 264042,
-      "detailBytes": 114694,
+      "colorBytes": 264390,
+      "detailBytes": 114038,
       "neutral": false,
       "meanLuma": 0.7635,
       "lumaSD": 0.0735
@@ -695,11 +696,11 @@
       "height": 2160,
       "sourceDigest": "9ad89deeac5445155dd1641aa2bff6e0ff947a30b65af133457a4d72b7a2682f",
       "verified4K": true,
-      "colorBytes": 345226,
-      "detailBytes": 66794,
+      "colorBytes": 344972,
+      "detailBytes": 65516,
       "neutral": true,
       "meanLuma": 0.7108,
-      "lumaSD": 0.0224
+      "lumaSD": 0.0223
     },
     {
       "id": "screen",
@@ -709,11 +710,11 @@
       "height": 2160,
       "sourceDigest": "944ea29f24db058b3d27b67b19572edc96a830957546b69493c30ecf45cb4849",
       "verified4K": true,
-      "colorBytes": 136046,
-      "detailBytes": 11868,
+      "colorBytes": 135354,
+      "detailBytes": 11812,
       "neutral": true,
       "meanLuma": 0.1295,
-      "lumaSD": 0.0102
+      "lumaSD": 0.0101
     },
     {
       "id": "optical",
@@ -723,8 +724,8 @@
       "height": 2160,
       "sourceDigest": "994ca1699d318307a6e468446d9a0203a15435bc9bda51e89decfffffce416dc",
       "verified4K": true,
-      "colorBytes": 109100,
-      "detailBytes": 13052,
+      "colorBytes": 108660,
+      "detailBytes": 12962,
       "neutral": true,
       "meanLuma": 0.0846,
       "lumaSD": 0.0102
@@ -737,11 +738,11 @@
       "height": 2160,
       "sourceDigest": "67b9c2c148ee5bfc92c2aaa51b705eb54596849df03b4b8587c4099e067d93ec",
       "verified4K": true,
-      "colorBytes": 161598,
-      "detailBytes": 19748,
+      "colorBytes": 161018,
+      "detailBytes": 20094,
       "neutral": true,
       "meanLuma": 0.1465,
-      "lumaSD": 0.0877
+      "lumaSD": 0.0876
     },
     {
       "id": "copperPipe",
@@ -751,11 +752,11 @@
       "height": 2160,
       "sourceDigest": "9a35d0cf4b383f62cbdedb69cae8be8e97a0be2694364b519aa7b14b3ef9d6ec",
       "verified4K": true,
-      "colorBytes": 245108,
-      "detailBytes": 113298,
+      "colorBytes": 244748,
+      "detailBytes": 112958,
       "neutral": false,
       "meanLuma": 0.4593,
-      "lumaSD": 0.0271
+      "lumaSD": 0.027
     },
     {
       "id": "pebble",
@@ -765,11 +766,11 @@
       "height": 2160,
       "sourceDigest": "2433c2496ab004eacbf369bd6dca724f7773267fd337e1f8a25ad60095c69f0b",
       "verified4K": true,
-      "colorBytes": 338386,
-      "detailBytes": 57684,
+      "colorBytes": 338806,
+      "detailBytes": 57542,
       "neutral": false,
       "meanLuma": 0.59,
-      "lumaSD": 0.0476
+      "lumaSD": 0.0474
     },
     {
       "id": "servicemetal",
@@ -779,8 +780,8 @@
       "height": 2160,
       "sourceDigest": "4883e516916b343aa18f292bab5ab856d11d602d295bae9dfea725c424bbd2e1",
       "verified4K": true,
-      "colorBytes": 46392,
-      "detailBytes": 31498,
+      "colorBytes": 46166,
+      "detailBytes": 31406,
       "neutral": false,
       "meanLuma": 0.6672,
       "lumaSD": 0.0082
@@ -793,11 +794,11 @@
       "height": 2160,
       "sourceDigest": "4b99942821d834bcd459461e1e3cfe124cb6b7171e2e29dffc02b41156576817",
       "verified4K": true,
-      "colorBytes": 363938,
-      "detailBytes": 159216,
+      "colorBytes": 364154,
+      "detailBytes": 159354,
       "neutral": false,
       "meanLuma": 0.5818,
-      "lumaSD": 0.0336
+      "lumaSD": 0.0334
     },
     {
       "id": "fingerprint",
@@ -807,8 +808,8 @@
       "height": 2160,
       "sourceDigest": "404b5a8d0f98160fd8a27d7d652c82d78b8d13fa93be49fdfedd87e8e8b0e681",
       "verified4K": true,
-      "colorBytes": 143822,
-      "detailBytes": 24392,
+      "colorBytes": 143352,
+      "detailBytes": 24258,
       "neutral": true,
       "meanLuma": 0.0566,
       "lumaSD": 0.016
@@ -821,8 +822,8 @@
       "height": 2160,
       "sourceDigest": "d7d41c027422400f88393f3dcb1606fa47b46595ae50b3363dc050474d3be7cb",
       "verified4K": true,
-      "colorBytes": 341842,
-      "detailBytes": 57214,
+      "colorBytes": 340294,
+      "detailBytes": 58236,
       "neutral": true,
       "meanLuma": 0.1247,
       "lumaSD": 0.0261
@@ -835,11 +836,11 @@
       "height": 2160,
       "sourceDigest": "8657e9870e78a5872e25255012b016f261e858bc3f1b61eeb533ace2755a8457",
       "verified4K": true,
-      "colorBytes": 413550,
-      "detailBytes": 103786,
+      "colorBytes": 414098,
+      "detailBytes": 103694,
       "neutral": true,
       "meanLuma": 0.3048,
-      "lumaSD": 0.0411
+      "lumaSD": 0.041
     },
     {
       "id": "casting",
@@ -849,11 +850,11 @@
       "height": 2160,
       "sourceDigest": "18c214393f2413d3d704de06f13410c411127560fe2d25aac015018cff31ea1c",
       "verified4K": true,
-      "colorBytes": 244172,
-      "detailBytes": 149860,
+      "colorBytes": 243284,
+      "detailBytes": 149614,
       "neutral": false,
       "meanLuma": 0.1934,
-      "lumaSD": 0.0276
+      "lumaSD": 0.0275
     },
     {
       "id": "scuff",
@@ -863,11 +864,11 @@
       "height": 2160,
       "sourceDigest": "1cf69ca1480e22ef8c84585eec6da9c6195323e1d38adc2eb794f869f7950f85",
       "verified4K": true,
-      "colorBytes": 379366,
-      "detailBytes": 97600,
+      "colorBytes": 379308,
+      "detailBytes": 98044,
       "neutral": true,
       "meanLuma": 0.717,
-      "lumaSD": 0.0215
+      "lumaSD": 0.0214
     },
     {
       "id": "residue",
@@ -877,11 +878,11 @@
       "height": 2160,
       "sourceDigest": "534637020b3536d871f9065482458e5a145ddb7b7df767c85dd9eed66093ed8d",
       "verified4K": true,
-      "colorBytes": 250472,
-      "detailBytes": 60708,
+      "colorBytes": 249992,
+      "detailBytes": 60358,
       "neutral": false,
       "meanLuma": 0.2052,
-      "lumaSD": 0.0545
+      "lumaSD": 0.0544
     },
     {
       "id": "clothTape",
@@ -891,8 +892,8 @@
       "height": 2160,
       "sourceDigest": "e3eeda72288369a4cbcc2e87257a00ed262c2860a6a3cfc33eadf791dfe56f5d",
       "verified4K": true,
-      "colorBytes": 436504,
-      "detailBytes": 146688,
+      "colorBytes": 436748,
+      "detailBytes": 146854,
       "neutral": true,
       "meanLuma": 0.4197,
       "lumaSD": 0.0412
@@ -905,11 +906,11 @@
       "height": 2160,
       "sourceDigest": "09e6b08708fe12dcd4ca170295e7aff7215381ce37c8f47a60238cdbe63b568d",
       "verified4K": true,
-      "colorBytes": 671730,
-      "detailBytes": 171620,
+      "colorBytes": 670548,
+      "detailBytes": 171356,
       "neutral": false,
-      "meanLuma": 0.5272,
-      "lumaSD": 0.185
+      "meanLuma": 0.5273,
+      "lumaSD": 0.1841
     },
     {
       "id": "rubberBoot",
@@ -919,11 +920,11 @@
       "height": 2160,
       "sourceDigest": "6155f6997cd397a9d1de453d438d6ffa02bfef73a7786e432c05e8e62b7d9d7a",
       "verified4K": true,
-      "colorBytes": 344652,
-      "detailBytes": 128584,
+      "colorBytes": 343892,
+      "detailBytes": 128590,
       "neutral": true,
       "meanLuma": 0.1743,
-      "lumaSD": 0.0718
+      "lumaSD": 0.0717
     },
     {
       "id": "ribbon",
@@ -933,11 +934,11 @@
       "height": 2160,
       "sourceDigest": "7f019bbe24b706c99402c2767924a183fcd94dec927751a29c0bdbc3f06a8957",
       "verified4K": true,
-      "colorBytes": 227930,
-      "detailBytes": 33006,
+      "colorBytes": 229796,
+      "detailBytes": 33030,
       "neutral": false,
       "meanLuma": 0.5673,
-      "lumaSD": 0.1939
+      "lumaSD": 0.194
     },
     {
       "id": "varnish",
@@ -947,11 +948,11 @@
       "height": 2160,
       "sourceDigest": "a9572052e7309bc9d9e04c80c0cf39ab4a30676c2e9f32ce77120072bfd3760e",
       "verified4K": true,
-      "colorBytes": 458472,
-      "detailBytes": 99408,
+      "colorBytes": 460862,
+      "detailBytes": 99298,
       "neutral": true,
       "meanLuma": 0.2525,
-      "lumaSD": 0.0601
+      "lumaSD": 0.0596
     },
     {
       "id": "joist",
@@ -961,11 +962,11 @@
       "height": 2160,
       "sourceDigest": "b742d76bd9de7b88997da72c8ee24f242d7d36859e21a5b1953cebbb0e454631",
       "verified4K": true,
-      "colorBytes": 238248,
-      "detailBytes": 148372,
+      "colorBytes": 237862,
+      "detailBytes": 147924,
       "neutral": false,
       "meanLuma": 0.4331,
-      "lumaSD": 0.0213
+      "lumaSD": 0.0212
     },
     {
       "id": "vaultDrives",
@@ -1087,11 +1088,11 @@
       "height": 2160,
       "sourceDigest": "ab62dc09b4775465d9c29948df3c9130508ef4a9fab35a0b94afa5bcb2a1b6ba",
       "verified4K": true,
-      "colorBytes": 215732,
-      "detailBytes": 44670,
+      "colorBytes": 215002,
+      "detailBytes": 43162,
       "neutral": false,
       "meanLuma": 0.0766,
-      "lumaSD": 0.0404
+      "lumaSD": 0.0403
     },
     {
       "id": "mug",
@@ -1101,11 +1102,11 @@
       "height": 2160,
       "sourceDigest": "3c1e01f95edcc6fd49f90509e2027c914a5c3d2a1bb8d567b06bd2e93adf0ea0",
       "verified4K": true,
-      "colorBytes": 377060,
-      "detailBytes": 87348,
+      "colorBytes": 377388,
+      "detailBytes": 88254,
       "neutral": false,
       "meanLuma": 0.6565,
-      "lumaSD": 0.0563
+      "lumaSD": 0.0559
     },
     {
       "id": "mechanic",
@@ -1115,11 +1116,11 @@
       "height": 2160,
       "sourceDigest": "d37f5d23bb37359424f582693e1bee8bf4d95466d66dc195a3b62bba70568ee0",
       "verified4K": true,
-      "colorBytes": 474516,
-      "detailBytes": 148074,
+      "colorBytes": 474948,
+      "detailBytes": 147886,
       "neutral": true,
       "meanLuma": 0.2077,
-      "lumaSD": 0.0525
+      "lumaSD": 0.0523
     },
     {
       "id": "repairCloth",
@@ -1129,11 +1130,11 @@
       "height": 2160,
       "sourceDigest": "3be63936b82d7c736400f5f09ab3ed4399a386263dda3b4a181ae650c0643c82",
       "verified4K": true,
-      "colorBytes": 510948,
-      "detailBytes": 185558,
+      "colorBytes": 510922,
+      "detailBytes": 185640,
       "neutral": false,
       "meanLuma": 0.4509,
-      "lumaSD": 0.0791
+      "lumaSD": 0.0788
     },
     {
       "id": "sticking",
@@ -1143,11 +1144,11 @@
       "height": 2160,
       "sourceDigest": "a9d0097a08e8d41cda116124415f5ba6e2db4212abdefe1ca5a9c00920bf0e7f",
       "verified4K": true,
-      "colorBytes": 311734,
-      "detailBytes": 137298,
+      "colorBytes": 311736,
+      "detailBytes": 137028,
       "neutral": false,
       "meanLuma": 0.7469,
-      "lumaSD": 0.0355
+      "lumaSD": 0.0354
     },
     {
       "id": "keycap",
@@ -1157,11 +1158,11 @@
       "height": 2160,
       "sourceDigest": "74e45d9f9683b8ee43931c921198257f53828367a1ccaf11b77e018cb2869d49",
       "verified4K": true,
-      "colorBytes": 450316,
-      "detailBytes": 88570,
+      "colorBytes": 449140,
+      "detailBytes": 87452,
       "neutral": true,
       "meanLuma": 0.2156,
-      "lumaSD": 0.0425
+      "lumaSD": 0.0422
     },
     {
       "id": "jacket",
@@ -1171,11 +1172,11 @@
       "height": 2160,
       "sourceDigest": "e871806515d0845b4d52db4b4398c005c8a7dfeb865c83c6339cb14fc649a2b1",
       "verified4K": true,
-      "colorBytes": 362128,
-      "detailBytes": 133858,
+      "colorBytes": 362138,
+      "detailBytes": 133864,
       "neutral": true,
       "meanLuma": 0.2404,
-      "lumaSD": 0.0391
+      "lumaSD": 0.039
     },
     {
       "id": "foam",
@@ -1185,11 +1186,11 @@
       "height": 2160,
       "sourceDigest": "50fcc24da17439b8064ecfe3ee56f4b27923fa3d57c858d8f2958dacda2fb7e2",
       "verified4K": true,
-      "colorBytes": 472920,
-      "detailBytes": 189276,
+      "colorBytes": 472798,
+      "detailBytes": 189392,
       "neutral": true,
       "meanLuma": 0.1344,
-      "lumaSD": 0.0664
+      "lumaSD": 0.0661
     },
     {
       "id": "carry",
@@ -1199,11 +1200,11 @@
       "height": 2160,
       "sourceDigest": "b8b294d124c9738bc9c0989fc505133b6dc328b0cdd1b8b39510b156ab4ee34b",
       "verified4K": true,
-      "colorBytes": 454194,
-      "detailBytes": 170654,
+      "colorBytes": 450154,
+      "detailBytes": 170964,
       "neutral": true,
       "meanLuma": 0.241,
-      "lumaSD": 0.0964
+      "lumaSD": 0.0962
     },
     {
       "id": "foil",
@@ -1213,11 +1214,11 @@
       "height": 2160,
       "sourceDigest": "f11a3487ecb6dc81c4f16de8fc6c9a5a9dfd71f1b41867f0d6e7e29d3b7943b0",
       "verified4K": true,
-      "colorBytes": 418986,
-      "detailBytes": 151088,
+      "colorBytes": 419102,
+      "detailBytes": 151154,
       "neutral": false,
       "meanLuma": 0.6178,
-      "lumaSD": 0.0876
+      "lumaSD": 0.0874
     },
     {
       "id": "floorWear",
@@ -1227,8 +1228,8 @@
       "height": 2160,
       "sourceDigest": "c95d215c0003476f9176d79b01242e03aae29499b5a7449f6129b48a6663d8bb",
       "verified4K": true,
-      "colorBytes": 300946,
-      "detailBytes": 60882,
+      "colorBytes": 300798,
+      "detailBytes": 61076,
       "neutral": true,
       "meanLuma": 0.6775,
       "lumaSD": 0.0256
@@ -1241,11 +1242,11 @@
       "height": 2160,
       "sourceDigest": "cad969cab126865ddc257dc0aea744c55e1c2dca4ecae1761e3cd15b8fd58d14",
       "verified4K": true,
-      "colorBytes": 276472,
-      "detailBytes": 146720,
+      "colorBytes": 276386,
+      "detailBytes": 146692,
       "neutral": false,
       "meanLuma": 0.2804,
-      "lumaSD": 0.0535
+      "lumaSD": 0.0534
     },
     {
       "id": "tripPatina",
@@ -1255,10 +1256,10 @@
       "height": 2160,
       "sourceDigest": "bee12feacfc56f0c7b0076f42fece8144e34cbae94e5703e878daa6610b29318",
       "verified4K": true,
-      "colorBytes": 165448,
-      "detailBytes": 115042,
+      "colorBytes": 164800,
+      "detailBytes": 114752,
       "neutral": false,
-      "meanLuma": 0.2137,
+      "meanLuma": 0.2136,
       "lumaSD": 0.0205
     },
     {
@@ -1269,11 +1270,11 @@
       "height": 2160,
       "sourceDigest": "de269798a2dde508babef750109bd4cdd7fa920f60961d16b8191da55d398885",
       "verified4K": true,
-      "colorBytes": 444028,
-      "detailBytes": 77060,
+      "colorBytes": 443566,
+      "detailBytes": 78422,
       "neutral": false,
       "meanLuma": 0.7901,
-      "lumaSD": 0.0827
+      "lumaSD": 0.0822
     },
     {
       "id": "brassPull",
@@ -1283,11 +1284,11 @@
       "height": 2160,
       "sourceDigest": "790ed3f02a115bcd9c06e00badebaf743acd60314cd6e864bca3eb8f4318e9a1",
       "verified4K": true,
-      "colorBytes": 333390,
-      "detailBytes": 93916,
+      "colorBytes": 335720,
+      "detailBytes": 93904,
       "neutral": false,
       "meanLuma": 0.4458,
-      "lumaSD": 0.0382
+      "lumaSD": 0.0381
     },
     {
       "id": "textileSeat",
@@ -1297,11 +1298,11 @@
       "height": 2160,
       "sourceDigest": "904301446731b5c775769c35fe1e103a640f358f9bab127707e68b93974ccb59",
       "verified4K": true,
-      "colorBytes": 442586,
-      "detailBytes": 190752,
+      "colorBytes": 443724,
+      "detailBytes": 190926,
       "neutral": false,
       "meanLuma": 0.2752,
-      "lumaSD": 0.0739
+      "lumaSD": 0.0737
     },
     {
       "id": "groundSlate",
@@ -1311,11 +1312,11 @@
       "height": 2160,
       "sourceDigest": "82a28ce68b2f00b8df1fa08eac8b64ed07449d56c7f1796c1e4921bb796bcedd",
       "verified4K": true,
-      "colorBytes": 280186,
-      "detailBytes": 106448,
+      "colorBytes": 273304,
+      "detailBytes": 104488,
       "neutral": false,
       "meanLuma": 0.7645,
-      "lumaSD": 0.0325
+      "lumaSD": 0.0323
     },
     {
       "id": "dustJacket",
@@ -1325,11 +1326,11 @@
       "height": 2160,
       "sourceDigest": "b0bcb51b654f05690ef77712695e37f24402de2c6bcfd8d5f0e00f1438cf57ae",
       "verified4K": true,
-      "colorBytes": 513462,
-      "detailBytes": 173888,
+      "colorBytes": 514704,
+      "detailBytes": 174218,
       "neutral": false,
       "meanLuma": 0.2736,
-      "lumaSD": 0.1018
+      "lumaSD": 0.1013
     },
     {
       "id": "annealed",
@@ -1339,11 +1340,11 @@
       "height": 2160,
       "sourceDigest": "9069f8cde29143089710bdcbcaae590edef2e80fd5c8af4224f4ef99fa40aa79",
       "verified4K": true,
-      "colorBytes": 321252,
-      "detailBytes": 92982,
+      "colorBytes": 320792,
+      "detailBytes": 92660,
       "neutral": false,
       "meanLuma": 0.3823,
-      "lumaSD": 0.0384
+      "lumaSD": 0.0383
     },
     {
       "id": "wristStrap",
@@ -1353,11 +1354,11 @@
       "height": 2160,
       "sourceDigest": "78c0a35a429d73754013021eef7923ecd2fe7ef21bdd1efe2f48399c5367c2ae",
       "verified4K": true,
-      "colorBytes": 546476,
-      "detailBytes": 153972,
+      "colorBytes": 551996,
+      "detailBytes": 154070,
       "neutral": false,
       "meanLuma": 0.615,
-      "lumaSD": 0.1158
+      "lumaSD": 0.1155
     },
     {
       "id": "deskWear",
@@ -1367,11 +1368,11 @@
       "height": 2160,
       "sourceDigest": "d6558af97d1e97c87fa853a772442f1f443df6879de7785cb01cbc5ad495c2e6",
       "verified4K": true,
-      "colorBytes": 411338,
-      "detailBytes": 88878,
+      "colorBytes": 414572,
+      "detailBytes": 89068,
       "neutral": true,
       "meanLuma": 0.5293,
-      "lumaSD": 0.0251
+      "lumaSD": 0.0249
     },
     {
       "id": "cubicleWeave",
@@ -1381,11 +1382,11 @@
       "height": 2160,
       "sourceDigest": "179e68e2fdc30d5713ba3d48323894e6a829237a1e9485ca1f3ac059dc2d66c1",
       "verified4K": true,
-      "colorBytes": 554228,
-      "detailBytes": 188086,
+      "colorBytes": 554114,
+      "detailBytes": 187634,
       "neutral": false,
       "meanLuma": 0.3325,
-      "lumaSD": 0.098
+      "lumaSD": 0.0977
     },
     {
       "id": "beechDesk",
@@ -1395,11 +1396,11 @@
       "height": 2160,
       "sourceDigest": "40314ae9a57f3704e57d47b06ba7c247c56d4bd304bf10beaca9bee919899c00",
       "verified4K": true,
-      "colorBytes": 303770,
-      "detailBytes": 94934,
+      "colorBytes": 303098,
+      "detailBytes": 96186,
       "neutral": false,
       "meanLuma": 0.5725,
-      "lumaSD": 0.0362
+      "lumaSD": 0.036
     },
     {
       "id": "radioFoam",
@@ -1409,11 +1410,11 @@
       "height": 2160,
       "sourceDigest": "a30f843d9afccb740e7a98692e3b9586d2c94cf1550b59f2e20fa74ae4542c93",
       "verified4K": true,
-      "colorBytes": 411524,
-      "detailBytes": 187176,
+      "colorBytes": 412792,
+      "detailBytes": 187042,
       "neutral": true,
       "meanLuma": 0.1556,
-      "lumaSD": 0.0837
+      "lumaSD": 0.0834
     },
     {
       "id": "archiveBox",
@@ -1423,11 +1424,11 @@
       "height": 2160,
       "sourceDigest": "828818533b5661341873eff51d483eb598107c451a1097dc8fba5fed9007d4e4",
       "verified4K": true,
-      "colorBytes": 363250,
-      "detailBytes": 137324,
+      "colorBytes": 365282,
+      "detailBytes": 136692,
       "neutral": false,
       "meanLuma": 0.4858,
-      "lumaSD": 0.0381
+      "lumaSD": 0.0379
     },
     {
       "id": "bagFilm",
@@ -1437,11 +1438,11 @@
       "height": 2160,
       "sourceDigest": "8f81d1831c9bd2bb11c45409e513759df57155e23b7e9783437a4b37aa3a6ea1",
       "verified4K": true,
-      "colorBytes": 279690,
-      "detailBytes": 91148,
+      "colorBytes": 279380,
+      "detailBytes": 90844,
       "neutral": false,
       "meanLuma": 0.3993,
-      "lumaSD": 0.0582
+      "lumaSD": 0.0581
     },
     {
       "id": "trayPolish",
@@ -1451,11 +1452,11 @@
       "height": 2160,
       "sourceDigest": "9aef46f73200a84e639e84fb5c5ec4ce1ca4e8316ef76f5279b9f450b75ce540",
       "verified4K": true,
-      "colorBytes": 266786,
-      "detailBytes": 84254,
+      "colorBytes": 271202,
+      "detailBytes": 84744,
       "neutral": false,
       "meanLuma": 0.5598,
-      "lumaSD": 0.0332
+      "lumaSD": 0.0331
     },
     {
       "id": "pushBoot",
@@ -1465,11 +1466,11 @@
       "height": 2160,
       "sourceDigest": "ed48aba49344f29f49ab6d862ed8d7c13d0da3ca59336b439d507579a92f10f5",
       "verified4K": true,
-      "colorBytes": 410786,
-      "detailBytes": 170394,
+      "colorBytes": 410856,
+      "detailBytes": 170212,
       "neutral": true,
       "meanLuma": 0.3148,
-      "lumaSD": 0.0561
+      "lumaSD": 0.0557
     },
     {
       "id": "printerResin",
@@ -1479,11 +1480,11 @@
       "height": 2160,
       "sourceDigest": "1c75ead956c46af9a0823a6559ec1dfc20575f5e46e1e6623644c94287071cd1",
       "verified4K": true,
-      "colorBytes": 135976,
-      "detailBytes": 96370,
+      "colorBytes": 135556,
+      "detailBytes": 90586,
       "neutral": false,
       "meanLuma": 0.7222,
-      "lumaSD": 0.0219
+      "lumaSD": 0.0218
     },
     {
       "id": "fieldPlate",
@@ -1493,8 +1494,8 @@
       "height": 2160,
       "sourceDigest": "6e0aba75bd6834fbc46347a390c9bef67c36424edebe334e38f1831123c4b05b",
       "verified4K": true,
-      "colorBytes": 134072,
-      "detailBytes": 18396,
+      "colorBytes": 134020,
+      "detailBytes": 18174,
       "neutral": true,
       "meanLuma": 0.6415,
       "lumaSD": 0.0133
@@ -1507,8 +1508,8 @@
       "height": 2160,
       "sourceDigest": "fd9de31948b2861021b6dd19fb40a72b56f3c9c23f96fd1603b618cecc6d6342",
       "verified4K": true,
-      "colorBytes": 202580,
-      "detailBytes": 34528,
+      "colorBytes": 202742,
+      "detailBytes": 34356,
       "neutral": true,
       "meanLuma": 0.484,
       "lumaSD": 0.014
@@ -1521,11 +1522,11 @@
       "height": 2160,
       "sourceDigest": "226fc70a176853903c09ac6a39a2764eab7bd284a92588996a994400d6815a9f",
       "verified4K": true,
-      "colorBytes": 433992,
-      "detailBytes": 145002,
+      "colorBytes": 432182,
+      "detailBytes": 144734,
       "neutral": true,
       "meanLuma": 0.1236,
-      "lumaSD": 0.0693
+      "lumaSD": 0.0691
     },
     {
       "id": "consoleCream",
@@ -1535,8 +1536,8 @@
       "height": 2160,
       "sourceDigest": "4dc1eb19c4d1f01fdc0970020da1ae0871fd92cbd1d9c32e51c072354c2fac18",
       "verified4K": true,
-      "colorBytes": 13638,
-      "detailBytes": 3766,
+      "colorBytes": 13598,
+      "detailBytes": 3804,
       "neutral": false,
       "meanLuma": 0.8996,
       "lumaSD": 0.0055
@@ -1549,8 +1550,8 @@
       "height": 2160,
       "sourceDigest": "a0489cf4539df515ddd55a965fa0429f26207d95d2544c98fa0fd5c7c8cb28a6",
       "verified4K": true,
-      "colorBytes": 215032,
-      "detailBytes": 89796,
+      "colorBytes": 214462,
+      "detailBytes": 89690,
       "neutral": false,
       "meanLuma": 0.1085,
       "lumaSD": 0.0255
@@ -1563,11 +1564,11 @@
       "height": 2160,
       "sourceDigest": "e65e13704b5a7271cfd65e15d8e5aaceb6b112fc819780bc1a6429cf7a63044b",
       "verified4K": true,
-      "colorBytes": 173480,
-      "detailBytes": 108558,
+      "colorBytes": 173170,
+      "detailBytes": 107564,
       "neutral": false,
       "meanLuma": 0.6901,
-      "lumaSD": 0.0178
+      "lumaSD": 0.0177
     },
     {
       "id": "hubGold",
@@ -1577,8 +1578,8 @@
       "height": 2160,
       "sourceDigest": "bfb60d8e36d69accf681d7e99db03498d86cb372d3f5f6debbe93e51d7ceb85e",
       "verified4K": true,
-      "colorBytes": 352744,
-      "detailBytes": 85234,
+      "colorBytes": 349910,
+      "detailBytes": 85340,
       "neutral": false,
       "meanLuma": 0.543,
       "lumaSD": 0.0436
@@ -1591,8 +1592,8 @@
       "height": 2160,
       "sourceDigest": "53d14d6e7db05111ec84b668185f538bedf52c42b83264cf36e7948db0c992ea",
       "verified4K": true,
-      "colorBytes": 35062,
-      "detailBytes": 59542,
+      "colorBytes": 35332,
+      "detailBytes": 59336,
       "neutral": false,
       "meanLuma": 0.2153,
       "lumaSD": 0.0175
@@ -1605,11 +1606,11 @@
       "height": 2160,
       "sourceDigest": "3ea8f5d858d204c79147a4e3a283a987212186642ff3e0aad8f9ea1d4bd47d5e",
       "verified4K": true,
-      "colorBytes": 410266,
-      "detailBytes": 118208,
+      "colorBytes": 410226,
+      "detailBytes": 118296,
       "neutral": false,
-      "meanLuma": 0.1876,
-      "lumaSD": 0.1259
+      "meanLuma": 0.1875,
+      "lumaSD": 0.1263
     },
     {
       "id": "brushFilament",
@@ -1619,11 +1620,11 @@
       "height": 2160,
       "sourceDigest": "c4f7cc7bc5c4b71ae1671756a190d6da825dbae7d64be21803be749edcd0ae44",
       "verified4K": true,
-      "colorBytes": 183328,
-      "detailBytes": 72712,
+      "colorBytes": 184004,
+      "detailBytes": 72760,
       "neutral": true,
       "meanLuma": 0.164,
-      "lumaSD": 0.0791
+      "lumaSD": 0.0795
     },
     {
       "id": "officeCork",
@@ -1633,11 +1634,11 @@
       "height": 2160,
       "sourceDigest": "02f6f972724f13afe655b5a7fa06f7097f3968f0df362cfa17d8ef8ccd8aa3d1",
       "verified4K": true,
-      "colorBytes": 478642,
-      "detailBytes": 175526,
+      "colorBytes": 479052,
+      "detailBytes": 175628,
       "neutral": false,
       "meanLuma": 0.5739,
-      "lumaSD": 0.067
+      "lumaSD": 0.0667
     },
     {
       "id": "dispatchCork",
@@ -1647,11 +1648,11 @@
       "height": 2160,
       "sourceDigest": "849ff35f671e27979df718883f75d95bb87968c4dfb4148e9b4d4667e5cd7685",
       "verified4K": true,
-      "colorBytes": 527878,
-      "detailBytes": 172036,
+      "colorBytes": 526056,
+      "detailBytes": 171998,
       "neutral": false,
-      "meanLuma": 0.513,
-      "lumaSD": 0.0706
+      "meanLuma": 0.5129,
+      "lumaSD": 0.0702
     },
     {
       "id": "trivetGranules",
@@ -1661,11 +1662,11 @@
       "height": 2160,
       "sourceDigest": "dd9b53d0a4a3259c1c3e149a9c3dbf4d75cac361a867e4848695e3c74b1a962a",
       "verified4K": true,
-      "colorBytes": 524784,
-      "detailBytes": 159248,
+      "colorBytes": 522042,
+      "detailBytes": 159236,
       "neutral": false,
       "meanLuma": 0.584,
-      "lumaSD": 0.0898
+      "lumaSD": 0.0893
     },
     {
       "id": "riceStarch",
@@ -1675,11 +1676,11 @@
       "height": 2160,
       "sourceDigest": "196a63d55158e818c8b1d17a8e66e4aa282ae6bdd6f5ae0bd95be25a0a71a3e3",
       "verified4K": true,
-      "colorBytes": 149218,
-      "detailBytes": 32658,
+      "colorBytes": 148698,
+      "detailBytes": 26294,
       "neutral": true,
       "meanLuma": 0.7569,
-      "lumaSD": 0.0247
+      "lumaSD": 0.0248
     },
     {
       "id": "peaSkin",
@@ -1689,8 +1690,8 @@
       "height": 2160,
       "sourceDigest": "9e2ea2d2a04a48a1bf2c6c7215daef740c6f381a1aec35e2d767cdd14348b989",
       "verified4K": true,
-      "colorBytes": 273832,
-      "detailBytes": 60782,
+      "colorBytes": 273650,
+      "detailBytes": 60538,
       "neutral": true,
       "meanLuma": 0.5167,
       "lumaSD": 0.0343
@@ -1703,8 +1704,8 @@
       "height": 2160,
       "sourceDigest": "0cdb4c464925403db32b97fbbb0f8b834a6ba00fd69619c56ed0ae79f4cba89c",
       "verified4K": true,
-      "colorBytes": 225498,
-      "detailBytes": 52990,
+      "colorBytes": 225088,
+      "detailBytes": 52834,
       "neutral": true,
       "meanLuma": 0.5308,
       "lumaSD": 0.0281
@@ -1717,8 +1718,8 @@
       "height": 2160,
       "sourceDigest": "47e1e330699aaadc3fe1c39c0eb115132c38ada80103846cf84c0f97016d80af",
       "verified4K": true,
-      "colorBytes": 231552,
-      "detailBytes": 36854,
+      "colorBytes": 231270,
+      "detailBytes": 36722,
       "neutral": true,
       "meanLuma": 0.7203,
       "lumaSD": 0.0272
@@ -1731,11 +1732,11 @@
       "height": 2160,
       "sourceDigest": "aca4eaaaac8e92dd2be567c68e0d8d4533b06d46097e9d3e9db2b8d0d21e5957",
       "verified4K": true,
-      "colorBytes": 335256,
-      "detailBytes": 97618,
+      "colorBytes": 332494,
+      "detailBytes": 97334,
       "neutral": true,
       "meanLuma": 0.3073,
-      "lumaSD": 0.0172
+      "lumaSD": 0.0171
     },
     {
       "id": "serviceEnamel",
@@ -1745,8 +1746,8 @@
       "height": 2160,
       "sourceDigest": "c0ad93b0962015a10ec243ae575630d024ff118bffb7092eef4d82909eba7f89",
       "verified4K": true,
-      "colorBytes": 77034,
-      "detailBytes": 26176,
+      "colorBytes": 76588,
+      "detailBytes": 25920,
       "neutral": true,
       "meanLuma": 0.654,
       "lumaSD": 0.0066
@@ -1759,8 +1760,8 @@
       "height": 2160,
       "sourceDigest": "477866e9bf45d9f1033c5e6d9863d836525e67a20bafd2d03291f0720927e241",
       "verified4K": true,
-      "colorBytes": 141096,
-      "detailBytes": 38524,
+      "colorBytes": 143036,
+      "detailBytes": 39228,
       "neutral": true,
       "meanLuma": 0.4951,
       "lumaSD": 0.0108
@@ -1773,8 +1774,8 @@
       "height": 2160,
       "sourceDigest": "63e4c5ec48cc127441dcc984d0105cdba9b5cfe91ea54aae0d8eb0a421990f99",
       "verified4K": true,
-      "colorBytes": 81252,
-      "detailBytes": 11136,
+      "colorBytes": 80784,
+      "detailBytes": 11012,
       "neutral": true,
       "meanLuma": 0.8397,
       "lumaSD": 0.01
@@ -1787,11 +1788,11 @@
       "height": 2160,
       "sourceDigest": "c2f02e9cb65baa60e202c9afdea2f1d61f58a9f89cfed838ee1e01a09b3d7c19",
       "verified4K": true,
-      "colorBytes": 149280,
-      "detailBytes": 18534,
+      "colorBytes": 147988,
+      "detailBytes": 18396,
       "neutral": true,
       "meanLuma": 0.8188,
-      "lumaSD": 0.1107
+      "lumaSD": 0.1108
     },
     {
       "id": "resistFilm",
@@ -1801,8 +1802,8 @@
       "height": 2160,
       "sourceDigest": "d3cc3e47187cf44eb5316996172f754ec26e0cb1d5488c29c8e42058b577f249",
       "verified4K": true,
-      "colorBytes": 210840,
-      "detailBytes": 43998,
+      "colorBytes": 212582,
+      "detailBytes": 43946,
       "neutral": true,
       "meanLuma": 0.3334,
       "lumaSD": 0.0124
@@ -1815,11 +1816,11 @@
       "height": 2160,
       "sourceDigest": "09127ea857b52d1a468b992f1a53e750304421e53956b8fb591e06ce818b6ae6",
       "verified4K": true,
-      "colorBytes": 375538,
-      "detailBytes": 100600,
+      "colorBytes": 377962,
+      "detailBytes": 100790,
       "neutral": true,
       "meanLuma": 0.5783,
-      "lumaSD": 0.0542
+      "lumaSD": 0.054
     },
     {
       "id": "magneticOxide",
@@ -1829,8 +1830,8 @@
       "height": 2160,
       "sourceDigest": "ff24188f7a2e1f9f4a2f23cbb63d4fd14c2bb6b92ae8c96027eb57e98dbc734d",
       "verified4K": true,
-      "colorBytes": 207144,
-      "detailBytes": 34914,
+      "colorBytes": 206868,
+      "detailBytes": 34852,
       "neutral": true,
       "meanLuma": 0.2107,
       "lumaSD": 0.0119
@@ -1838,16 +1839,16 @@
     {
       "id": "oxideWind",
       "metres": 0.36,
-      "promptFile": "wound-master.jsonl",
+      "renderer": "tools/surfaces/press.ts",
       "width": 3840,
       "height": 2160,
-      "sourceDigest": "85832d81360212ca4a0a84592a939fc393af57e4630289bdb48c692e58b3a9dc",
+      "sourceDigest": "e38149d631682b0bb5ded2daeedde538c98b882d543aeef804c96ed33ff6b2cb",
       "verified4K": true,
-      "colorBytes": 410414,
-      "detailBytes": 98016,
+      "colorBytes": 167348,
+      "detailBytes": 52114,
       "neutral": true,
-      "meanLuma": 0.2359,
-      "lumaSD": 0.0449
+      "meanLuma": 0.4385,
+      "lumaSD": 0.0252
     }
   ],
   "sky": [

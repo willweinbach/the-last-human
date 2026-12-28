@@ -2,6 +2,7 @@ import type {Mixer} from './mixer.ts'
 
 const voiceDelay = .68
 export const emergencyDuration = 10.3
+export const emergencyChoices = voiceDelay + 4.91
 
 // The PA and its captions share the opening alarm's clock. Each phrase
 // appears at the matching voice onset in emergency-pa.mp3.
@@ -40,6 +41,34 @@ export class EmergencyAudio {
   stop() {
     this.cancel?.()
     this.cancel = undefined
+  }
+
+  // The second half of this same recording names both ways out. Do
+  // not restart the siren or say “ten minutes” after an interruption.
+  replay() {
+    this.stop()
+    const {ctx, dialogue} = this.mix
+    const cue = ctx.currentTime + .025
+    const from = emergencyChoices - voiceDelay
+    let stopped = false
+    let voice: AudioBufferSourceNode | undefined
+    this.cancel = () => {
+      stopped = true
+      voice?.stop(ctx.currentTime + .02)
+    }
+    void this.announcement.then(buffer => {
+      if (stopped || !buffer || this.mix.destroyed) return
+      const at = Math.max(cue, ctx.currentTime)
+      const skip = from + at - cue
+      if (skip >= buffer.duration) return
+      const gain = ctx.createGain()
+      voice = ctx.createBufferSource()
+      voice.buffer = buffer
+      gain.gain.value = 1.42
+      voice.connect(gain).connect(dialogue)
+      voice.onended = () => { voice?.disconnect(); gain.disconnect() }
+      voice.start(at, skip)
+    })
   }
 
   start() {

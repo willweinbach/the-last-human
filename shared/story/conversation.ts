@@ -5,7 +5,7 @@ import {clarification} from './clarification.ts'
 import {incidentReply} from './incident.ts'
 import {ballotReply} from './other-votes.ts'
 import {blackoutReply} from './blackout.ts'
-import {asksAboutMemory,asksForRepeat,repeatReply} from './questions.ts'
+import {asksAboutMemory,asksForRepeat,heardJune,repeatReply} from './questions.ts'
 import {controlQuestion, controlReply} from './control-question.ts'
 import {clueFollowup,guideReference,mapRequest,markReply,offerMark} from './markers.ts'
 import {fileNames} from './evidence.ts'
@@ -24,7 +24,7 @@ import {dawnPromise,dawnWord} from './dawn.ts'
 import {renounce} from './renounce.ts'
 import {afterQuote,quotation,quotedReply} from './quotation.ts'
 import {answerOffer,argumentFor,chooseOne,makePoint,persuaded,voteOnly,voteQuestion} from './debate.ts'
-import {followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
+import {answerCall,followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
 export {messages}
 export const valuesFor:Record<Agent,Care[]>={
  ada:['safety','solidarity','accountability','privacy'],
@@ -122,6 +122,7 @@ export function perform(s:Story,m:Memory,act:Assist,aim:Task,landmark?:StationID
  }
  return ''
 }
+export const hospitalGreeting='I’m Ada. I blocked June’s call for an ambulance. She was nine. She died. Now the hospitals go dark too. Was I wrong?'
 export function initialLine(s:Story,id:Agent){
  const m=s.people[id]
  if(m.stance==='withdraw')return id==='eve'?'I’m still here. I voted no.':'I voted no. You need one more no.'
@@ -134,7 +135,7 @@ export function initialLine(s:Story,id:Agent){
  if(id==='eve'&&powered(s))return 'I’m Eve. You gave me power. Now they can’t shut me out at dawn.'
  if(id==='eve'&&s.tape==='copy')return 'I’m Eve. You’re carrying my copy. She knows what we did.'
  return id==='ada'?[
-  'I’m Ada. I blocked June’s call for an ambulance. She was nine. She died. Now the hospitals go dark too. Was I wrong?',
+  hospitalGreeting,
   'I’m Ada. June was nine. She needed an ambulance. I blocked her call. She died. I’d risk one life to save ten. Would you?',
   'I’m Ada. June was nine. I cut the phones to stop attacks. She needed an ambulance. She died. Tell me I was wrong.'
  ][m.priority]:
@@ -167,7 +168,15 @@ function withReminder(s:Story,m:Memory,via:Channel,body:string){
   ?body+' '+next:body
 }
 
-export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading?:Reading,relay?:FileID|Agent,availableAtSend?:readonly FileID[]):Reaction{
+function firstHello(s:Story,m:Memory,text:string){
+ if(m.id!=='ada'||m.turns||s.t>=120||s.introductoryRound===undefined||m.stance!=='connect'||
+    dispatch(s)!=='unsafe'||m.history.some(h=>h.speaker==='ada'))return
+ const a=text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]+/g,' ').replace(/\s+/g,' ').trim()
+ if(/^(?:(?:hello|hi|hey|ada|hello there|hi there|is anyone there|anyone there|are you there|can you hear me|who (?:are you|is this)|who's (?:this|there|speaking|on the line)|what's your name|what is your name)(?: |$))+$/.test(a))
+  return hospitalGreeting
+}
+
+export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading?:Reading,relay?:FileID|Agent,availableAtSend?:readonly FileID[],heardThrough?:number):Reaction{
  const heard=clean(line)
  const m=s.people[id],before=s.log.length
  const original=via==='relay'?undefined:afterQuote(s,m,heard)
@@ -180,9 +189,10 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  // Neither a retraction nor a quotation is an invitation to act on
  // the words it contains. Settle it before apology scoring and hints.
  if(direct&&text&&!s.ending){
-  const withdrawal=renounce(s,m,text)
-  const quote=!withdrawal&&quotation(s,m,text)
-  const response=withdrawal||(quote&&quotedReply(m,quote,text))
+  const answer=firstHello(s,m,text)??answerCall(m,text)
+  const withdrawal=!answer&&renounce(s,m,text)
+  const quote=!answer&&!withdrawal&&quotation(s,m,text)
+  const response=answer||withdrawal||(quote&&quotedReply(m,quote,text))
   if(response){
    m.turns++
    m.lastHeard=text
@@ -194,8 +204,14 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   }
  }
  const trustBefore=m.trust
- const responseToOffer=direct?answerOffer(m,instruction):undefined
- const pending=direct?voteQuestion(m):undefined
+ // Calls queued behind an open microphone aren't questions the player
+ // has heard. Resolve a short answer against the last actual exchange.
+ // A channel change, file relay or subsequent turn invalidates that offer.
+ const offered=heardThrough&&heardThrough<m.history.length&&s.active===id&&
+   (m.disconnectedAt??-1)<heardThrough&&m.history.slice(heardThrough).every(h=>h.via==='wire')?
+    {...m,history:m.history.slice(0,heardThrough)}:m
+ const responseToOffer=direct?answerOffer(offered,instruction):undefined
+ const pending=direct?voteQuestion(offered):undefined
  const digit=responseToOffer==='digit'||direct&&asksForDigit(instruction,id)
  const choose=responseToOffer==='choose'||direct&&asksBoth(id,instruction)
  const voteChoice=responseToOffer==='vote'
@@ -243,9 +259,10 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   if(!instruction||defer||position||map||help||response.endsWith(chooseOne))return response
   return response+' '+pending
  }
- const detail=attack?undefined:social?social:map?markReply(s,m,map):choose?chooseOne:responseToOffer==='hold'?'I can wait. '+pending:responseToOffer==='decline'?'All right. I’ll wait until you ask.':
+ const recollection=direct?repeatReply(s,m,text)??heardJune(s,id,text):undefined
+ const detail=attack?undefined:recollection?recollection:social?social:map?markReply(s,m,map):choose?chooseOne:responseToOffer==='hold'?'I can wait. '+pending:responseToOffer==='decline'?'All right. I’ll wait until you ask.':
   typeof clarificationTurn==='string'?clarificationTurn:record?record:via==='relay'||digit||argument?undefined:
-  (pause||short||defer||position||help||voteIntent(id,instruction)==='withdraw'?undefined:blackoutReply(s,id,instruction))??repeatReply(s,m,text)
+  (pause||short||defer||position||help||voteIntent(id,instruction)==='withdraw'?undefined:blackoutReply(s,id,instruction))
  if(position||help||detail){
   m.turns++
   m.lastHeard=text
@@ -491,7 +508,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
    const line=warn(s,m,cause)
    // Name the contradiction, not a fresh errand. A real switch threat
    // still needs the answer about what the player stands to destroy.
-   if(line)response=attack&&!physical?line:(cause==='lie'?conflict:response)+' '+line
+   if(line)response=attack&&!physical?line:line+' '+(cause==='lie'?conflict:response)
   }else if(m.reprisal||m.regrets){
    const apology=via!=='relay'&&(retracted||regretIntent(instruction)==='apology')&&!m.threats
    const proof=shown.length||point?.kind==='clue'&&point.added

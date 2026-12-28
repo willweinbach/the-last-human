@@ -72,6 +72,8 @@ export function parseScene(raw:unknown):Scene {
   reserveSeconds:integer(a.reserveSeconds,0,60),
   guide:a.guide===null?null:choice(a.guide,stationNames), earlier:array(a.earlier,3,v=>words(v,180)),
   company:a.company===null?null:words(a.company,180),
+  opening:a.opening===undefined?false:bool(a.opening),playedCall:a.playedCall===undefined?false:bool(a.playedCall),
+  recentCall:a.recentCall===undefined?false:bool(a.recentCall),
   withdrawn:list(a.withdrawn,agents),inventory:list(a.inventory,files),heard:list(a.heard,files),witnesses:list(a.witnesses,agents),
   signed:bool(a.signed), petition:bool(a.petition), concerns:list(a.concerns,cares), trust:integer(a.trust,-4,5),
   moves:array(a.moves,4,v=>choice(v,approaches)),reason:choice(a.reason,reasons),actions:integer(a.actions),turns:integer(a.turns),
@@ -100,6 +102,9 @@ export function parseScene(raw:unknown):Scene {
 export function preview(v:Scene):Story {
  const s = newIncident(v.seed)
  s.t=v.t
+ if(v.opening)s.introductoryRound=Math.max(...agents.map(a=>s.people[a].next))
+ if(v.playedCall)s.playedCall=true
+ if(v.playedCall&&v.recentCall)s.playedAt=s.t
  s.room=v.room
  s.feed=v.feed
  s.tape=v.tape

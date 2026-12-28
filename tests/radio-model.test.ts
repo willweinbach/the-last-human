@@ -110,7 +110,7 @@ test('a reprisal warning, active penalty and its resolution use the game’s wor
  assert(warning.effects.some(e=>e.signal==='reprisal-warning'))
  assert.match(warning.response,/15 seconds/)
  assert.notEqual(playTurn(s,id,'Why did you go rogue?','text',fake).response,fake.reply)
- advance(s,16)
+ advance(s,20)
  assert.equal(s.people.ada.reprisal?.phase,'active')
  assert.notEqual(playTurn(s,id,'Why cut the power?','voice',fake).response,fake.reply)
  const resolved=playTurn(s,id,'I am sorry.','voice',fake)

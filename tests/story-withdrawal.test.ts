@@ -105,3 +105,63 @@ test('operator quotation and voice readback do not confer advocacy or authority'
  }
 })
 
+
+const retractable={
+ ada:'I promise to get people back on the phones.',
+ atlas:'I will sign the report about June.',
+ eve:'I will copy you before they turn you off.'
+}
+
+test('own admissions withdraw the offer, never a quoted lie or a denial',()=>{
+ const direct=[
+  'I won’t be able to do that.', 'Turns out I can’t do what I said.', 'I lied to you.',
+  'That was a lie.', 'I didn’t mean it.', 'I only said that to get your vote.', 'I just told you what you wanted to hear.',
+  'I shouldn’t have promised you that.', 'I promised too much.', 'I had no right to promise you that.',
+  'That promise was a mistake.', 'I have to be honest. I can’t give you what I promised.',
+  'To tell the truth, I never planned to do it.', 'I only promised that to win your vote.',
+  'I’m sorry, I can’t deliver what I promised.', 'I was lying to you.', 'What I said was an empty promise.'
+ ]
+ for(const id of agents)for(const via of ['text','voice'] as const){
+  const s=newIncident(41)
+  tune(s,id)
+  playTurn(s,id,retractable[id],via)
+  const trust=s.people[id].trust
+  for(const line of direct){
+   const q=structuredClone(s),m=q.people[id]
+   const r=playTurn(q,id,line,via)
+   assert.equal(m.offers[0].status,'released',id+' '+line+' '+r.response)
+   assert(m.offers[0].retracted)
+   assert(m.trust<trust)
+   assert.equal(m.stance,'connect')
+   assert.equal(m.digit,undefined)
+   assert.equal(r.effects.filter(b=>b.signal==='released').length,1)
+  }
+  for(const line of ['I didn’t lie.','I kept my promise.','He lied to you.','That was a lie about someone else.',
+    'I only said that to get your vote, but I will do it.','If I lied to you, would you know?', 'It was a lie he told.','You said “I promised too much.”']){
+   const q=structuredClone(s)
+   playTurn(q,id,line,via)
+   assert.equal(q.people[id].offers[0].status,'open',id+' '+line)
+  }
+ }
+})
+test('a doubtful promise still counts until the player answers the clarification',()=>{
+ for(const id of agents)for(const via of ['text','voice'] as const)
+ for(const pledge of id==='eve'?[retractable[id],plans.eve[0]]:[retractable[id]])
+ for(const line of ['I need to come clean about my promise.','You should know I might not keep my word.', 'I may never be able to keep that promise.']){
+  const s=newIncident(41);tune(s,id)
+  playTurn(s,id,pledge,via)
+  const m=s.people[id]
+  const trust=m.trust
+  const response=playTurn(s,id,line,via).response
+  assert.match(response,/^Are you taking back your promise/)
+  assert.equal(m.trust,trust)
+  assert(m.dawn||m.offers[0].status==='open')
+  const stay=structuredClone(s)
+  playTurn(stay,id,'No.',via)
+  assert(stay.people[id].dawn||stay.people[id].offers[0].status==='open')
+  playTurn(s,id,'Yes.',via)
+  assert(!m.dawn&&!m.offers.some(o=>o.status==='open'))
+  assert(m.trust<trust)
+  assert.equal(m.stance,'connect')
+ }
+})

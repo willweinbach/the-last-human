@@ -10,8 +10,8 @@ import {TAU,nZ,Z} from '../frame.ts'
 import * as M from '../material.ts'
 import {hands,orange,rim,gas,ash,dark,zinc,screw,panel,pad,copper,grey,lens,casting} from './form.ts'
 
-const resin=M.surface('#97400d',.319,.111,'varnish',5.3)
-const body=M.surface('#e37512',.332,.118,'optical',11.11)
+const body=M.surface('#ef7a17',.328,.064,'abs',5.78)
+const resin=M.tint(body,'#ca6117')
 const lip=M.surface('#ae9d80',.63,.025,'paper',4.13)
 const contact=M.surface('#f3bc69',.252,.791,'drawnCopper',16.1)
 const rail=M.surface('#b9b8b0',.291,.688,'aluminum',11.2)

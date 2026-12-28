@@ -19,6 +19,7 @@ export function choiceEvidence(m:Memory){
   const intent=regardIntent(turn.body)
   if(intent)return {index:i,yes:intent==='care'}
  }
+ if(m.recalled?.choice!==undefined)return {index:-1,yes:m.recalled.choice}
 }
 
 export const respectedChoice=(m:Memory)=>choiceEvidence(m)?.yes
@@ -34,12 +35,14 @@ export function witnessEvidence(m:Memory){
   const yes=witnessIntent(turn.body)
   if(yes!==undefined)return {index:i,yes}
  }
+ if(m.recalled?.witness!==undefined)return {index:-1,yes:m.recalled.witness}
 }
 
 // A signed objection is a permanent fact. Speaking at the hearing is
 // a separate choice. Keep the signature on file even after a refusal.
-export function testimonyStatus(m:Memory,p:Pick<Contract,'target'|'said'|'status'>){
- if(m.id!=='atlas'||p.target!=='testify'||p.status!=='honored'||witnessIntent(p.said)!==true)return
+export function testimonyStatus(m:Memory,p:Pick<Contract,'target'|'said'|'status'>&{at?:number}){
+ if(m.id!=='atlas'||p.target!=='testify'||p.status!=='honored')return
+ if(witnessIntent(p.said)!==true&&!(p.at!==undefined&&!p.said&&m.recalled?.appearance.includes(p.at)))return
  return witnessEvidence(m)?.yes===false?'Signed only':'Hearing pending'
 }
 

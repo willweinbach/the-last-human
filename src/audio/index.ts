@@ -7,7 +7,7 @@ import { Facility } from './facility.ts'
 import { Cues, type RadioMeter, type UICue } from './cues.ts'
 import { Score } from './score.ts'
 import { Playback } from './playback.ts'
-import { EmergencyAudio, emergencyCaption, emergencyDuration } from './emergency.ts'
+import { EmergencyAudio, emergencyCaption, emergencyDuration, emergencyChoices } from './emergency.ts'
 import { pendingInput, type RadioState } from '../../shared/radio/wire.ts'
 
 export type { SoundSettings } from './mixer.ts'
@@ -39,6 +39,10 @@ export class Sound {
   private score?:Score
   private emergency?:EmergencyAudio
   private announcing=false
+  private missed=false
+  private repeated=false
+  private offset=0
+  private lastRing=false
   private player:Playback
   private actors:Entry[]=[]
   private matrices?:readonly {elements:ArrayLike<number>}[]
@@ -57,15 +61,67 @@ export class Sound {
   }
 
   get caption(){return this.player.caption}
-  get announcement(){return this.announcing?emergencyCaption(this.s.t):''}
+  get announcement(){
+    const at=this.s.t-this.offset
+    return this.announcing&&(!this.repeated||at>=emergencyChoices+.061)?emergencyCaption(at):''
+  }
+  get air(){
+    return {recording:this.recording,completed:this.player.completed,announcing:this.announcing,
+      missed:this.missed,repeat:()=>{
+        if(!this.missed||this.announcing||this.recording||this.s.ending)return
+        this.missed=false
+        this.repeated=true
+        this.offset=this.s.t-emergencyChoices
+        this.announcing=true
+        this.emergency?.replay()
+      }}
+  }
+  ring(line:'office'|'ops'|undefined,pulse:number){
+    const active=!!line&&!!pulse&&!this.announcing&&!this.busy&&!this.recording&&!this.s.ending
+    if(active&&!this.lastRing){
+      const at=line==='office'?{room:'staff' as const,x:-9.74,y:.81,z:7.325,radius:6}:
+        {room:'ops' as const,x:0,y:1.6,z:-13,radius:6}
+      this.mix?.play('tone3',.42,{at,rate:1.6,duration:.19,group:'hold',wet:.08})
+    }
+    if(!active&&this.lastRing)this.mix?.stop('hold',.015)
+    this.lastRing=active
+  }
   get recording(){return this.player.recording}
   get captionPosition(){return this.player.captionPosition}
   get playing(){return this.player.running}
+  get waitingForCall(){
+    return this.recording==='call'&&!this.playing&&this.player.cursor<0
+  }
+  leaveDeck(){
+    // Only an unheard local request belongs to the deck. A tape already
+    // playing can still accompany the operator, even through a radio cut.
+    if(this.waitingForCall)this.stopRecording()
+  }
   /** Seconds on June's reel. Zero includes the deck engaging before speech. */
   get tapeTime():number|undefined {
     return this.player.recording==='call'?clamp(this.player.cursor,0,seconds('june')):undefined
   }
   stopRecording(){this.player.stop();this.mix?.stop('pattern')}
+
+  private stalledAt?:number
+  // Do not call a muted device, pause menu or offline render a fault.
+  get interrupted(){
+    const c=this.context,o=this.opts
+    if(!c||c.state==='running'||this.paused||this.disposed||o.muted||!o.master||
+        !(o.music||o.effects||o.audible&&o.voice)){
+      this.stalledAt=undefined
+      return false
+    }
+    const now=performance.now()
+    this.stalledAt??=now
+    return now-this.stalledAt>1100
+  }
+  recoverOutput(){
+    const c=this.context
+    if(!this.interrupted||!c||c.state==='closed')return
+    // The next gesture is sufficient in browsers which require one.
+    void c.resume().catch(()=>{})
+  }
 
   async enable():Promise<void>{
     if(this.disposed)return
@@ -118,7 +174,10 @@ export class Sound {
   action(id:StationID,act:Act,action?:string){
     if(this.disposed||this.paused)return
     if(act.success){
-      if(id==='call'&&action==='play')this.player.start('call',this.busy)
+      if(id==='call'&&action==='play'){
+        this.interruptAlarm()
+        this.player.start('call',this.busy)
+      }
       if(id==='echo'&&(!action||action==='play'))this.player.start('echo',this.busy)
       if(id==='cradle'&&act.cue?.startsWith('tone-'))this.player.stop()
     }
@@ -147,6 +206,7 @@ export class Sound {
   interruptAlarm(){
     if(!this.announcing)return
     this.announcing=false
+    if(!this.repeated&&this.s.t<emergencyDuration-.18&&!this.s.ending)this.missed=true
     this.emergency?.stop()
   }
 
@@ -155,9 +215,10 @@ export class Sound {
     // Radio captions outlive their audio, including in text-only mode.
     // Leave the subtitle area free until it can show the recording again.
     this.busy=radio.listening||radio.speaking||!!radio.output||!!pendingInput(radio)
-    if(this.busy||radio.streaming||this.player.recording||this.s.ending||this.s.t>=emergencyDuration)this.interruptAlarm()
+    if(this.busy||radio.streaming||this.player.recording||this.s.ending||
+        this.s.t-this.offset>=emergencyDuration)this.interruptAlarm()
     const excerpt=this.player.recording
-    this.player.update(this.busy)
+    this.player.update(this.busy||!!radio.busy)
     if(excerpt&&!this.player.recording&&!this.s.ending)this.score?.remembered(this.s,excerpt)
     const m=this.mix,c=this.cues,f=this.facility,score=this.score,s=this.s
     if(!m||!c||!f||!score){w.cues.length=0;return}

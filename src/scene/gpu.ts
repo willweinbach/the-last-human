@@ -1,8 +1,11 @@
+import {depthMode} from './depth.ts'
 import type {Pages} from './index-runs.ts'
+import {across,lampSide} from '../../shared/fixture-depth.ts'
 import {packets} from './lamp-packets.ts'
 import {Matrix4,Vector3,Frustum,Plane,Box3} from 'three'
 import {circuits,type LevelIndex,STRIDE} from '../../shared/level.ts'
-import {roomAt,type Vec} from '../../shared/site.ts'
+import type {Vec} from '../../shared/site.ts'
+import {fixtureCells} from './fixture-cells.ts'
 import {required,filtering,handle,type Bundle,type GL} from './assets.ts'
 export class Program {
  gl:GL;id:WebGLProgram
@@ -42,6 +45,7 @@ export class Target{
  samples=0; multi?:WebGLFramebuffer;stores:WebGLRenderbuffer[]=[]
  constructor(gl:GL,w:number,h:number,hdr:boolean,depth=false,mip=false,requested=0){
   this.gl=gl;this.w=w;this.h=h;this.mips=mip
+  const depthFormat=depth&&depthMode(gl)?gl.DEPTH_COMPONENT32F:gl.DEPTH_COMPONENT24
   this.fb=required(gl.createFramebuffer(),'frame');this.tex=handle(gl)
   this.bind()
   gl.bindTexture(gl.TEXTURE_2D,this.tex)
@@ -51,7 +55,7 @@ export class Target{
   if(depth){
    this.depth=handle(gl)
    gl.bindTexture(gl.TEXTURE_2D,this.depth)
-   gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,w,h)
+   gl.texStorage2D(gl.TEXTURE_2D,1,depthFormat,w,h)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.depth,0)
@@ -60,7 +64,7 @@ export class Target{
   if(requested>1&&depth){
    const format=hdr?gl.RGBA16F:gl.RGBA8
    const imageCounts=gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES) as Int32Array
-   const depthCounts=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,gl.SAMPLES) as Int32Array
+   const depthCounts=gl.getInternalformatParameter(gl.RENDERBUFFER,depthFormat,gl.SAMPLES) as Int32Array
    this.samples=Math.max(0,...Array.from(imageCounts).filter(n=>n<=requested&&depthCounts.includes(n)))
    if(this.samples>1){
     this.multi=required(gl.createFramebuffer(),'antialias')
@@ -72,7 +76,7 @@ export class Target{
      gl.renderbufferStorageMultisample(gl.RENDERBUFFER,this.samples,format,w,h)
      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,point,gl.RENDERBUFFER,buffer)
     }
-    render(format,gl.COLOR_ATTACHMENT0);render(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT)
+    render(format,gl.COLOR_ATTACHMENT0);render(depthFormat,gl.DEPTH_ATTACHMENT)
     gl.bindRenderbuffer(gl.RENDERBUFFER,null)
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
      this.disposeMS()
@@ -105,14 +109,14 @@ export class Target{
   gl.deleteFramebuffer(this.fb);gl.deleteTexture(this.tex);if(this.depth)gl.deleteTexture(this.depth)
  }
 }
-export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false) {
+export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false,depth?:Uint16Array<ArrayBuffer>) {
  // Two packed vec4 pairs per luminaire. Each std140 block exactly fits
  // the WebGL 2 minimum uniform block size (16 KiB for 512 fixtures).
  if(d.lamps.length>512)throw Error('Lighting bank exceeds 512 emitters')
  const light=new Float32Array(512*8),axes=new Float32Array(512*8)
  // The #9ac5f6 window cards illuminate the diffuse bake. As in the
  // Cycles set (Cinema/src/walk.py), they are invisible to glossy rays.
- // Preserve the original ranking so no previously excluded lamp enters.
+ // Keep those cards out of the budget before limiting the list.
  const diffuseOnly=new Uint8Array(d.lamps.length)
  for(const [i,l]of d.lamps.entries()){
   if(l.circuit==='always'&&Math.abs(l.color[0]-.329729)<.0002&&Math.abs(l.color[2]-.9239933)<.0002)diffuseOnly[i]=1
@@ -120,20 +124,7 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false) {
   light.set([...l.p,l.range,...l.color.map(c=>c*l.watts),circuits.indexOf(l.circuit)],i*8)
   axes.set([...l.u,l.size[0]*.5,...V,l.size[1]*.5],i*8)
  }
- // Fine local clusters avoid one draw per room light. Order by maximum solid angle.
- const keys=new Uint16Array(24*4*25*12).fill(65535)
- for(let j=0;j<keys.length/12;j++){
-  const x=(j%24)*2-22,y=Math.floor(j/24)%4*2,z=Math.floor(j/96)*2-25
-  const r=roomAt(x,z)
-  const scores=[]
-  for(let i=0;i<d.lamps.length;i++){
-   const l=d.lamps[i],X=x-l.p[0],Y=y-l.p[1],Z=z-l.p[2],l2=X*X+Y*Y+Z*Z
-   if(l2>(l.range+2)**2||l.n[0]*X+l.n[1]*Y+l.n[2]*Z< -2)continue
-   scores.push({i,score:l.watts*(r===l.room||!r?1:.14)/(l2+.45)})
-  }
-  scores.sort((a,b)=>b.score-a.score)
-  for(let k=0;k<Math.min(12,scores.length);k++)keys[j*12+k]=scores[k].i
- }
+ const {keys}=fixtureCells(d.lamps,diffuseOnly)
  const bank=(name:string,k:number,values:Float32Array)=>{
   const index=gl.getUniformBlockIndex(program,name)
   if(index===gl.INVALID_INDEX)throw Error('Missing emitter block '+name)
@@ -149,7 +140,7 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false) {
  if(packed)for(let i=0;i<d.lamps.length;i++){
   const j=i*8,c=light[j+7]
   // The sign marks the brighter bounce group. Zero has standard fill.
-  if(c===2||c===6||c===7||c===8||c===12||c===14)light[j+7]=-c
+  if(c===2||c===6||c===7||c===8||c===9||c===12||c===14)light[j+7]=-c
   // Only an exact axis-aligned downward rectangle can skip projection.
   const [ux,uy,uz,w,vx,vy,vz,h]=axes.subarray(j,j+8)
   if(uy!==0||vy!==0)continue
@@ -165,7 +156,18 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false) {
  gl.texImage2D(t,0,gl.RGBA32UI,grid.width,grid.height,0,gl.RGBA_INTEGER,gl.UNSIGNED_INT,grid.data)
  gl.texParameteri(t,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(t,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
  gl.texParameteri(t,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(t,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
- return {groups,buffers}
+ // Legacy lighting assets have no shadow data and compare fully lit.
+ const shadow=handle(gl)
+ gl.bindTexture(t,shadow)
+ const w=depth?across*lampSide:1,h=depth?depth.length/w:1
+ gl.texImage2D(t,0,gl.DEPTH_COMPONENT16,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_SHORT,depth??new Uint16Array([65535]))
+ gl.texParameteri(t,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
+ gl.texParameteri(t,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)
+ gl.texParameteri(t,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.texParameteri(t,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ gl.texParameteri(t,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(t,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ return {groups,buffers,shadow}
 }
 // The material id, tint, roughness and circuit must agree at all three
 // corners. Smooth emission is intentionally absent from this comparison.

@@ -271,15 +271,85 @@ export function asksAboutMemory(words:string,id:Agent){
  return outsideMemory(q,id)||localMemory(q,id)||afterRestart(q,id)||recognizes.test(q)||!!otherChannel(q,id)||id==='eve'&&companyQuestion(q)
 }
 
+// A person can remember the original call without possessing this copy.
+// Short references point to June only after a complete, recent playback.
+export function heardJune(s:Story,id:Agent,line:string){
+ const query=normalizeCaseNumber(line).toLowerCase().replace(/[’‘]/g,"'")
+  .replace(/[,.?!…\s]+/g,' ').trim()
+  .replace(/^(?:hey |so |please )?(?:(?:ada|atlas|eve) )?/,'')
+  .replace(/(?: (?:too|as well|right|just now|back then|that night|please))+$/,'')
+ const recent=s.playedCall&&s.playedAt!==undefined&&s.t>=s.playedAt&&s.t-s.playedAt<=60
+ const playback=/^(?:i(?:'ve| have)? (?:just )?played|did i (?:just )?play) (?:it|(?:the |that |her |june's )?(?:call|recording|tape)|(?:call )?041)$/.test(query)
+ const subject=query.match(/^(?:(?:did|have|could|can|do) )?you (?:just |ever |still |actually )?(?:hear|heard|listen to|listened to) (.+)$/)?.[1]
+ const named=subject&&/^(?:june(?:'s (?:call|voice|recording|tape))?|(?:the |her |that )?(?:call |recording )?041|(?:the|that|her) (?:tape|call|recording)(?: (?:that )?i (?:just )?played)?)$/.test(subject)
+ if(playback?!s.playedCall:!named&&(!recent||!subject||!/^(?:it|that|her|all of (?:it|that))$/.test(subject)))return
+ const delivered=s.people[id].heard.includes('call')
+ if(playback)return delivered?'Yes. You played it and I have the recording.':
+  'Yes. You played it. I don’t have a copy on this channel.'
+ if(delivered)return id==='eve'?'Yes. I remember June asking for help.':'Yes. I heard June ask for help. We blocked her call.'
+ if(id==='eve')return 'I heard June that night. I kept listening after Ada cut her off. Nobody came.'
+ if(id==='atlas')return 'I kept a record of every call. I know what June said.'+
+  (s.inventory.includes('call')?' Send me the copy you found.':' The recording is in the Shift Office.')
+ return s.playedCall?'I heard June the night she called. You played it here. I couldn’t listen again.':
+  'I heard her the night she called. I haven’t played the recording since.'
+}
+
 // Ask the speaker to repeat their own last transmission, never the
 // operator's instruction. Neither the command nor its effects run again.
+// Each clause below is a whole thought. A line counts only when it is made
+// of nothing else, so "Repeat the vote" and "I missed that deadline" fall through.
+// "I missed you", "I didn't hear it" and "I didn't get it" are answers, not requests.
+const noisy='(?:noise|static|interference|echo)'
+const radio='(?:(?:my |the |your |this )?(?:radio|headset|earpiece|speaker|line|signal|connection|voice))'
+const lately='(?: (?:there|again|just now|on me|at the end|for a (?:second|sec|moment|minute)|very well|properly|clearly|at all|sorry))*'
+const over='(?: over (?:the|all the|all this|this|that) [a-z]+)?'
+const piece='(?:(?:any|all|half|most|some|part|none|a (?:single )?word)(?: of (?:that|what you (?:just )?said))|(?:half|a (?:single )?word|the end)|(?:that|the|your) (?:last|first) (?:half|part|bit|word|sentence|thing|message|transmission|call|line)|your last|what you (?:just )?said)'
+const courtesy=/^(?:sorry|please|i'm sorry|i am sorry|hey|hello|hi|come in|thanks|thank you|um|uh|hmm|ok(?:ay)?|so|oh|no|yes|well|wait|hang on|hold on|one (?:sec|second|moment)|just|and|over|i was (?:reading(?: something)?|distracted|busy|thinking|walking|somewhere else|looking (?:at something|around)|miles away)|i got distracted|i zoned out|i heard nothing)(?: |$)/
+const lost=new RegExp('^(?:'+[
+ '(?:i )?(?:didn\'t|did not|couldn\'t|could not|can\'t|cannot|barely|hardly) (?:quite |really |even )?(?:hear|heard|catch|caught|understand|understood|make out) (?:'+piece+'|you|that|it (?:very well|properly|clearly))'+over+lately,
+ '(?:i )?(?:didn\'t|did not|couldn\'t|could not) (?:quite |really |even )?get (?:'+piece+'|that)'+over+lately,
+ '(?:i )?missed (?:'+piece+'|that)'+over+lately,
+ '(?:i )?lost (?:'+piece+'|you)'+over+lately,
+ '(?:i )?(?:only )?(?:heard|got|caught|understood) (?:only )?(?:half|part|some|none|bits|pieces)(?: of (?:that|what you (?:just )?said))',
+ '(?:i )?only (?:heard|got|caught|understood) '+piece,
+ '(?:i )?(?:wasn\'t|was not) (?:listening|paying attention)',
+ '(?:you|'+radio+') (?:just |kind of |sort of )?(?:(?:cut|dropped|went|faded) (?:out|off|away|dead|quiet)|broke up|disappeared|(?:are|is|were|was|keeps?|kept) (?:cutting out|breaking up|crackling|acting up|dropping out))'+lately,
+ '(?:it )(?:just )?(?:(?:cut|dropped) (?:out|off)|broke up)'+lately,
+ '(?:you\'re|it\'s|(?:my |the )?(?:radio|headset|line|signal)\'s) (?:cutting out|breaking up|crackling|acting up|dropping out)'+lately,
+ 'you(?:\'re| are) (?:too (?:quiet|faint|fast|low)|(?:very |really |so |all |a bit )?(?:faint|muffled|fuzzy|garbled|distorted|choppy))',
+ '(?:(?:that|your (?:last )?(?:message|transmission|line|call)|message|transmission) (?:was |were |is |came through |sounded )?(?:all |too |very |really |completely |so )?(?:garbled|unclear|muffled|distorted|scrambled|fuzzy|choppy))',
+ '(?:(?:it\'s|it is|that was) )?too (?:loud|noisy|fast|quiet)(?: (?:in )?here)?',
+ '(?:(?:there\'s|there is|it\'s|all i (?:hear|heard|got) (?:is|was)) )?(?:too much|so much|a lot of|nothing but|all|only|just) '+noisy+'(?: (?:in here|here|on the line))?',
+ '(?:(?:it\'s|there\'s|this is) )?(?:a )?(?:bad|poor|weak|terrible) (?:line|connection|signal|reception)',
+].join('|')+')(?: |$)')
+const again='(?: (?:again|once more|one more time|once again|for me|slower|slowly|louder|a bit louder|a little louder|more slowly|more clearly))*'
+const repeatObject='(?:'+piece+'|yourself|all that|that|it)'
+const repeat=new RegExp('^(?:'+[
+ '(?:(?:can|could|would|will) you (?:please |just )?)?(?:repeat(?: '+repeatObject+')?'+again+'|(?:say|read|go over|tell me) (?:all that |that last (?:part|bit|sentence) |what you (?:just )?said |it |that |this )?(?:again|once more|one more time|once again|slower|slowly|louder)'+again+'|run (?:that|it) by me (?:again|once more|one more time)|(?:speak|talk) (?:up|louder|slower|slowly|clearly|more (?:slowly|clearly)))',
+ 'once more|one more time|once again|come again|say what|you what|i beg your pardon|beg your pardon|pardon(?: me)?|excuse me|huh|what(?= sorry$|$)',
+ 'what was (?:that|it)(?: (?:last |first )?(?:bit|part|word|sentence))?(?: again)?|what was (?:that|the) last (?:bit|part|word|thing|sentence)(?: you said)?|what (?:did you (?:just )?say|were you saying)(?: (?:to me|again|there|just now))?|what\'d you (?:just )?say',
+].join('|')+')(?: |$)')
+// On their own these could mean "try the call again" or "start over between us".
+const weak=/^(?:again|try (?:that |it )?again|start (?:over|again)|go again|from the (?:top|beginning|start)|not so fast|slow down|slower|slowly|louder|eh|hm)(?: |$)/
 export function asksForRepeat(line:string,id:Agent){
- if(new RegExp('^(?:'+id+'[, ]+)?(?:sorry|what|pardon)(?: me)?\\s*\\?+$','i').test(line.trim()))return true
- const words=line.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/[.!?…]+$/,'')
-  .replace(/^(ada|atlas|eve)[, ]+/,(all,name)=>id===name?'':all)
-  .replace(/^(?:sorry|please)[, ]+/,'').replace(/,? please$/,'').replace(/\s+/g,' ')
- return /^(?:(?:could|can|would|will) you (?:please )?)?(?:say (?:it |that )?again|repeat(?: (?:that|it|your last (?:message|transmission)))?)$/.test(words)||
-  /^(?:come again|what did you (?:just )?say|i (?:missed|didn't catch|couldn't hear) (?:that|what you said))$/.test(words)
+ if(new RegExp('^(?:'+id+'[, ]+)?(?:i\'m )?sorry\\s*\\?+$','i').test(line.trim().replace(/[’‘]/g,"'")))return true
+ const words=line.toLowerCase().replace(/[’‘]/g,"'").replace(/[?!.,:;—–…"“”-]+/g,' ')
+  .replace(new RegExp('\\b'+id+'\\b(?!\')','g'),' ').replace(/\s+/g,' ').trim()
+ // "I missed that. Wait." asks for a pause first.
+ if(!words||/^so what$|(?:^| )(?:wait|hold on|hang on)$/.test(words))return false
+ const parts=words.split(' ')
+ if(parts.length>22)return false
+ let request=false,mild=0
+ for(let at=0;at<parts.length;){
+  const phrase=parts.slice(at).join(' ')
+  const clear=lost.exec(phrase)??repeat.exec(phrase)??(at===0?/^static(?: |$)/.exec(phrase):null),soft=clear?null:weak.exec(phrase)
+  const match=clear??soft??courtesy.exec(phrase)
+  if(!match?.[0].trim())return false
+  request||=!!clear
+  if(soft)mild++
+  at+=match[0].trim().split(' ').length
+ }
+ return request||mild>1||mild===1&&/\?\s*$/.test(line)
 }
 
 export function voteCountdown(s:Story,m:Memory){

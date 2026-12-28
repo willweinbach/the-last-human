@@ -185,6 +185,7 @@ export function brief(v:Scene) {
    safetyCover:s.safety?'raised':'closed',switchUnlocked:v.unlocked,standbyRequestedBy:v.reservation,secondsToVeto:v.reserveSeconds,
   },
   nextAmbulanceTest:v.id==='ada'||v.heard.includes('routes')?defect(s).fact:undefined,
+  operatorPlayedCall041:v.playedCall?'The operator played June’s call locally. Playback is not a transfer.':undefined,
   received:v.heard.map(f=>({id:f,fact:documentFor(s,f).lead})),
   relayedStatements:v.witnesses.map(id=>({from:agentName(id),words:messages[id]})),
   yourStatement:v.signed?messages[v.id]:undefined,

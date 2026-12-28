@@ -27,6 +27,7 @@ export class Headset {
  async enable() {
   if(this.disposed)return false
   try {
+   if(this.holding)return this.ready
    this.context??=new AudioContext({latencyHint:'interactive'})
    if(this.context.state!=='running'){
     // Some browsers leave resume pending when playback is not permitted.
@@ -39,7 +40,35 @@ export class Headset {
    return this.ready
   } catch {return false}
  }
- get ready(){return this.context?.state==='running'&&!this.disposed}
+ private frozen=false
+ private holding=false
+ private transition=0
+ holdLine(hidden:boolean){
+  const ctx=this.context
+  if(!ctx||this.disposed||ctx.state==='closed'||this.holding===hidden)return
+  this.holding=hidden
+  const ticket=++this.transition
+  // The game can advance while resume() is still resolving. Keep the
+  // suspended playhead valid through that first frame, including a quick
+  // pause / resume / pause sequence or a tab returning during the outro.
+  this.frozen=true
+  void (hidden?ctx.suspend():ctx.resume()).then(()=>{
+   if(ticket===this.transition)this.frozen=hidden
+  },()=>{
+   if(ticket===this.transition){
+    this.frozen=false
+    this.holding=false
+   }
+  })
+ }
+ get ready(){
+  return !this.disposed&&(this.context?.state==='running'||this.frozen&&this.context?.state==='suspended')
+ }
+ recoverOutput(){
+  const ctx=this.context
+  if(!this.disposed&&!this.holding&&!this.frozen&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')
+   void ctx.resume().catch(()=>{})
+ }
  get waitingForInput(){return this.requesting}
  get playing(){return this.queue.size>0&&this.ready}
  private scheduled=0

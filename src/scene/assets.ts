@@ -1,4 +1,3 @@
-import {printFiling} from './note-print.ts'
 import {clockRegion,detailLayout,drawDetail,updateInstruments} from './instrument-detail.ts'
 import {atlasLayout,uploadAtlas,type AtlasLayers} from './atlas-layers.ts'
 import {startupImage} from '../../shared/startup-image.ts'
@@ -7,7 +6,7 @@ import {isPrint,sheetID,surfaceID,encodedBus,SURFACE_CAPACITY} from '../../share
 import {nearestInstrument,type Viewpoint} from './focus.ts'
 import {registry,type Catalog,type DecodeGate} from './paging.ts'
 import {finishIndex} from '../../shared/finish.ts'
-import {unpackCorners} from '../../shared/corner-light.ts'
+import {lightPackage} from '../../shared/fixture-depth.ts'
 import {readScene,unpackBody} from './stream.ts'
 import {type LevelIndex,STRIDE,WINDOW} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
@@ -19,7 +18,7 @@ import {type Story} from '../../shared/story/protocol.ts'
 export type GL=WebGL2RenderingContext
 export type Quality='compact'|'standard'|'high'
 export type Progress=(n:number,stage:string)=>void
-export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;used:Set<number>;inventory?:unknown;visibilityPlan?:VisibilityPlan}
+export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;depth?:Uint16Array<ArrayBuffer>;used:Set<number>;inventory?:unknown;visibilityPlan?:VisibilityPlan}
 export type ImageSources=Pick<Bundle,'used'|'inventory'>&{fullRate?:Promise<void>}
 export async function fetchLocal(path:string,signal?:AbortSignal){
  const r=await fetch(path,{signal})
@@ -77,7 +76,7 @@ export async function building(report?:(fraction:number)=>void,early?:(images:En
  if(extra.byteLength<8)throw Error('Incomplete light package')
  const lightID=Array.from(new Uint8Array(extra,0,8),v=>v.toString(16).padStart(2,'0')).join('')
  if(!schemaMatches(level.schema,sheets)||typeof level.prints!=='string'||!level.prints||level.manifest!==lightID)throw Error('The light and building versions differ. Reload the game.')
- const corners=unpackCorners(new Uint8Array(extra,8),level.nVerts)
+ const {corners,depth}=lightPackage(new Uint8Array(extra,8),level.nVerts,level.lamps?.length??0)
  const used=new Set<number>()
  // Working sets built against a previous printing can differ in index
  // order. Map by image identity and reject any absent *visible* source.
@@ -111,7 +110,7 @@ export async function building(report?:(fraction:number)=>void,early?:(images:En
   if(!present[id]){present[id]=1;used.add(id)}
  }
  includeFinishes(used)
- return {level,vertices,indices,corners,inventory:index,used}
+ return {level,vertices,indices,corners,depth,inventory:index,used}
 }
 export function required<T>(o:T|null|undefined,what:string):T{
  if(o===null||o===undefined)throw Error('Allocation failed for '+what)
@@ -251,18 +250,7 @@ function banks(gl:GL,q:Quality,used:Set<number>,catalog:Catalog,queue:PictureQue
  for(const [slot,name] of photos.entries()){
   photoIDs[plates.indexOf(name)]=slot
   const id=PRINT+plates.indexOf(name)
-  // Replace obsolete training paperwork on the original curved meshes.
-  // Do not stream the old lettering back over it when the lens zooms in.
-  if(name==='order041'||name==='consentForm'){
-   if(catalog[id])catalog[id]=undefined
-   const sheet=document.createElement('canvas')
-   sheet.width=sheet.height=size
-   const ctx=required(sheet.getContext('2d'),'mounted record')
-   ctx.scale(size/512,size/512*(name==='order041'?.779:1))
-   printFiling(ctx,name==='order041',true)
-   gl.texSubImage3D(t,0,0,0,slot,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,sheet)
-   continue
-  }
+  // Physical forms share the same native plates in the room, probe and lens.
   const entry=catalog[id]
   const proxy=entry?'/surfaces/'+name+'/base.webp?v='+entry.revision:null
   const fallback='/plates/'+name+'.webp'

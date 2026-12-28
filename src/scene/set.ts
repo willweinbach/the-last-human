@@ -10,8 +10,23 @@ export interface Shot {
  frame:Pose;story:Story;walking:Walking;time:number;dt:number
  torch?:boolean; path?:Point[];guide?:Direction; focus?:StationID; hold?:number; writing?:number; station?:StationID
  dialogue?:Agent;transmitting?:boolean;strength?:number;endTime?:number;fov?:number;intro?:number;lowMotion?:boolean;tapeTime?:number
- emergency?:number;inspectedFile?:FileID|Room
+ caller?:Agent;phone?:'office'|'ops';emergency?:number;phoneHold?:number;inspectedFile?:FileID|Room
 }
+// The three moving bridges and both sets of lenses share one reading.
+// An argument backed by evidence can replace an earlier guess.
+export function voteStep(person:Story['people'][Agent]){
+ const d=person.debate
+ return person.stance==='withdraw'?3:Math.min(2,+!!d?.harm + +!!d?.alternative + +!!d?.clue)
+}
+export function voteLight(s:Story,a:Agent,steady:boolean){
+ const step=voteStep(s.people[a])
+ if(step===0&&s.t>=5.7&&s.t<7.4&&!s.ending&&!agents.some(id=>voteStep(s.people[id])!==0)){
+  const leftOn=steady||s.t<6.3?'eve':s.t<6.9?'ada':'atlas'
+  return +(leftOn===a)
+ }
+ return [1,.4,.12,0][step]
+}
+export const finalMinute=(s:Story)=>s.ending?0:clamp((60-remaining(s))/4)
 const A=new Matrix4(),B=new Matrix4()
 export const identity=new Matrix4()
 export class Rig{
@@ -30,7 +45,7 @@ export class Rig{
  bounds:Box3[]
  sky:Box3[]=[]
  level:LevelIndex
- circuits=new Float32Array(18)
+ circuits=new Float32Array(circuits.length)
  contactStroke=new Float32Array(3)
  dim=new Map<Room,number>()
  blackout=0
@@ -116,9 +131,10 @@ export class Rig{
      break
     }
     case 'reader':this.hidden[j]=!s.gates[spec.id];break
+    case 'codeWindow':this.hidden[j]=!!s.codeError||(s.codeEntry?.length??0)<=spec.channel;break
     case 'camera':{
      const d=angle(Math.atan2(frame.x-x,frame.z-z)-spec.baseAngle)
-     const listens=!!s.active&&s.people[s.active].turns>0
+     const listens=!lowMotion
      const target=(listens&&Math.abs(d)<1.7)?clamp(d,-1.3,1.3):Math.sin(t*.3+j*.784)*.51
      if(!s.ending)rotate('y',ease(target,listens?5:1))
      break
@@ -130,7 +146,7 @@ export class Rig{
      this.travel[j]+=spec.rate*dt*scale*(1-.83*dark)
      rotate(spec.axis,this.travel[j]);break
     }
-    case 'beacon':rotate('y',t*spec.rate+(j%20)*1.7);break
+    case 'beacon':rotate('y',(lowMotion?0:t)*spec.rate+(j%20)*1.7);break
     case 'station':{
      const id=spec.id,active=shot.station===id
      if(spec.part==='cassette'){
@@ -203,14 +219,15 @@ export class Rig{
      break
     }
     case 'uplink':{
-     const k=ease(+(s.people[spec.id].stance==='withdraw'),8)
+     const k=ease([0,.07,.15,.22][voteStep(s.people[spec.id])]/.22,8)
      this.contactStroke[agents.indexOf(spec.id)]=k
      v.makeTranslation(0,-.22*k,0)
      break
     }
    }
   }
-  const warning=remaining(s)<60||s.safety
+  const late=finalMinute(s)
+  const warning=late>0||s.safety
   const cut=s.ending==='shutdown'?clamp(1-last*1.35):loss?mainsAt(last,!!lowMotion):1
   const ok=s.ending==='isolated'?clamp(1-last*1.6):1
   const broadcast=loss?clamp(last*1.8)*cut:0
@@ -219,8 +236,13 @@ export class Rig{
   // Normal lights lose their supply. Backup lamps and control displays
   // stay on separate circuits, independent of the room's baked lighting.
   const mains=cut*(1-dark),equipment=cut*(1-.91*dark)
+  const beacon=lowMotion?.44:.24+.64*(.5+.5*Math.cos(t*Math.PI*.68))
   const levels:Record<Circuit,number>={
-   always:loss?cut:1,house:mains*(1-.19*alarm),server:equipment*(1-.4*broadcast),
+   alarm:Math.max(shot.emergency??0,late*beacon)*mains,
+   restored:s.ending==='isolated'?clamp(last*3.6):0,
+   hold:cut*(shot.phoneHold??0),
+   vada:cut*voteLight(s,'ada',!!lowMotion),vatlas:cut*voteLight(s,'atlas',!!lowMotion),veve:cut*voteLight(s,'eve',!!lowMotion),
+   always:loss?cut:1,house:mains*(1-.19*alarm)*(1-.25*late),server:equipment*(1-.4*broadcast),
    hazard:(.28+phase*.86+2.7*alarm)*cut*ok,blink:equipment,standby:(s.feed==='idle'?.21:1)*cut,
    chase:equipment,read:cut*(1-.25*dark),work:mains,rada:1,ratlas:1,reve:1,
    // A dim unpowered lens occupies one 8-bit radiance step. Drive the
@@ -230,19 +252,19 @@ export class Rig{
    alert:((warning?.87+.19*phase:.73+.19*phase)+.82*alarm)*ok*cut,blade:cut,switch:cut,outcome:broadcast,idle:equipment
   }
   for(const a of agents){
-   const k=s.people[a]
-   levels[('r'+a) as Circuit]=cut*(k.stance==='withdraw'?.27:shot.dialogue===a?.81+.83*(shot.strength??0):.62+.12*Math.sin(t*2))
+   levels[('r'+a) as Circuit]=mains*(shot.dialogue===a?1.14+1.49*(shot.strength??0):shot.caller===a?.61:.35)
   }
   for(let i=0;i<circuits.length;i++)this.circuits[i]=levels[circuits[i]]
   for(const room of locations){
-   let value=cut
+   let value=cut*(1-.25*late)
+   if(room==='spine'&&count(s))value*=1.15
    const owner=agentAt(room)
    if(owner){
     const person=s.people[owner]
-    if(person.acting)value*=owner==='eve'?.61:owner==='atlas'?.78:1.14
-    if(person.stance==='withdraw')value*=.73
+    if(person.acting)value*=owner==='eve'?.61:owner==='atlas'?1.25:1.14
     if(shot.dialogue===owner)value*=1+(shot.strength??0)*.17
    }
+   if(s.ending==='isolated')value*=1+clamp(last*2.4)*(room==='ops'?.38:.17)
    this.dim.set(room,Math.max(.043,value)*(1-.983*dark))
   }
  }

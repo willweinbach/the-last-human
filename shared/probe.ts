@@ -1,6 +1,6 @@
 /** Spatial sampling for the off-screen part of glossy reflections. This grid has
  * no graphics dependency and runs identically in the baker and in browsers. */
-import {locations,rooms,type Room,type Vec} from './site.ts'
+import {locations,rooms,stations,type Room,type Vec} from './site.ts'
 import {Walking,RADIUS} from './walk.ts'
 import type {Solid} from './level.ts'
 
@@ -13,6 +13,12 @@ export type Grid={
  x:number; z:number; dx:number;dz:number;nx:number;nz:number; first:number;
  positions:Float32Array; lo:Vec;hi:Vec
 }
+// In front of the instruments and below their task lamps. The desk
+// probes live at the end of each room's grid, in the same atlas.
+export const benches=[
+ ['call',-.78,1.056,.442],['order',-.36,1.107,.435],
+ ['launch',1.159,1.122,.47],['launch',-1.324,1.12,.46],['routes',-1.188,1.138,.49]
+] as const
 export function probes(boxes:Solid[]){
  const walking=new Walking(boxes),list:Vec[]=[]
  const grids={} as Record<Room,Grid>
@@ -20,7 +26,9 @@ export function probes(boxes:Solid[]){
   const [x,z,e,s]=rooms[id].bounds
   const [nx,nz]=dims[id]
   const dx=(e-x)/nx,dz=(s-z)/nz
-  const first=list.length,positions=new Float32Array(3*nx*nz)
+  const local=benches.filter(([name])=>stations[name].room===id)
+  const first=list.length,positions=new Float32Array(3*(nx*nz+local.length))
+  if(positions.length>3*24)throw Error('Room exceeds the reflection uniform array')
   for(let k=0;k<nx*nz;k++){
    const px=x+(k%nx+.5)*dx,pz=z+(Math.floor(k/nx)+.5)*dz
    let a=px,b=pz
@@ -32,6 +40,11 @@ export function probes(boxes:Solid[]){
    }
    const center:Vec=[a,1.573,b]
    positions.set(center,3*k);list.push(center)
+  }
+  for(const [name,offset,y,distance] of local){
+   const {p,yaw}=stations[name],c=Math.cos(yaw),s=Math.sin(yaw)
+   const center:Vec=[p[0]+offset*c+distance*s,y,p[2]-offset*s+distance*c]
+   positions.set(center,3*(list.length-first));list.push(center)
   }
   grids[id]={x,z,dx,dz,nx,nz,first,positions,lo:[id==='spine'?-1.67:x,.001,z],hi:[id==='spine'?1.67:e,id==='spine'?3.36:id==='plant'?4.23:3.53,s]}
  }

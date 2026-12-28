@@ -1,7 +1,7 @@
 /** Secondary lighting on the inside of open task shades, and rejection of
  * buried light samples at the exposed edge of a sheet. Work in the bake's
  * per-corner representation. No extra renderer state or draw calls. */
-import {openSync,readSync,closeSync} from 'node:fs'
+import {openSync,readSync,closeSync,readFileSync} from 'node:fs'
 import {ATTR,STRIDE,type LevelIndex,type Light,sheets} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
 import {finish} from '../../shared/finish.ts'
@@ -73,6 +73,36 @@ function paperEdges(indices:Uint32Array,hidden:Map<number,Set<number>>,rgba:Uint
  return count
 }
 
+/** An axial interpolation of two hidden pipe ends can turn a whole run
+ * black. Use only an open neighbour at the same angle on the same part.
+ * A dark *open* point under a bracket is still a legitimate shadow. */
+export function lightCollars(runs:Uint32Array,rgba:Uint8Array){
+ let recovered=0
+ if(runs.length%3!==0)throw Error('Partial lighting run')
+ for(let j=0;j<runs.length;j+=3){
+  const first=runs[j],pitch=runs[j+1],rings=runs[j+2]
+  if(pitch<2||rings<2||4*(first+pitch*rings)>rgba.length)throw Error('Invalid lighting run')
+  for(let r=0;r<rings;r++)for(let a=0;a<pitch;a++){
+   const i=4*(first+r*pitch+a)
+   if(rgba[i+3]>=62||Math.max(rgba[i],rgba[i+1],rgba[i+2])>55)continue
+   for(let d=1;d<=3;d++){
+    const before=r>=d?i-4*pitch*d:-1,after=r+d<rings?i+4*pitch*d:-1
+    const p=before>=0&&rgba[before+3]>=136?before:after>=0&&rgba[after+3]>=136?after:-1
+    if(p<0)continue
+    if(rgba[p+1]>rgba[i+1]*1.65){
+     // Keep the contact in the occlusion channel. Do not let a repaired
+     // point become a donor and carry that light across a long shadow.
+     rgba.copyWithin(i,p,p+3)
+     rgba[i+3]=Math.min(128,rgba[p+3])
+     recovered++
+    }
+    break
+   }
+  }
+ }
+ return recovered
+}
+
 export function fixtureCorners(root:string,d:LevelIndex,rgba:Uint8Array){
  if(d.stride!==STRIDE||rgba.length!==d.nVerts*4)throw Error('Incompatible lighting data')
  const shades:Shade[]=d.lamps.filter(l=>l.circuit==='work'&&l.size[0]===l.size[1]&&l.size[0]<.16)
@@ -121,4 +151,11 @@ export function fixtureCorners(root:string,d:LevelIndex,rgba:Uint8Array){
  }finally{closeSync(verts);if(idx>=0)closeSync(idx)}
  const liners=shades.reduce((total,shade)=>total+illuminate(shade,rgba),0)
  return {pages,liners}
+}
+
+export function fixtureRuns(root:string,d:LevelIndex,rgba:Uint8Array){
+ const runs=readFileSync(root+'runs.bin'),header=Buffer.from(d.manifest,'hex')
+ if(!header.length||!runs.subarray(0,header.length).equals(header)||(runs.length-header.length)%12!==0)
+  throw Error('Rebuild lighting runs for this geometry')
+ return lightCollars(new Uint32Array(runs.buffer,runs.byteOffset+header.length,(runs.length-header.length)/4),rgba)
 }

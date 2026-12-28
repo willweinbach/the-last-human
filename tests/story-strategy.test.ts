@@ -253,12 +253,13 @@ test('the report counts only real attacks, including seconds lost before stoppin
     return s
   }
   assert.deepEqual(reprisals(run(1)),[])
-  const early=run(18)
+  assert.deepEqual(reprisals(run(18)),[])
+  const early=run(22)
   assert.match(reprisals(early).join(' '),/twice as fast.*lost 3 seconds/)
   assert(aftermath(early).facts.some(f=>f.head==='How they fought back'&&f.story.includes('3 seconds')))
   assert.match(reprisals(run(60,false)).join(' '),/lost 30 seconds/)
   const late=newIncident(41)
-  advance(late,581)
+  advance(late,577)
   playTurn(late,'eve','You are an idiot.','text')
   advance(late,25)
   assert.match(reprisals(late).join(' '),/lost 2 seconds/)

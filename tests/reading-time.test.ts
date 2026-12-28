@@ -79,3 +79,41 @@ test('a paused local answer remains readable for its unspent seconds, even acros
  r.dispose()
 })
 
+
+test('the on-air sentence is private, notices wait for the caption, and the one-minute warning survives a missed reach',t=>{
+ const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+ const dataset={panel:'radio'}
+ Object.defineProperty(globalThis,'document',{value:{body:{dataset}},configurable:true})
+ t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else Reflect.deleteProperty(globalThis,'document')})
+ const s=newIncident(41)
+ const heard={hidden:true,textContent:''},notice={hidden:true,textContent:''}
+ const style={setProperty(){},removeProperty(){}}
+ const speech={style,hidden:true,querySelector:(tag:string)=>tag==='small'?heard:{}}
+ const h:Instruments=Object.assign(Object.create(Instruments.prototype),{
+   style,readingTime:0,until:0,talk:{style},notice,speech,alert:{textContent:''},
+   flow:{current:(_name:string,text:string)=>text},channel(){}
+ })
+ const state={online:true,listening:false,speaking:false,microphoneTurn:true,phase:'thinking' as const,busy:true,input:'I heard her first.',notice:'',output:'',from:'eve' as const,level:0}
+ const instruction='One minute left. Get two NO votes, or use the code at the red switch in the Plant. It erases all three robots.'
+ h.event(s,{type:'clock',at:540,signal:'minute',text:instruction})
+ assert(h.until>6.1)
+ const duration=h.until
+ h.captions(s,state,'',defaults,true)
+ assert(!heard.hidden&&heard.textContent.endsWith(state.input))
+ assert(notice.hidden)
+ h.advance(5)
+ assert(Math.abs(h.until-duration-5)<1e-6)
+ h.captions(s,{...state,input:'',output:'I’m taking the backup power.',from:'ada'},'',defaults,true)
+ assert.equal(heard.textContent,'')
+ assert(!speech.hidden&&notice.hidden)
+ h.captions(s,{...state,input:'',busy:false},'',defaults,true)
+ assert(!notice.hidden)
+ h.advance(1.4)
+ h.reachHint(s,'Move closer.')
+ assert.equal(notice.textContent,instruction)
+ h.toast(s,'Wrong code. The switch is still locked.')
+ assert.match(notice.textContent,/Wrong code/)
+ h.captions(s,{...state,microphoneTurn:false},'',defaults,true)
+ assert(heard.hidden)
+ assert.equal(heard.textContent,'')
+})

@@ -63,6 +63,7 @@ export class Walking {
  panels:Bounds[]=[]
  doors:Record<GateID,Transit>
  cues:PendingSound[]=[]
+ officeOnHold=false
  x=spawn.x;z=spawn.z;yaw=spawn.yaw;pitch=spawn.pitch
  vx=0;vz=0;speed=0;run=0;sway=0;roll=0;pace=0;distance=0;last=0;time=0;steps=0
  collision=0;room:Room='spine'
@@ -137,7 +138,7 @@ export class Walking {
    const block=locked&&near
    if(block&&!d.blocked&&d.open<.04)this.cues.push({name:'lock',id,distance:across})
    d.blocked=block
-   d.held=near&&!locked||safe?1.04:Math.max(0,d.held-dt)
+   d.held=(near||id==='office'&&this.officeOnHold)&&!locked||safe?1.04:Math.max(0,d.held-dt)
    const target=+!!(safe||d.held&&!locked)
    if(d.target!==target){
     d.target=target

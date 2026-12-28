@@ -265,7 +265,7 @@ export function confirmLeave() {
     'End Shift',
     'Leave this case?',
     `<div class="scroll stack">
-    <p>This clears the current conversations and returns to the main menu.</p>
+    <p>This ends the shift and clears its progress in this tab.</p>
     <button data-go="back" class="primary">Stay Here</button>
     <button data-go="home">Leave Shift</button></div>`
   )

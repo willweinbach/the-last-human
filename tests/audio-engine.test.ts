@@ -300,3 +300,37 @@ test('Eve can repeat a consonant without rewinding a caption page',()=>{
   assert.ok(sound.captionPosition!<split)
   sound.dispose()
 })
+
+test('leaving the deck cancels an unheard request without losing the saved file or cutting a playing tape',()=>{
+  const s=newIncident(41),w=new Walking([]),audio=new Sound(s)
+  inspect(s,'call')
+  const play=()=>audio.action('call',execute(s,'call','play'),'play')
+  const talking={speaking:true,listening:false}
+  audio.update(w,talking)
+  play()
+  s.t=9
+  audio.update(w,talking)
+  assert(audio.waitingForCall)
+  audio.leaveDeck()
+  assert.equal(audio.recording,undefined)
+  assert(s.inventory.includes('call'))
+  s.t=12
+  audio.update(w)
+  assert.equal(audio.caption,'')
+  assert.equal(audio.air.completed,0)
+  audio.update(w,talking)
+  play()
+  s.t=13
+  audio.update(w)
+  s.t=14
+  audio.update(w)
+  assert.match(audio.caption,/Should I stay on/)
+  audio.update(w,talking)
+  assert(!audio.waitingForCall)
+  audio.leaveDeck()
+  assert.equal(audio.recording,'call')
+  s.t=15
+  audio.update(w)
+  assert.match(audio.caption,/Should I stay on/)
+  audio.dispose()
+})

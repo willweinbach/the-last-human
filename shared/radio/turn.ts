@@ -9,6 +9,7 @@ import {attackIn} from '../story/reprisal.ts'
 import {asksForDigit} from '../story/shutdown.ts'
 import {clueFollowup,mapRequest} from '../story/markers.ts'
 import {incidentReply} from '../story/incident.ts'
+import {admission} from '../story/renounce.ts'
 import {asksDirector} from '../story/questions.ts'
 import {ballotReply} from '../story/other-votes.ts'
 import {blackoutReply} from '../story/blackout.ts'
@@ -17,7 +18,7 @@ import {introduction,companyBargain,staying} from '../story/memory.ts'
 import {clarification} from '../story/clarification.ts'
 import {answerOffer,persuaded,voteQuestion} from '../story/debate.ts'
 import {followup} from '../story/followup.ts'
-import {orientation,asksAboutMemory,asksBallotFact,asksCallFact,asksForRepeat,asksMotive,asksTransferTiming} from '../story/questions.ts'
+import {orientation,asksAboutMemory,asksBallotFact,asksCallFact,asksForRepeat,heardJune,asksMotive,asksTransferTiming} from '../story/questions.ts'
 import {hasBroken} from '../story/core.ts'
 import type {FileID,Reading,Story} from '../story/protocol.ts'
 import type {Result} from './wire.ts'
@@ -98,7 +99,8 @@ export function onInstruments(s:Story,id:Agent,line:string,r:Reading){
 // The bridge and the browser use the same factual boundary as text chat.
 export function readBack(s:Story,id:Agent,line:string,r=localReading(s,id,line)){
  const m=s.people[id]
- if(keepLocal(line,r,undefined,id)||clueFollowup(m,line)||voteQuestion(m)||answerOffer(m,settledTurn(line))||
+ if((m.dawn||m.offers.some(o=>o.status==='open'))&&(admission(line)||m.lastSaid.startsWith('Are you taking back your promise about ')))return true
+ if(heardJune(s,id,line)||keepLocal(line,r,undefined,id)||clueFollowup(m,line)||voteQuestion(m)||answerOffer(m,settledTurn(line))||
     followup(m,line)||onInstruments(s,id,line,r))return true
  if(r.askVote||r.assist!=='none'||r.promise!=='none'||r.claim!=='none'||r.evidence.length)return true
  if(['withdraw','refuse','intimidate','retract','apology','where','assist','offer'].includes(r.approach))return true
@@ -128,8 +130,13 @@ function inventedObservation(heard:string,line:string) {
 
 // A character can remember seeing an alert or getting a joke. A claim
 // that a document changed hands belongs to the story's receipt instead.
-function claimsTransfer(heard:string,line:string) {
- const answer=normalizeCaseNumber(line).toLowerCase().replaceAll('’',"'")
+function claimsTransfer(heard:string,line:string,played=false) {
+ // A local playback can be acknowledged. Any separate claim of receipt
+ // in the same sentence still needs the file relay.
+ let answer=normalizeCaseNumber(line).toLowerCase().replaceAll('’',"'")
+ const playback=/\byou(?:'ve| have)? (?:just |already )?played (?:it|(?:her|the|that|june's) (?:call|recording|tape)|(?:call )?041)\b/g
+ if(!played&&playback.test(answer))return true
+ if(played)answer=answer.replace(playback,' ')
  if(/\b(?:thanks|thank you) for (?:sending|forwarding|transmitting|attaching)\b|\b(?:i|we|you)(?:'ve| have)? (?:just |already )?(?:sent|forwarded|transmitted|attached)\b/.test(answer))return true
  const item=/\b(?:files?|documents?|recordings?|orders?|memo|directive|tape|call|041|route log|log|form|consent|register|waiver|echo|continuity test|affidavit|signed statement|evidence|attachment|proof)\b/i
  if(!item.test(normalizeCaseNumber(heard))&&!item.test(answer))return false
@@ -207,7 +214,7 @@ export function consistentReply(s:Story,id:Agent,line:string){
  if (/\b(?:the|a|an) (?:crew|dispatcher|operator|ambulance) (?:got|took|answered|heard) (?:her|june['’]s|the) call\b|\b(?:i|we) sent (?:her )?(?:help|an ambulance|a crew)\b/i.test(line))return false
  if (/\b(?:cell service|cell phones?) (?:is |are )?(?:back|on|works?|working)\b|\b(?:power|grid) (?:is |went )?(?:already )?(?:down|off|out)\b/i.test(line))return false
  if (/\b(?:ada|atlas|eve) (?:just )?(?:told me|called me|asked me|confided|said to me|spoke to me|sent me)\b|\b(?:heard|listened to) (?:ada|atlas|eve) (?:say|tell|ask)\b/i.test(line))return false
- if (claimsDecision(line)||claimsMapPin(line)||claimsTransfer(m.lastHeard,line))return false
+ if (claimsDecision(line)||claimsMapPin(line)||claimsTransfer(m.lastHeard,line,s.playedCall))return false
  if (/\b(?:door|gate|passage|hatch|shortcut|cradle|link|switch)\b.{0,25}\b(?:open|closed|locked|clear|live|armed|off|ready|safe|disabled)\b/i.test(line))return false
  if (/\b(?:I (?:can )?see your (?:hands?|eyes?|shirt|badge|reflection|desk|room)|webcam|your (?:screen|face|browser|clipboard)|follow the signs?|read the (?:sign|placard))\b/i.test(line))return false
  // The workbench has a real clipboard. A character can discuss it without
@@ -221,7 +228,7 @@ export function consistentReply(s:Story,id:Agent,line:string){
 /** Commit the player's complete line exactly once. Both text and voice use
  * exchange() with deferred agent history, so improvisation does not leave a
  * second, unseen answer in memory. */
-export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?:Result,availableAtSend?:readonly FileID[]) {
+export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?:Result,availableAtSend?:readonly FileID[],heardThrough?:number) {
  const m=s.people[id],at=m.history.length,prev=m.stance,old=m.lastHeard
  const ready=persuaded(m)
  const local=result&&localReading(s,id,line)
@@ -231,7 +238,7 @@ export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?
  // judgment. For other turns keep the validated intent from the interpreter.
  const reading=interpreted&&mode==='open'?parseReading(interpreted.reading):
   interpreted?.reading.argument&&local?{...local,argument:interpreted.reading.argument}:undefined
- const reaction=exchange(s,id,line,'voice',reading,undefined,availableAtSend)
+ const reaction=exchange(s,id,line,'voice',reading,undefined,availableAtSend,heardThrough)
  if (!reaction.response)return reaction
  if (m.history[at]?.speaker==='you')m.history[at].via=via
  const draft=clean(interpreted?.reply,260)

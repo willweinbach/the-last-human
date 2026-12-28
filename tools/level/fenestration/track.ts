@@ -1,6 +1,8 @@
 /** Concealed, centre-opening track. Solid structure is cut back only for
  * the measured blade run, leaving the original wall collision unchanged. */
-import {gates,gateNames,type GateID,type Wall} from '../../../shared/site.ts'
+import type {Circuit} from '../../../shared/level.ts'
+import {beacon} from '../optics/beacon.ts'
+import {gates,gateNames,rooms,agentAt,type Room,type GateID,type Wall} from '../../../shared/site.ts'
 import type {Model} from '../geometry.ts'
 import {O,X,Z,nY} from '../frame.ts'
 import * as M from '../material.ts'
@@ -138,7 +140,7 @@ function motionSensor(b:Model,h:number){
   b.disc([-.071,.010,.05334],Z,.00133,M.bright('#9fdf9d',1.15,'server'),12)
  })
 }
-function head(b:Model,h:number,w:number,hue:string,hatch:boolean){
+function head(b:Model,h:number,w:number,hue:string,hatch:boolean,guide:Circuit){
  const skin=hatch?press:natural
  // Upper cheeks, a removable satin extrusion and the lower wipe carrier
  // wrap a continuous track without crossing the slot above the blade.
@@ -162,9 +164,47 @@ function head(b:Model,h:number,w:number,hue:string,hatch:boolean){
  const span=w-.164
  b.box([0,h-.019,.1465],[span,.004,.058],frost,.00091)
  b.at([0,h-.0214,.1465],0,()=>{
-  prism(b,O,span-.024,.049,hue,3.61,'work')
+  prism(b,O,span-.024,.049,hue,3.61,guide)
  },Math.PI/2)
- b.light([0,h-.024,.1465],nY,hue,15,[span-.024,.049],2.34,'work',X)
+ b.light([0,h-.024,.1465],nY,hue,15,[span-.024,.049],2.34,guide,X,guide!=='work')
+}
+
+/** Spine side rooms need a perpendicular sign so they can be read
+ * from either approach. In a cross passage the destination is ahead. */
+function wayfinding(b:Model,id:GateID,h:number,destination:Room){
+ const target=rooms[destination]
+ const name=destination==='archive'?'Archive':destination==='compute'?'Compute':target.name
+ const ink=target.color
+ const enamel=M.surface('#14212b',.39,.27,'machineSatin')
+ const paint=(width:number,height:number)=>{
+  const edge=width/2-.018
+  b.text([-.39*width,0,.012],.151*width,height*.444,target.number,ink,'number')
+  b.box([-.278*width,0,.011],[.003,.65*height,.002],M.tint(satin,ink))
+  b.text([.107*width,0,.012],.695*width,height*.444,name.toUpperCase(),ink,'label')
+  for(const sign of [-1,1])for(const t of [-1,1])fixing(b,[sign*edge,t*(height/2-.016),.01],.004,.3)
+ }
+ if(b.room==='spine'&&gates[id].axis==='x'){
+  const dx=-1.365*b.frame.axis(X)[2]
+  b.box([dx,2.5,.158],[.064,.177,.124],cut,.004)
+  b.at([dx,2.50,.54],Math.PI/2,()=>{
+   b.box(O,[.65,.18,.02],enamel,.004)
+   for(const yaw of [0,Math.PI])b.at(O,yaw,()=>paint(.65,.18))
+  })
+ }else b.at([0,h+.30,.145],0,()=>{
+  b.box([0,0,-.025],[1.044,.243,.051],cut,.005)
+  b.box(O,[1.05,.25,.02],enamel,.004)
+  paint(1.05,.25)
+ })
+ // A folded foot on the track supports the flasher. Four in North
+ // Hall and one at each interior exit. These are off in the bake.
+ if(b.room!=='spine'||!['records','utility'].includes(id)){
+  const x=gates[id].width*.35
+  b.box([x,h+.167,.243],[.181,.032,.288],cut,.004)
+  b.box([x,h+.25,.118],[.181,.166,.034],satin,.004)
+  for(const s of [-1,1])fixing(b,[x+s*.062,h+.302,.135],.005,.77)
+  beacon(b,[x,h+.179,.291],'exit/'+b.room+'/'+id,'alarm','#ff1421',1.4)
+  b.light([x,h+.267,.384],[0,-.8,.6],'#ff1723',51,[.132,.112],4.8,'alarm',X,true)
+ }
 }
 
 /** Two independent jamb liners leave a slot for the moving panels and
@@ -173,6 +213,10 @@ function head(b:Model,h:number,w:number,hue:string,hatch:boolean){
 export function portal(b:Model,id:GateID,hue:string,positive:boolean){
  const w=gates[id].width,h=opening(id),hatch=gates[id].kind==='hatch'
  const x0=w/2+.034,skin=hatch?M.graphite:press
+ const dest=positive?gates[id].low:gates[id].high
+ const owner=b.room==='spine'&&agentAt(dest)
+ const guide:Circuit=owner?`r${owner}`:'work'
+ wayfinding(b,id,h,dest)
  for(const s of [-1,1]){
   const x=x0*s
   // The reveal between the suspension rail and room face is a die-cut
@@ -206,9 +250,9 @@ export function portal(b:Model,id:GateID,hue:string,positive:boolean){
    b.disc([0,0,.00279],Z,.00484,M.optic,16)
   })
   mould(b,x,h-.182,[[.213,.031,.173,.006],[.215,.027,.169,.005]],M.iron,weather)
-  mould(b,x,h-.182,[[.215,.011,.139,.004],[.216,.009,.135,.0035]],frost,M.bright(hue,1.69,'work'))
+  mould(b,x,h-.182,[[.215,.011,.139,.004],[.216,.009,.135,.0035]],frost,M.bright(hue,1.69,guide))
  }
  saddle(b,w,positive)
- head(b,h,w,hue,hatch)
+ head(b,h,w,hue,hatch,guide)
  reader(b,id,x0,.213)
 }

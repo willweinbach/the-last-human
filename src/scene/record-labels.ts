@@ -13,10 +13,10 @@ function print(c:CanvasRenderingContext2D,id:Readable) {
   c.fillStyle=color
   c.fillRect(x,y,w,h)
  }
- function line(value:string,x:number,y:number,size:number,color=ink,face='monospace'){
+ function line(value:string,x:number,y:number,size:number,color=ink,face='"Messina Sans Mono", monospace'){
   c.font='bold '+size+'px '+face
   c.fillStyle=color
-  c.fillText(value,x,y)
+  c.fillText(value,x,y,495-x)
  }
  function logo(x:number,y:number){
   for(let i=0;i<3;i++)rect(x+i*11,y,8,14+i*5,ink)
@@ -29,7 +29,7 @@ function print(c:CanvasRenderingContext2D,id:Readable) {
   rect(0,0,512,512,'#20292f')
   rect(25,14,462,196,'#0a1318')
   line('041',49,64,63,cyan)
-  line('REC',333,49,28,'#ffb17f')
+  line('SAVED',305,47,26,'#ffbc70')
   line('01:12:54',291,74,26,'#c0fff7')
   for(let i=0;i<97;i++){
    const h=1+random()**2*(8+11*Math.cos(i*.12)**2)
@@ -37,6 +37,7 @@ function print(c:CanvasRenderingContext2D,id:Readable) {
   }
   line('ADA WAS WARNED',50,144,42,cyan)
   line('CALLS WILL FAIL',50,184,42,paper)
+  line('FIELD RECORDER',43,230,29,'#dbdacb')
   line('CUT SERVICE: YES',46,368,40,'#ffb17f')
   for(let y=0;y<5;y++)for(let x=0;x<23;x++){
    rect(49+x*18,385+20*y,11,12,'#646864')
@@ -55,9 +56,9 @@ function print(c:CanvasRenderingContext2D,id:Readable) {
   logo(32,80)
   line('OPS',396,107,40)
   rect(0,144,512,156,ink)
-  line('RESCUE LINE',33,251,62,'#ffc34a','Arial, sans-serif')
+  line('RESCUE LINE',33,251,62,'#ffc34a','"Messina Sans", sans-serif')
   line('Keep open during cell outage?',34,360,25)
-  line('ADA CHOSE NO',32,455,53,ink,'Arial, sans-serif')
+  line('ADA CHOSE NO',32,455,53,ink,'"Messina Sans", sans-serif')
  }else if(id==='echo'){
   rect(0,0,512,512,'#162332')
   rect(0,0,512,51,'#436268')
@@ -96,17 +97,19 @@ export function recordLabels(gl:GL,compact:boolean) {
  gl.generateMipmap(kind)
  let sharp:WebGLTexture|undefined, last:Readable|undefined
  function close(id:Readable){
+  const edge=gl.drawingBufferHeight>1300?2048:1024
+  if(sharp&&canvas.height!==edge){gl.deleteTexture(sharp);sharp=undefined}
   if(sharp&&last===id)return sharp
   if(!sharp){
    sharp=handle(gl)
    gl.bindTexture(kind,sharp)
-   gl.texStorage3D(kind,11,gl.SRGB8_ALPHA8,1024,1024,1)
+   gl.texStorage3D(kind,1+Math.log2(edge),gl.SRGB8_ALPHA8,edge,edge,1)
    filtering(gl,kind,true)
-   canvas.width=canvas.height=1024
-   c.scale(2,2)
+   canvas.width=canvas.height=edge
+   c.scale(edge/512,edge/512)
   }else gl.bindTexture(kind,sharp)
   print(c,id)
-  gl.texSubImage3D(kind,0,0,0,0,1024,1024,1,gl.RGBA,gl.UNSIGNED_BYTE,canvas)
+  gl.texSubImage3D(kind,0,0,0,0,edge,edge,1,gl.RGBA,gl.UNSIGNED_BYTE,canvas)
   gl.generateMipmap(kind)
   last=id
   return sharp

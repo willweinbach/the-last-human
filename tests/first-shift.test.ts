@@ -37,6 +37,8 @@ test('the opening leaves both win routes open and never orders a file transfer',
   assert(transmit(s, 'ada', 'call'))
   assert.doesNotMatch(currentObjective(s).detail, /Send|What do you need/)
   exchange(s, 'ada', replyFor(s, 'ada-terms')!)
+  assert.match(nav.hint(s).detail, /Ada/)
+  assert.match(nav.hint(s).detail, /Plant · Standby Feed/)
   assert.deepEqual(nav.hint(s), nextTask(s))
 })
 

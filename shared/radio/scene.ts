@@ -68,6 +68,7 @@ export function scene(s:Story, id:Agent, includeText=true) {
   bridged:s.bridged, testimony:s.testimony, safety:s.safety,
   reservation:s.transfer?.from ?? null, reserveSeconds:s.transfer?Math.max(0,Math.ceil(s.transfer.until-s.t)):0,
   withdrawn:agents.filter(a => s.people[a].stance === 'withdraw'),
+  opening:s.introductoryRound!==undefined,playedCall:!!s.playedCall,recentCall:s.playedAt!==undefined&&s.playedAt<=s.t&&s.t-s.playedAt<=60,
   inventory:s.inventory.slice(), heard:m.heard.slice(), witnesses:m.testimonyFrom.slice(),
   signed:Boolean(m.message), petition:m.petition, concerns:m.concerns.slice(), trust:m.trust,
   moves:m.moves.slice(-4), reason:m.reason, actions:m.actions, turns:m.turns, threats:m.threats,

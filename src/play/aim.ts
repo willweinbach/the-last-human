@@ -1,4 +1,5 @@
 import {stations, stationNames, type StationID, type Vec} from '../../shared/site.ts'
+import {deskHit, radioPoint} from '../../shared/desk-radio.ts'
 import {discoveries} from '../../shared/discoveries.ts'
 import {props, readables, isNote, type Readable} from '../../shared/room-notes.ts'
 import {HEIGHT, basis, type Pose, type Walking} from '../../shared/walk.ts'
@@ -6,6 +7,13 @@ import type {Story} from '../../shared/story/protocol.ts'
 import {clueFile, isClue, markerOwner, type Destination} from './map-targets.ts'
 
 const reach = 2.42
+
+export function pickRadio(w: Walking, touch: boolean, dir?: Vec, pose?: Pose) {
+  if (w.room !== 'ops') return
+  const eye: Vec = pose ? [pose.x, pose.y, pose.z] : [w.x, HEIGHT, w.z]
+  const hit = deskHit(eye, dir ?? basis(w.yaw, w.pitch), touch)
+  if (hit && !w.occluded(eye, radioPoint, 'launch')) return hit
+}
 
 // A file and its source terminal are separate physical targets, even though
 // finding either one unlocks the same evidence. Project the ray into each

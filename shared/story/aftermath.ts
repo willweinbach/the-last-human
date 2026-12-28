@@ -1,4 +1,4 @@
-import {freshLine,onPhones,powered,quotePromise,signed,teamOnline} from './core.ts'
+import {freshLine,onPhones,powered,recallPromise,signed,teamOnline} from './core.ts'
 import {proposal,reviewProposal} from './bargain.ts'
 import {agreementQuestion,standbyQuestion,copyQuestion} from './followup.ts'
 import {promiseSubjects} from './memory.ts'
@@ -373,7 +373,7 @@ export function aftermath(s:Story,m:Memory,r:Reading,last:string){
   if(anger||hurt)return 'Yes. You saved Eve. You gave the boss a way to hide what we did.'
   if(amends)return 'Ask me to let you out of it. I’d rather hear you ask than pretend we can write that capsule twice.'
  }
- if(aboutTrust)return why?'You said “'+quotePromise(broken.said)+'” I took you at your word.':
+ if(aboutTrust)return why?recallPromise(broken)+' I took you at your word.':
   id==='eve'?'No. If I let you take control, you can erase me.':
   id==='atlas'?'I trust the files. People lie. You broke your word.':'You broke your word. I should be the one who decides who gets help.'
  if(anger)return id==='atlas'?'I’m angry I took your word for it.':'Yes. I was counting on you.'

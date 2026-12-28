@@ -3,11 +3,12 @@ export {sheets, type Sheet} from './library.ts'
 // Texture array indices, separate label atlas, and four live screen banks.
 export const PLAIN=0, LETTERS=112, DISPLAY=113, AMBIENT=114, WINDOW=115, SKY=116, ACTOR=117, TAPE=118
 export const roomIndex={spine:0,lobby:1,compute:2,staff:3,plant:4,archive:5,ops:6} as const
-export type Circuit='always'|'house'|'hazard'|'server'|'blink'|'chase'|'standby'|'rada'|'ratlas'|'reve'|'read'|'alert'|'pilot'|'work'|'switch'|'blade'|'outcome'|'idle'
-export const circuits:Circuit[]=['always','house','hazard','server','blink','chase','standby','rada','ratlas','reve','read','alert','pilot','work','switch','blade','outcome','idle']
+export type Circuit='always'|'house'|'hazard'|'server'|'blink'|'chase'|'standby'|'rada'|'ratlas'|'reve'|'read'|'alert'|'pilot'|'work'|'switch'|'blade'|'outcome'|'idle'|'vada'|'vatlas'|'veve'|'hold'|'alarm'|'restored'
+export const circuits:Circuit[]=['always','house','hazard','server','blink','chase','standby','rada','ratlas','reve','read','alert','pilot','work','switch','blade','outcome','idle','vada','vatlas','veve','hold','alarm','restored']
 export type Component=
  | {type:'gate'; id:GateID; side:-1|1}
  | {type:'reader';id:GateID}
+ | {type:'codeWindow';id:'kill';channel:0|1|2}
  | {type:'beacon'; id:string; rate:number}
  | {type:'fan'; id:string; rate:number; axis:'x'|'y'|'z'}
  | {type:'camera'; id:string; baseAngle:number}
@@ -20,7 +21,7 @@ export type Component=
  | {type:'shutter';id:string}
 export type Batch={room:Room; first:number;count:number;start:number;vertices:number;fade:number; bounds:[Vec,Vec];actor?:number;mode:'surface'|'glass'|'void'|'decal'}
 export type Solid={x:number;z:number;hw:number;hd:number;angle:number;low:number;high:number;kind?:'glass'|'rail'|'chair'|'trim';object?:string}
-export type Light={room:Room;p:Vec;color:Vec;watts:number;size:[number,number];n:Vec;u:Vec;range:number;circuit:Circuit;source?:StationID}
+export type Light={room:Room;p:Vec;color:Vec;watts:number;size:[number,number];n:Vec;u:Vec;range:number;circuit:Circuit;source?:StationID;liveOnly?:boolean}
 export type Entry={p:Vec;room:Room;spec:Component;rest:number}
 export type Sign={text:string;face:'number'|'wide'|'micro'|'label'|'display'|'logo'|'arrow'|'symbol'|'barcode';color:string;bg?:string;align?:'left'|'center'|'right';scale?:number;turn?:number}
 export type LevelIndex={

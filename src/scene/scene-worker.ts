@@ -17,6 +17,6 @@ async function read(){
  const plan=planVisibility(bundle)
  bundle.visibilityPlan=plan
  const {vertices,indices,corners}=bundle
- port.postMessage({bundle},[vertices.buffer,indices.buffer,corners.buffer,...visibilityTransfers(plan)])
+ port.postMessage({bundle},[vertices.buffer,indices.buffer,corners.buffer,...(bundle.depth?[bundle.depth.buffer]:[]),...visibilityTransfers(plan)])
 }
 void read().catch(error=>port.postMessage({error:error instanceof Error?error.message:'Unable to load the facility.'}))

@@ -7,6 +7,7 @@ import {newIncident,tune,radioBeat} from '../shared/story/core.ts'
 import {initialLine,remember,exchange} from '../shared/story/conversation.ts'
 import {advance} from '../shared/story/clock.ts'
 import {playTurn} from '../shared/radio/turn.ts'
+import {contactQuestion} from '../shared/story/followup.ts'
 import {clarify} from '../shared/story/listening.ts'
 
 const stock=/^(?:I don’t follow\.|I made a choice for a whole city|I used to measure how fast|I’m listening\. I want to know|I’ve seen how easy it is|I don’t know how that gets|I’m trying to understand\.|I thought you’d reach for the switch|I can remember every word|I heard what you said\. I’m still weighing|I can’t take back what I did|I have your side of it\.|You stayed on the line\.|I’m holding on to what you told me|I wish we had longer\.|Say that another way\.|I lost you\.|I didn’t catch that\.|I missed part of that\.|I heard you, but I’m lost\.|I’m missing something\.|I can’t place that\.|I lost the thread\.|I want to get this right\.|Did you mean .+ or .+\?|I’m still here\. We’ve been through)/
@@ -110,16 +111,19 @@ test('every scripted question gets eleven short answers in isolation',t=>{
  for(const [key,{file,line}] of questionsFound){
   const id=/Eve\b|cradle|erased?|capsule|copy|standby|remember|stay|save me|let me live|alive|awake|power goes|talking to you|tomorrow|keep me|about me|shut me off/i.test(line)?'eve':
    /Atlas\b|order|truth|boss|report|names|proof|record|privacy|director|lie |lied |testify|sign|voices|in public|public file|hearing|complaint/i.test(line)?'atlas':'ada'
-  const s=newIncident(41)
-  remember(s,id,line,'wire')
-  for(const phrase of phrases){
-   const x=structuredClone(s)
-   const out=exchange(x,id,phrase).response
-   assert(out.length>0)
-   if(stock.test(out)){
-    missed.push([key,phrase,out])
-    const next=exchange(x,id,phrase).response
-    if(stock.test(next))doubled.push([file,key,phrase,next])
+  // The observation of Ada’s switch comes from the other two channels.
+  for(const speaker of line===contactQuestion?['atlas','eve']:[id]){
+   const s=newIncident(41)
+   remember(s,speaker,line,'wire')
+   for(const phrase of phrases){
+    const x=structuredClone(s)
+    const out=exchange(x,speaker,phrase).response
+    assert(out.length>0)
+    if(stock.test(out)){
+     missed.push([key,phrase,out])
+     const next=exchange(x,speaker,phrase).response
+     if(stock.test(next))doubled.push([file,key,phrase,next])
+    }
    }
   }
  }

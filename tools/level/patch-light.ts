@@ -13,7 +13,10 @@ export function planarFaces(s:Segment):Chart[]{
  const root=new Int32Array(n).fill(-1),next=new Int32Array(n)
  // Negative values are set sizes. Blocks already registered by box() and
  // surface patches with normal interpolation are not candidates.
- for(const c of s.charts)root.fill(0,c.v,c.v+4)
+ for(const c of s.charts){
+  if(c.patch)for(const vertex of c.patch)root[vertex]=0
+  else root.fill(0,c.v,c.v+4)
+ }
  const top=(v:number)=>{
   while(root[v]>0)v=root[v]-1
   return v

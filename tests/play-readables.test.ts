@@ -4,7 +4,7 @@ import {clueApproach} from '../shared/discoveries.ts'
 import {noteApproach} from '../shared/note-placements.ts'
 import {isNote, notes, props, readables} from '../shared/room-notes.ts'
 import {agents, stations} from '../shared/site.ts'
-import {inspect} from '../shared/story/consoles.ts'
+import {execute, inspect} from '../shared/story/consoles.ts'
 import {transmit} from '../shared/story/conversation.ts'
 import {newIncident} from '../shared/story/core.ts'
 import {basis, heading, Walking} from '../shared/walk.ts'
@@ -39,12 +39,14 @@ test('the lens centres every paper and loose clue without cropping or moving the
   }
 })
 
-test('in-world reading has only a step-away control and accessible text', () => {
+test('readable props retain accessible text and a way out, only the pocket recorder plays', () => {
   const s = newIncident(41)
   const before = structuredClone(s)
   for (const id of readables) {
     const view = viewObject(s, id)
-    assert.deepEqual(view.match(/data-go="[^"]+"/g), ['data-go="close"'])
+    assert.deepEqual(view.match(/data-go="[^"]+"/g), id === 'call'
+      ? ['data-go="play-file/call"', 'data-go="close"'] : ['data-go="close"'])
+    if (id === 'call') assert.match(view, /data-go="play-file\/call" data-shortcut="E"/)
     assert.match(view, /data-shortcut="E"/)
     assert.match(view, /class="sr" id="object-text"/)
     if (isNote(id)) assert.ok(view.includes(notes[id].title))
@@ -53,12 +55,43 @@ test('in-world reading has only a step-away control and accessible text', () => 
   assert.deepEqual(s, before)
 })
 
+test('mounted files offer their primary action directly and keep delivery a separate decision', () => {
+  for (const id of ['signature', 'call', 'echo', 'order', 'consent', 'routes'] as const) {
+    const s = newIncident(41)
+    inspect(s, id)
+    const before = structuredClone(s)
+    const view = station(s, id)
+    assert.ok(view.includes(`data-face="${id}"`))
+    const [action, tools] = view.split('<details data-read="tools">')
+    assert.doesNotMatch(action, /send-/)
+    if (id === 'signature') {
+      assert.match(action, /data-go="face\/sign" data-hold="1.25"/)
+      assert.match(action, /data-go="act\/sign" data-hold="1.25"/)
+      assert.match(action, /Sign as /)
+      assert.doesNotMatch(tools, /send-/)
+      assert.equal(execute(s, id, 'sign', 1.24).success, false)
+      assert.equal(execute(s, id, 'sign', 1.25).success, true)
+      const filed = station(s, id)
+      assert.doesNotMatch(filed, /data-hold|act\/sign/)
+      assert.match(filed, /Read<\/button>/)
+      assert.match(filed, /Send to · Operator Affidavit/)
+      continue
+    }
+    assert.match(action, /data-go="face\/use"/)
+    const go = id === 'call' ? 'act/play' : id === 'echo' ? 'echo-play' : 'read-station'
+    assert.ok(action.includes(`data-go="${go}"`))
+    assert.match(tools, /Send to · /)
+    assert.equal(tools.match(/data-go="act\/send-/g)?.length, 3)
+    assert.deepEqual(s, before)
+  }
+})
+
 test('the register is private on entry and the same three recipients are available on demand', () => {
   const s = newIncident(41)
   inspect(s, 'consent')
   const before = structuredClone(s)
   const view = station(s, 'consent')
-  assert.match(view, /<details data-read="tools">\s*<summary aria-label="Options for Consent Register"/)
+  assert.match(view, /<details data-read="tools">\s*<summary aria-label="Send to · Consent Register"/)
   assert.match(view, /Full text/)
   assert.match(view, /Leave our names out/)
   for (const page of [view, inspection(s, 'consent', true)]) {

@@ -12,7 +12,8 @@ import {coffee,lunch,paper,flask,green,china,coral,stack,pen,print} from './trac
 import {mould,perimeter,fabric,join} from './shape.ts'
 
 const agate=M.surface('#5b6765',.44,.18,'enamel')
-const aged=M.surface('#c6c4be',.405,.058,'printerResin',1.69)
+// The printer's yellow registration stripe belongs in the print room.
+const aged=M.surface('#c6c4be',.405,.058,'enamel',.356)
 const pale=M.surface('#d8d6d2',.34,.046,'pearlCeramic')
 const walnut=M.tint(M.wood,'#b69374')
 
@@ -82,7 +83,8 @@ export function counter(b:Model,p:Vec,yaw:number,n:number,kitchen=false,finish=a
   b.block([0,1.98,-.144],[w,.691,.371],walnut,.004)
   for(let j=0;j<n;j++){
    const x=.559*(j-(n-1)/2),s=j%2===0?1:-1
-   b.box([x,1.977,.057],[.553,.676,.031],aged,.005)
+   // Six different cuts of the same laminate, with the grain left upright.
+   b.box([x,1.977,.057],[.553,.676,.031],{...aged,centerUV:[.168+.331*(j%3),.241+.504*(j%2)]},.005)
    b.tube([[x+s*.215,1.726,.072],[x+s*.215,1.726,.109],[x+s*.215,1.864,.109],[x+s*.215,1.864,.072]],.006,M.ferrule,7,.012)
   }
   K.strip(b,[0,1.552,-.112],.137,1.832,'#ffe6c5',7.65,'work',4.7,1.714)
@@ -294,6 +296,11 @@ export function table(b:Model,p:Vec,yaw:number){
   b.at([-.442,h,-.11],.108,()=>{
    b.box([0,.003,0],[.61,.006,.353],flax,.002)
    b.top([0,.0068,0],.601,.338,print('crewWall'))
+   // The dispatch clerk corrected the route on the night roster.
+   b.at([-.217,.00795,-.0048],0,()=>{
+    b.box([0,0,0],[.032,.0085,.0008],M.ivory)
+    b.text([0,0,.00097],.026,.0048,'Route E',K.char,'micro')
+   },-Math.PI/2)
   })
   tissues(b,[-.907,h,.292],.139)
   lunch(b,[.707,h,.23],-.255)

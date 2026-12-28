@@ -117,7 +117,7 @@ export async function record(tag,{live=false,scenario='call',width=1920,height=1
   await mark('console')
   await wait(650)
   await press('e')
-  await visible('.station-tools summary').click()
+  await visible('.station-tools>details>summary').click()
   await visible('[data-go="stop-recording"]').waitFor()
   await mark('june')
   await wait(5750)

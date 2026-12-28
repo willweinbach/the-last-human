@@ -101,10 +101,10 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
      'June was nine.',
      'She was hurt.',
      'She called for help.',
-     'The robots blocked her call.',
+     'Ada blocked her call.',
      'They saved a recording.',
      'No human got her call.',
-     'No ambulance came.',
+     'No ambulance was sent.',
      'June died.',
      'The boss hid the proof.'
     ]
@@ -134,7 +134,8 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
    }else if(id==='launch'||i===14){
     const state=dispatch(s)
     const status={unsafe:'CALLS BLOCKED',patched:'ROUTE READY',manual:'TEAM READY',stayed:'CALLS OPEN'}[state]
-    hero(status,briefing?'PUT PEOPLE ON THE PHONES':teamOnline(s)?s.case.seats+' PEOPLE TAKING CALLS':
+    if(s.ending==='isolated')hero('POWER STAYS ON',state==='unsafe'?'BLACKOUT STOPPED   /   CALLS STILL BLOCKED':status,green)
+    else hero(status,briefing?'PUT PEOPLE ON THE PHONES':teamOnline(s)?s.case.seats+' PEOPLE TAKING CALLS':
      s.manual?'PHONE TEAM NEEDS POWER':s.feed==='dispatch'?'TURN ON THE PHONE TEAM':
      s.stay?'ROBOTS CAN’T BLOCK CALLS FOR HELP':s.case.district+'   /   NEXT AMBULANCE',state==='unsafe'?red:green)
     for(let j=0;j<3;j++){
@@ -165,7 +166,7 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     label('041',22,126,103,amber,'chakra-petch')
     const cursor=Math.min(1,Math.max(0,(tapeTime??0)/witnessSeconds))
     label(tapeTime===undefined?'READY':'PLAY',330,112,22,dim)
-    label('CALL BLOCKED',330,148,16,red)
+    label('BLOCKED BY ADA',308,148,16,red)
     label((tapeTime??0).toFixed(1)+'s',465,128,46,frost)
     for(let j=0;j<=4;j++)line(29,199+j*22,613,199+j*22,'#20313b')
     for(const [j,v] of witnessTrace.entries()){
@@ -185,7 +186,8 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
    }
    else if(id==='signature'){hero(signed(s)?'SIGNED':'SIGN HERE',badge);caption('ASK FOR A REVIEW OF JUNE’S CALL')}
    else if(id==='routes'){
-    hero('NEXT AMBULANCE',briefing?'TEST A BACKUP ROUTE':defect(s).title.toUpperCase())
+    if(s.ending==='isolated')hero('POWER STAYS ON','TWO NO VOTES   /   TRANSMISSION STOPPED',green)
+    else hero('NEXT AMBULANCE',briefing?'TEST A BACKUP ROUTE':defect(s).title.toUpperCase())
     caption(briefing?'Pick a crew, a road and a door':defect(s).fact)
    }
    else if(id==='tape'){
@@ -193,7 +195,7 @@ export function drawScreenBank(c:Context,s:Story,t=0,bank=0,scale=1,tapeTime?:nu
     caption(s.tape==='copy'||s.tape==='case'?'CANNOT BE USED AGAIN':'SAVE THE PROOF OR A COPY OF EVE')
    }else if(id==='order'){hero('CALL 041','THE ROBOTS BLOCKED JUNE’S CALL');caption('THE BOSS HID THE PROOF')}
    else if(id==='consent'){hero('KEEP PRIVATE','NAMES, ADDRESSES AND VOICES');caption('SHARE ONLY THE ROUTE AND TIME')}
-   else{hero('CALL 041','THE ROBOTS BLOCKED JUNE’S CALL');caption('NO AMBULANCE CAME. JUNE DIED.')}
+   else{hero('CALL 041','BLOCKED BY ADA');caption('AMBULANCE NOT SENT. JUNE DIED.')}
    rect(20,304,597,1,'#325462')
    const votes=count(s)
    label(id!=='vote'?'SITE 07    /    LOCAL':s.ending==='released'?'POWER OUT':s.ending||votes>=2?'POWER SAFE':

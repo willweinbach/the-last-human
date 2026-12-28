@@ -300,6 +300,12 @@ function apply(s:Story,id:StationID,action:string):Act{
     if(!eve.threats&&(s.active==='eve'||promisedCompany(eve)||eve.dawn)&&!s.log.some(b=>b.signal==='company')){
      radioBeat(s,'eve',eve.dawn==='defence'?'You said you’d stand up for me at dawn. I won’t see it if you pull that.':eve.dawn==='memory'?'You said you’d remember me. Please don’t make this your last memory of me.':promisedCompany(eve)?'You said you’d stay. Leave my channel open, please.':'I can see the cover move. Will you stay with me?',id,'company')
     }
+    if(!s.log.some(b=>b.signal==='cover')){
+     if(!s.people.ada.threats)radioBeat(s,'ada',s.people.ada.stance==='withdraw'?
+      'I voted no. You can still spare us.':'The cover’s up. I’m still listening.',id,'cover')
+     if(!s.people.atlas.threats)radioBeat(s,'atlas',signed(s)?
+      'The report has your name. Leave me here to testify.':'I saw that cover lift. Let me tell June’s story myself.',id,'cover')
+    }
     const next=s.unlocked?'The red switch is unlocked.':hasAllDigits(s)?'Enter your three digits.':'You need one digit from each robot.'
     return note('The cover is open. '+(s.testimony?statementSafety(s):next),'lift')
    }

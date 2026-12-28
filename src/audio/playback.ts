@@ -15,6 +15,7 @@ export class Playback {
   mix?:Mixer
   recording?:Recording
   caption=''
+  completed=0
   cursor=0
   last=0
   running=false
@@ -126,6 +127,7 @@ export class Playback {
       return
     }
     if(id==='call'){
+      this.completed++
       this.stop()
       mix?.play('detent',.24,{at,rate:.86})
       return

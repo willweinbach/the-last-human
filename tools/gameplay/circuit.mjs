@@ -46,10 +46,8 @@ export async function circuit(page,{mark,report}){
   await mark(id)
   await press('e')
   await get('#drawer').waitFor()
-  if(await get('.station-tools').count()){
-   await get('.station-tools summary').click()
-   if(await get('.clue-reading').count())await get('.clue-reading summary').click()
-  }
+  const read=get('[data-go="read-station"]')
+  if(await read.count())await read.click()
   await wait(1150)
  }
  const act=async id=>{

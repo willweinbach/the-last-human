@@ -136,7 +136,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
  // short lead here until the game knows whether this is conversation,
  // an exact instrument reading or a decision. Never play two answers.
  let early:(ServerMessage|Buffer)[]=[]
- let checking=false,approved='',replacement=''
+ let checking=false,approved='',replacement='',played=false
  let conversation:ReturnType<typeof preview>|undefined
  let reply:{scene:Scene;line:string;chunks:Buffer[];bytes:number}|undefined
  const controller=new AbortController()
@@ -144,6 +144,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
  function send(msg:ServerMessage|Buffer) {
   if(ws.readyState!==WebSocket.OPEN||closed())return
   if(ws.bufferedAmount>512*1024){cleanup();ws.terminate();return}
+  if(Buffer.isBuffer(msg))played=true
   ws.send(Buffer.isBuffer(msg)?msg:JSON.stringify(msg))
  }
  function cleanup() {
@@ -198,14 +199,28 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
  function pending(){
   return session?.type==='voice'&&duplex&&(!confirmed||checking)
  }
+ // PCM often arrives before the first words. Hold the lead of an
+ // improvised reply until the actor has said enough to spot a false
+ // decision, including a vote split across transcript packets.
+ function openingPhrase(){
+  return conversation&&!/[.!?…]$/.test(spoken)&&
+   (!played&&spoken.trim().split(/\s+/).length<3||/\b(?:i|my|i['’]m|i['’]ll|v|vo|vot|voti|votin)$/i.test(spoken))
+ }
  function publish(packet:ServerMessage|Buffer){
-  if(pending())early.push(packet)
-  else if(!replacement)send(packet)
+  if(replacement)return
+  if(pending()||openingPhrase()){early.push(packet);return}
+  if(early.length)releaseEarly()
+  send(packet)
  }
  function checkClaim(){
   if(!conversation||!session||replacement)return
   if(claimsMapPin(spoken))replacement=hint||unchangedPin
-  else if(claimsDecision(spoken)||/[.!?]$/.test(spoken)&&!consistentReply(conversation,session.scene.id,spoken))replacement=approved
+  else if(claimsDecision(spoken)){
+   const stillYes=conversation.people[session.scene.id].stance==='connect'
+   const cut=played&&stillYes&&/\b(?:vot(?:e[sd]?|ing)(?: (?:is )?no|$)|withdraw(?:n|ing)?)\b/i.test(spoken)
+   replacement=(cut?'Not yet. ':'')+approved
+   send({type:'verified',reason:'decision',cut})
+  }else if(/[.!?]$/.test(spoken)&&!consistentReply(conversation,session.scene.id,spoken))replacement=approved
  }
  function releaseEarly(){
   if(!replacement)for(const packet of early)send(packet)
@@ -221,6 +236,10 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
    checking=false
    if(speechKey(spoken)!==speechKey(approved))replacement=approved
    releaseEarly()
+  }
+  if(early.length){
+   if(spoken.trim())releaseEarly()
+   else early=[]
   }
   if(replacement){
    hint=replacement
@@ -408,8 +427,9 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
     // If speech is already underway, compare the complete take before
     // playing any of it. Otherwise Live can start a verified take now.
     checking=raw.announce&&(early.length>0||streamed>0||speakerEnded)
+    if(checking)send({type:'verified',reason:'early',cut:false})
     checkClaim()
-    if(!checking)releaseEarly()
+    if(!checking&&!openingPhrase())releaseEarly()
     if(speakerEnded)endStream()
     else live?.confirm?.(response,raw.announce)
    }

@@ -2,6 +2,7 @@ import {faceFit,masked,surfaceCrop} from './faces.ts'
 import {flex} from './fabrication.ts'
 import {retainingCap} from './shaft.ts'
 import {spool} from './flange.ts'
+import {hoop} from '../hoop.ts'
 import {impeller} from './impeller.ts'
 import {type Vec} from '../../../shared/site.ts'
 import {type Model} from '../geometry.ts'
@@ -14,6 +15,7 @@ import {rebate,enamel,nickel,slate,coal,blue,sides,pin,indigo,grip,oxidized,skin
 /** The two rooms put different mechanisms where a person would look for a face.
  * The archive's two flanges carry a single loop through a vacuum-column reader.
  * Compute uses a pair of counter-rotating impellers behind spun wire guards. */
+const vanes=M.surface('#f2d9ac',.247,.952,'aluminum',8.4)
 const oxide=M.surface('#4b2b1e',.346,.436,'magneticOxide')
 const tapeEdge=M.surface('#98714e',.52,.19,'magneticOxide')
 const tapeSkin=M.surface('#613e2b',.37,.44,'magneticOxide')
@@ -178,26 +180,6 @@ export function reader(b:Model){
 
 // Each circumferential wire has exactly matching tangents across its
 // weld. The inside seam is under a radial brace at twelve o'clock.
-function hoop(b:Model,z:number,R:number,r:number,m:M.Paint,n:number,k:number){
- const {s,style}=b.patchData(m)
- const length=R*TAU*m.repeat
- const turns=Math.round(length)
- const scale=Math.abs(turns-length)<.14*length?turns:length
- s.reserve((n+1)*(k+1),6*n*k)
- for(let i=0;i<=n;i++){
-  const t=TAU*i/n+Math.PI*.5,c=Math.cos(t),d=Math.sin(t)
-  const row=s.vertices
-  for(let j=0;j<=k;j++){
-   const f=TAU*j/k+Math.PI,a=Math.cos(f),h=Math.sin(f)
-   const point:Vec=[(R+a*r)*c,(R+a*r)*d,z+h*r]
-   s.put(b.frame.world(point),b.frame.axis([a*c,a*d,h]),(i/n-.5)*scale,(j/k-.5)*TAU*r*m.repeat,style)
-   if(i&&j){
-    const q=row+j
-    s.quad(q-k-2,q-1,q,q-k-1)
-   }
-  }
- }
-}
 // The casing, intake nozzle and guard remain fixed as the blades coast.
 export function turbine(b:Model,p:Vec,s:number,id:string){
  const rad=.328
@@ -211,7 +193,7 @@ export function turbine(b:Model,p:Vec,s:number,id:string){
   b.cable(flex([-.265*s,.316,.023],[-.261*s,.255,.104],[-.335*s,.221,.058],[-.335*s,.198,-.035]),.009,M.conduit,9)
   b.cylinder([0,0,-.06],[0,0,.084],rad,M.ferrule,144,false)
   hoop(b,.078,rad,.023,oxidized,144,16)
-  hoop(b,.091,rad-.009,.006,M.brass,144,10)
+  hoop(b,.091,rad-.009,.006,vanes,144,10)
   // The stationary boss ends at the back face of the rotating hub.
   b.cylinder([0,0,-.06],[0,0,-.034],.082,M.darkSteel,36)
   b.cylinder([0,0,-.034],[0,0,-.027],.065,nickel,36)
@@ -291,7 +273,7 @@ function comb(b:Model,x:number,s:number){
  }
  for(const u of [-.141,.141]){
   b.box([x+u,.738,-.007],[.178,.213,.057],nickel,.006)
-  for(let j=0;j<19;j++)b.box([x+u+(j-9)*.009,.738,.037],[.004,.21,.043],M.brass,0,31)
+  for(let j=0;j<19;j++)b.box([x+u+(j-9)*.009,.738,.037],[.004,.21,.043],vanes,.00064,31)
   b.box([x+u,.73,.064],[.054,.195,.022],indigo,.003)
   // Release catch captured between the two folded retaining ears.
   b.cylinder([x+u-.019,.756,.078],[x+u+.019,.756,.078],.0044,pin,14)

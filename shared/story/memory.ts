@@ -2,7 +2,7 @@ import {normalizeCaseNumber} from './case-number.ts'
 import {agentName,type Agent} from '../site.ts'
 import {defect,fileNames} from './evidence.ts'
 import {pledges,type Memory,type Story,type Reading,type Pledge} from './protocol.ts'
-import {freshLine,independentRecord,powered,quotePromise} from './core.ts'
+import {freshLine,independentRecord,powered,recallPromise} from './core.ts'
 import {settledTurn,withoutQuotes} from './repairs.ts'
 import {followup} from './followup.ts'
 
@@ -69,6 +69,7 @@ export function promisedCompany(m:Memory){
   const answer=followup(m,t.body,i)
   if(answer?.kind==='company')return answer.yes?t:undefined
  }
+ if(m.recalled?.company!==undefined)return {at:m.recalled.company,body:'',via:'wire' as const,speaker:'you' as const}
 }
 
 // A question can mention both the switch and an agreement. Resolve it
@@ -239,7 +240,7 @@ export function recollection(s:Story,m:Memory,r:Reading,last:string){
   if(m.falsehoods&&(!m.regrets||m.trust<0))return 'You were wrong once. Show me proof.'
   const kept=m.offers.findLast(p=>p.status==='honored')
   if(kept?.target==='testify'&&id==='atlas')return 'I trust what I can verify. You signed the objection. The board has your name.'
-  if(kept)return followup?'You said “'+quotePromise(kept.said)+'” Then you did it.':
+  if(kept)return followup?recallPromise(kept)+' Then you did it.':
    id==='ada'?'Yes. I took you at your word, and you came through.':
    id==='atlas'?'You kept a promise I could verify. That counts.':'Yes. You could have walked away after you promised. You didn’t.'
   const file=m.heard.at(-1)

@@ -63,7 +63,7 @@ const width=.846,height=1.245,beltHeight=.716
 const mouthWidth=.600,mouthHeight=.400
 const caseEnd=.523,hoodLength=.235,beltEnd=.850
 const blue=M.surface('#214275',.425,.174,'enamel')
-const slate=M.surface('#484b4d',.579,.18,'powder')
+const slate=M.surface('#696e72',.52,.18,'powder')
 const consoleEdge=M.surface('#a7a7a4',.456,.183,'consoleCream')
 const keyBed=M.surface('#1e2124',.511,.086,'abs')
 const keyTop=M.surface('#e7e5dc',.542,.062,'abs')
@@ -231,7 +231,19 @@ export function tunnel(b:Model){
     b.box([0,.968,-.026],[.475,.014,.054],slate,.002)
     for(const t of pair)b.box([t*.237,.826,-.026],[.012,.286,.053],slate,.002)
     telltale(b,[0,1.018,.003],.009,M.bright('#c6cf9f',.8,'work'))
-   }else panel(0,.080,.948,1.242)
+   }else{
+    panel(0,.080,.948,1.242)
+    b.box([-.126,.498,.012],[.496,.643,.007],gun,.004)
+    b.box([-.126,.498,.017],[.478,.63,.008],slate,.004)
+    for(const v of pair){
+     for(let i=0;i<10;i++){
+      const y=.497+v*.149+(i-4.5)*.018
+      b.box([-.126,y,.021],[.322,.009,.004],soft,.002)
+      b.at([-.126,y+.006,.027],0,()=>b.box([0,0,0],[.324,.003,.014],slate,.001),.526)
+     }
+     for(const t of pair)domeScrew(b,[-.126+t*.217,.498+v*.292,.021],.005,t-v)
+    }
+   }
    for(const t of pair){
     for(const y of [.096,1.213])domeScrew(b,[t*.443,y,.010],.005,t+y)
     const wheelX=t*.318

@@ -57,6 +57,7 @@ uniform float uSpecular;
 layout(std140) uniform LampOutput { vec4 powerBank[1024]; };
 layout(std140) uniform LampAxes { vec4 axesBank[1024]; };
 uniform usampler2D uGroups;
+uniform highp sampler2DShadow uFixtures;
 uniform vec4 uWear;
 uniform float uFloorWear;
 uniform usampler2D uAddress;
@@ -70,11 +71,23 @@ uniform vec3 uForward;
 uniform vec2 uScreen;
 uniform float uTime;
 uniform float uGainLight;
-uniform float uPower[18];
+uniform float uPower[24];
 uniform int uPass;
 uniform int uKind;
 uniform float uDim;
+uniform float uSpine;
+// Seven physical banks are spaced 3.75 m apart. The rack at the
+// operator's shoulder stays bright while the far door takes a voice.
+float house(float z){
+ if(uSpine<.5)return uDim;
+ float row=clamp((11.25-z)/3.75,0.,6.);
+ const float levels[7]=float[7](.90,.85,.70,.50,.32,.28,.28);
+ int i=min(5,int(row));
+ float t=row-float(i);
+ return uDim*mix(levels[i],levels[i+1],t*t*(3.-2.*t));
+}
 uniform float uBlackout;
+uniform float uRestored;
 uniform vec2 uFailure;
 uniform vec4 uBattery;
 uniform vec4 uStrip;
@@ -118,6 +131,32 @@ const int WORK=13;
 bool exitStrip(float y){
  return min(abs(y-2.616),abs(y-2.416))<.006;
 }
+bool gateLamp(int c){return c==WORK||(c>=7&&c<=9);}
+vec3 gateColor(vec3 original){
+ vec3 normal=mix(original,vec3(.95,.985,1.),uRestored);
+ return mix(normal,vec3(1.,.018,.009),smoothstep(.035,.68,uPower[22]));
+}
+// A shadow ray belongs to the physical lamp, not the eye-dependent
+// specular point. Project into the matching hemispherical depth tile.
+// Leave half a texel at each edge to keep PCF within this fixture.
+float visibility(int id,vec3 D,float dist,float h,float range,vec4 U,float cosine){
+ vec2 p;
+#ifdef PACKED_SCENE
+ if(U.w<0.)p=-D.xz;
+ else
+#endif
+ {
+  vec3 V=axesBank[2*id+1].xyz;
+  p=-vec2(dot(D,U.xyz),dot(D,V));
+  if(cross(U.xyz,V).y<-.99999)p=-D.xz;
+ }
+ vec2 q=vec2(p.x+p.y,p.y-p.x)/max(.00001,abs(p.x)+abs(p.y)+h);
+ vec2 address=vec2(id%24,id/24)*160.+clamp((q+1.)*80.,vec2(.5),vec2(159.5));
+ // A slope bias covers the footprint of one depth sample on the
+ // receiver. Near contact keeps the smaller physical tolerance.
+ float bias=.002+dist*min(.044,.009/max(cosine,.16));
+ return textureLod(uFixtures,vec3(address/vec2(textureSize(uFixtures,0)),(dist-bias)/range),0.);
+}
 vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough,vec3 specular,vec3 base,float facing){
  vec4 P=powerBank[2*id];
  vec3 D=P.xyz-pos;
@@ -153,7 +192,7 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  }
  float dist=sqrt(l2);
  int c=int(abs(a.w)+.5);
- vec3 radiant=a.rgb*(uPower[c]*(1.-smoothstep(.70*P.w,P.w,dist)));
+ vec3 radiant=a.rgb*(uPower[c]*(c==1?house(P.z):1.)*(1.-smoothstep(.70*P.w,P.w,dist)));
 #else
  vec4 V=axesBank[2*id+1];
  vec3 n=cross(U.xyz,V.xyz);
@@ -161,7 +200,7 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  if(h<=0.)return vec3(0);
  float dist=sqrt(l2);
  int c=int(a.w+.5);
- vec3 radiant=a.rgb*(uPower[c]*(1.-smoothstep(.70*P.w,P.w,dist)));
+ vec3 radiant=a.rgb*(uPower[c]*(c==1?house(P.z):1.)*(1.-smoothstep(.70*P.w,P.w,dist)));
  // Closest point on the rectangular luminaire to the reflected view direction.
  float t=h/max(.044,-dot(reflectDir,n));
  vec3 Q=reflectDir*t-D;
@@ -189,13 +228,18 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  float fill=a.w<0.?.069:.012;
 #else
  float radiance=clamp(h/dist,0.,1.)*NoL/max(.075,l2+.48*(sq(U.w)+sq(V.w)));
- float fill=(c==2||c==6||c==7||c==8||c==12||c==14)?.069:.012;
+ float fill=(c==2||c==6||c==7||c==8||c==9||c==12||c==14)?.069:.012;
 #endif
- if(uBlackout>0.&&c==WORK&&exitStrip(P.y)){
+ if(gateLamp(c)&&exitStrip(P.y)){
+  float level=max(max(radiant.r,radiant.g),radiant.b);
+  if(level>.001)radiant=gateColor(radiant/level)*level;
+ }
+ if(uBlackout>0.&&gateLamp(c)&&exitStrip(P.y)){
   radiant+=vec3(9.,.32,.14)*uBlackout*(1.-smoothstep(.7*P.w,P.w,dist));
   fill+=.13*uBlackout;
  }
- return radiant*(min(vec3(1.5),spec*vis*F*.144)+base*fill)*radiance;
+ float clear=visibility(id,D,dist,h,P.w,U,dot(normal,D)/max(.0001,dist));
+ return radiant*(min(vec3(1.5),spec*vis*F*.144)+base*fill)*radiance*clear;
 }
 vec3 ambientAt(int k,vec3 p,float level){
  vec3 axis=p-uSites[k];
@@ -226,6 +270,13 @@ vec3 offScreen(vec3 p,vec3 R,float rough){
   vec3 B=ambientAt(k+e,hit,lod);
   if(d>0)B=mix(B,ambientAt(k+d+e,hit,lod),f.x);
   A=mix(A,B,f.y);
+ }
+ // Use a continuous window around each work lamp. Interpolate with
+ // the room field on the desk edge, never switch at a grid boundary.
+ for(int i=n.x*n.y;i<int(uShape.w+.5);i++){
+  vec3 delta=(p-uSites[i])*vec3(.9,1.35,1.15);
+  float weight=1.-smoothstep(.26,1.39,dot(delta,delta));
+  if(weight>.001)A=mix(A,ambientAt(i,hit,lod),.86*weight);
  }
  return A;
 }
@@ -370,7 +421,8 @@ vec3 reflectedStrips(int first,vec3 R,float rough,float dist,vec3 normal){
   float opal=angularStrip(d.y+offset.y,projected,width.y)*angularStrip(d.x+offset.x,hl-(office||lobby?0.:.055),width.x);
   vec3 lampTint=a.rgb/max(max(a.r,a.g),max(a.b,.001));
   float lens=lobby?.64:plant?1.05:.93;
-  result+=uPower[int(abs(a.w)+.5)]*(a.rgb*strip+lampTint*(lens*opal));
+  int feed=int(abs(a.w)+.5);
+  result+=uPower[feed]*(feed==1?house(P.z):1.)*(a.rgb*strip+lampTint*(lens*opal));
  }
  return result;
 }
@@ -389,7 +441,7 @@ void main(){
  float dist=max(.003,length(sight));
  // Preserve more print and surface detail at a distance without adding
  // texture samples. Keep close-ups and the half-resolution mirror stable.
- float detailBias=uPass==0?-.85*smoothstep(1.6,7.5,dist):0.;
+ float detailBias=uPass==0?-.4*smoothstep(1.6,7.5,dist):0.;
  vec3 view=sight/dist;
  vec3 n0=normalize(N)*(gl_FrontFacing?1.:-1.);
  vec3 n=n0;
@@ -439,6 +491,13 @@ void main(){
  }
  vec3 flux=decoded(transport.rgb);
  float sunlight=clamp((transport.a-.1)/.9,0.,1.);
+ // Multi-bounce return: the corner path has no chart footprint to
+ // gather indirect light. Use the visibility channel and a monotone
+ // roll-off. Do not key this on screen distance or mip selection.
+ float brightness=dot(flux,vec3(.2126,.7152,.0722));
+ float space=smoothstep(.002,.16,sunlight+brightness);
+ float scatter=mix(0.131,0.041,step(0.,tileSide.x));
+ flux+=vec3(.98,1.,1.04)*scatter*exp2(-9.*brightness)*mix(.58,1.,space);
  vec2 panelUV=tex;
  if(layer<LETTERS||layer>=1024){
   vec3 key=vec3(tex,mat.x);
@@ -535,16 +594,21 @@ void main(){
   vec2 dims=vec2(textureSize(uSky,0));
   vec2 dx=dFdx(uv)*dims,dy=dFdy(uv)*dims;
   float width2=max(max(dot(dx,dx),dot(dy,dy)),sq(.62*dims.x*cone));
-  vec3 air=textureLod(uSky,uv,.5*log2(width2)).rgb;
-  vec3 transmitted=linear(air)*linear(tint.rgb)*light*vec3(.13,.22,.41);
+  vec4 valley=textureLod(uSky,uv,.5*log2(width2));
+  vec3 transmitted=linear(valley.rgb)*linear(tint.rgb)*light*vec3(.13,.22,.41);
+  // Difference between two exposures of the same buildings. Alpha
+  // stays one on the storm sky, roof returns and every foreground tree.
+  float charge=clamp((1.-valley.a)*1.0714,0.,1.);
+  float circuit=1.;
   if(uFailure.x>=0.){
    // Separate utility circuits along the skyline. Keep a little cold sky
    // behind the buildings when all their windows have gone out.
    float block=floor(uv.x*36.);
-   float at=uFailure.y>.5?0.:.07+.32*fract(block*.217);
-   float night=smoothstep(at,at+(uFailure.y>.5?.78:.18),uFailure.x);
-   transmitted=mix(transmitted,min(transmitted,vec3(.005))*.36,night);
+   float at=uFailure.y>.5?0.:.015+.24*fract(block*.217);
+   circuit=1.-smoothstep(at,at+(uFailure.y>.5?.58:.127),uFailure.x);
+   transmitted=mix(transmitted,vec3(.002,.004,.008),charge*(1.-circuit));
   }
+  transmitted+=vec3(.94,.75,.51)*linear(valley.rgb)*charge*circuit*2.95;
   frag=vec4(transmitted*vec3(.66,.90,.86),1.);
   return;
  }else if(layer==WINDOW){
@@ -686,16 +750,19 @@ void main(){
   float cosine=sqrt(mix(facing*facing,1.,rough*rough*rough));
   loss=fresnel(F0,cosine);
  }
- vec3 color=diffuse*flux*uGainLight*uDim*(1.-loss);
- // The film's contrast look separates strongly colored midtones more
- // than the real-time view curve. Approximate the extra contrast in
- // the diffuse return, before adding reflections and emitted light.
+ bool clearCover=uKind==1&&layer!=WINDOW;
+ if(clearCover)diffuse=vec3(0.);
+ float illumination=house(wp.z);
+ vec3 color=diffuse*flux*uGainLight*illumination*(1.-loss);
+ // Preserve the print's dye separation in midtones, with the remainder
+ // supplied by the AgX display transform. Calibrated on the desk and
+ // handset shadows before adding reflections and emitted light.
  if(pigment>0.&&uKind==0&&metal<.25&&light<.001){
   float lo=min(color.r,min(color.g,color.b)),hi=max(color.r,max(color.g,color.b));
   float purity=(hi-lo)/(hi+lo+.0001);
   float energy=dot(color,vec3(.2126,.7152,.0722));
   float mid=smoothstep(.04,.11,energy)*(1.-smoothstep(.30,.60,energy));
-  float gain=.20*pigment*mid*smoothstep(.70,.85,purity)*(1.-smoothstep(.08,.25,metal));
+  float gain=.15*pigment*mid*smoothstep(.70,.85,purity)*(1.-smoothstep(.08,.25,metal));
   // Expand about neutral in a square-root encoding. Bound the gain so
   // even the weakest channel keeps at least a fifth of its amplitude.
   vec3 body=sqrt(max(color,vec3(0.)));
@@ -703,20 +770,31 @@ void main(){
   body+=(body-y)*min(gain,.80*floorValue/max(.0001,y-floorValue));
   color=body*body;
  }
- color+=F0*(flux*.132+vec3(.014,.018,.024))*uDim;
+ if(!clearCover)color+=F0*(flux*(.132+0.71*metal)+vec3(.014,.018,.024))*illumination;
  if(uPass==0&&light<1.1&&rough<.94&&uSpecular>.0&&(wp.y>.018||n0.y<.9||uFloor==0)){
   vec3 sampleScene=offScreen(wp,R,rough);
   float occ=clamp(dot(flux,vec3(.64,.77,.61)),0.,1.);
   float energy=mix(.13,1.,sqrt(occ))*(1.-.54*rough)*mix(.33,1.,sqrt(sunlight));
   if(uKind==1)energy=clamp((layer==WINDOW?.39:.67)/(alpha+.08),.76,2.86);
   vec3 spec=mix(F0,F,1.-rough*.84);
-  color+=spec*min(sampleScene,vec3(1.25+3.*(1.-rough)))*energy*uSpecular*uDim*(1.-smoothstep(.745,.94,rough));
+  color+=spec*min(sampleScene,vec3(1.25+3.*(1.-rough)))*energy*(clearCover?.25:1.)*uSpecular*illumination*(1.-smoothstep(.745,.94,rough));
  }
  if(light>.001){
 #ifdef PACKED_SCENE
   int signal=(int(faceTag.x)>>11)&31;
 #endif
   float modulate=uPower[signal];
+  if(signal==1)modulate*=illumination;
+  if(uBlackout>0.&&uLow.x>0.&&uLow.z<0.&&(signal==3||signal==4||signal==5)){
+   modulate=max(modulate,.33*uBlackout);
+  }
+  // Only the selector's fourteen diode bars. The level follows speech
+  // energy, with the first pair lit while the channel is receiving.
+  if(signal>=7&&signal<=9&&wp.x>1.13&&wp.x<1.204&&wp.z<-18.80&&wp.z>-19.02&&wp.y<.9){
+   float meter=clamp(.14+(modulate-1.14)/1.49,0.,1.);
+   float cell=(wp.x-1.13875)/.06286;
+   modulate*=mix(.035,1.,smoothstep(cell-.02,cell+.02,meter)*step(.62,modulate));
+  }
   // The talk lamp belongs to the operator's desk. Use floor distance so
   // the reflected camera reads the same state as the direct view.
   if(signal==12)modulate*=1.-smoothstep(2.65,3.05,length(sight.xz));
@@ -737,8 +815,20 @@ void main(){
     modulate*=watts/(3.14159265*.537*.326*8.13);
    }else modulate*=1.+overhead*5.6;
   }
-  color+=dye*light*modulate;
-  if(signal==WORK&&exitStrip(wp.y))color+=vec3(1.,.028,.012)*light*uBlackout;
+  bool strip=gateLamp(signal)&&exitStrip(wp.y);
+  if(strip||(gateLamp(signal)&&min(abs(wp.y-2.458),abs(wp.y-2.258))<.071&&abs(n0.y)<.01)){
+   dye=gateColor(dye);
+   modulate=max(modulate,max(uPower[22],uRestored));
+  }
+  if(signal>=18&&signal<=20){
+   // The vote cells are dark glass with a colored emitter behind it.
+   // Ambient light passes twice through the filter, so a dead cell
+   // cannot look lit even with the red alarm reflected in its face.
+   vec3 pigment=tint.rgb/max(.01,max(tint.r,max(tint.g,tint.b)));
+   vec3 filterRGB=pigment*pigment*pigment;
+   color=color*.024+filterRGB*filterRGB*(.279*light*modulate);
+  }else color+=dye*light*modulate;
+  if(strip)color+=vec3(1.,.028,.012)*light*uBlackout;
  }
  float apronContact=1.,apronSheen=1.;
  if(uPass==0&&wp.y<.022&&n0.y>.91){
@@ -790,7 +880,7 @@ void main(){
   color+=F*mirror*(1.-rough*.98)*apronContact*apronSheen;
  }else if(uPass!=1){
   ivec3 cell=ivec3(clamp(floor((wp+vec3(23,1,26))*2.),vec3(0),vec3(95,15,99)));
-  float specWeight=(1.-smoothstep(.644,.895,rough))*(layer==WINDOW?.44:uKind==1?1.:.056+.944*sunlight);
+  float specWeight=(1.-smoothstep(.644,.895,rough))*(layer==WINDOW?.44:uKind==1?.25:.056+.944*sunlight);
   if(uLimit>0&&specWeight>.001&&light<1.1){
    uvec4 packedIDs=texelFetch(uGroups,ivec2(cell.x,cell.y+16*cell.z),0);
    int left=int((uLimit==1?packedIDs.y:uLimit==2?packedIDs.z:packedIDs.x)>>27u);
@@ -812,13 +902,13 @@ void main(){
  }
  if(uGuide.w>.05&&uPass==0){
   vec3 d=uGuide.xyz-wp;float ls=dot(d,d);
-  color+=uGuideColor*(diffuse+.085)*max(0.,dot(normalize(d),n))*.46/(.082+ls);
+  color+=uGuideColor*(diffuse+.085)*max(0.,dot(normalize(d),n))*.46*uGuide.w/(.082+ls);
  }
  // Keep the air clear in the sealed halls. A little scattered light
  // remains high among the fixtures, out of the normal line of sight.
  float haze=1.-exp(-dist*(.00042+max(0.,wp.y-2.1)*.00026));
  color=mix(color,vec3(.048,.063,.089)*uDim,haze);
- if(uKind==1)color+=vec3(.021,.037,.062)*(.4+.6*(1.-facing))*uDim;
+ if(uKind==1&&!clearCover)color+=vec3(.021,.037,.062)*(.4+.6*(1.-facing))*uDim;
  if(uFailure.x>=0.){
   // Trip successive banks in world space, including the reflected pass.
   // A steady, single fade replaces the traveling loss for reduced motion.
@@ -826,8 +916,8 @@ void main(){
   // six moving circles across the floor and its reflected fixtures.
   float span=length(wp.xz-uEye.xz)/2.5+.3;
   float bank=min(6.,floor(span)+smoothstep(0.,.6,fract(span)));
-  float at=.035+bank*.061;
-  float down=uFailure.y>.5?smoothstep(.0,.75,uFailure.x):smoothstep(at,at+.17,uFailure.x);
+  float at=.34+bank*.041;
+  float down=uFailure.y>.5?smoothstep(.44,.84,uFailure.x):smoothstep(at,at+.17,uFailure.x);
   vec3 night=min(color,vec3(.022))*vec3(.038,.052,.071);
   if(uBattery.w>0.){
    vec3 d=uBattery.xyz-wp;

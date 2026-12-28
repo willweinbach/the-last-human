@@ -53,8 +53,8 @@ function floor(b:Model,r:Room){
   if(r==='spine'){
    // Sample an actual 597 mm from a 2200 by 1238 mm HPL sheet. Stagger the
    // cuts and turn alternate panels rather than repeating one square photograph.
-   const cw=(a-gap)/2.2,ch=(d-gap)/1.2375,flip=rand()>.52
-   const U=.004+rand()*(.992-cw),V=.004+rand()*(.992-ch)
+   const cw=(a-gap)/2.2,ch=(d-gap)/2.2,flip=rand()>.52
+   const U=.004+rand()*(.992-cw),V=.00225+rand()*(.558-ch)
    tone.uv=flip?[U+cw,V+ch,-cw,-ch]:[U,V,cw,ch]
    b.bake(0,()=>b.box([u,-.021,v],[a-gap,.04,d-gap],M.iron,0,51))
   }

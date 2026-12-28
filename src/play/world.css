@@ -86,7 +86,6 @@
   text-shadow:0 1px 4px #000,0 0 8px #000,0 0 8px #000;
 }
 [data-contrast] #hud #minimap button{background:#080e17;border-color:#d5e5f3}
-[data-menu] #minimap{display:none}
 #pad{display:none;position:absolute;bottom:calc(var(--foot) + var(--minimap-size) + var(--minimap-label) + .7rem);left:calc(var(--map-left) + 1rem);height:var(--stick-size);aspect-ratio:1;background:#0b10193d;border:1px solid #ecf2ff94;border-radius:50%;touch-action:none;align-items:center;justify-content:center}
 #pad i{width:39%;aspect-ratio:1;border-radius:50%;background:#e8f1fe87;pointer-events:none}
 [data-touch] #pad{display:flex}
@@ -99,7 +98,7 @@
 [data-contrast] #speech strong{color:color-mix(in srgb,var(--accent) 55%,white)}
 #notice{top:calc(max(3dvh,env(safe-area-inset-top)) + .3rem);padding:.56rem 1rem;max-width:43vw;font-family:var(--mono);font-weight:500;font-size:.97rem;border-radius:2px;background:#05070cd9;box-shadow:0 2px 14px #0001}
 [data-menu] :is(#speech,#notice){display:none}
-body:not([data-panel=""]) #hud :is(#prompt,#pad,#dot,#minimap,#hud-talk,.hud-controls){display:none}
+body:is([data-menu],:not([data-panel=""])) #hud :is(#prompt,#pad,#dot,#minimap,#hud-talk,.hud-controls,#pad-manual){display:none}
 body:not([data-panel=""]) #speech{
   top:calc(var(--rise) + 2.45rem);bottom:auto;
   max-width:min(90vw,43em);max-height:calc(var(--panel-top) - var(--rise) - 2.45rem);
@@ -110,6 +109,10 @@ body:not([data-panel=""]) #notice{
 }
 [data-contrast] :is(#notice,.sheet,#prompt){background:#070911;--muted:#e1e6ef}
 [data-contrast] :is(.timer,.hud-controls){background:#060b14e8;padding:.35rem .6rem}
+/* Keep the frozen clock within the pause navigation row, above the map. */
+body[data-menu] #hud .north{inset:max(var(--panel-edge),env(safe-area-inset-top)) auto auto var(--map-left)}
+body[data-menu] .timer{min-height:calc(32px + .6rem);padding-block:0}
+body[data-menu] .timer time{font-size:min(1.65rem,29px)}
 [data-contrast] #dot{width:7px;height:7px;border:1px solid #0d1220}
 [data-touch] #hud kbd,[data-touch] .terminal footer kbd{display:none}
 @media(max-width:940px){
@@ -152,7 +155,7 @@ body:not([data-panel=""]) #notice{
 }
 #pad-manual{display:none;position:absolute;bottom:var(--foot);left:var(--map-clearance);right:var(--edge);text-align:right;font-size:.82rem}
 [data-pad] #pad-manual{display:block}
-[data-pad] :is(#pad,#prompt kbd,.terminal kbd),[data-pad] body:not([data-panel=""]) #pad-manual{display:none}
+[data-pad] :is(#pad,#prompt kbd,.terminal kbd){display:none}
 [data-pad] #prompt button:before{content:'A';border:1px solid currentColor;font:500 .9rem var(--mono);padding:.1em .5em}
 [data-pad] button:focus,[data-pad] summary:focus,[data-pad] input:focus,[data-pad] select:focus{outline:2px solid white;outline-offset:1px}
 @media(max-width:750px){[data-pad] #pad-manual{font-size:.79rem}}

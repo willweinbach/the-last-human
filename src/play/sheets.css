@@ -331,6 +331,13 @@ q{overflow-wrap:anywhere}
   display:flex;flex-wrap:wrap;justify-content:center;gap:.25rem;
   padding:.3rem;background:#000d;border-radius:.55rem;
 }
+@media(max-width:540px){
+  .pause-nav{justify-self:end;max-width:calc(100% - 7rem)}
+  .pause-nav button{padding-inline:.3rem}
+}
+@media(max-width:360px){
+  .pause-nav{display:grid;grid-template-columns:1fr 1fr}
+}
 #modal>.pause{
   --map-edge:clamp(.55rem,1.5vw,1.25rem);
   --map-button-size:38px;

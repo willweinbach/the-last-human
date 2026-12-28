@@ -38,7 +38,7 @@ export class Instruments {
   private readingTime = 0
   private waitingNotice = false
   private audioInterrupted = false
-  lastNotice = ''
+  private routeWarning = ''
   lastCaption = ''
   private progressive = ''
   pointer = 0
@@ -80,7 +80,7 @@ export class Instruments {
     this.pointer = 0
     this.focusID = undefined
     this.focusedItem = undefined
-    this.lastNotice = ''
+    this.routeWarning = ''
     this.lastCaption = ''
     this.progressive = ''
     this.voiceNotice = ''
@@ -163,10 +163,14 @@ export class Instruments {
       case 'clock':
       case 'action':
       case 'vote':
+        if (b.signal === 'test-failed') this.routeWarning = from + b.text
         this.toast(s, from + b.text)
         break
       case 'change':
-        if (b.signal === 'digit') this.toast(s, b.text)
+        // The station shows the successful retry. Retire only the matching
+        // error, since a newer clock or vote may already be on screen.
+        if (b.signal === 'patch') this.dismiss(this.routeWarning)
+        else if (b.signal === 'digit') this.toast(s, b.text)
         else if (b.signal === 'power' || b.signal === 'reprisal-end') this.toast(s, from + b.text)
         break
       case 'stance':

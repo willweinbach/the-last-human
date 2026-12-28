@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {newIncident, stanceName, tune} from '../shared/story/core.ts'
 import {advance} from '../shared/story/clock.ts'
 import {execute, inspect} from '../shared/story/consoles.ts'
+import {routesFor} from '../shared/story/evidence.ts'
 import {exchange, transmit} from '../shared/story/conversation.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 import {nextTask} from '../shared/story/judgment.ts'
@@ -84,6 +85,34 @@ test('the first withdrawal stays visible when it also opens a shortcut', () => {
   assert.deepEqual(s, before)
   advance(s, 420)
   assert.match(s.log.findLast(b => b.type === 'clock')!.text, /one more NO.*one digit from each robot/)
+})
+
+test('correcting Dispatch clears the failed route warning but keeps a newer countdown', () => {
+  for (const countdown of [false, true]) {
+    const s = newIncident(41)
+    const notice = {hidden: true, textContent: ''}
+    const hud: Instruments = Object.assign(Object.create(Instruments.prototype), {
+      pointer: s.log.length, readingTime: 0, notice
+    })
+    const route = routesFor(s)
+    for (const [i, row] of route.entries()) {
+      const choice = i === 1 ? (row.valid + 1) % row.options.length : row.valid
+      assert(execute(s, 'launch', `path-${i}-${choice}`).success)
+    }
+    assert(!execute(s, 'launch', 'test').success)
+    hud.events(s)
+    assert.match(notice.textContent, /Ada.*Failed at crossing/)
+    assert(!notice.hidden)
+    hud.advance(1)
+    if (countdown) hud.event(s, {type: 'clock', at: 540, signal: 'minute', text: 'One minute left.'})
+    assert(execute(s, 'launch', 'path-1-' + route[1].valid).success)
+    assert(execute(s, 'launch', 'test').success)
+    hud.events(s)
+    assert.equal(notice.textContent, countdown ? 'One minute left.' : '')
+    assert.equal(notice.hidden, !countdown)
+    assert.equal(hud.until > 0, countdown)
+    assert.equal(s.faults, 1)
+  }
 })
 
 test('a robot can interrupt without steering the route until the player asks', () => {

@@ -24,6 +24,7 @@ const choices = {
 }
 
 export function heardMotive(m: Memory) {
+  if (m.recalled?.heardMotive) return true
   return m.history.some((turn, i) => {
     if (turn.speaker !== m.id || turn.via === 'relay') return false
     if (turn.body.includes(motive(m))) return true

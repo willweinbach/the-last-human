@@ -12,6 +12,7 @@ import {witnessEvidence, testimonyStatus} from '../shared/story/reservations.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 import {Arrival} from '../src/radio/arrival.ts'
 import {Navigation} from '../src/play/navigation.ts'
+import {replyFor} from '../src/play/screens.ts'
 import {readShift, restorePosition, saveShift, storeShift, tabShift} from '../src/play/checkpoint.ts'
 
 function shift() {
@@ -20,6 +21,39 @@ function shift() {
   a.spoken('ada')
   return {s,w,a}
 }
+
+test('quick arguments stay available across reloads only on the channel that explained its motive', () => {
+  for (const id of agents) {
+    const {s,w,a} = shift()
+    tune(s,id)
+    advance(s,9)
+    let story = s
+    for (const [step, next] of [['personal','harm'], ['harm','alternative'], ['alternative','withdraw']]) {
+      const line = replyFor(story,id + '-' + step)
+      assert.ok(line)
+      playTurn(story,id,line,'text')
+      const offered = replyFor(story,id + '-' + next)
+      assert.ok(offered)
+      const raw = saveShift(story,w,a.checkpoint())
+      assert(!raw.includes(line))
+      const saved = readShift(raw,41)!
+      story = saved.story
+      assert.equal(story.people[id].history.length,0)
+      assert.equal(replyFor(story,id + '-' + next),offered)
+      for (const other of agents) if (other !== id) {
+        assert.equal(story.people[other].recalled?.heardMotive,false)
+      }
+      advance(story,3)
+    }
+    playTurn(story,id,replyFor(story,id + '-withdraw')!,'text')
+    assert.equal(count(story),1)
+    const raw = JSON.parse(saveShift(story,w,a.checkpoint()))
+    raw.people[0].recalled.heardMotive = 'true'
+    assert.equal(readShift(JSON.stringify(raw)),undefined)
+    delete raw.people[0].recalled.heardMotive
+    assert.ok(readShift(JSON.stringify(raw)))
+  }
+})
 
 test('a five-minute shift resumes in place with its verdict, files, channel, doors and next decisions', () => {
   const {s,w,a} = shift()

@@ -54,7 +54,7 @@ export type Reprisal={
 export type Memory={
  // Decisions that outlive a page reload. The tab has no transcript of
  // the previous connection, so these can never count as a new reply.
- recalled?:{lastAt?:number;company?:number;choice?:boolean;witness?:boolean;appearance:number[];preference?:Pledge}
+ recalled?:{lastAt?:number;company?:number;choice?:boolean;witness?:boolean;appearance:number[];preference?:Pledge;heardMotive?:boolean}
  dawn?:import('./dawn.ts').DawnPromise
  dawnRetraction?:{promise:import('./dawn.ts').DawnPromise;afterVote:boolean}
  mark?:StationID

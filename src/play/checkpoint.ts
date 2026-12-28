@@ -8,6 +8,7 @@ import {choiceEvidence, witnessEvidence} from '../../shared/story/reservations.t
 import {witnessIntent} from '../../shared/story/interpret.ts'
 import {preferred} from '../../shared/story/bargain.ts'
 import {destination, type Destination} from './map-targets.ts'
+import {heardMotive} from './arguments.ts'
 import {hintLifetime, type RouteState} from './navigation.ts'
 import type {OpeningRecord} from '../radio/arrival.ts'
 
@@ -47,6 +48,8 @@ function facts(m: Memory & {alternativePledge?: typeof alternativeSources[number
       company: promisedCompany(m)?.at,
       lastAt: m.history.at(-1)?.at ?? m.recalled?.lastAt,
       preference: preferred(m),
+      // Preserve which quick replies are available without storing dialogue.
+      heardMotive: heardMotive(m),
       appearance
     },
     offers: m.offers.map(o => fields(o, ['target','at','status','changed','handedOver','retracted'])),
@@ -106,7 +109,7 @@ function validPerson(m: Checkpoint['people'][number]) {
     (!d || flag(d.harm) && flag(d.alternative) && optional(files,d.clue)) &&
     Array.isArray(r.appearance) && r.appearance.every(finite) && optional(pledges,r.preference) &&
     times([r.company,r.lastAt,m.conversationTurns,m.repliesOwed]) &&
-    [r.witness,r.choice].every(v => v === undefined || flag(v)) &&
+    [r.witness,r.choice,r.heardMotive].every(v => v === undefined || flag(v)) &&
     Array.isArray(m.offers) && m.offers.every(p => one(pledges,p.target) &&
       one(['open','honored','released','broken'],p.status) && finite(p.at) && finite(p.changed))
 }

@@ -200,6 +200,20 @@ blockquote{font-size:1.22rem;line-height:1.26;font-weight:530;margin-bottom:1rem
 .outgoing b{text-align:right}
 .outgoing.filtered{color:var(--good)}
 .bank.cradle,.notes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+/* Leave room for a row of choices even with a retry message and large
+   captions. On short screens the station title fits beside the tabs. */
+#drawer>.terminal:has(.bank){max-height:min(100%,max(26rem,58dvh))}
+@media(max-height:470px) and (min-width:480px){
+  #drawer>.terminal:has(.bank){
+    display:grid;grid-template-columns:auto minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+  }
+  .terminal:has(.bank)>.drawer-nav{align-items:center}
+  .terminal:has(.bank)>.response{grid-area:2/1/3/-1;padding-block:.32rem}
+  .terminal:has(.bank)>.scroll{grid-area:3/1/4/-1}
+  .terminal:has(.bank)>footer{grid-area:4/1/5/-1;padding-block:0}
+  .terminal:has(.bank)>footer button{min-height:36px;padding-block:.35rem}
+}
 .notes{text-align:center;font:500 1.4rem var(--mono);color:var(--accent);padding:.5rem}
 details{border-block:1px solid var(--line);padding:.8rem 0}
 summary{font:600 1rem var(--sans);cursor:pointer}

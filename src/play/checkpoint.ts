@@ -35,7 +35,7 @@ function fields<T extends object, K extends keyof T>(source: T, keys: readonly K
   for (const key of keys) if (Object.hasOwn(source, key)) result[key] = source[key]
   return result
 }
-function facts(m: Memory & {alternativePledge?: typeof alternativeSources[number]}) {
+function facts(m: Memory) {
   const d = m.debate
   const appearance = m.offers.filter(p => p.target === 'testify' && (p.said
     ? witnessIntent(p.said) === true : m.recalled?.appearance.includes(p.at))).map(p => p.at)

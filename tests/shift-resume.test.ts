@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {agents, gateNames} from '../shared/site.ts'
-import {Walking} from '../shared/walk.ts'
+import {Walking, still} from '../shared/walk.ts'
+import {pledges} from '../shared/story/protocol.ts'
 import {advance} from '../shared/story/clock.ts'
 import {inspect, execute} from '../shared/story/consoles.ts'
 import {argumentExamples} from '../shared/story/debate.ts'
@@ -10,6 +11,7 @@ import {promisedCompany} from '../shared/story/memory.ts'
 import {witnessEvidence, testimonyStatus} from '../shared/story/reservations.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 import {Arrival} from '../src/radio/arrival.ts'
+import {Navigation} from '../src/play/navigation.ts'
 import {readShift, restorePosition, saveShift, storeShift, tabShift} from '../src/play/checkpoint.ts'
 
 function shift() {
@@ -133,3 +135,114 @@ test('normal schedules round trip across seeds, corrupt or unavailable tab data 
   }
 })
 
+test('an open door is traversable immediately after reload, before any leaf begins moving', () => {
+  const {s,w,a} = shift()
+  w.set(-2.45,6.6,-Math.PI/2)
+  for (let i=0;i<40;i++) w.step(.05,still,s.gates)
+  assert.equal(w.doors.office.open,1)
+  const restored = new Walking([])
+  restorePosition(restored,readShift(saveShift(s,w,a.checkpoint()))!)
+  assert.ok(restored.clear(-3,6.6))
+  for (const walk of [w,restored]) {
+    for (let i=0;i<15;i++) walk.step(.05,{...still,forward:1},s.gates)
+    assert.equal(walk.room,'staff')
+  }
+  assert.equal(restored.x,w.x)
+})
+
+test('a restored alternative remembers which promise supports it, without saving the words', () => {
+  const {s,w,a} = shift()
+  const secret = 'private text in the alternative'
+  s.people.ada.debate = {alternative:secret}
+  for (const alternativePledge of [...pledges,'dawn'] as const) {
+    Object.assign(s.people.ada,{alternativePledge})
+    const raw = saveShift(s,w,a.checkpoint())
+    assert(!raw.includes(secret))
+    const m = readShift(raw)!.story.people.ada
+    assert.ok('alternativePledge' in m)
+    assert.equal(m.alternativePledge,alternativePledge)
+  }
+  const c = JSON.parse(saveShift(s,w,a.checkpoint()))
+  c.people[0].alternativePledge='unknown'
+  assert.equal(readShift(JSON.stringify(c)),undefined)
+  delete c.people[0].alternativePledge
+  assert.ok(readShift(JSON.stringify(c)))
+})
+
+test('an invalid loose item cannot crash a restored map', () => {
+  const {s,w,a} = shift()
+  for (const key of ['hinted','cluePin']) {
+    const c = JSON.parse(saveShift(s,w,a.checkpoint()))
+    c.people[0][key]='signature'
+    assert.equal(readShift(JSON.stringify(c)),undefined)
+  }
+})
+
+test('after reload a new clue replaces an automatic route but leaves an explicit choice intact', () => {
+  for (const manual of [true,false]) {
+    const {s,w,a} = shift()
+    const route = new Navigation(w)
+    for (const line of ['What do you want?', 'Who are you?', 'Are you afraid?']) playTurn(s,'ada',line,'text')
+    route.update(s,false)
+    assert.equal(route.target,'clue-call')
+    if (manual) route.mark(s,'clue-call')
+    const saved = readShift(saveShift(s,w,a.checkpoint(),route.checkpoint(s)))!
+    const restored = new Navigation(w)
+    const next = saved.story
+    restored.restore(next,saved)
+    restored.update(next,false)
+    assert.equal(restored.target,'clue-call')
+    tune(next,'atlas')
+    for (const line of ['Who are you?', 'What do you want?', 'Are you afraid?']) playTurn(next,'atlas',line,'text')
+    restored.update(next,false)
+    assert.equal(next.people.atlas.cluePin,'order')
+    assert.equal(restored.target,manual ? 'clue-call' : 'clue-order')
+  }
+})
+
+test('resuming preserves a stopped guide and the remaining lifetime of a hint', () => {
+  for (const stopped of [true,false]) {
+    const {s,w,a} = shift()
+    const route = new Navigation(w)
+    if (stopped) {
+      playTurn(s,'ada','Guide me to the emergency switch.','text')
+      route.update(s,false)
+      assert.equal(route.target,'kill')
+      route.mark(s,undefined)
+    } else {
+      route.hint(s)
+      route.hint(s)
+    }
+    advance(s,10)
+    route.update(s,false)
+    assert.equal(route.target,stopped ? undefined : 'call')
+    const saved = readShift(saveShift(s,w,a.checkpoint(),route.checkpoint(s)))!
+    const restored = new Navigation(w)
+    restored.restore(saved.story,saved)
+    restored.update(saved.story,false)
+    assert.equal(restored.target,route.target)
+    advance(saved.story,9)
+    restored.update(saved.story,false)
+    assert.equal(restored.target,undefined)
+  }
+})
+
+test('a reload advances the same hint without storing the text or skipping a new channel’s first hint', () => {
+  const {s,w,a} = shift()
+  const route = new Navigation(w)
+  const first = route.hint(s)
+  const raw = saveShift(s,w,a.checkpoint(),route.checkpoint(s))
+  assert(!raw.includes(first.detail))
+  const saved = readShift(raw)!
+  const restored = new Navigation(w)
+  restored.restore(saved.story,saved)
+  assert.equal(restored.hint(saved.story).detail,'Shift Office · Call 041')
+  tune(saved.story,'atlas')
+  const changed = readShift(saveShift(saved.story,w,a.checkpoint(),restored.checkpoint(saved.story)))!
+  assert.equal(changed.hintLevel,undefined)
+  restored.restore(changed.story,changed)
+  assert.match(restored.hint(changed.story).detail,/Atlas wants a witness/)
+  for (const bad of [{hintLevel:4},{hintUntil:999},{silenced:'clue-order'},{followingTip:1}]) {
+    assert.equal(readShift(JSON.stringify({...JSON.parse(raw),...bad})),undefined)
+  }
+})

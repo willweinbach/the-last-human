@@ -310,7 +310,7 @@ function replies(s: Story) {
         ? ['leave', 'I have to leave. Goodbye, Eve.']
         : ['stay', 'I’ll stay on the line with you.']
     )
-  const last = m.history.at(-1)
+  const last = m.disconnectedAt === m.history.length ? undefined : m.history.at(-1)
   if (last?.speaker === id && asksStandby(last.body) && (onStandby(m)?.changed ?? Infinity) <= last.at)
     list.unshift(['release-standby', 'Yes, release me.'], ['keep-standby', 'No, keep it on.'])
   else if (acceptsStandbyRelease(s, m))

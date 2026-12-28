@@ -8,6 +8,7 @@ import {buttons, execute, inspect} from '../shared/story/consoles.ts'
 import {routesFor} from '../shared/story/evidence.ts'
 import {safetyHoldReply, nextTask} from '../shared/story/judgment.ts'
 import {exchange, transmit} from '../shared/story/conversation.ts'
+import {handoverQuestion, standbyQuestion} from '../shared/story/followup.ts'
 import {localReading} from '../shared/story/interpret.ts'
 import {
   feedPanel,
@@ -108,6 +109,28 @@ test('quick replies ask for terms and authorization separately on each channel',
     assert.equal(read('statement').assist, 'witness')
     assert.equal(options.length, new Set(options).size)
     assert.equal(quick(s).match(/data-go="say\//g)?.length, options.length)
+  }
+})
+
+test('leaving a channel retires its quick handover confirmations until the robot asks again', () => {
+  for (const [id, target, question, key] of [
+    ['ada', 'manual', handoverQuestion, 'team'],
+    ['eve', 'power', standbyQuestion, 'standby']
+  ] as const) {
+    const s = newIncident(41)
+    tune(s, id)
+    const m = s.people[id]
+    m.offers.push({target, at: 0, changed: 1, status: 'honored', said: ''})
+    const ask = () => m.history.push({at: 2, speaker: id, body: question, via: 'text'})
+    ask()
+    assert.ok(replyFor(s, id + '-release-' + key))
+    assert.ok(replyFor(s, id + '-keep-' + key))
+    tune(s, 'atlas')
+    tune(s, id)
+    assert.equal(replyFor(s, id + '-release-' + key), undefined)
+    assert.equal(replyFor(s, id + '-keep-' + key), undefined)
+    ask()
+    assert.ok(replyFor(s, id + '-release-' + key))
   }
 })
 

@@ -6,6 +6,31 @@ import {playTurn} from '../shared/radio/turn.ts'
 import {Walking} from '../shared/walk.ts'
 import {Navigation,floorPlan} from '../src/play/navigation.ts'
 
+test('a clue offered during an explicitly lit route waits for a deliberate selection',()=>{
+ const s=newIncident(41)
+ tune(s,'ada')
+ const nav=new Navigation(new Walking([]))
+ playTurn(s,'ada','Guide me to the emergency switch.','text')
+ nav.update(s,true)
+ assert.equal(nav.target,'kill')
+ for(const words of ['Who are you?','What do you want?','Are you afraid?'])playTurn(s,'ada',words,'text')
+ nav.update(s,true)
+ assert.equal(s.people.ada.cluePin,'call')
+ assert.equal(nav.target,'kill')
+ assert.ok(nav.lights)
+ for(const layout of ['pause','drawer'] as const) {
+  const map=floorPlan(s,nav,layout)
+  assert.match(map,/data-id="clue-call" data-active="false"/)
+  assert.match(map,/data-id="kill" data-active="true"/)
+ }
+ playTurn(s,'ada','Show me your clue on the map.','text')
+ nav.update(s,true)
+ assert.equal(nav.target,'clue-call')
+ assert.equal(nav.lights,undefined)
+ assert.equal(s.people.ada.mark,'kill')
+ assert.match(floorPlan(s,nav),/data-id="clue-call" data-active="true"/)
+})
+
 test('an optional lead gives a person, a location and then the actionable detail, keeping manual plans',()=>{
  const s=newIncident(41)
  tune(s,'ada')

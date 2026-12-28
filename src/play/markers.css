@@ -16,16 +16,15 @@
 .map-contact b{font:600 .93rem var(--mono);color:var(--contact);white-space:nowrap}
 .map-contact strong{color:var(--contact);font-weight:600}
 .map-nearby{display:block;color:#b5c2d2;font-size:.82rem}
+.diagram .marker-clue[data-active=true] path{stroke:#65f6de;stroke-width:.28}
 .diagram .marker-clue:is(:hover,:focus-visible,[data-pad] :focus) path{stroke:#fff}
 .map-contact button:last-child{width:44px;color:#d3dbe7;font-size:1.25rem}
 .map-contact button:is(:hover,:focus-visible){background:#283342;outline-offset:-2px}
 @container (max-width:210px){
-  .map-contact button:first-child{position:relative;padding:.36rem .42rem}
-  .map-contact b{position:absolute;right:.42rem;top:.42rem;font-size:.76rem}
-  .map-contact button:first-child span{max-width:100%}
+  .map-contact button:first-child{display:block;padding:.36rem .42rem}
+  .map-contact b{display:inline-block;margin-right:.32rem;font-size:.76rem;vertical-align:middle}
   .map-sector{display:none}
   .map-clue .map-sector{display:inline}
-  .map-clue button:first-child{padding-right:1.3rem}
 }
 .mini-goal{fill:var(--pin-color,#ff566e)}
 #minimap-destination{color:var(--pin-color,#eef0f2)}

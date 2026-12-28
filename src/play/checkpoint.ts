@@ -1,4 +1,5 @@
 import {agents, gateNames, locations, stationNames, onFloor} from '../../shared/site.ts'
+import {hiddenFiles} from '../../shared/discoveries.ts'
 import {type Walking} from '../../shared/walk.ts'
 import {newIncident} from '../../shared/story/core.ts'
 import {approaches, cares, files, LIMIT, pledges, type Beat, type Memory, type Story} from '../../shared/story/protocol.ts'
@@ -7,6 +8,7 @@ import {choiceEvidence, witnessEvidence} from '../../shared/story/reservations.t
 import {witnessIntent} from '../../shared/story/interpret.ts'
 import {preferred} from '../../shared/story/bargain.ts'
 import {destination, type Destination} from './map-targets.ts'
+import {hintLifetime, type RouteState} from './navigation.ts'
 import type {OpeningRecord} from '../radio/arrival.ts'
 
 // One unfinished shift in this tab. Never copy the game object wholesale.
@@ -23,15 +25,16 @@ const memoryKeys = [
   'dawn', 'dawnRetraction', 'mark', 'conversationTurns', 'hinted', 'cluePin', 'digit', 'reprisal',
   'heard', 'testimonyFrom', 'actionLog', 'concerns', 'moves', 'trust', 'turns', 'repliesOwed',
   'threats', 'falsehoods', 'regrets', 'addressed', 'petition', 'stance', 'reason', 'convincedAt',
-  'guide', 'open', 'acting', 'next', 'actions', 'promisedHelp', 'filterPaused', 'metAt', 'cautioned'
+  'guide', 'open', 'acting', 'next', 'actions', 'promisedHelp', 'filterPaused', 'metAt', 'cautioned', 'alternativePledge'
 ] as const
+const alternativeSources = [...pledges, 'dawn'] as const
 
 function fields<T extends object, K extends keyof T>(source: T, keys: readonly K[]): Pick<T, K> {
   const result = {} as Pick<T, K>
   for (const key of keys) if (Object.hasOwn(source, key)) result[key] = source[key]
   return result
 }
-function facts(m: Memory) {
+function facts(m: Memory & {alternativePledge?: typeof alternativeSources[number]}) {
   const d = m.debate
   const appearance = m.offers.filter(p => p.target === 'testify' && (p.said
     ? witnessIntent(p.said) === true : m.recalled?.appearance.includes(p.at))).map(p => p.at)
@@ -58,18 +61,19 @@ function event(b: Beat): Beat {
   const detail = b.signal?.startsWith('reprisal-') ? b.detail : undefined
   return {...fields(b, ['type','at','from','atStation','target','signal','until']), text, detail}
 }
-function state(s: Story, w: Walking, opening: OpeningRecord, pin?: Destination) {
+function state(s: Story, w: Walking, opening: OpeningRecord, route: RouteState | Destination = {}) {
+  const {pin, followingTip, silenced, hintUntil, hintLevel}: RouteState = typeof route === 'string' ? {pin: route} : route
   return {
     seed: s.seed, world: fields(s, storyKeys),
     people: agents.map(id => facts(s.people[id])), log: s.log.map(event),
     pose: [w.x, w.z, w.yaw, w.pitch], doors: gateNames.map(id => fields(w.doors[id], ['open','target','held','blocked'])),
-    pin, opening
+    pin, followingTip, silenced, hintUntil, hintLevel, opening
   }
 }
 export type Checkpoint = ReturnType<typeof state>
-export function saveShift(s: Story, w: Walking, opening: OpeningRecord, pin?: Destination) {
+export function saveShift(s: Story, w: Walking, opening: OpeningRecord, route?: RouteState | Destination) {
   if (s.ending || s.t >= LIMIT) return ''
-  return JSON.stringify(state(s, w, opening, pin))
+  return JSON.stringify(state(s, w, opening, route))
 }
 const finite = (n: number) => Number.isFinite(n)
 const within = (n: number, a: number, b: number) => finite(n) && n >= a && n <= b
@@ -90,7 +94,8 @@ function validPerson(m: Checkpoint['people'][number]) {
   return one(reasons,m.reason) && one(['connect','withdraw'],m.stance) &&
     list(cares,m.concerns) && list(files,m.heard) && list(agents,m.testimonyFrom) && list(approaches,m.moves) &&
     optional(stationNames,m.mark) && optional(stationNames,m.guide) &&
-    optional(files,m.hinted) && optional(files,m.cluePin) && optional(dawn,m.dawn) &&
+    optional(hiddenFiles,m.hinted) && optional(hiddenFiles,m.cluePin) && optional(dawn,m.dawn) &&
+    optional(alternativeSources,m.alternativePledge) &&
     (!m.dawnRetraction || one(dawn,m.dawnRetraction.promise) && flag(m.dawnRetraction.afterVote)) &&
     (!m.reprisal || one(['warning','active'],m.reprisal.phase) && finite(m.reprisal.since) && finite(m.reprisal.until) &&
       one(['threat','lie','insult','broken'],m.reprisal.cause)) &&
@@ -126,6 +131,9 @@ function valid(c: Checkpoint) {
       within(d.target,0,1) && within(d.held,0,2)) &&
     [o.first,o.heard,o.asked].every(flag) && list(agents,o.introduced) &&
     times([o.playedAt,o.officeAt,o.opsAt,o.moved,o.lastStart,w.introductoryRound]) &&
+    (c.followingTip === undefined || flag(c.followingTip)) && optional(stationNames,c.silenced) &&
+    (c.hintUntil === undefined || within(c.hintUntil,0,w.t+hintLifetime)) &&
+    (c.hintLevel === undefined || Number.isInteger(c.hintLevel) && within(c.hintLevel,1,3)) &&
     (c.pin === undefined || short(c.pin)) && c.log.every(b => within(b.at,0,w.t) && short(b.type) && short(b.text) &&
       optional(agents,b.from) && optional(stationNames,b.target) && optional(stationNames,b.atStation) &&
       (b.signal === undefined || short(b.signal)) && (b.detail === undefined || short(b.detail)))
@@ -152,8 +160,9 @@ export function readShift(raw: string | null, seed?: number) {
       if (d) m.debate = {harm: d.harm ? 'risk' : undefined,
         alternative: d.alternative ? 'alternative' : undefined, clue:d.clue}
     })
-    const pin = c.pin && destination(s,c.pin)
-    return {story:s, pose:c.pose, doors:c.doors, opening:c.opening, pin}
+    const pin = c.pin ? destination(s,c.pin) : undefined
+    return {story:s, pose:c.pose, doors:c.doors, opening:c.opening, pin,
+      followingTip:c.followingTip, silenced:c.silenced, hintUntil:c.hintUntil, hintLevel:c.hintLevel}
   } catch {
     // An obsolete or truncated checkpoint must never prevent Begin Shift.
     return
@@ -163,6 +172,8 @@ export type Resume = NonNullable<ReturnType<typeof readShift>>
 
 export function restorePosition(w: Walking, saved: Resume) {
   gateNames.forEach((id, n) => Object.assign(w.doors[id],fields(saved.doors[n],['held','open','target','blocked'])))
+  // Stationary open doors won't trigger a motor update on the next step.
+  w.refresh()
   const [x,z,yaw,pitch] = saved.pose
   w.set(x,z,yaw,pitch)
 }

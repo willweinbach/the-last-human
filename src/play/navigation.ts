@@ -45,6 +45,22 @@ export const tail = (path: Point[], metres: number, start = path[0]): Point => {
 const rgb = (color: string) => [1, 3, 5].map(n => parseInt(color.slice(n, n + 2), 16) / 255) as Vec
 const agentColor = {ada: rgb(people.ada.color), atlas: rgb(people.atlas.color), eve: rgb(people.eve.color)}
 
+export type RouteState = {
+  pin?: Destination
+  followingTip?: boolean
+  silenced?: StationID
+  hintUntil?: number
+  hintLevel?: number
+}
+export const hintLifetime = 18
+
+function hintContext(s: Story) {
+  const task = requestedLead(s)
+  const robot = agents.find(a => task.detail.startsWith('For ' + agentName(a) + ' · ')) ?? s.active ?? 'ada'
+  const key = [robot, task.target, task.label, task.detail].join('|')
+  return {task, robot, key}
+}
+
 export class Navigation {
   field: Wayfinding
   path: Point[] = []
@@ -72,6 +88,29 @@ export class Navigation {
   constructor(walk: Walking) {
     this.field = new Wayfinding(walk)
   }
+  checkpoint(s: Story): RouteState {
+    return {
+      pin: this.pin, followingTip: this.followingTip, silenced: this.silenced,
+      hintUntil: this.until > s.t ? this.until : undefined,
+      // Save only the step for the current lead, never its wording.
+      hintLevel: this.hintKey && this.hintKey === hintContext(s).key ? this.hintLevel : undefined
+    }
+  }
+  restore(s: Story, saved: RouteState) {
+    this.mark(s, saved.pin)
+    this.hintLevel = saved.hintLevel ?? 0
+    this.hintKey = this.hintLevel ? hintContext(s).key : ''
+    // An automatically followed tip can yield to the next robot. A diamond
+    // the player explicitly chose must stay put, even after a reload.
+    this.followingTip = !!(saved.followingTip && this.pin && isClue(this.pin))
+    if (!this.pin) {
+      this.until = saved.hintUntil ?? -1
+      if (s.active && saved.silenced && saved.silenced === s.people[s.active].guide) {
+        this.agent = s.active
+        this.followed = this.silenced = saved.silenced
+      }
+    }
+  }
   mark(s: Story, id: Destination | undefined) {
     if (id && !destination(s, id)) return
     this.pin = id
@@ -94,9 +133,7 @@ export class Navigation {
     this.cursor = s.log.length
   }
   hint(s: Story): Objective {
-    const task = requestedLead(s)
-    const robot = agents.find(a => task.detail.startsWith('For ' + agentName(a) + ' · ')) ?? s.active ?? 'ada'
-    const key = [robot, task.target, task.label, task.detail].join('|')
+    const {task, robot, key} = hintContext(s)
     this.hintLevel = key === this.hintKey ? Math.min(3, this.hintLevel + 1) : 1
     this.hintKey = key
     this.stamp = -1
@@ -110,7 +147,7 @@ export class Navigation {
     }
     // Let a lead guide an uncommitted player. Asking for advice never
     // clears a map choice or a route explicitly requested over radio.
-    if (!this.pin && !s.people[robot].guide) this.until = s.t + 18
+    if (!this.pin && !s.people[robot].guide) this.until = s.t + hintLifetime
     if (this.hintLevel === 2 && task.target !== 'kill') {
       const target = objectiveDestination(s, task)
       const place = stations[target ?? task.target]
@@ -130,7 +167,8 @@ export class Navigation {
       // Never displace a route the player picked or requested by name.
       const offered = b.signal === 'clue-pin'
       const requested = b.signal === 'map-mark' && b.detail === 'clue'
-      if ((requested || (offered && (!this.pin || this.followingTip))) &&
+      const guiding = m?.guide && m.mark === m.guide && !this.silenced
+      if ((requested || (offered && ((!this.pin && !guiding) || this.followingTip))) &&
           b.target && b.from && s.people[b.from].cluePin === b.target) {
         this.pin = clueTarget(b.target)
         this.tracking = b.from
@@ -336,8 +374,8 @@ export function floorEquipment(w: Walking) {
 const roomTags: Record<Room, Point> = {
   ops: [0, -21.9],
   staff: [-12, 2.65],
-  archive: [-12, -2.1],
-  compute: [12, -2.1],
+  archive: [-12, -1.75],
+  compute: [12, -1.75],
   plant: [12, 2.65],
   lobby: [0, 16.4],
   spine: [0, -4.55]
@@ -364,10 +402,11 @@ function pinLabel(id: Destination, owners: readonly Agent[]) {
   if (!owners.length) return ''
   const name = agentName(owners[0]) + (owners.length > 1 ? ' +' + (owners.length - 1) : '')
   const width = .81 * name.length + .72
-  // Tape and votes sit opposite each other. Stack their badges on
-  // different sides of the disks, and keep the easternmost badge in frame.
-  const x = id === 'kill' ? Math.min(0, 2.42 - width/2) : id === 'clue-order' ? 1.35 : id === 'clue-call' ? -.85 : 0
-  const y = id === 'vote' || id === 'clue-echo' ? -2.12 : 2.12
+  // Keep shared badges clear of North Hall and inside the cutaway.
+  const x = id === 'vote' ? width/2 : id === 'kill' ? Math.min(0, 2.42 - width/2)
+    : id === 'clue-order' ? 1.35 : id === 'clue-call' ? -.85 : id === 'clue-echo' ? .8 : 0
+  // The Archive Vault and Compute Hall labels sit below the cart clues.
+  const y = id === 'vote' || id === 'clue-echo' || id === 'clue-consent' ? -2.12 : 2.12
   return `<g class="marker-agent" aria-hidden="true">
     ${isClue(id) ? '' : `<circle r="1.18" stroke="${people[owners[0]].color}" stroke-width=".2" fill="none"/>`}
     <rect x="${x-width/2}" y="${y-.83}" width="${width}" height="1.66" rx=".3" fill="${people[owners[0]].color}"/>
@@ -439,7 +478,7 @@ export function floorPlan(s: Story, route: Navigation, layout: 'drawer' | 'pause
     const {p, label, room} = mapNode(id)
     const name = esc(`${agentName(agent)}’s clue · ${label} · ${rooms[room].name}`)
     const control = paused ? ` role="button" tabindex="0" aria-label="${name}" aria-pressed="${route.pin === id}"` : ''
-    return `<g transform="translate(${p[0]} ${p[2]})" data-go="route/${id}" class="marker marker-clue" data-id="${id}"${control}>
+    return `<g transform="translate(${p[0]} ${p[2]})" data-go="route/${id}" class="marker marker-clue" data-id="${id}" data-active="${route.target === id}"${control}>
       <title>${name}</title>
       <circle r="1.1" fill="transparent"/>
       <path d="M0 -1.15 1.15 0 0 1.15 -1.15 0Z" fill="${people[agent].color}" stroke="#10151c" stroke-width=".22"/>

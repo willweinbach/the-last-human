@@ -340,9 +340,11 @@ export class Client {
   private checkpoint() {
     if (this.status !== 'play' || !this.w || !this.radio?.arrival || this.radio.settling) return
     this.savedAt = this.s.t
+    // A pagehide can arrive between a radio reply and the next frame.
+    this.nav.update(this.s, this.pref.autoRoute)
+    const stored = storeShift(saveShift(this.s, this.w, this.radio.arrival.checkpoint(), this.nav.checkpoint(this.s)))
     // A private browser may deny sessionStorage or run out of room.
     // Only subscribe to beforeunload while there isn't a working save.
-    const stored = storeShift(saveShift(this.s, this.w, this.radio.arrival.checkpoint(), this.nav.pin))
     if (!stored) window.addEventListener('beforeunload', this.warn)
     else window.removeEventListener('beforeunload', this.warn)
   }
@@ -465,7 +467,7 @@ export class Client {
         if (this.restoring) restorePosition(this.w, this.restoring)
         this.nav = new Navigation(this.w)
         if (this.restoring) {
-          this.nav.mark(this.s, this.restoring.pin)
+          this.nav.restore(this.s, this.restoring)
           this.nav.update(this.s, this.pref.autoRoute, true)
         }
       }
@@ -803,8 +805,10 @@ export class Client {
     const path = id ? this.nav.route(id, this.s) : this.nav.path
     $('[data-map-path]', root).setAttribute('points', path.join(' '))
     if (root === this.modal)
-      for (const marker of root.querySelectorAll<SVGElement>('.marker'))
+      for (const marker of root.querySelectorAll<SVGElement>('.marker')) {
+        marker.dataset.active = String(marker.dataset.id === this.nav.target)
         marker.setAttribute('aria-pressed', String(marker.dataset.id === this.nav.pin))
+      }
   }
   private markRoute(id?: Destination) {
     const paused = this.menu === 'pause'
@@ -1136,9 +1140,11 @@ export class Client {
       this.lastChange = ''
       this.refresh()
     }
-    if (id === 'kill' && result.success) {
+    if (id === 'kill' && (result.success || result.changed)) {
+      // Clearing or rejecting an entry disables the focused button. Keep
+      // keyboard and controller retries on the keypad.
       const next = this.s.unlocked ? (this.s.safety ? '[data-go="act/pull"]' : '[data-go="act/lift"]')
-        : action === 'lift' || action === 'lower' ? '.shutdown-keys button:enabled, .shutdown-calls button:enabled'
+        : action === 'lift' || !this.s.codeEntry ? '.shutdown-keys button:enabled, .shutdown-calls button:enabled'
         : this.s.codeEntry?.length === 3 ? '[data-go="act/enter"]' : ''
       if (next) {
         focusFirst(this.drawer, next)
@@ -1306,6 +1312,12 @@ export class Client {
         break
       case 'new':
         this.seed = anotherCase(this.seed)
+        // A seeded link filters tab checkpoints on reload. Keep that link
+        // in step with an explicit New Case, without adding a history entry.
+        if (caseSeed(query.get('seed')) !== undefined) {
+          query.set('seed', String(this.seed))
+          window.history.replaceState(window.history.state, '', '?' + query + location.hash)
+        }
         this.start(false)
         break
       case 'replay':

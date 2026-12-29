@@ -260,6 +260,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    const line=hint
    hint=''
    speakerEnded=false
+   if(grant&&!grant.authored(line)){finish('unavailable');return}
    live.addHint(line)
    return
   }
@@ -443,7 +444,20 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
     const note=hintFor(v.id,v.hinted)
     if(response.endsWith(' '+note))hint=note
    }
-   if(session.type==='text'){
+   if(grant&&raw.announce&&session.type==='voice'){
+    // A conversational speaker can have an improvised reply queued when
+    // the game commits a vote. Retire that take before anyone hears it.
+    // Give only the authorized reading to a fresh, non-capturing actor
+    // on the existing website connection. No second input or decision.
+    attempt++
+    live?.close()
+    live=undefined
+    early=[]
+    spoken=''
+    streamed=0
+    speakerEnded=false
+    perform(v,response)
+   }else if(session.type==='text'){
     // Account for the actual console state before voicing a number,
     // route or change. Free conversation needs only one Live invocation.
     if(raw.announce)perform(v,response)

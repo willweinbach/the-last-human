@@ -7,7 +7,8 @@ import {protocol} from '../shared/radio/wire.ts'
 import {readTurn} from './access.mjs'
 
 // A public socket must never reach the loopback text interpreter, select
-// another model or create a second paid session to retry an uncertain turn.
+// another model or resend an uncertain player turn. A confirmed decision
+// may get its own non-capturing performance of the approved script.
 export function liveBackend(key){
   const start=(scene,voice,hooks,mode)=>Live.connect(key,scene,voice,hooks,mode)
   return {

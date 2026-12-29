@@ -10,6 +10,7 @@ import {people,agents} from '../shared/site.ts'
 import {newIncident,radioBeat} from '../shared/story/core.ts'
 import {scene} from '../shared/radio/scene.ts'
 import {playTurn} from '../shared/radio/turn.ts'
+import {phrases} from '../shared/radio/phrases.ts'
 import {protocol} from '../shared/radio/wire.ts'
 import {HostedLink} from '../src/radio/hosted.ts'
 import {capability} from '../src/radio/network.ts'
@@ -17,7 +18,7 @@ import {capability} from '../src/radio/network.ts'
 const origin='https://game.example',ip='192.0.2.111'
 const sound=ms=>Int16Array.from({length:24*ms},(_,i)=>Math.round(4700*Math.sin(i*.09))).buffer
 const spoken='I remember the call.'
-async function setup(t){
+async function setup(t,early=false){
  const secret=randomBytes(48).toString('hex')
  let now=Date.now(),cookie='',calls=0
  const starts=[],requests=[],closed=[],lines=new Set([spoken])
@@ -29,7 +30,11 @@ async function setup(t){
    const instance={id:v.id,input:0}
    starts.push(instance)
    return {append:buf=>instance.input+=buf.length,
-    release(){h.started('gpt-live-1.2',people[v.id].voice);h.final('Yes.')},
+    release(){
+     h.started('gpt-live-1.2',people[v.id].voice)
+     if(early){h.output('Unconfirmed guess.');h.audio(Buffer.from(sound(100)))}
+     h.final('Yes.')
+    },
     confirm(){h.output(spoken);h.audio(Buffer.from(sound(250)));h.end()},
     close(){closed.push(v.id)}}
   },
@@ -76,7 +81,7 @@ async function setup(t){
   sockets.push(ws)
   return ws
  }
- return {grant,open,starts,requests,closed,serviceRequest,advance:ms=>now+=ms,freeCalls:()=>calls}
+ return {grant,open,starts,requests,closed,lines,serviceRequest,advance:ms=>now+=ms,freeCalls:()=>calls}
 }
 
 test('website tickets require a live same-origin session, a bounded hold and one actor',async t=>{
@@ -263,4 +268,33 @@ test('64 players sharing a network can all speak at once with independent sessio
  }))
  assert.equal(a.starts.length,64)
  assert.equal(a.closed.length,64)
+})
+
+for(const early of [false,true])test('hosted decisions use a clean Live reading without replaying the operator, early audio '+early,{timeout:3000},async t=>{
+ const a=await setup(t,early)
+ await capability(false)
+ const s=newIncident(41),events=[],done=Promise.withResolvers()
+ let expected=''
+ const link=new HostedLink(e=>{
+  events.push(e)
+  if(e.type==='result'){
+   expected=playTurn(s,'ada',e.words,'voice').response
+   for(const line of phrases(expected))a.lines.add(line)
+   link.send({type:'confirm',scene:scene(s,'ada'),announce:true})
+  }
+  if(e.type==='done')done.resolve()
+  if(e.type==='error')done.reject(Error(e.reason))
+ },()=>assert.fail('Unexpected fallback'),()=>assert.fail(),true)
+ link.send({type:'voice',scene:scene(s,'ada'),audible:true,duplex:true})
+ link.send(sound(560))
+ link.send({type:'release',scene:scene(s,'ada')})
+ await done.promise
+ link.close()
+ assert.deepEqual(a.starts,[{id:'ada',input:560*48},{id:'ada',capturing:false}])
+ assert.equal(a.requests.filter(r=>r.body).length,1)
+ assert.equal(a.freeCalls(),0)
+ assert.equal(events.filter(e=>e.type==='result').length,1)
+ assert.deepEqual(events.filter(e=>e.type==='output').map(e=>e.words),[expected])
+ assert.deepEqual(events.filter(e=>e instanceof ArrayBuffer).map(e=>e.byteLength),[220*48])
+ assert.equal(s.people.ada.turns,1)
 })

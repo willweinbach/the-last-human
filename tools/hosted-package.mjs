@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {copyFileSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {basename,dirname,join,relative} from 'node:path'
+import {rolldown} from 'rolldown'
 import {verifyCut} from './first-call.mjs'
 import {notices} from './portable/build.mjs'
 import {catalogue} from './hosted-speech.mjs'
@@ -63,8 +64,16 @@ export async function stage(){
   mkdirSync(dirname(dst),{recursive:true})
   copyFileSync(from,dst)
  }
- for(const file of ['api/radio.mjs','assemble.mjs','service.mjs','engine.mjs','library.mjs','package.json','package-lock.json','vercel.json'])
+ for(const file of ['api/radio.mjs','api/live.mjs','access.mjs','assemble.mjs','service.mjs','engine.mjs','library.mjs','package.json','package-lock.json','vercel.json'])
   copy('hosting/'+file,file)
+ for(const actor of ['ada','atlas','eve']){
+  const name='characters/'+actor+'/personality.md'
+  copy('server/'+name,name)
+ }
+ // Bundle only the server-side radio dependency graph. No repository,
+ // local credential helpers or client-selected module paths are staged.
+ const bundle=await rolldown({input:'hosting/socket.mjs',platform:'node',external:['ws']})
+ try{await bundle.write({file:join(root,'socket.mjs'),format:'esm'})}finally{await bundle.close()}
  for(const key of hot.keys()){
   const name='runtime/clips/'+key+'.pcm'
   copy('hosting/'+name,name)

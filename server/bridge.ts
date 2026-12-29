@@ -1,4 +1,5 @@
 import WebSocket, {type RawData} from 'ws'
+import {people,type Agent} from '../shared/site.ts'
 import {holdSeconds,hz,maxLine,maxReplyBytes,type Start,type Fault,type Result,type ServerMessage} from '../shared/radio/wire.ts'
 import {check,choice,object,parseScene,preview,words} from './context.ts'
 import {Live,SpeechStart,type LiveHooks,type Performance} from './live.ts'
@@ -120,7 +121,10 @@ export function interpretationWindow(view:Scene,line:string,elapsedMs=0){
  return remaining
 }
 
-export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
+// A website ticket admits exactly one complete released hold or one
+// audible text/cue exchange. The loopback protocol remains streaming.
+type ReleasedTurn={kind:Start['type'];actor:Agent;bytes:number;authored:(line:string)=>boolean}
+export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?:ReleasedTurn) {
  let session:Start|undefined
  let live:Performance|undefined
  let opening:SpeechStart|undefined
@@ -172,7 +176,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   deadline=setTimeout(()=>finish('unavailable'),ms)
  }
  function retry(reason:Fault) {
-  if(reason!=='unavailable'||!reply||attempt!==0||streamed){finish(reason);return}
+  if(grant||reason!=='unavailable'||!reply||attempt!==0||streamed){finish(reason);return}
   attempt++
   reply.chunks=[]
   reply.bytes=0
@@ -265,6 +269,14 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   const current=attempt
   const open=()=>!closed()&&current===attempt
   return {
+   started:(model,voice)=>{
+    if(!grant||!open())return
+    if(!/^gpt-live-1\.2(?:-\d{4}-\d{2}-\d{2})?$/.test(model)||voice!==people[grant.actor].voice){
+     finish('unavailable')
+     return
+    }
+    send({type:'live',model,voice})
+   },
    input:line=>{if(open())send({type:'input',words:line})},
    final:line=>{
     if(!open()||phase!=='released')return
@@ -347,14 +359,21 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
  }
  function start(frame:unknown) {
   session=parseStart(frame)
-  const grant=budget.begin(()=>finish('limit'))
-  if(typeof grant==='string'){finish(grant);return}
-  lease=grant
+  if(grant){
+   check(session.duplex&&session.audible&&session.type===grant.kind&&session.scene.id===grant.actor)
+   if(session.type==='cue')check(grant.authored(session.words))
+  }
+  else{
+   check(budget)
+   const slot=budget.begin(()=>finish('limit'))
+   if(typeof slot==='string'){finish(slot);return}
+   lease=slot
+  }
   if(session.type==='voice') {
    duplex=!!(model.voice&&session.duplex)
    phase='capturing'
    started=performance.now()
-   limit((holdSeconds+3)*1000)
+   limit(grant?4000:(holdSeconds+3)*1000)
    opening=new SpeechStart()
   } else if(session.type==='cue'){
    duplex=!!(session.duplex&&model.voice)
@@ -379,7 +398,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
    bytes+=data.length
    packets++
    const duration=bytes/(hz*2)
-   check(duration<=holdSeconds+.3 && duration<=3+(performance.now()-started)/1000 && packets<1800)
+   check(duration<=holdSeconds+.3 && (grant?bytes<=grant.bytes:duration<=3+(performance.now()-started)/1000) && packets<1800)
    const mic=opening!
    if(live)live.append(mic.prepare(data))
    else{
@@ -413,6 +432,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
    check(typeof raw.announce==='boolean')
    const v=parseScene(raw.scene)
    const response=committed(session.scene,v,heard,session.type)
+   if(grant&&raw.announce)check(grant.authored(response))
    confirmed=true
    if(!raw.announce){
     conversation=preview(v)
@@ -448,7 +468,19 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget) {
   finish('invalid')
  }
  ws.on('message',(data,binary)=>{
-  try { receive(data,binary) }
+  try {
+   if(grant){
+    if(binary){
+     // No connection to OpenAI until the entire released clip is here.
+     check(session?.type==='voice'&&phase==='capturing'&&Buffer.isBuffer(data)&&data.length===grant.bytes)
+     for(let i=0;i<data.length&&!closed();i+=1920)receive(data.subarray(i,i+1920),true)
+     if(!closed())receive(Buffer.from(JSON.stringify({type:'release',scene:session.scene})),false)
+     return
+    }
+    check(phase!=='capturing' && Buffer.isBuffer(data) && data.length<=48*1024)
+   }
+   receive(data,binary)
+  }
   catch { finish('invalid') }
  })
  ws.on('close',cleanup)

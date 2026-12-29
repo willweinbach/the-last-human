@@ -96,6 +96,7 @@ export class Radio {
  private options:RadioOptions
  private live=false
  private hosted=false
+ private liveModel=false
  private unclear=0
  private audible:boolean
  private volume=1
@@ -189,6 +190,7 @@ export class Radio {
   const status=info?.online
   if(this.disposed||token!==this.probe||!this.live)return
   this.hosted=!!(info?.online&&info.hosted)
+  this.liveModel=!!(info?.online&&info.live)
   const online=status===true,retryVoice=status===undefined||!!info?.retry
   if(retryVoice)this.retryAt=performance.now()+(info?.retry||10000)
   if(info?.online===false&&info.limited)this.limitedUntil=this.retryAt
@@ -223,6 +225,7 @@ export class Radio {
   if(info?.online===false&&info.limited&&token===this.probe)this.limitedUntil=this.retryAt
   if(info?.online&&token===this.probe&&this.active&&this.live&&this.state.retryVoice&&!this.current){
    this.hosted=info.hosted
+   this.liveModel=info.live
    this.recovered()
   }
  }
@@ -331,7 +334,7 @@ export class Radio {
    if(this.current!==t)return
    this.limitedUntil=this.retryAt=performance.now()+delay
    this.publish({online:false,retryVoice:true})
-  }):new Link(sink)
+  },this.liveModel):new Link(sink)
   t.timer=setTimeout(()=>this.failed(t,'unavailable'),t.kind==='voice'?(holdSeconds+3)*1000:35000)
   return t.link
  }
@@ -385,7 +388,7 @@ export class Radio {
    if(t.answer)t.link?.send({type:'confirm',scene:this.scene(t.id),announce:!!t.stream.announcement})
    this.markStream(t,t.stream.record)
    this.updateSpoken(t)
-   if(map||this.hosted)this.showMapAnswer(t)
+   if(map||this.hosted&&!this.streaming(t))this.showMapAnswer(t)
    else if(!t.audio&&!t.stream.spoken)this.publish({input:t.words,from:t.id,phase:'delivered',busy:true})
   }else{
    const wait=t.kind==='voice'&&t.audible
@@ -393,10 +396,11 @@ export class Radio {
   }
   this.changed()
  }
+ private streaming(t:Turn){return t.link instanceof HostedLink&&t.link.streaming}
  private markStream(t:Turn,entry?:Talk){
   // Hosted speech returns a complete line. Progressive captions would
   // skip to its last page on a narrow display.
-  if(this.hosted)return
+  if(this.hosted&&!this.streaming(t))return
   const history=this.s.people[t.id].history
   this.publish({streaming:true,streamingAt:entry?.at,streamingIndex:entry?history.indexOf(entry):undefined})
  }
@@ -770,6 +774,7 @@ export class Radio {
      return
     }
     this.hosted=info.hosted
+    this.liveModel=info.live
     this.recovered()
    }
    const capture=await this.headset.capture(t.controller.signal,buf=>{

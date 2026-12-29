@@ -22,6 +22,7 @@ export type ClientMessage = Start | {type:'release';scene:Scene} | {type:'perfor
 export type Fault = 'busy' | 'silent' | 'length' | 'limit' | 'unavailable' | 'invalid' | 'offline'
 export type Result = {reading:Reading; reply:string}
 export type ServerMessage =
+ | {type:'live'; model:string; voice:string}
  | {type:'stream'}
  | {type:'verified';reason:'decision'|'early';cut:boolean}
  | {type:'input'|'recognized'; words:string}

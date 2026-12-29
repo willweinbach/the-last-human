@@ -91,9 +91,9 @@ export const spawn={x:.45,z:10.8,yaw:0,pitch:0};
 export const agents=['ada','atlas','eve'] as const;
 export type Agent=typeof agents[number];
 export const people={
- ada:{name:'Ada',room:'ops',tag:'Emergency calls',voice:'marin',color:rooms.ops.color,channel:1},
- atlas:{name:'Atlas',room:'archive',tag:'Call records',voice:'cedar',color:rooms.archive.color,channel:2},
- eve:{name:'Eve',room:'compute',tag:'Memory backup',voice:'shimmer',color:rooms.compute.color,channel:3}
+ ada:{name:'Ada',room:'ops',tag:'Emergency calls',voice:'gleam',color:rooms.ops.color,channel:1},
+ atlas:{name:'Atlas',room:'archive',tag:'Call records',voice:'meridian',color:rooms.archive.color,channel:2},
+ eve:{name:'Eve',room:'compute',tag:'Memory backup',voice:'halo',color:rooms.compute.color,channel:3}
 } as const;
 export const isAgent=(id:unknown):id is Agent=>agents.includes(id as Agent);
 export const agentAt=(zone:Room)=>agents.find(a=>people[a].room===zone);

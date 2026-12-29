@@ -9,7 +9,7 @@ export default {
     if(!handle){
       let engine
       try{engine=speechEngine(join(process.cwd(),'runtime'))}catch{console.error('Radio runtime unavailable')}
-      const candidate=service({engine,secret:process.env.KESTREL_RADIO_SIGNING,origin:'https://the-last-human-sage.vercel.app',defer:waitUntil})
+      const candidate=service({engine,live:!!process.env.OPENAI_API_KEY,secret:process.env.KESTREL_RADIO_SIGNING,origin:'https://the-last-human-sage.vercel.app',defer:waitUntil})
       if(engine?.ready)handle=candidate
       return candidate(request)
     }

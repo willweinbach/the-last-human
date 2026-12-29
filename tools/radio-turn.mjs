@@ -63,7 +63,7 @@ class Studio extends EventEmitter {
   switch(e.type){
    case 'session.start':
     assert.equal(e.session.model,'gpt-live-1.2')
-    assert.equal(e.session.audio.output.voice,'marin')
+    assert.equal(e.session.audio.output.voice,'gleam')
     queueMicrotask(()=>this.reply('session.started'))
     break
    case 'session.input_audio.append':

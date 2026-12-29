@@ -1,11 +1,11 @@
-import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto'
+import {randomBytes} from 'node:crypto'
+import {ttl,maxAge,cookie,address,mac,session,turnRequest,issueTurn,liveModel} from './access.mjs'
 import {samples} from './engine.mjs'
 
-const ttl=15*60_000, cookie='__Host-kestrel', maxAudio=24*48000
+const maxAudio=24*48000
 const base={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}
 const fault=(status,reason)=>Response.json({reason},{status,headers:base})
 const refuse=()=>fault(403,'invalid')
-const maxCalls=160,maxMs=360000
 const cooldown=(ms,extra=base)=>({...extra,'Retry-After':String(Math.max(1,Math.ceil(ms/1000)))})
 const limit=(ms,extra)=>Response.json({reason:'limit'},{status:429,headers:cooldown(ms,extra)})
 
@@ -23,10 +23,9 @@ async function bounded(req,cap){
   return Buffer.concat(chunks,size)
 }
 
-// An expiring, signed counter travels in a host-only cookie across cold
-// starts. The per-instance windows also bound churn and concurrent replay.
-// They are not a distributed usage ledger. There is no metered provider.
-export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=10500,defer}){
+// Session renewal protects credentials without metering play. Reject
+// bursts of automated requests independently of total turns or audio.
+export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=10500,defer,live=false}){
   const windows=new Map()
   let running=0,warming=false
   // A single native recognizer and synthesizer may be shared by fluid
@@ -68,24 +67,16 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
   function admit(key,max,period,now){
     const previous=windows.get(key)
     if(previous&&previous.until>now)return ++previous.count<=max
-    if(windows.size>=4096){
+    if(windows.size>=16384){
       for(const [k,v] of windows)if(v.until<=now)windows.delete(k)
-      if(windows.size>=4096)return false
+      if(windows.size>=16384)return false
     }
     windows.set(key,{count:1,until:now+period})
     return true
   }
-  const mac=text=>createHmac('sha256',secret).update(text).digest('base64url')
-  function read(req,ip,now){
-    const token=req.headers.get('cookie')?.split(/;\s*/).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
-    if(!token||!/^\d{13}\.\w{24}\.\d{1,3}\.\d{1,7}\.[\w-]{43}$/.test(token))return
-    const [until,id,calls,ms,sig]=token.split('.')
-    if(+until<=now||+until>now+ttl||!timingSafeEqual(Buffer.from(sig),Buffer.from(mac(ip+' '+token.slice(0,-44)))))return
-    return {until:+until,id,calls:+calls,ms:+ms}
-  }
   function headers(s,ip,now){
-    const data=[s.until,s.id,s.calls,s.ms].join('.')
-    return {...base,'Set-Cookie':cookie+'='+data+'.'+mac(ip+' '+data)+'; Max-Age='+Math.ceil((s.until-now)/1000)+'; Path=/; Secure; HttpOnly; SameSite=Strict'}
+    const data=[s.until,s.id].join('.')
+    return {...base,'Set-Cookie':cookie+'='+data+'.'+mac(secret,ip+' '+data)+'; Max-Age='+Math.ceil((s.until-now)/1000)+'; Path=/; Secure; HttpOnly; SameSite=Strict'}
   }
   return async req=>{
     const now=clock(),url=new URL(req.url),h=req.headers
@@ -93,32 +84,30 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
       h.has('sec-fetch-site')&&!['same-origin','none'].includes(h.get('sec-fetch-site')))return refuse()
     const probe=req.method==='GET'
     if(!probe&&req.method!=='POST')return fault(405,'invalid')
-    if(!secret||secret.length<40||!engine?.ready)return probe?Response.json({online:false},{headers:base}):fault(503,'offline')
-    if(probe&&stalled.has('listen'))return Response.json({online:false},{headers:cooldown(10000)})
+    if(!secret||secret.length<40||!live&&!engine?.ready)return probe?Response.json({online:false},{headers:base}):fault(503,'offline')
+    if(probe&&!live&&stalled.has('listen'))return Response.json({online:false},{headers:cooldown(10000)})
     const capability={online:true,transport:'speech-v1'}
     if(probe&&!h.has('x-kestrel-radio'))return Response.json(capability,{headers:base})
     if(h.get('x-kestrel-radio')!=='kestrel.radio.1'||!probe&&h.get('origin')!==origin)return refuse()
-    const ip=mac((h.get('x-vercel-forwarded-for')||h.get('x-forwarded-for')||'unknown').split(',')[0].trim())
-    let s=read(req,ip,now)
-    const retry=Math.max(blocked(ip,40,now),blocked('total',180,now),
-      s?blocked(s.id,maxCalls,now):blocked('issue'+ip,8,now),
-      s&&(s.calls>=maxCalls||s.ms>=maxMs)?s.until-now:0)
+    const ip=address(secret,h)
+    let s=session(secret,h,ip,now)
+    const retry=s?blocked(s.id,20,now):blocked('issue'+ip,256,now)
     if(retry)return probe?Response.json({online:false,reason:'limit'},{headers:cooldown(retry)}):limit(retry)
     if(probe){
       if(!s){
-        if(!admit('issue'+ip,8,60_000,now))return limit(60_000)
-        s={until:now+ttl,id:randomBytes(12).toString('hex'),calls:0,ms:0}
+        if(!admit('issue'+ip,256,10_000,now))return limit(10_000)
+        s={until:now+ttl,id:randomBytes(12).toString('hex')}
       }
       // After the first admitted game probe only, load the recognizer
       // without opening a mic, decoding audio or delaying the response.
       // A failed warm-up leaves normal lazy initialization available.
-      if(!warming&&engine.warm&&defer){
+      if(!live&&!warming&&engine.warm&&defer){
         warming=true
         const warm=new Promise(resolve=>setImmediate(resolve)).then(()=>
           enqueue('listen',new AbortController().signal,()=>engine.warm())).catch(()=>{})
         defer(warm)
       }
-      return Response.json(capability,{headers:headers(s,ip,now)})
+      return Response.json(live?{...capability,live:liveModel}:capability,{headers:headers(s,ip,now)})
     }
     if(!s)return fault(401,'offline')
     const format=h.get('content-type')
@@ -126,17 +115,29 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
     if(!mic&&format!=='application/json'||h.has('content-encoding'))return fault(415,'invalid')
     const cap=mic?maxAudio:1024
     if(Number(h.get('content-length'))>cap)return fault(413,'length')
-    if(!admit(ip,40,60_000,now)||!admit(s.id,maxCalls,ttl,now)||!admit('total',180,60_000,now))return limit(60_000)
-    if(running>=8)return fault(503,'busy')
-    running++
+    if(!admit(s.id,20,10_000,now))return limit(10_000)
+    const ticket=h.has('x-kestrel-live')
+    if(ticket){
+      if(!live||mic||h.get('x-kestrel-live')!=='1'||h.get('sec-fetch-site')!=='same-origin')return refuse()
+    }else{
+      if(!engine?.ready)return fault(503,'offline')
+      if(running>=8)return fault(503,'busy')
+      running++
+    }
     try{
       const raw=await bounded(req,cap)
       if(!raw)return fault(413,'length')
-      s.calls++
+      if(ticket){
+        let turn
+        try{turn=JSON.parse(raw)}catch{return fault(400,'invalid')}
+        if(!turnRequest(turn)||req.signal.aborted)return fault(400,'invalid')
+        // A hold can straddle expiry. Keep the same session for an
+        // in-flight turn and refresh its cookie before signing the grant.
+        if(s.until-now<maxAge)s.until=now+ttl
+        return Response.json({ticket:issueTurn(secret,ip,s,turn,now)},{headers:headers(s,ip,now)})
+      }
       if(mic){
         if(raw.length%2||raw.length<4800)return fault(400,'silent')
-        s.ms+=Math.ceil(raw.length/48)
-        if(s.ms>maxMs)return limit(s.until-now,headers(s,ip,now))
         const speech=samples(raw)
         const words=speech?await enqueue('listen',req.signal,()=>engine.listen(speech)):''
         if(words===undefined)return fault(503,'busy')
@@ -156,6 +157,6 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
       if(!pcm.length||pcm.length>960000)return new Response(null,{status:204,headers:headers(s,ip,now)})
       return new Response(pcm,{headers:{...headers(s,ip,now),'Content-Type':'application/octet-stream'}})
     }catch{return fault(503,'unavailable')}
-    finally{running--}
+    finally{if(!ticket)running--}
   }
 }

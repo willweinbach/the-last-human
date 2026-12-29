@@ -184,7 +184,7 @@ test('the three channels share public ballots and keep individual conversations 
  assert.doesNotMatch(outgoing.input,/ROAN|JADE/)
  assert.match(outgoing.input,/AMBER/)
  assert(!outgoing.instructions.includes('AMBER'))
- assert.deepEqual(agents.map(id=>people[id].voice),['marin','cedar','shimmer'])
+ assert.deepEqual(agents.map(id=>people[id].voice),['gleam','meridian','halo'])
  assert.equal(new Set(agents.map(id=>actor(scene(s,id),true))).size,3)
 })
 

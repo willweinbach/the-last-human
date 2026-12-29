@@ -9,6 +9,7 @@ import {check,object} from './context.ts'
 import type {Transcribe} from './on-device.ts'
 
 export type LiveHooks = {
+ started?:(model:string,voice:string)=>void
  input:(line:string)=>void
  final:(line:string)=>void
  output:(line:string,atMs?:number,endMs?:number)=>void
@@ -400,6 +401,12 @@ export class Live implements Performance {
    if(this.ready)return
    clearTimeout(this.deadline)
    this.ready=true
+   if(this.hooks.started&&frame.session){
+    const session=object(frame.session)
+    const output=session.audio&&object(session.audio).output
+    const voice=output&&object(output).voice
+    if(typeof session.model==='string'&&typeof voice==='string')this.hooks.started(session.model,voice)
+   }
    if(this.text){
     this.released=this.finished=true
     this.reply!.release()

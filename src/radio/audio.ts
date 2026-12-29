@@ -24,7 +24,6 @@ export class Headset {
  private disposed=false
  private requesting=false
  private approvedWith?:PermissionState|'unknown'
- private slowRepeat=false
  private localVoices=new Map<Agent,SpeechSynthesisVoice>()
 
  async enable() {
@@ -198,8 +197,8 @@ export class Headset {
     video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
    })
   }
-  // A permission sheet can swallow the physical key-up. A grant from
-  // that sheet authorizes future holds, never the prompt itself.
+  // A permission sheet can swallow the physical key-up. A real, still
+  // held Talk control can continue on the same press after Allow.
   const permission=navigator.permissions?.query?navigator.permissions.query({name:'microphone' as PermissionName})
    .then(p=>{state=p.state},()=>{})
    .then(()=>{
@@ -216,15 +215,12 @@ export class Headset {
    signal.addEventListener('abort',cancel,{once:true})
    permission.then(stream=>{
     finish()
-    // Some browsers keep reporting "prompt", even after Allow. Discard
-    // the first slow repeat too. For consistently slow devices, require
-    // new physical input after the grant instead of guessing from time.
+    // Browsers may report "prompt" on every request. A fast re-open
+    // after a successful grant is distinct from a new permission sheet.
     const known=state!=='denied'&&this.approvedWith===state
-    const slow=state!=='granted'&&known&&performance.now()-started>=350
-    const verify=slow&&this.slowRepeat
-    this.slowRepeat=slow
+    const verify=state!=='granted'&&(!known||performance.now()-started>=350)
     this.approvedWith=state
-    if(signal.aborted||this.disposed||state!=='granted'&&(!known||slow&&!verify)){
+    if(signal.aborted||this.disposed){
      stream.getTracks().forEach(track=>track.stop())
      cancel()
      if(!this.disposed)settled?.(true)
@@ -236,7 +232,6 @@ export class Headset {
     finish()
     if(error?.message==='Cancelled'){cancel();return}
     this.approvedWith=undefined
-    this.slowRepeat=false
     reject(new Error('Microphone unavailable'))
     if(signal.aborted&&!this.disposed)settled?.(false)
    })
@@ -274,7 +269,11 @@ export class Headset {
   signal.addEventListener('abort',stop,{once:true})
   try {
    if(verify){
-    if(!await confirmHold?.(signal)||signal.aborted||this.disposed)throw new Error('Hold unconfirmed')
+    if(!await confirmHold?.(signal)||signal.aborted||this.disposed){
+     stop()
+     if(!signal.aborted&&!this.disposed)settled?.(true)
+     throw new Error('Cancelled')
+    }
     for(const track of tracks)track.enabled=true
    }
    await this.prepareCapture(ctx)

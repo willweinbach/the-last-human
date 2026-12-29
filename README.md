@@ -61,7 +61,7 @@ You can still ask them to mark a place by name. Try “Mark the red switch on my
 
 ### Live radio
 
-On the [hosted game](https://the-last-human-sage.vercel.app/), Ada speaks first. Hold **Space** or the Talk button to answer. If the browser prompts for permission, allow it and hold again. Only a released recording goes to the same site for English speech recognition. The browser decides story consequences and requests audio by authored sentence ID. Deny access or go offline to continue in text. See [hosted radio](hosting/README.md) for limits and deployment.
+On the [hosted game](https://the-last-human-sage.vercel.app/), Ada speaks first. Hold **Space** or the Talk button to answer. The browser may ask for microphone access the first time. Only a released hold sends audio. The site's server connects Ada, Atlas and Eve to OpenAI GPT-Live-1.2 for speech. Spoken replies to typed messages also use the current conversation and game context. Voice remains available across shifts. You can type if you deny access or go offline. See [hosted radio](hosting/README.md) for details.
 
 A local server with a configured account can also use live radio. The server can send push-to-talk audio, typed messages, quick replies and relevant game context to OpenAI. API charges may apply. The server accepts one billable turn at a time and keeps the credential private. Run `npm start -- --offline` for local text without credential lookup. See [how the radio works](server/README.md) for the data flow, local configuration and limits.
 

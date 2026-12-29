@@ -1,6 +1,7 @@
+import {LiveTurn} from './live-turn.ts'
 import {capability,retryDelay} from './network.ts'
 import {phraseId,phrases} from '../../shared/radio/phrases.ts'
-import {hz,holdSeconds,maxLine,maxReplyBytes,path,protocol,type ClientMessage,type ServerMessage,type Fault} from '../../shared/radio/wire.ts'
+import {hz,holdSeconds,maxLine,maxReplyBytes,path,protocol,type ClientMessage,type Start,type ServerMessage,type Fault} from '../../shared/radio/wire.ts'
 import type {Agent} from '../../shared/site.ts'
 
 // Share approved character audio across replays in this page only. Input,
@@ -21,7 +22,7 @@ function remember(key:string,pcm:ArrayBuffer){
 }
 
 // One push to talk, not an open stream. The only audio upload follows a
-// completed release. A cue or text exchange only sends authored line IDs.
+// completed release. Fallback playback takes only authored line IDs.
 export class HostedLink {
  private abort=new AbortController()
  private parts:ArrayBuffer[]=[]
@@ -29,23 +30,28 @@ export class HostedLink {
  private closed=false
  private released=false
  private audible=false
+ private useLive:boolean
+ private turn?:LiveTurn
+ private confirmed?:{actor:Agent;line:string}
+ get streaming(){return !!this.turn}
  private sink:(event:ServerMessage|ArrayBuffer)=>void
  private device:()=>void
  private limited:(delay:number)=>void
- constructor(sink:(event:ServerMessage|ArrayBuffer)=>void,device:()=>void,limited:(delay:number)=>void=()=>{}){
+ constructor(sink:(event:ServerMessage|ArrayBuffer)=>void,device:()=>void,limited:(delay:number)=>void=()=>{},live=false){
+  this.useLive=live
   this.sink=sink
   this.device=device
   this.limited=limited
  }
  private emit(event:ServerMessage|ArrayBuffer){if(!this.closed)this.sink(event)}
  private fail(reason:Fault){this.emit({type:'error',reason})}
- private async post(body:string|ArrayBuffer){
+ private async post(body:string|ArrayBuffer,live=false){
   const deadline=AbortSignal.any([this.abort.signal,AbortSignal.timeout(12000)])
   // WebKit applies the document's no-referrer policy to the Origin
   // header on same-origin POSTs. Send only our own origin on this route.
   const send=()=>fetch(path,{method:'POST',mode:'same-origin',credentials:'same-origin',referrerPolicy:'strict-origin',cache:'no-store',redirect:'error',
    signal:deadline,
-   headers:{'X-Kestrel-Radio':protocol,'Content-Type':typeof body==='string'?'application/json':'application/octet-stream'},body})
+   headers:{'X-Kestrel-Radio':protocol,...live?{'X-Kestrel-Live':'1'}:{},'Content-Type':typeof body==='string'?'application/json':'application/octet-stream'},body})
   let response=await send()
   // Only retry a refusal before processing. An ambiguous timeout or a
   // disconnect could be a completed turn and is never replayed.
@@ -63,6 +69,32 @@ export class HostedLink {
   }
   if(response.status===429&&!this.closed)this.limited(retryDelay(response)||60000)
   return response
+ }
+ private async open(start:Start,pcm?:ArrayBuffer){
+  const fallback=(reason:Fault,submitted=false,played=false)=>{
+   if(this.closed)return
+   this.turn=undefined
+   // A committed turn is never replayed. If the actor failed before
+   // audio, the approved game line can still use its local recording.
+   if(played){this.emit({type:'done'});return}
+   if(this.confirmed){
+    void this.perform(this.confirmed.actor,this.confirmed.line)
+   }else if(start.type==='cue'){
+    this.emit({type:'stream'})
+    void this.perform(start.scene.id,start.words)
+   }else if(start.type==='text')this.result(start.words)
+   else if(!submitted&&pcm&&reason!=='limit')void this.recognize(pcm)
+   else this.fail(reason)
+  }
+  try{
+   const response=await this.post(JSON.stringify({actor:start.scene.id,kind:start.type,bytes:pcm?.byteLength??0}),true)
+   if(response.status===429){fallback('limit');return}
+   if(!response.ok){fallback('offline');return}
+   const {ticket}=await response.json()
+   if(this.closed)return
+   if(typeof ticket!=='string'||!/^[-.\w]{60,200}$/.test(ticket)){fallback('offline');return}
+   this.turn=new LiveTurn(ticket,start,pcm,event=>this.emit(event),fallback)
+  }catch{fallback('offline')}
  }
  private async perform(actor:Agent,line:string){
   if(this.closed)return
@@ -93,7 +125,7 @@ export class HostedLink {
   if(!this.closed)this.device()
   this.emit({type:'done'})
  }
- private async recognize(){
+ private release(scene:Start['scene']){
   if(this.released)return
   this.released=true
   if(this.bytes<hz*.2){this.fail('silent');return}
@@ -101,8 +133,12 @@ export class HostedLink {
   let at=0
   for(const packet of this.parts){buffer.set(new Uint8Array(packet),at);at+=packet.byteLength}
   this.parts=[]
+  if(this.useLive&&this.audible)void this.open({type:'voice',scene,audible:true,duplex:true},buffer.buffer)
+  else void this.recognize(buffer.buffer)
+ }
+ private async recognize(pcm:ArrayBuffer){
   try{
-   const response=await this.post(buffer.buffer)
+   const response=await this.post(pcm)
    if(response.status!==200){
     if(response.status===503&&await response.json().then(x=>x.reason==='busy',()=>false)){this.fail('busy');return}
     this.fail(response.status===429?'limit':response.status===422?'silent':response.status===413?'length':'offline')
@@ -127,9 +163,13 @@ export class HostedLink {
    return
   }
   if('audible' in msg)this.audible=msg.audible
+  if((msg.type==='text'||msg.type==='cue')&&msg.audible&&this.useLive){
+   void this.open(msg)
+   return
+  }
   switch(msg.type){
    case 'voice':return
-   case 'release':void this.recognize();return
+   case 'release':this.release(msg.scene);return
    case 'text':queueMicrotask(()=>this.result(msg.words));return
    case 'cue':
     this.emit({type:'stream'})
@@ -138,6 +178,11 @@ export class HostedLink {
    case 'confirm':{
     const {id,history}=msg.scene
     const reply=history.at(-1)
+    if(this.turn){
+     if(reply?.speaker===id)this.confirmed={actor:id,line:reply.body}
+     this.turn.confirm(msg)
+     return
+    }
     // Wait for the caller to publish the committed reply before playback.
     queueMicrotask(()=>void this.perform(id,reply?.speaker===id?reply.body:''))
    }
@@ -145,6 +190,8 @@ export class HostedLink {
  }
  close(){
   this.closed=true
+  this.turn?.close()
+  this.confirmed=undefined
   this.parts=[]
   this.abort.abort()
  }

@@ -56,7 +56,7 @@ function fake(t:TestContext,target:object,key:string,value:unknown){
 
 test('an unanswered prompt releases the hold, blocks a duplicate prompt and stops a late grant',async t=>{
  let requests=0,stops=0,grant!:()=>void
- fake(t,globalThis,'AudioContext',class {
+ fake(t,globalThis,'AudioContext',class extends EventTarget {
   audioWorklet={}
   state='running'
   async close(){}
@@ -64,7 +64,7 @@ test('an unanswered prompt releases the hold, blocks a duplicate prompt and stop
  fake(t,navigator,'mediaDevices',{getUserMedia:()=>{
   requests++
   return new Promise(resolve=>{
-   grant=()=>resolve({getTracks:()=>[{stop:()=>{stops++}}]})
+   grant=()=>resolve({getTracks:()=>[Object.assign(new EventTarget(),{stop:()=>{stops++}})]})
   })
  }})
  const device=new Headset()
@@ -164,10 +164,7 @@ for(const state of ['prompt','unknown'])test('a slow '+state+' mic requires new 
  const hold=(confirm:()=>Promise<boolean>,controller=new AbortController())=>
   h.capture(controller.signal,()=>assert.fail('Unexpected packet'),()=>assert.fail('Input lost'),
    ok=>{assert(ok);grants++},()=>assert.fail('No preconnect'),confirm)
- for(let i=1;i<=2;i++){
-  await assert.rejects(hold(async()=>assert.fail('Permission sheet')),/Cancelled/)
-  assert.deepEqual({stops,taps,grants},{stops:i,taps:0,grants:i})
- }
+ // The original, physically held Talk action works immediately.
  const mic=await hold(async()=>{
   assert.equal(track.enabled,false)
   assert.equal(taps,0)
@@ -175,21 +172,21 @@ for(const state of ['prompt','unknown'])test('a slow '+state+' mic requires new 
  })
  assert.equal(track.enabled,true)
  mic.stop()
- assert.deepEqual({stops,taps,grants},{stops:3,taps:1,grants:2})
+ assert.deepEqual({stops,taps,grants},{stops:1,taps:1,grants:0})
 
  // A swallowed release has no proof. A later, cancelled confirmation
  // must stop synchronously even if a positive result arrives afterward.
- await assert.rejects(hold(async()=>false),/Hold unconfirmed/)
+ await assert.rejects(hold(async()=>false),/Cancelled/)
  assert.equal(track.enabled,false)
- assert.deepEqual({stops,taps},{stops:4,taps:1})
+ assert.deepEqual({stops,taps,grants},{stops:2,taps:1,grants:1})
  const controller=new AbortController()
  await assert.rejects(hold(async()=>{
   controller.abort()
   assert.equal(track.readyState,'ended')
   return true
- },controller),/Hold unconfirmed/)
+ },controller),/Cancelled/)
  assert.equal(track.enabled,false)
- assert.deepEqual({stops,taps},{stops:5,taps:1})
+ assert.deepEqual({stops,taps},{stops:3,taps:1})
 })
 
 function resample(sampleRate:number,input:Float32Array) {

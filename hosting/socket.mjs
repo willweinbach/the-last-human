@@ -1,0 +1,55 @@
+import {createServer} from 'node:http'
+import {WebSocketServer} from 'ws'
+import {bridge} from '../server/bridge.ts'
+import {Live} from '../server/live.ts'
+import {phrases} from '../shared/radio/phrases.ts'
+import {protocol} from '../shared/radio/wire.ts'
+import {readTurn} from './access.mjs'
+
+// A public socket must never reach the loopback text interpreter, select
+// another model or create a second paid session to retry an uncertain turn.
+export function liveBackend(key){
+  const start=(scene,voice,hooks,mode)=>Live.connect(key,scene,voice,hooks,mode)
+  return {
+    live:(scene,capturing,hooks)=>start(scene,capturing,hooks,false),
+    voice:(scene,hooks)=>start(scene,true,hooks,true),
+    message:(scene,line,hooks)=>start(scene,false,hooks,line),
+  }
+}
+
+export function liveServer({origin,secret,model,lines,clock=Date.now}){
+  const wss=new WebSocketServer({noServer:true,clientTracking:false,perMessageDeflate:false,
+    maxPayload:24*48000,handleProtocols:set=>set.has(protocol)&&protocol})
+  const seen=new Map(),active=new Set()
+  const authored=line=>phrases(line).every(part=>lines.has(part))
+  const server=createServer((req,res)=>{
+    res.writeHead(426,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+    res.end()
+  })
+  const compact=(map,now)=>{for(const [id,entry] of map)if(entry.until<=now)map.delete(id)}
+  server.on('upgrade',(req,socket,head)=>{
+    socket.on('error',()=>socket.destroy())
+    const refuse=()=>socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+    try{
+      const h=new Headers(req.headers)
+      if(!model||req.method!=='GET'||req.url!=='/api/live'||h.get('origin')!==origin||
+        h.get('host')!==new URL(origin).host||h.has('sec-fetch-site')&&h.get('sec-fetch-site')!=='same-origin')return refuse()
+      const offered=h.get('sec-websocket-protocol')?.split(/,\s*/)
+      if(offered?.length!==2||offered[0]!==protocol)return refuse()
+      const now=clock(),grant=readTurn(secret,h,offered[1],now)
+      if(!grant)return refuse()
+      compact(seen,now)
+      // Each player can talk throughout any number of shifts. Only a
+      // replay or an overlapping turn on that same session is rejected.
+      if(seen.has(grant.nonce)||active.has(grant.id))return refuse()
+      seen.set(grant.nonce,{until:grant.until})
+      wss.handleUpgrade(req,socket,head,ws=>{
+        active.add(grant.id)
+        const timer=setTimeout(()=>ws.terminate(),34000)
+        ws.once('close',()=>{clearTimeout(timer);active.delete(grant.id)})
+        bridge(ws,model,undefined,{...grant,authored})
+      })
+    }catch{socket.destroy()}
+  })
+  return server
+}

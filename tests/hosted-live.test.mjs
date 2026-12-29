@@ -8,10 +8,13 @@ import Socket from 'ws'
 import {liveServer} from '../hosting/socket.mjs'
 import {bridge} from '../server/bridge.ts'
 import {service} from '../hosting/service.mjs'
+import {catalogue} from '../tools/hosted-speech.mjs'
 import {people,agents} from '../shared/site.ts'
+import {hiddenFiles} from '../shared/discoveries.ts'
 import {newIncident,radioBeat} from '../shared/story/core.ts'
+import {hintFor} from '../shared/story/markers.ts'
 import {scene} from '../shared/radio/scene.ts'
-import {playTurn} from '../shared/radio/turn.ts'
+import {playTurn,unchangedPin} from '../shared/radio/turn.ts'
 import {phrases} from '../shared/radio/phrases.ts'
 import {protocol,hostedTurnMs,uploadWindowMs,holdSeconds,hz} from '../shared/radio/wire.ts'
 import {HostedLink} from '../src/radio/hosted.ts'
@@ -86,7 +89,7 @@ async function setup(t,early=false,Client){
   sockets.push(ws)
   return ws
  }
- return {grant,open,starts,requests,closed,lines,serviceRequest,model,engine,advance:ms=>now+=ms,freeCalls:()=>calls}
+ return {grant,open,starts,requests,closed,lines,serviceRequest,model,engine,sockets,advance:ms=>now+=ms,freeCalls:()=>calls}
 }
 
 test('the longest permitted recording leaves room for upload, recognition and a verified reply',()=>{
@@ -262,6 +265,77 @@ for(const fault of ['before output','after words','after sound','stalled sound']
   assert.match(history(s),/I remember the… \[signal lost\]/)
  }else assert.deepEqual(heard,[{caption:reply,streaming:false}])
  assert.equal(a.freeCalls(),0)
+})
+
+test('hosted corrections use the production speech catalogue',async t=>{
+ // Build the same allowlist as the private deployment, without needing
+ // a generated runtime, recordings or a provider in the test checkout.
+ const {table}=await catalogue()
+ const lines=new Set(Object.values(table))
+ await t.test('all fixed corrections and authored clue directions are admitted',()=>{
+  for(const line of [unchangedPin,'Not yet.',...agents.flatMap(id=>hiddenFiles.map(file=>hintFor(id,file)))]){
+   for(const part of phrases(line))assert(lines.has(part),part)
+  }
+ })
+ const words='Why are you doing this?'
+ for(const kind of ['text','voice'])for(const [lead,claim] of [
+  ['','I pinned it for you. Go and see.'],
+  ['She worked nights. ','I marked the spot on the plan.']
+ ])await t.test(kind+' corrects a false pin claim once '+(lead?'after sound':'before sound'),async t=>{
+  const a=await setup(t)
+  a.lines.clear()
+  for(const line of lines)a.lines.add(line)
+  const corrections=[],played=[],events=[]
+  let speaker
+  function response(h){
+   return {close(){},addHint(line){
+    corrections.push(line)
+    h.output(line)
+    h.audio(Buffer.alloc(4800,42))
+    h.end()
+   }}
+  }
+  a.model.message=(_v,_line,h)=>{speaker=h;return response(h)}
+  a.model.voice=(v,h)=>({...response(h),append(){},
+   release(){h.started('gpt-live-1.2',people[v.id].voice);h.final(words)},
+   confirm(){speaker=h}
+  })
+  t.mock.method(Headset.prototype,'enable',async()=>true)
+  t.mock.getter(Headset.prototype,'ready',()=>true)
+  t.mock.method(Headset.prototype,'capture',async(_signal,append)=>({
+   stop(){},release:async()=>append(syllables(1000))
+  }))
+  t.mock.method(Headset.prototype,'playback',packet=>{played.push(new Uint8Array(packet)[0]);return true})
+  const s=newIncident(41),m=s.people.ada,r=new Radio(s,{online:true})
+  t.after(()=>r.dispose())
+  await r.enable()
+  r.tune('ada',false)
+  if(kind==='text')assert(r.send(words))
+  else {await r.talk(true);await r.talk(false)}
+  await until(()=>speaker)
+  a.sockets[0].on('message',(data,binary)=>{if(!binary)events.push(JSON.parse(data))})
+  if(lead){
+   speaker.output(lead)
+   speaker.audio(Buffer.alloc(4800,11))
+   await until(()=>played.length)
+  }
+  speaker.output(lead+claim)
+  speaker.audio(Buffer.alloc(4800,27))
+  speaker.end()
+  await until(()=>!r.state.busy&&!r.state.streaming&&!r.state.speaking)
+  assert.equal(events.at(-1)?.type,'done')
+  assert.deepEqual(corrections,[unchangedPin])
+  assert.deepEqual(played,lead?[11,42]:[42])
+  assert(!r.state.notice)
+  assert.equal(r.state.output,unchangedPin)
+  assert.equal(m.history.at(-1).body,unchangedPin)
+  assert.equal(m.turns,1)
+  assert.equal(m.mark,undefined)
+  assert.equal(m.cluePin,undefined)
+  assert.equal(m.stance,'connect')
+  assert.equal(a.freeCalls(),0)
+  assert.equal(a.requests.filter(q=>q.method==='POST').length,1)
+ })
 })
 
 test('website tickets require a live same-origin session, a bounded hold and one actor',async t=>{

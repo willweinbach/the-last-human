@@ -12,7 +12,7 @@ import {agents,stations,stationNames} from '../shared/site.ts'
 import {hospitalGreeting,initialLine} from '../shared/story/conversation.ts'
 import {newIncident,tune,radioBeat} from '../shared/story/core.ts'
 import {markReply,hintFor} from '../shared/story/markers.ts'
-import {playTurn} from '../shared/radio/turn.ts'
+import {playTurn,unchangedPin} from '../shared/radio/turn.ts'
 import {argumentExamples,checkVote} from '../shared/story/debate.ts'
 
 const models=[
@@ -112,6 +112,9 @@ export async function catalogue(){
    }
   }
  }
+ // The bridge can correct an invented map pin even when no clue was
+ // earned. This line lives outside the story and arrival scripts above.
+ add(unchangedPin)
  const table={}
  for(const sentence of lines)table[await phraseId(sentence)]=sentence
  return {table,hot}

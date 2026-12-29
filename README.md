@@ -8,7 +8,7 @@ Now the robots plan to shut off the whole power grid. You’re the last human in
 
 ## Play locally
 
-To preview the [landing page](docs/Landing.md) after building, run `npm start -- --landing --port 5173` and open [localhost:5173](http://localhost:5173/). Use `npm run landing` for development. **Play now** opens the game with the same radio settings as the usual launcher. With a configured key, playing uses OpenAI and can incur charges. Add `--offline` to the server arguments for local text dialogue only.
+To preview the [landing page](docs/Landing.md) after building, run `npm start -- --landing --port 5173` and open [localhost:5173](http://localhost:5173/). Use `npm run landing` for development. **Play** opens the game with the same radio settings as the usual launcher. With a configured key, playing uses OpenAI and can incur charges. Add `--offline` to the server arguments for local text dialogue only.
 
 On the Mac with the built game, double-click [Play.command](Play.command). The launcher opens your default browser and uses a free local port if 4177 is busy. This launcher can use a configured live radio account. To play offline without looking up a key, run `npm start -- --offline` from the game folder and open the address it prints. Leave the Terminal window open as you play. Press Control-C there to stop the server.
 

@@ -1,387 +1,187 @@
-/** Real browser checks for both the dev shell and the shipped Vite output.
- * Boot an offline server on a private port. Never start a paid radio turn. */
+/** Browser checks for the landing page, on the shipped Vite output.
+ *
+ * node tools/landing/verify.mjs             # After npm run build
+ * ENGINE=webkit node tools/landing/verify.mjs
+ *
+ * Starts a private offline server. Never records audio or opens a paid radio. */
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { createGame } from '../../server/game.ts'
-import { mkdir } from 'node:fs/promises'
 
-const dev = !process.argv.includes('--built')
-const engine = process.env.ENGINE === 'webkit' ? webkit : chromium
-const mode = dev ? 'source' : 'built'
-const folder = '.local/landing-review/' + engine.name() + '-' + mode
+const safari = process.env.ENGINE === 'webkit'
+const folder = '.local/landing-review/' + (safari ? 'webkit' : 'chromium')
 await mkdir(folder, { recursive: true })
-const server = await createGame({ dev, port: 0, landing: true })
-let browser
-try {
-  const get = (path) => fetch(server.url + path)
-  for (const entry of ['/?preview=1', '/landing.html']) {
-    const document = await (await get(entry)).text()
-    assert.match(document, /id="characters"/)
-    assert.doesNotMatch(document, /@vite\/client/)
+const server = await createGame({ dev: false, port: 0, landing: true })
+const browser = await (safari ? webkit : chromium).launch(
+  safari ? {} : { channel: 'chromium', args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] }
+)
+const desktop = { viewport: { width: 1440, height: 810 } }
+const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+
+async function scene(name, options, script, run) {
+  const context = await browser.newContext(options)
+  const page = await context.newPage()
+  page.setDefaultTimeout(9000)
+  const problems = [], requests = []
+  page.on('pageerror', (error) => problems.push(error.message))
+  page.on('request', (request) => requests.push(request))
+  page.on('response', (r) => r.status() > 399 && problems.push(r.status() + ' ' + new URL(r.url()).pathname))
+  if (script) await page.addInitScript(script)
+  await page.goto(server.url + '/')
+  const media = () => requests.filter((r) => /\.(mp3|mp4)/.test(r.url())).length
+  const save = (tag) => page.screenshot({ path: `${folder}/${name}-${tag}.png` })
+  const fly = async (to) => {
+    await page.evaluate((v) => scrollTo(0, v * document.documentElement.scrollHeight), to)
+    await page.waitForTimeout(1300)
   }
-  const game = await (await get('/index.html')).text()
-  assert.match(game, /id="game"/)
-  if (dev) assert.match(game, /@vite\/client/)
-  assert.equal((await get('/server/game.ts')).status, 404)
-  const log = []
-  browser = await engine.launch({
-    headless: true,
-    ...(engine === chromium
-      ? {
-          channel: 'chromium',
-          args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist']
-        }
-      : {})
-  })
-  // A transformed image used to become the scroll anchor during reload.
-  // Re-check after the opening motion, including at a tablet aspect ratio.
-  for (const [width, height] of [
-    [1280, 800],
-    [768, 1024]
-  ]) {
-    const page = await browser.newPage({ viewport: { width, height } })
-    await page.goto(server.url + '/#characters')
-    for (let load = 0; load < 2; load++) {
-      if (load) await page.reload()
-      await page.evaluate(() => document.fonts.ready)
-      await page.waitForTimeout(1050)
-      const offset = await page.evaluate(
-        () =>
-          document.querySelector('#characters').getBoundingClientRect().top -
-          document.querySelector('header').getBoundingClientRect().height
-      )
-      assert(Math.abs(offset) < 2, 'Chapter offset after navigation or reload: ' + offset)
-    }
-    await page.close()
+  const enter = async (act) => {
+    const start = Date.now()
+    await act()
+    await page.waitForURL('**/index.html', { waitUntil: 'commit' })
+    return Date.now() - start
   }
-  for (const phone of [false, true]) {
-    const page = await browser.newPage({
-      viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-      hasTouch: phone,
-      isMobile: phone,
-      deviceScaleFactor: phone ? 2 : 1,
-      reducedMotion: phone ? 'reduce' : 'no-preference'
-    })
-    page.setDefaultTimeout(8500)
-    const $ = (selector) => page.locator(selector)
-    const resolution = async (selector, width, height) => {
-      const size = await $(selector).evaluate((v) => [v.videoWidth, v.videoHeight])
-      assert.deepEqual(size, [width, height], selector + ' decoded a smaller source')
-    }
-    const save = async (tag) =>
-      page.screenshot({ path: folder + '/' + (phone ? 'phone-' : 'desktop-') + tag + '.jpg', quality: 92 })
-    page.on('pageerror', (error) => {
-      log.push(error.message)
-      console.error(error)
-    })
-    page.on('response', (r) => {
-      if (!r.ok() && r.status() !== 304) {
-        log.push(new URL(r.url()).pathname + ' ' + r.status())
-        console.error(r.url(), r.status())
-      }
-    })
-    page.on('console', (m) => {
-      if (m.type() === 'error') console.error(m.text().slice(0, 290))
-    })
-    const act = async (selector) => (phone ? $(selector).tap() : $(selector).click())
-    const drag = async (selector, dx) => {
-      const box = await $(selector).boundingBox()
-      const x = box.x + box.width * 0.59
-      const y = box.y + box.height * 0.5
-      await page.mouse.move(x, y)
-      await page.mouse.down()
-      await page.mouse.move(x + dx, y, { steps: 6 })
-      assert.equal(await $('.dragging').count(), 1)
-      await page.mouse.up()
-      assert.equal(await $('.dragging').count(), 0)
-      assert.equal(await $('dialog').isVisible(), false)
-    }
-    const navigate = async (chapter) => {
-      if (phone) await act('#menu')
-      await act('#chapters [href="#' + chapter + '"]')
-      await page.waitForFunction(
-        (id) => document.querySelector('[aria-current=location]')?.getAttribute('href') === '#' + id,
-        chapter
-      )
-      await page.waitForFunction(
-        (id) =>
-          Math.abs(
-            document.getElementById(id).getBoundingClientRect().top -
-              document.querySelector('header').getBoundingClientRect().height
-          ) < 3 || document.documentElement.scrollHeight - innerHeight - scrollY < 3,
-        chapter
-      )
-      assert.equal(await $('#menu').getAttribute('aria-expanded'), 'false')
-    }
-    try {
-      await page.goto(server.url + '/')
-      await page.evaluate(() => document.fonts.ready)
-      await page.waitForFunction(() => document.querySelector('#keyart').naturalWidth > 900)
-      assert.equal(await $('#keyart').evaluate((img) => img.currentSrc.includes('horizon-portrait')), phone)
-      assert(
-        await page.evaluate(
-          () => document.fonts.check('32px Anton') && document.fonts.check('700 16px "Chakra Petch"')
-        )
-      )
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), phone ? 390 : 1440)
-      assert.equal(await $('html').getAttribute('data-motion'), phone ? 'off' : 'on')
-      const first = await page.evaluate(() =>
-        performance
-          .getEntriesByType('resource')
-          .filter((x) => ['audio', 'video'].includes(x.initiatorType))
-          .map((x) => x.name)
-      )
-      assert.deepEqual(first, [], 'Audio or video downloaded before it was needed')
-      await page.waitForTimeout(1200)
-      await save('home')
-      await act('#motion')
-      assert.equal(await $('html').getAttribute('data-motion'), phone ? 'on' : 'off')
-      await act('#motion')
-      if (phone) {
-        await $('#menu').focus()
-        await page.keyboard.press('Enter')
-        assert(
-          await $('#chapters a')
-            .first()
-            .evaluate((a) => document.activeElement === a)
-        )
-        // A fresh macOS WebKit profile uses Option+Tab to include links.
-        await page.keyboard.press(engine === webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
-        assert(
-          await $('#chapters a')
-            .nth(1)
-            .evaluate((a) => document.activeElement === a)
-        )
-        await page.keyboard.press('ArrowDown')
-        assert(
-          await $('#chapters a')
-            .nth(2)
-            .evaluate((a) => document.activeElement === a)
-        )
-        await page.keyboard.press('Escape')
-        assert.equal(await $('#menu').getAttribute('aria-expanded'), 'false')
-        assert(await $('#menu').evaluate((b) => document.activeElement === b))
-      }
-      await act('#sound')
-      await page.waitForFunction(() => document.querySelector('#score').currentTime > 0)
-      await act('#watch')
-      await page.waitForFunction(() => document.querySelector('dialog video').currentTime > 1)
-      assert(await page.evaluate(() => document.querySelector('#score').paused))
-      assert.equal(await $('dialog video').evaluate((v) => Math.round(v.duration)), 42)
-      await resolution('dialog video', 3840, 1728)
-      await page.waitForFunction(
-        () => document.querySelector('dialog video').textTracks[0]?.cues?.length === 13
-      )
-      await save('trailer')
-      await $('dialog video').evaluate((v) => (v.currentTime = 39))
-      await page.waitForFunction(() => document.querySelector('dialog video').currentTime > 39.25)
-      if (phone) await act('.player-bar button')
-      else await page.keyboard.press('Escape')
-      await page.waitForFunction(
-        () => !document.querySelector('dialog').open && !document.querySelector('#score').paused
-      )
-      await act('#sound')
-      assert(await page.evaluate(() => document.querySelector('#score').paused))
-      console.log(mode, engine.name(), phone ? 'phone' : 'desktop', 'trailer + sound passed')
-      await navigate('story')
-      await act('#call')
-      await page.waitForFunction(
-        () => parseFloat(document.querySelector('.wave').style.getPropertyValue('--progress')) > 7
-      )
-      assert.equal((await $('.halo .frequency path').getAttribute('d')) !== null, !phone)
-      assert.equal(await $('.halo').evaluate((x) => x.style.getPropertyValue('--level') !== ''), !phone)
-      assert(await $('#score').evaluate((score) => score.paused))
-      assert.match(await $('#transcript .now').textContent(), /ambulance/)
-      await save('call')
-      if (phone) {
-        await act('#call')
-      } else {
-        await page.waitForFunction(() =>
-          document.querySelector('#transcript .now')?.textContent.includes('stay on')
-        )
-        await page.waitForFunction(() =>
-          document.querySelector('#transcript .now')?.textContent.includes('hear you')
-        )
-        await page.waitForFunction(() => document.querySelector('#call').ariaPressed === 'false')
-      }
-      assert.equal(await $('#call').getAttribute('aria-pressed'), 'false')
-      assert.equal(await $('.halo .frequency path').getAttribute('d'), null)
-      assert.equal(await $('.halo').evaluate((x) => x.style.getPropertyValue('--level')), '')
-      assert.equal(await $('#transcript .now').count(), 0)
-      await navigate('characters')
-      await page.waitForTimeout(1000)
-      if (!phone) {
-        await drag('.backdrop', -120)
-        assert.equal(await $('.dossier').getAttribute('data-character'), 'atlas')
-        assert.equal(await $('.portrait canvas').count(), 1)
-        // Interrupt an unfinished scan. Only the last selection should survive.
-        await page.evaluate(() => {
-          const buttons = document.querySelectorAll('.profile')
-          for (const i of [2, 1, 3, 0]) buttons[i].click()
-        })
-        assert.equal(await $('.portrait canvas').count(), 1)
-        await page.waitForFunction(() => !document.querySelector('.portrait canvas'))
-        assert.equal(await $('.model:not([hidden])').count(), 1)
-        assert.equal(
-          await $('.model:not([hidden])').evaluate((img) => getComputedStyle(img).clipPath),
-          'none'
-        )
-        assert.equal(await $('.dossier').getAttribute('data-character'), 'ada')
-      }
-      if (!phone) await act('#sound')
-      for (const [i, key] of ['ada', 'atlas', 'eve', 'operator'].entries()) {
-        await act('.profile[aria-label="' + (key[0].toUpperCase() + key.slice(1)) + '"]')
-        assert.equal(await $('.dossier').getAttribute('data-character'), key)
-        assert.equal(await $('.profile[aria-pressed=true]').count(), 1)
-        if (phone) assert.equal(await $('.portrait canvas').count(), 0)
-        assert.equal(await $('.listen-icon .frequency path').getAttribute('d'), null)
-        await page.waitForTimeout(550)
-        await save(key)
-        if (i < 3) {
-          await act('.voice')
-          await page.waitForTimeout(260)
-          assert.equal(await $('.voice').getAttribute('aria-pressed'), 'true')
-          assert.equal((await $('.listen-icon .frequency path').getAttribute('d')) !== null, !phone)
-          if (!phone) await page.waitForFunction(() => document.querySelector('#score').volume < 0.3)
-        } else assert(await $('.join').isVisible())
-      }
-      if (!phone) {
-        await page.waitForFunction(() => document.querySelector('#score').volume > 0.7)
-        await act('#sound')
-      }
-      await act('.roster .next')
-      assert.equal(await $('.dossier').getAttribute('data-character'), 'ada')
-      await $('.profile').nth(0).focus()
-      await page.keyboard.press('ArrowLeft')
-      assert.equal(await $('.dossier').getAttribute('data-character'), 'operator')
-      const session = phone && engine === chromium ? await page.context().newCDPSession(page) : null
-      const swipe = async (y, cancel = false) => {
-        const send = (type, x) =>
-          session.send('Input.dispatchTouchEvent', {
-            type,
-            touchPoints: x === undefined ? [] : [{ x, y }]
-          })
-        await send('touchStart', 295)
-        await send('touchMove', 145)
-        await send(cancel ? 'touchCancel' : 'touchEnd')
-      }
-      if (session) {
-        await swipe(253)
-        assert.equal(await $('.dossier').getAttribute('data-character'), 'ada')
-      }
-      console.log(mode, engine.name(), 'characters + radio passed')
-      await navigate('gameplay')
-      await page.waitForTimeout(980)
-      for (const key of ['negotiate', 'explore', 'investigate', 'override']) {
-        assert.equal(await $('.featured').getAttribute('data-shot'), key)
-        if (phone) assert(await $('.featured video').evaluate((v) => v.paused))
-        else
-          await page.waitForFunction(
-            () =>
-              !document.querySelector('.featured video').paused &&
-              document.querySelector('.featured video').currentTime > 0.08 &&
-              Number(
-                document.querySelector('.pagination [aria-pressed=true]').style.getPropertyValue('--played')
-              ) > 0
-          )
-        assert.equal(
-          await $('video').evaluateAll((videos) => videos.filter((v) => !v.paused).length),
-          phone ? 0 : 1
-        )
-        assert.equal(await $('.pagination button[aria-pressed=true]').count(), 1)
-        if (!phone) await resolution('.featured video', 3840, 2160)
-        assert.deepEqual(await $('.featured img').evaluate((v) => [v.naturalWidth, v.naturalHeight]),
-          [3840, 2160], key + ' poster')
-        await save(key)
-        await act('.gallery .next')
-        await page.waitForTimeout(700)
-      }
-      if (!phone) {
-        await drag('.featured', -120)
-        assert.equal(await $('.featured').getAttribute('data-shot'), 'explore')
-        await page.waitForTimeout(700)
-        await drag('.featured', 18)
-        assert.equal(await $('.featured').getAttribute('data-shot'), 'explore')
-        await drag('.featured', 115)
-        assert.equal(await $('.featured').getAttribute('data-shot'), 'negotiate')
-        await page.waitForTimeout(700)
-      } else {
-        await page.emulateMedia({ reducedMotion: 'no-preference' })
-        await page.waitForFunction(() => document.querySelector('.featured.playing video')?.currentTime > 0)
-        if (session) {
-          const box = await $('.featured').boundingBox()
-          const y = Math.round(box.y + box.height / 2)
-          await swipe(y, true)
-          assert.equal(await $('.dragging').count(), 0)
-          assert.equal(await $('.featured').getAttribute('data-shot'), 'negotiate')
-          await swipe(y)
-          assert.equal(await $('.featured').getAttribute('data-shot'), 'explore')
-          assert.equal(await $('dialog').isVisible(), false)
-          await act('.pagination button:first-child')
-        }
-        await page.emulateMedia({ reducedMotion: 'reduce' })
-        await page.waitForFunction(() => document.documentElement.dataset.motion === 'off')
-        assert(await $('.featured video').evaluate((video) => video.paused))
-        assert.equal(
-          await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length),
-          0
-        )
-      }
-      await act('.featured')
-      await page.waitForFunction(() => document.querySelector('dialog video').currentTime > 0.2)
-      await resolution('dialog video', 3840, 2160)
-      await act('.player-bar button')
-      await act('.reel .following')
-      assert.equal(await $('.featured').getAttribute('data-shot'), 'explore')
-      await act('.pagination button:last-child')
-      assert.equal(await $('.featured').getAttribute('data-shot'), 'override')
-      assert.equal(await $('.notice').textContent(), '')
-      assert(
-        await page.evaluate(() =>
-          Array.from(document.images)
-            .filter((img) => img.getClientRects().length > 0)
-            .every((img) => img.naturalWidth > 0)
-        )
-      )
-      await act('.back-top')
-      await page.waitForFunction(() => scrollY < 2)
-      console.log(mode, engine.name(), 'gallery + navigation passed')
-      await act('header .play-now')
-      await page.waitForURL(server.url + '/index.html')
-      await $('[data-go=start]').waitFor()
-      if (engine === chromium) {
-        await act('[data-go=start]')
-        await $('#opening').waitFor()
-        await page.waitForFunction(() => document.querySelector('#opening video').currentTime > 0)
-        await resolution('#opening video', 4096, 2160)
-        await act('[data-go=skip-film]')
-        await $('#hud').waitFor({ timeout: 90000 })
-        if (phone) await $('.touch-radio').waitFor()
-        await save('game')
-      }
-      console.log(mode, engine.name(), 'game handoff passed')
-    } catch (error) {
-      await save('error').catch(() => {})
-      console.error(
-        page.url(),
-        await page.evaluate(() => ({
-          scrollY,
-          heading: document.querySelector('h1')?.innerText,
-          media: [...document.querySelectorAll('video,audio')].map((el) => [
-            el.className,
-            el.readyState,
-            el.currentTime,
-            el.error?.message
-          ])
-        }))
-      )
-      throw error
-    } finally {
-      await page.close()
-    }
-  }
-  assert.deepEqual(log, [])
-} finally {
-  await browser?.close()
-  await server.close()
+  await run({ page, media, save, fly, enter, requests, live: () => page.waitForSelector('html.live') })
+  assert.deepEqual(problems, [], name)
+  await context.close()
+  console.log('passed', name)
 }
+const noGraphics = () => {
+  const real = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+    return kind === 'webgl2' ? null : real.call(this, kind, ...rest)
+  }
+}
+const onScreen = async (page, selector) => {
+  const box = await page.locator(selector).boundingBox()
+  const { width, height } = page.viewportSize()
+  assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, selector)
+  assert(box.width >= 44 && box.height >= 44, selector + ' is too small to touch')
+}
+
+const results = await Promise.allSettled([
+  scene('desktop', desktop, () => {
+    window.landingAudio = []
+    window.Audio = class extends Audio {
+      constructor(url) { super(url); window.landingAudio.push(this) }
+    }
+  }, async ({ page, media, save, fly, enter, requests, live }) => {
+    await live()
+    await page.waitForTimeout(1500)
+    await save('roof')
+    assert.equal(media(), 0, 'Media downloaded before Sound was pressed')
+    let bytes = 0
+    for (const r of requests) bytes += (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize
+    console.log('entry weight', Math.round(bytes / 1000), 'KB in', requests.length, 'requests')
+    if (!safari) assert(bytes < 2_400_000, 'Landing page grew to ' + bytes)
+    assert(await page.locator('#machines').isHidden())
+    await Promise.all([page.waitForRequest(/kestrel.*\.mp3/), page.locator('#sound').click()])
+    assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'true')
+    await fly(1)
+    for (const name of ['eve', 'atlas', 'ada']) await onScreen(page, `[data-machine=${name}]`)
+    await page.locator('[data-machine=atlas]').click()
+    await page.waitForFunction(() => document.querySelector('#caption').textContent.includes('cell service'))
+    assert.equal(await page.locator('html.won').count(), 0)
+    await page.locator('[data-machine=ada]').focus()
+    await page.keyboard.press('Enter')
+    assert.equal(await page.locator('html.won').count(), 1)
+    assert.equal(await page.locator('#machines [aria-pressed=true]').count(), 2)
+    await page.waitForTimeout(700)
+    await save('machines')
+    await fly(0)
+    await page.waitForFunction(() => window.landingAudio[0].volume > 0.67)
+    assert.equal(await page.locator('#caption').textContent(), '')
+    await fly(1)
+    await page.locator('[data-machine=eve]').click()
+    await page.locator('#sound').click()
+    assert(await page.evaluate(() => window.landingAudio.every(clip => clip.paused)))
+    assert.equal(await page.locator('#caption').textContent(), '')
+    // Pause to the still, then resume with a fresh scene.
+    await page.locator('#motion').click()
+    assert.equal(await page.locator('html.live').count(), 0)
+    assert(await page.locator('#title').isVisible())
+    assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1))
+    await page.locator('#motion').click()
+    await live()
+    await page.locator('#fly').click()
+    await page.waitForFunction(() => scrollY > 900)
+    await page.mouse.wheel(0, -10)
+    const held = await page.evaluate(() => scrollY)
+    await page.waitForTimeout(400)
+    assert(Math.abs((await page.evaluate(() => scrollY)) - held) < 60, 'The flight ignored the wheel')
+    const time = await enter(() => page.locator('#play').click())
+    assert(time < 1200, 'Play took ' + time)
+    console.log('play to game', time, 'ms, including the rush')
+    // Coming back must not leave the page stuck in the rush.
+    await page.goBack()
+    await live()
+    await page.waitForTimeout(500)
+    await enter(() => page.keyboard.press('Enter'))
+  }),
+  scene('phone', phone, null, async ({ page, save, fly, enter, live }) => {
+    await live()
+    await page.waitForTimeout(1200)
+    for (const s of ['#play', '#fly', '#sound', '#motion']) await onScreen(page, s)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+    await save('roof')
+    await fly(1)
+    await save('machines')
+    await page.locator('[data-machine=eve]').tap()
+    assert.equal(await page.locator('[data-machine=eve]').getAttribute('aria-pressed'), 'true')
+    await enter(() => page.locator('#play').tap())
+  }),
+  scene('short', { ...phone, viewport: { width: 667, height: 375 } }, null, async ({ page, save, fly, live }) => {
+    await live()
+    await page.waitForTimeout(1000)
+    for (const s of ['#play', '#fly', '#sound', '#motion']) await onScreen(page, s)
+    const [title, play] = [await page.locator('#title').boundingBox(), await page.locator('#play').boundingBox()]
+    assert(title.y >= 0 && title.y + title.height < play.y, 'Title and Play overlap')
+    await save('roof')
+    await fly(1)
+    await save('machines')
+  }),
+  scene('reduced', { ...phone, reducedMotion: 'reduce' }, null, async ({ page, save, enter, requests }) => {
+    await page.waitForTimeout(900)
+    assert.equal(await page.locator('html.live, html.moving').count(), 0)
+    assert(!requests.some((r) => /roof|head-|ring/.test(r.url())), 'Scene art fetched for a still page')
+    await save('still')
+    console.log('reduced motion play', await enter(() => page.locator('#play').tap()), 'ms')
+  }),
+  scene('tablet-still', { viewport: { width: 1024, height: 1024 }, reducedMotion: 'reduce' }, null, async ({ page, save }) => {
+    await page.waitForTimeout(500)
+    await save('still')
+  }),
+  scene('no-script', { ...desktop, javaScriptEnabled: false }, null, async ({ page, save, enter }) => {
+    for (const s of ['#fly', '#sound', '#motion', '#machines']) assert(await page.locator(s).isHidden())
+    await save('still')
+    await enter(() => page.locator('#play').click())
+  }),
+  scene('no-webgl', desktop, noGraphics, async ({ page, enter }) => {
+    await page.waitForFunction(() => document.querySelector('#motion').hidden)
+    assert.equal(await page.locator('html.live').count(), 0)
+    await enter(() => page.locator('#play').click())
+  }),
+  scene('missing-layer', desktop, () => {
+    const fetchLayer = window.fetch
+    window.fetch = (input, ...args) =>
+      String(input).includes('head-ada-') ? Promise.reject(Error('Layer unavailable')) : fetchLayer(input, ...args)
+  }, async ({ page, enter }) => {
+    await page.waitForFunction(() => document.querySelector('#motion').getAttribute('aria-pressed') === 'false')
+    assert.equal(await page.locator('html.live').count(), 0)
+    assert(await page.locator('#title').isVisible())
+    await enter(() => page.locator('#play').click())
+  }),
+  scene('context-lost', desktop, null, async ({ page, enter, live }) => {
+    await live()
+    await page.evaluate(() =>
+      document.querySelector('#stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+    await page.waitForFunction(() => !document.documentElement.classList.contains('live'))
+    await enter(() => page.locator('#play').click())
+  })
+])
+await browser.close()
+await server.close?.()
+const failed = results.filter((r) => r.status === 'rejected')
+for (const { reason } of failed) console.error(reason)
+console.log(failed.length ? failed.length + ' landing checks failed' : 'All landing checks passed')
+process.exit(failed.length ? 1 : 0)

@@ -1,6 +1,6 @@
 # The Last Human landing page
 
-Open [localhost:5173](http://localhost:5173/). The preview binds to loopback. **Play now** goes to `/index.html` on the same server. The usual game launcher still goes straight to the game. Both entry points ship in the Vite build.
+Open [localhost:5173](http://localhost:5173/). The preview binds to loopback. **Play** goes to `/index.html` on the same server. The usual game launcher still goes straight to the game. Both entry points ship in the Vite build.
 
 To restart the compiled preview, run this in the project directory. Run `npm run build` first on a fresh checkout or after changing any source files.
 
@@ -8,62 +8,56 @@ To restart the compiled preview, run this in the project directory. Run `npm run
 npm start -- --landing --port 5173
 ```
 
-For development, stop the preview with Control-C and run `npm run landing` on the same port. To keep both running, use `npm run landing -- --port 0` and open the address it prints. Refresh the landing page manually to see changes. This keeps a development socket reconnect from interrupting the trailer.
+For development, stop the preview with Control-C and run `npm run landing` on the same port. To keep both running, use `npm run landing -- --port 0` and open the address it prints. Refresh the landing page manually to see changes. This keeps a development socket reconnect from reloading the scene.
 
 Both commands use the [game's radio settings](../server/README.md). Look for **Live radio ready** at startup. In-game radio can send audio, dialogue and game context to OpenAI and incur charges. For local text dialogue only, run `npm start -- --landing --offline` or `npm run landing -- --offline`. The landing page itself plays local media.
 
+Vite refuses to serve source files from any folder under `.local`. In a worktree stored there, build first and use `npm start -- --landing`.
+
 ## Experience
 
-- The masthead uses Kestrel's existing mark, signal red `#ff2143` and paper white `#f4f6fc`. [style.css](../src/landing/style.css) defines the landing palette and uses the game's Anton, Chakra Petch and Messina fonts.
-- [landing.html](../landing.html) selects the wide, square or portrait composition by viewport shape. The heading is live text. A narrow strip of letters shifts as it passes under the header. [storm.ts](../src/landing/storm.ts) projects the rain and embers onto a separate canvas. Hover over a robot’s eye to trigger a strike on the skyline. [skyline.ts](../src/landing/skyline.ts) keeps the lightning, tower lights and puddles aligned with each composition.
-- **Sound** enables the background mix and radio cues. **Call 041** and the individual character quotes work independently. In [audio.ts](../src/landing/audio.ts), the audio clock drives the light ring, headset, visor, circuitry and channel meter. A film suspends the background mix.
-- The page honors the system motion preference. **Pause motion** stops decorative loops, parallax, smooth scrolling and the muted gameplay previews. Videos can still be opened explicitly.
-- The character and gameplay selectors support mouse drags, horizontal swipes, arrow keys, direct selection and previous or next buttons. A [portrait scan](../src/landing/portrait.ts) samples each outgoing silhouette for its fragments. A CSS transition covers browsers that disable canvas access. **Escape** closes a film or the mobile menu.
+The opening view shows the title and **Play** over the animated rooftop.
 
-## Visual review
+1. **Rooftop.** The key art, taken apart and stood up at real distances. The pointer shifts the view and parts the rain. A click or tap on the sky calls lightning.
+2. **Flight.** Scrolling, swiping or the arrow beside Play moves the camera past the two faces, up to the operator and through the dispatch ring.
+3. **The machines.** Eve, Atlas and Ada each have a red vote light. Selecting one changes the vote. Two changed votes turn Play white.
 
-The reference and the local page were compared at 1200 pixels wide. Each chapter adapts to the available height. The full landing page includes one additional opening scene.
+- **Play** is a plain link to `/index.html` in the first HTML. It works before the script loads and without JavaScript. An unmodified click adds a 400 ms rush, handed over by a timer. Enter also starts the game when nothing has focus.
+- **Sound** is off until pressed, and no audio downloads before then. With sound on, selecting a machine plays its line with a caption.
+- **Motion** swaps the scene for the still painting. The page starts that way with reduced motion, and falls back to it without WebGL or after a lost context.
+- Lightning strikes are at least 1.6 seconds apart to limit red flashes.
 
-| Element | Treatment in The Last Human |
-| --- | --- |
-| Navigation | A fixed black bar marks the current chapter with a red underline. It keeps Play now visible when the links collapse into a phone menu. |
-| Opening | Two machines frame the operator, title and trailer. The artwork has separate compositions for tall, square and wide windows. |
-| Story | A ring of red dispatch lights frames the copy in the reference’s circular composition. The call recording animates the ring and shows timed dialogue. |
-| Characters | The large name changes ink across the diagonal red panel. The four portraits use the game’s actual cast. On a phone the biography moves below the controls. |
-| Gameplay | Two previews flank the enlarged central shot. The frame marks the active clip and the selected underline follows playback. |
-| Section edges | Angled dividers carry a line of light in both scroll directions. Page motion can be paused without disabling the controls. |
+## How the scene works
 
-## Local media
-
-[The artwork and media directory](../src/landing/art/) contains the browser assets. Vite fingerprints them. The trailer loads when opened. Only the selected in-view gameplay loop plays automatically, with sound muted.
+[stage.ts](../src/landing/stage.ts) draws textured layers with WebGL2 and no 3D library. Positions come from the painting's own perspective, so the opening view lines up with the still image beneath it. [shaders.ts](../src/landing/shaders.ts) adds moving clouds, lightning, rain, reflections and the glitch. [main.ts](../src/landing/main.ts) reads the native scroll position and runs the controls. Rendering stops in a hidden tab. The resolution steps down if a device can't keep up.
 
 | File | Source |
 | --- | --- |
-| `horizon.webp`, `horizon-square.webp`, `horizon-portrait.webp`, `dispatch.webp` | Built-in ImageGen. The exact prompts follow below. |
-| `city.webp`, `office.webp` | Frames at 59.33 and 64.5 seconds in the local opening film. |
-| `ada.mp3`, `atlas.mp3`, `stay.mp3`, `june.mp3` | Signal dialogue from `Cinema/Signal/audio`, normalized for the web player. |
-| `kestrel.mp3`, `tune.mp3` | Signal score and ambience stems, and the radio cue from the game's touch sounds. |
-| `negotiate`, `explore`, `investigate`, `override` | Eight-second in-engine camera moves at 3840 × 2160 and 24 fps with matching WebP posters. |
-| `trailer.mp4`, `trailer.vtt` | The web copy is 1920 × 864 at 24 fps for 42 seconds. The 3840 × 1728 studio edit uses the [Signal opening](../Cinema/Signal/README.md), two gameplay cameras, four audio stems and the English captions. |
+| `horizon*.webp` | The still page in three shapes. |
+| `roof.webp` | `horizon.webp` with the faces and operator removed. Prompt below. |
+| `face-*.webp`, `person.webp` | Cut from `horizon.webp`. |
+| `head-*.webp`, `operator.webp` | Trimmed from the portraits in `public/interface`. |
+| `ring.webp` | `dispatch.webp`, compressed for this page. |
+| `kestrel.mp3`, `tune.mp3`, `ada.mp3`, `atlas.mp3`, `stay.mp3` | Signal score, radio cue and dialogue. |
 
-The robot portraits, operator and Kestrel mark come from `public/interface`. The opening film keeps the same edit, mix and subtitles. The game first requests the full 4096 × 2160 movie. Its 1920 × 1012 compatibility copy uses the same audio and cut points.
+The gameplay clips, trailer and story images remain in the source folder. The landing page no longer loads them.
 
-## Verification and regeneration
-
-The browser check starts an isolated server with local dialogue, tests chapter links, repeated reloads, motion preferences, rapid character switches, recordings, video, captions and the game handoff, then closes it. Chromium also exercises the opening film and game HUD. Phone and tablet checks use emulated viewports. The check does not record a microphone or start a hosted radio turn.
-
-This studio check requires the 3840 × 1728 trailer from the native finishing pass below. With the v1 web copy it stops at the trailer resolution check. The game's opening film has a separate [Dispatch verification process](../Cinema/Signal/short/README.md#make-the-local-prints).
-
-Use the following export only if you installed Playwright browsers in `.local/playwright`. Omit it for the default cache.
+After changing the art, regenerate the individual layers with the following command.
 
 ```sh
-export PLAYWRIGHT_BROWSERS_PATH="$PWD/.local/playwright"
+uv run --with opencv-python-headless --with pillow python tools/landing/layers.py
+```
+
+## Verification
+
+Run `npm run build` first. The check starts its own offline server and tests desktop, phone, short landscape, reduced motion, no JavaScript, no WebGL, missing artwork, interrupted audio and a lost context. It never records a microphone or starts a hosted radio turn. Screenshots go to `.local/landing-review`.
+
+```sh
 node tools/landing/verify.mjs
 ENGINE=webkit node tools/landing/verify.mjs
-npm run build
-node tools/landing/verify.mjs --built
-ENGINE=webkit node tools/landing/verify.mjs --built
 ```
+
+## Source media
 
 Only run the following when source media changes. They use FFmpeg, the local 3D level and the Signal production files on this Mac. Run the capture before cutting the trailer. It verifies the WebGL drawing buffer and keeps the lossless camera frames in `.local/landing-review/frames`. The trailer uses these frames directly. Set `LANDING_WORK` to use another scratch directory and `LANDING_ART` to stage the output away from the site.
 
@@ -110,3 +104,9 @@ Make a SQUARE 1:1 version of this exact cinematic science fiction game key art f
 ```text
 Ultra wide 16:9, full bleed environment art for a premium cinematic first-person science fiction thriller game. A sweeping establishing shot of an abandoned emergency dispatch facility during a storm at 2 a.m., set inside a cavernous concrete and black steel machine hall. Looking through a dark, vast CIRCULAR opening at its center. A huge almost complete ring of thin, segmented red neon maintenance lights on the inner edge of a massive weathered circular aperture of industrial metal, surrounded by the very detailed construction of the structure. This centered ring perfectly frames a near-black softly misty empty space of great depth, no light in there whatsoever, NO detail inside, a big disk of dramatic stillness, diameter about 76 percent of the height of the frame. This is where typography will overlay later. Keep all the rest of detail to the sides. A few neat rows of empty chairs in front of dispatch desks with scattered radio gear, red LEDs, cables, cold desaturated grey CRT monitors tilted inwards, high random piles of server racks and exposed conduits on the FAR left and FAR right only, completely uninhabited and miniature relative to the ring. Dark steel rafters and cable trays hung overhead. On far right, through towering steel grid windows we glimpse the cold glimmering glass skyline of a rainy night city through mist. White light shafts slant across machines near the edges only. Wet polished concrete floor with deep black and red reflections in the foreground. Dark moody cinematic lighting. Smoky steel blue greys and deep blacks with glowing signal red and white equipment lights. Incredible photographic realism, intricate, painterly, tactile, ominous and beautiful, AAA game promotional art, exquisite cinematic matte painting. Vivid but deeply shadowed and restrained. No characters, no people. No title, NO text, NO logos, NO borders, NO watermark, no icons or graphic elements.
 ```
+
+### [src/landing/art/roof.webp](../src/landing/art/roof.webp) · 2560 × 1440
+
+Edited from `horizon.webp`. Generated at 1672 × 941 and resampled.
+
+> Use the supplied horizon.webp as the edit target. Deliver a clean cinematic environment plate for the same game, 16:9, highest available detail, ideally 2560×1440. Remove BOTH giant android heads entirely, all their cables and fragments in the sky, and the single standing human at center including the person's shadow and reflection. Restore the underlying scene where they used to be. Preserve the composition exactly, the framing and camera height, smoky deep crimson storm with an almost black upper edge, fine slanting rain, strong glowing red horizon, distant industrial skyline low on the left and right with the valley of red mist at center, horizontal railing behind the person's former feet, wet rooftop with pooling reflections, foreground pipes and ground rubble. Keep the skyline base at about 84 percent of the height, the top of the tallest background towers at about 64 percent. Preserve the look of the original artwork and its contrast, scale, texture and color grading. Seamlessly extend the red-black cloudscape across both upper corners. This is an empty rooftop scene with clear open sky across the whole width. No figures, people, faces, robots, eyes, logos, letters, text, UI or additional objects.

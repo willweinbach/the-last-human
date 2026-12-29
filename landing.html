@@ -6,239 +6,52 @@
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#08080b">
     <meta name="description" content="You’re the last human at Kestrel 07. Three machines voted to cut the power. You have ten minutes to change two minds. A first-person negotiation thriller.">
-    <title>The Last Human — A First-Person Negotiation Thriller</title>
+    <title>The Last Human</title>
     <link rel="icon" href="/interface/kestrel.svg" type="image/svg+xml">
     <link rel="preload" as="font" href="/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2" type="font/woff2" crossorigin>
-    <link rel="preload" as="font" href="/node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/src/landing/style.css">
   </head>
   <body>
-    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <symbol id="forward" viewBox="0 0 24 24"><path d="m4 4 8 8-8 8m9-16 8 8-8 8" stroke-width="2.5"/></symbol>
-      <symbol id="triangle" viewBox="0 0 24 24"><path d="M5 2.8 21 12 5 21.2Z" fill="currentColor" stroke="none"/></symbol>
-      <symbol id="pause" viewBox="0 0 24 24"><path d="M7.5 4v16m9-16v16" stroke-width="4"/></symbol>
-      <symbol id="stop" viewBox="0 0 24 24"><path d="M5 5h14v14H5z" fill="currentColor" stroke="none"/></symbol>
-      <symbol id="chevron" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8" stroke-width="2.2"/></symbol>
-      <symbol id="cross" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20"/></symbol>
-      <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
-      <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
-      <symbol id="headphones" viewBox="0 0 24 24"><path d="M3 17v-5a9 9 0 0 1 18 0v5M6 13H3v7h4v-7Zm12 0h3v7h-4v-7Z"/></symbol>
-    </svg>
-    <a class="skip-link" href="#story">Skip to the story</a>
-    <header class="masthead">
-      <a class="brand" href="#home" aria-label="The Last Human home">
-        <img src="/interface/kestrel.svg" alt="" width="40" height="34">
-        <span><small>The Last</small>Human</span>
-      </a>
-      <nav id="chapters" aria-label="Main navigation">
-        <a href="#home" aria-current="location">Home</a>
-        <a href="#story">Story</a>
-        <a href="#characters">Characters</a>
-        <a href="#gameplay">Gameplay</a>
-      </nav>
-      <div class="utilities">
-        <button type="button" id="sound" aria-label="Background sound" aria-pressed="false" title="Background sound">
-          <span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="sound-label">Sound <span>off</span></span>
-        </button>
-        <a href="/index.html" class="play-now">Play now <svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
-        <button type="button" id="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="chapters"><span></span><span></span></button>
-      </div>
-    </header>
     <main>
-      <section id="home" class="hero" aria-labelledby="title">
-        <div class="vista">
-          <div class="sky" aria-hidden="true">
-            <picture>
-              <source srcset="/src/landing/art/horizon-portrait.webp" media="(max-aspect-ratio: 3/4)">
-              <source srcset="/src/landing/art/horizon-square.webp" media="(max-aspect-ratio: 5/4)">
-              <img src="/src/landing/art/horizon.webp" id="keyart" fetchpriority="high" alt="" width="1672" height="941">
-            </picture>
-            <canvas id="skyline"></canvas>
-            <div class="optic left"></div><div class="optic right"></div>
-          </div>
-          <canvas id="weather" aria-hidden="true"></canvas>
-          <div class="billboard">
-            <h1 id="title" aria-label="The Last Human">
-              <span class="prefix" aria-hidden="true">The Last</span>
-              <span class="human" aria-hidden="true" data-word="Human">
-                <span class="letters">Human</span>
-                <span class="tear"></span>
-              </span>
-            </h1>
-            <p>A first-person negotiation thriller</p>
-            <button type="button" id="watch" aria-haspopup="dialog">
-              <svg class="icon" aria-hidden="true"><use href="#triangle"/></svg>
-              <span>Watch trailer</span>
-            </button>
-          </div>
-        </div>
-        <div class="telemetry">
-          <span class="facility"><i></i>Kestrel 07 <span>02:16 AM</span></span>
-          <a class="explore" href="#story">Scroll to explore<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
-          <button id="motion" type="button" aria-pressed="true" aria-label="Page motion" title="Pause motion">
-            <svg class="icon" aria-hidden="true"><use href="#pause"/></svg><span>Pause motion</span>
-          </button>
-        </div>
-        <div class="seam" aria-hidden="true"></div>
-      </section>
+      <!-- The painting is the page until the live scene is ready, and whenever it can't run. -->
+      <picture class="still">
+        <source srcset="/src/landing/art/horizon-portrait.webp" media="(max-aspect-ratio: 3/4)">
+        <source srcset="/src/landing/art/horizon-square.webp" media="(max-aspect-ratio: 5/4)">
+        <img src="/src/landing/art/horizon.webp" fetchpriority="high" alt="The operator stands alone on a rain-soaked roof between two giant machine faces." width="1672" height="941">
+      </picture>
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <div class="shade" aria-hidden="true"></div>
 
-      <section id="story" class="story" aria-labelledby="story-title">
-        <div class="aperture" aria-hidden="true">
-          <img src="/src/landing/art/dispatch.webp" alt="" width="1672" height="941" loading="lazy">
-          <span class="halo">
-            <span class="flare"></span>
-            <svg class="frequency" viewBox="-210 -210 420 420"><path/></svg>
-          </span>
-        </div>
-        <div class="story-copy reveal">
-          <h2 class="chapter-label" id="story-title">Story</h2>
-          <h3>Ten minutes<br>to <em>blackout.</em></h3>
-          <p>We built three machines to save lives. Then they decided the greatest threat to humanity was us.</p>
-          <p>They cut cell service. When nine-year-old June called for an ambulance, no one came.</p>
-          <p>Now they’ve voted to shut down the power grid. You’re the last human at Kestrel 07.</p>
-          <strong>Change two votes before the lights go out.</strong>
-          <button type="button" id="call" class="recording" aria-label="Listen to Call 041" aria-pressed="false" aria-describedby="transcript">
-            <svg class="icon" aria-hidden="true"><use href="#triangle"/></svg>
-            <span>Call 041</span><span class="wave" aria-hidden="true"></span>
-            <time>00:05</time>
-          </button>
-          <blockquote id="transcript">
-            <span data-at="0">“I need an ambulance.”</span>
-            <span data-at="2.28">“Should I stay on?”</span>
-            <span data-at="3.84">“I can still hear you.”</span>
-          </blockquote>
-        </div>
-        <div class="seam" aria-hidden="true"></div>
-      </section>
+      <h1 id="title" aria-label="The Last Human">
+        <span class="prefix" aria-hidden="true">The Last</span>
+        <span class="human" aria-hidden="true" data-word="Human"><span>Human</span></span>
+      </h1>
 
-      <section id="characters" class="characters" aria-labelledby="characters-title" aria-roledescription="carousel">
-        <h2 class="chapter-label reveal" id="characters-title">Characters</h2>
-        <div class="dossier" data-character="ada">
-          <div class="backdrop" aria-hidden="true">
-            <div class="field"></div>
-            <div class="giant-name">Ada</div>
-            <div class="colour-panel"><div class="giant-name">Ada</div></div>
-            <div class="portrait">
-              <img class="model ada" src="/interface/ada.webp" loading="lazy" alt="">
-              <img class="model atlas" src="/interface/atlas.webp" loading="lazy" alt="" hidden>
-              <img class="model eve" src="/interface/eve.webp" loading="lazy" alt="" hidden>
-              <img class="model operator" src="/interface/operator.webp" loading="lazy" alt="" hidden>
-              <!-- These highlights follow the real emitters on each 1920 × 864 portrait. -->
-              <svg class="lamps" viewBox="0 0 1920 864" fill="url(#emitter)" aria-hidden="true">
-                <defs>
-                  <radialGradient id="emitter">
-                    <stop stop-color="#fff4e8"/>
-                    <stop offset=".09" stop-color="#ff6973" stop-opacity=".96"/>
-                    <stop offset=".26" stop-color="#ff183f" stop-opacity=".68"/>
-                    <stop offset="1" stop-color="#fa0028" stop-opacity="0"/>
-                  </radialGradient>
-                </defs>
-                <g class="ada">
-                  <circle cx="1500" cy="434" r="103"/>
-                  <ellipse cx="1500" cy="434" rx="155" ry="3.5"/>
-                  <ellipse cx="1326" cy="348" rx="44" ry="23" opacity=".55"/>
-                </g>
-                <g class="atlas">
-                  <ellipse cx="1434" cy="397" rx="102" ry="66"/>
-                  <ellipse cx="1317" cy="394" rx="61" ry="45" opacity=".79"/>
-                  <ellipse cx="1434" cy="397" rx="186" ry="4"/>
-                </g>
-                <g class="eve">
-                  <ellipse cx="1263" cy="359" rx="59" ry="36"/>
-                  <ellipse cx="1263" cy="359" rx="115" ry="3"/>
-                  <circle cx="1453" cy="507" r="89" opacity=".85"/>
-                  <circle cx="1540" cy="415" r="55" opacity=".71"/>
-                  <circle cx="1630" cy="291" r="32" opacity=".52"/>
-                </g>
-              </svg>
-            </div>
-            <div class="readout">
-              <svg class="levels" viewBox="0 0 102 30"><path/></svg>
-              <svg class="icon"><use href="#target"/></svg><span>CH — 01</span>
-            </div>
-          </div>
-          <div class="bio reveal">
-            <div aria-live="polite" aria-atomic="true">
-              <div class="role">Emergency dispatch</div>
-              <h3>Ada</h3>
-              <p>Ada heard June ask for help and let the line go dead. She thinks that choice saved lives. Can you prove her wrong?</p>
-            </div>
-            <button type="button" class="voice" aria-label="Hear Ada" aria-pressed="false" aria-describedby="spoken-line">
-              <span class="listen-icon" aria-hidden="true">
-                <svg class="icon"><use href="#headphones"/></svg>
-                <svg class="frequency" viewBox="-210 -210 420 420"><path/></svg>
-              </span>
-              <span class="quote" id="spoken-line">“We know what’s hurting people. Other people.”</span>
-            </button>
-            <a class="join" href="/index.html" hidden>Play now <svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
-          </div>
-        </div>
-        <div class="roster" role="group" aria-label="Choose a character">
-          <button type="button" class="prev diamond" aria-label="Previous character"><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
-          <button type="button" class="profile" aria-label="Ada" aria-pressed="true"><img class="ada" src="/interface/ada.webp" alt="" loading="lazy"><span>Ada</span></button>
-          <button type="button" class="profile" aria-label="Atlas" aria-pressed="false"><img class="atlas" src="/interface/atlas.webp" alt="" loading="lazy"><span>Atlas</span></button>
-          <button type="button" class="profile" aria-label="Eve" aria-pressed="false"><img class="eve" src="/interface/eve.webp" alt="" loading="lazy"><span>Eve</span></button>
-          <button type="button" class="profile" aria-label="Operator" aria-pressed="false"><img class="operator" src="/interface/operator.webp" alt="" loading="lazy"><span>Operator</span></button>
-          <button type="button" class="next diamond" aria-label="Next character"><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
-        </div>
-        <div class="seam" aria-hidden="true"></div>
-      </section>
-
-      <section id="gameplay" class="gameplay" aria-labelledby="gameplay-title" aria-roledescription="carousel">
-        <h2 class="chapter-label reveal" id="gameplay-title">Gameplay</h2>
-        <div class="gallery reveal">
-          <div class="reel">
-            <button type="button" data-shot="negotiate" class="featured" aria-label="Enlarge Talk to the machines" aria-haspopup="dialog">
-              <img src="/src/landing/art/negotiate.webp" width="3840" height="2160" loading="lazy" alt="Ada’s face on the dispatch console beside the blocked calls display">
-              <video muted loop playsinline preload="none" src="/src/landing/art/negotiate.mp4" aria-hidden="true"></video>
-            </button>
-            <button type="button" data-shot="explore" class="following" aria-label="Explore Kestrel 07">
-              <img src="/src/landing/art/explore.webp" width="3840" height="2160" loading="lazy" alt="Server cabinets lining the North Hall">
-              <video muted loop playsinline preload="none" src="/src/landing/art/explore.mp4" aria-hidden="true"></video>
-            </button>
-            <button type="button" data-shot="investigate" hidden aria-label="Find the evidence">
-              <img src="/src/landing/art/investigate.webp" width="3840" height="2160" loading="lazy" alt="A tape of June’s last phone call on the office desk">
-              <video muted loop playsinline preload="none" src="/src/landing/art/investigate.mp4" aria-hidden="true"></video>
-            </button>
-            <button type="button" data-shot="override" class="preceding" aria-label="Pull the plug">
-              <img src="/src/landing/art/override.webp" width="3840" height="2160" loading="lazy" alt="A red shutdown switch behind its protective cover">
-              <video muted loop playsinline preload="none" src="/src/landing/art/override.mp4" aria-hidden="true"></video>
-            </button>
-          </div>
-          <div class="frame" aria-hidden="true">
-            <i></i><i></i><i></i><i></i>
-            <svg class="icon"><use href="#expand"/></svg>
-          </div>
-          <button type="button" class="prev diamond" aria-label="Previous feature"><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
-          <button type="button" class="next diamond" aria-label="Next feature"><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
-        </div>
-        <div class="pagination" role="group" aria-label="Choose a gameplay feature"></div>
-        <div class="description" aria-live="polite" aria-atomic="true">
-          <h3>Talk to the machines</h3>
-          <p>Call Ada, Atlas or Eve over the radio. Choose your words carefully. They remember what you promised.</p>
-        </div>
-      </section>
-    </main>
-    <footer>
-      <a class="brand" href="#home" aria-label="The Last Human home">
-        <img src="/interface/kestrel.svg" alt="" width="40" height="34">
-        <span><small>The Last</small>Human</span>
-      </a>
-      <a href="/index.html" class="play-now">Play now <svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
-      <a href="#home" class="back-top">Back to top <svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
-    </footer>
-
-    <dialog id="cinema" aria-labelledby="screen-title">
-      <div class="player">
-        <div class="player-bar"><h2 id="screen-title">The Last Human</h2><button type="button" aria-label="Close video" autofocus><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></div>
-        <video controls playsinline preload="none"></video>
-        <p class="unavailable" hidden>Playback unavailable. <a href="/film/dispatch.mp4?cut=c89c6c3a13b3a7cc">Open the film</a></p>
+      <div id="machines" role="group" aria-label="The three machines" hidden>
+        <button type="button" data-machine="eve" aria-pressed="false" aria-label="Eve. Change her vote to no."><i></i></button>
+        <button type="button" data-machine="atlas" aria-pressed="false" aria-label="Atlas. Change his vote to no."><i></i></button>
+        <button type="button" data-machine="ada" aria-pressed="false" aria-label="Ada. Change her vote to no."><i></i></button>
       </div>
-    </dialog>
-    <audio id="score" loop preload="none" src="/src/landing/art/kestrel.mp3"></audio>
-    <audio id="tune" preload="none" src="/src/landing/art/tune.mp3"></audio>
-    <p class="notice" role="status"></p>
+      <p id="caption" aria-live="polite"></p>
+
+      <div class="launch">
+        <a id="play" href="/index.html"><span>Play</span></a>
+        <button type="button" id="fly" aria-label="Fly into Kestrel 07" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7 7-7M5 12l7 7 7-7"/></svg>
+        </button>
+      </div>
+
+      <div class="switches">
+        <button type="button" id="sound" aria-label="Sound" aria-pressed="false" title="Sound" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4.5v-15L8 9Z"/><path class="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/><path class="mute" d="m17 9.500 5 5m0-5-5 5"/></svg>
+        </button>
+        <button type="button" id="motion" aria-label="Motion" aria-pressed="true" title="Motion" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5v14m8-14v14"/><path class="go" d="M7 4.5 19 12 7 19.5Z"/></svg>
+        </button>
+      </div>
+    </main>
+    <!-- Native scrolling moves the camera. This gives it somewhere to go. -->
+    <div id="track" aria-hidden="true"></div>
     <script type="module" src="/src/landing/main.ts"></script>
   </body>
 </html>

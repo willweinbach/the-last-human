@@ -8,7 +8,9 @@ The server forwards the released speech, audible typed messages or quick replies
 
 There is no per-player allowance of time, turns or shifts. The 15-minute security cookie renews without replaying a submitted decision. A 15-second ticket binds the session, address, robot, turn type and exact byte count. The server bounds individual holds at 24 seconds, rejects automated bursts, and checks for reused grants and simultaneous calls from the same session on each warm worker. These checks are per instance. Players on a shared network get independent sessions. Provider or hosting capacity can still affect availability.
 
-When Live is unavailable before submission the same site can recognize English with Moonshine Tiny. Fallback playback uses approved sentence IDs, a KittenTTS voice library, local device speech or captions. An uncertain transmission is never resubmitted. Denied access, timeouts and offline play leave typed dialogue, puzzle solving and the simulation available.
+The signed recording size sets the upload deadline, with four seconds for startup plus transfer at 768 kbit/s, up to 16 seconds total. The provider receives audio only after the entire recording arrives. The longest turn has a 74-second socket lifetime within an 80-second function deadline. These are per-turn safeguards. They do not change the game clock or its existing final-turn grace period.
+
+The site can recognize English with Moonshine Tiny when Live is unavailable before submission or the first server message explicitly refuses an upload that never completed. A disconnect or ambiguous timeout never authorizes resubmission. If the actor fails before speaking, the full approved caption accompanies a recording, local device speech or text. After partial sound the radio restores the complete reply in the log without replaying the decision. Denied access, timeouts and offline play leave typed dialogue, puzzle solving and the simulation available.
 
 ## Build
 

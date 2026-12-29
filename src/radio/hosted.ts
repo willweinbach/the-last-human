@@ -4,6 +4,9 @@ import {phraseId,phrases} from '../../shared/radio/phrases.ts'
 import {hz,holdSeconds,maxLine,maxReplyBytes,path,protocol,type ClientMessage,type Start,type ServerMessage,type Fault} from '../../shared/radio/wire.ts'
 import type {Agent} from '../../shared/site.ts'
 
+// The fallback transition belongs to the local player, not the server.
+export type HostedEvent=ServerMessage|{type:'fallback';stage:'recognition'|'playback'}
+
 // Share approved character audio across replays in this page only. Input,
 // typed text, transcripts and device narration never enter this cache.
 const recordings=new Map<string,ArrayBuffer>()
@@ -34,16 +37,16 @@ export class HostedLink {
  private turn?:LiveTurn
  private confirmed?:{actor:Agent;line:string}
  get streaming(){return !!this.turn}
- private sink:(event:ServerMessage|ArrayBuffer)=>void
+ private sink:(event:HostedEvent|ArrayBuffer)=>void
  private device:()=>void
  private limited:(delay:number)=>void
- constructor(sink:(event:ServerMessage|ArrayBuffer)=>void,device:()=>void,limited:(delay:number)=>void=()=>{},live=false){
+ constructor(sink:(event:HostedEvent|ArrayBuffer)=>void,device:()=>void,limited:(delay:number)=>void=()=>{},live=false){
   this.useLive=live
   this.sink=sink
   this.device=device
   this.limited=limited
  }
- private emit(event:ServerMessage|ArrayBuffer){if(!this.closed)this.sink(event)}
+ private emit(event:HostedEvent|ArrayBuffer){if(!this.closed)this.sink(event)}
  private fail(reason:Fault){this.emit({type:'error',reason})}
  private async post(body:string|ArrayBuffer,live=false){
   const deadline=AbortSignal.any([this.abort.signal,AbortSignal.timeout(12000)])
@@ -76,14 +79,20 @@ export class HostedLink {
    this.turn=undefined
    // A committed turn is never replayed. If the actor failed before
    // audio, the approved game line can still use its local recording.
-   if(played){this.emit({type:'done'});return}
-   if(this.confirmed){
-    void this.perform(this.confirmed.actor,this.confirmed.line)
+   if(played){this.fail('unavailable');return}
+   const confirmed=this.confirmed
+   if(confirmed){
+    this.emit({type:'fallback',stage:'playback'})
+    void this.perform(confirmed.actor,confirmed.line)
    }else if(start.type==='cue'){
     this.emit({type:'stream'})
+    this.emit({type:'fallback',stage:'playback'})
     void this.perform(start.scene.id,start.words)
    }else if(start.type==='text')this.result(start.words)
-   else if(!submitted&&pcm&&reason!=='limit')void this.recognize(pcm)
+   else if(!submitted&&pcm&&reason!=='limit'){
+    this.emit({type:'fallback',stage:'recognition'})
+    void this.recognize(pcm)
+   }
    else this.fail(reason)
   }
   try{

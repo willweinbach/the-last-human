@@ -339,6 +339,24 @@ test('a delayed correction at the end of a released hold cannot be dropped',asyn
  assert.equal(await heard,'Please vote no. Wait, don’t.')
 })
 
+test('untimed corrections to a late first clause stay in a released three-second recording',{timeout:9000},async t=>{
+ await Promise.all([200,400,900].map(async gap=>{
+  const {live,next,send,heard}=await studio(t,scene(newIncident(41),'ada'),true,true)
+  await next()
+  for(let i=0;i<30;i++)live.append(Buffer.alloc(4800,17))
+  live.release()
+  send('session.started')
+  for(let i=0;i<31;i++)await next()
+  // The transport has delivered the final sample and the provider clock
+  // has passed the end of the recording before the first word arrives.
+  await delay(2350)
+  send('session.input_transcript.delta','Withdraw.')
+  await delay(gap)
+  send('session.input_transcript.delta',' Wait, don’t.')
+  assert.equal(await heard,'Withdraw. Wait, don’t.',gap+' ms correction')
+ }))
+})
+
 test('released speech plays through the upstream input clock in order, then sends silence',{timeout:6000},async t=>{
  const {live,next,send}=await studio(t,scene(newIncident(41),'ada'),true,true)
  await next()

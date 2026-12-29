@@ -1,24 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {once} from 'node:events'
+import {EventEmitter,once} from 'node:events'
+import {readFileSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
 import Socket from 'ws'
 import {liveServer} from '../hosting/socket.mjs'
+import {bridge} from '../server/bridge.ts'
 import {service} from '../hosting/service.mjs'
 import {people,agents} from '../shared/site.ts'
 import {newIncident,radioBeat} from '../shared/story/core.ts'
 import {scene} from '../shared/radio/scene.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 import {phrases} from '../shared/radio/phrases.ts'
-import {protocol} from '../shared/radio/wire.ts'
+import {protocol,hostedTurnMs,uploadWindowMs,holdSeconds,hz} from '../shared/radio/wire.ts'
 import {HostedLink} from '../src/radio/hosted.ts'
+import {Radio} from '../src/radio/index.ts'
+import {Headset} from '../src/radio/audio.ts'
+import {history} from '../src/play/screens.ts'
 import {capability} from '../src/radio/network.ts'
 
 const origin='https://game.example',ip='192.0.2.111'
 const sound=ms=>Int16Array.from({length:24*ms},(_,i)=>Math.round(4700*Math.sin(i*.09))).buffer
 const spoken='I remember the call.'
-async function setup(t,early=false){
+async function setup(t,early=false,Client){
  const secret=randomBytes(48).toString('hex')
  let now=Date.now(),cookie='',calls=0
  const starts=[],requests=[],closed=[],lines=new Set([spoken])
@@ -67,7 +72,7 @@ async function setup(t,early=false){
  const prior=Object.getOwnPropertyDescriptor(globalThis,'location')
  Object.defineProperty(globalThis,'location',{configurable:true,value:new URL('/index.html',origin)})
  t.after(()=>prior?Object.defineProperty(globalThis,'location',prior):Reflect.deleteProperty(globalThis,'location'))
- t.mock.property(globalThis,'WebSocket',class extends Socket{
+ t.mock.property(globalThis,'WebSocket',Client??class extends Socket{
   constructor(target,args){
    assert.equal(String(target),'wss://game.example/api/live')
    const ws=socket(args)
@@ -81,8 +86,183 @@ async function setup(t,early=false){
   sockets.push(ws)
   return ws
  }
- return {grant,open,starts,requests,closed,lines,serviceRequest,advance:ms=>now+=ms,freeCalls:()=>calls}
+ return {grant,open,starts,requests,closed,lines,serviceRequest,model,engine,advance:ms=>now+=ms,freeCalls:()=>calls}
 }
+
+test('the longest permitted recording leaves room for upload, recognition and a verified reply',()=>{
+ const {functions}=JSON.parse(readFileSync(new URL('../hosting/vercel.json',import.meta.url),'utf8'))
+ const size=holdSeconds*hz*2
+ const limit=hostedTurnMs(size)
+ assert.equal(hostedTurnMs(0),34000)
+ assert(limit>=uploadWindowMs(size)+holdSeconds*1000+34000)
+ assert(limit+5000<=functions['api/live.mjs'].maxDuration*1000)
+})
+
+test('released recordings allow a mobile upload, and only a completely unprocessed timeout is retryable',t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ for(const [ms,upload] of [[10000,4800],[24000,4608],[24000,11520],[1000,0],[24000,0]]){
+  const packets=[],starts=[]
+  const ws=Object.assign(new EventEmitter(),{
+   readyState:Socket.OPEN,bufferedAmount:0,close(){},terminate(){},
+   send(data){packets.push(JSON.parse(data))}
+  })
+  const stop=bridge(ws,{voice:(_scene,h)=>{
+   starts.push(0)
+   return {append:buf=>starts[0]+=buf.length,release:()=>h.final('Yes.'),close(){}}
+  }},undefined,{kind:'voice',actor:'ada',bytes:ms*48})
+  ws.emit('message',Buffer.from(JSON.stringify({type:'voice',scene:scene(newIncident(42),'ada'),audible:true,duplex:true})),false)
+  t.mock.timers.tick(upload|| (ms===1000?5500:16500))
+  assert.equal(starts.length,0)
+  if(upload)assert.deepEqual(packets,[],'deadline expired at '+upload+' ms')
+  else assert.deepEqual(packets,[{type:'error',reason:'unavailable',unprocessed:true}])
+  ws.emit('message',Buffer.from(sound(ms)),true)
+  if(upload){
+   assert.deepEqual(starts,[ms*48])
+   assert.equal(packets.filter(e=>e.type==='result').length,1)
+   t.mock.timers.tick(27000+ms)
+   assert.deepEqual(packets.at(-1),{type:'error',reason:'unavailable'})
+  }else assert.equal(starts.length,0,'a late frame must be discarded after a refusal')
+  stop()
+ }
+})
+
+async function until(check){
+ const deadline=Date.now()+2200
+ while(!check()){
+  assert(Date.now()<deadline,'Hosted radio did not settle')
+  await wait(4)
+ }
+}
+
+async function heldSocket(t){
+ let socket
+ const a=await setup(t,false,class{
+  static OPEN=Socket.OPEN
+  protocol=protocol
+  readyState=Socket.OPEN
+  constructor(){socket=this;queueMicrotask(()=>this.onopen())}
+  send(data){if(data instanceof ArrayBuffer)this.sent=true}
+  close(){this.readyState=Socket.CLOSED}
+  receive(e){this.onmessage({data:JSON.stringify(e)})}
+ })
+ await capability(false)
+ return {a,socket:()=>socket}
+}
+
+const syllables=ms=>Int16Array.from({length:24*ms},(_,i)=>14000*Math.sin(i*.073)*Math.sin(i*.00039)).buffer
+
+for(const outcome of ['refused','ambiguous','disconnected','accepted'])test('hosted upload recovery is safe when '+outcome,async t=>{
+ const {a,socket:client}=await heldSocket(t)
+ const s=newIncident(7),events=[]
+ const link=new HostedLink(e=>{
+  events.push(e)
+  if(e.type==='result'){
+   playTurn(s,'ada',e.words,'voice')
+   link.send({type:'confirm',scene:scene(s,'ada'),announce:false})
+  }
+ },()=>assert.fail(),()=>assert.fail(),true)
+ t.after(()=>link.close())
+ const pcm=syllables(1000)
+ link.send({type:'voice',scene:scene(s,'ada'),audible:true,duplex:true})
+ link.send(pcm)
+ link.send({type:'release',scene:scene(s,'ada')})
+ await until(()=>client()?.sent)
+ const socket=client()
+ if(outcome==='accepted')socket.receive({type:'stream'})
+ if(outcome==='disconnected')socket.onclose()
+ else socket.receive({type:'error',reason:'unavailable',unprocessed:outcome!=='ambiguous'})
+ socket.onclose()
+ await until(()=>events.some(e=>e.type==='done'||e.type==='error'))
+ const expected=Number(outcome==='refused')
+ assert.equal(a.freeCalls(),expected)
+ assert.equal(a.requests.filter(r=>r.body instanceof ArrayBuffer).length,expected)
+ assert.equal(events.filter(e=>e.type==='result').length,expected)
+ assert.equal(s.people.ada.turns,expected)
+ assert.equal(events.at(-1).type,expected?'done':'error')
+})
+
+test('a late explicit refusal leaves enough time for one backed-up recognition, never a replay',async t=>{
+ const {a,socket}=await heldSocket(t)
+ const reading=Promise.withResolvers()
+ let attempts=0,now=100
+ a.engine.listen=()=>{attempts++;return reading.promise}
+ t.mock.method(performance,'now',()=>now)
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.method(Headset.prototype,'capture',async(_signal,append)=>({
+  stop(){},release:async()=>append(syllables(23500))
+ }))
+ t.mock.method(Headset.prototype,'playback',()=>true)
+ const s=newIncident(7),r=new Radio(s,{online:true})
+ t.after(()=>r.dispose())
+ await r.enable()
+ r.tune('ada',false)
+ await r.talk(true)
+ await r.talk(false)
+ await until(()=>socket()?.sent)
+ now+=16000
+ r.update()
+ assert(r.state.busy)
+ socket().receive({type:'error',reason:'unavailable',unprocessed:true})
+ await until(()=>attempts===1)
+ now+=10500
+ r.update()
+ assert(r.state.busy)
+ assert.equal(s.people.ada.turns,0)
+ reading.resolve('Yes.')
+ await until(()=>!r.state.busy)
+ assert.equal(s.people.ada.turns,1)
+ assert.equal(attempts,1)
+ assert.equal(a.requests.filter(r=>r.body instanceof ArrayBuffer).length,1)
+ assert.equal(a.starts.length,0)
+})
+
+for(const fault of ['before output','after words','after sound','stalled sound'])test('hosted actor failure '+fault+' preserves the committed reply and captions',async t=>{
+ const a=await setup(t)
+ let actor,now=100
+ t.mock.method(performance,'now',()=>now)
+ a.model.message=(_v,_line,h)=>{actor=h;return {close(){}}}
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.getter(Headset.prototype,'playedMs',()=>100)
+ const s=newIncident(41),r=new Radio(s,{online:true}),heard=[]
+ t.after(()=>r.dispose())
+ t.mock.method(Headset.prototype,'playback',()=>{
+  heard.push({caption:r.state.output,streaming:r.state.streaming})
+  return true
+ })
+ await r.enable()
+ r.tune('ada',false)
+ assert(r.send('Do you remember the rain?'))
+ await until(()=>actor)
+ const m=s.people.ada,reply=m.lastSaid
+ assert(reply&&reply!=='I remember the')
+ if(fault!=='before output'){
+  actor.output('I remember the',0,100)
+  await until(()=>m.lastSaid==='I remember the')
+ }
+ if(fault.endsWith('sound')){
+  actor.audio(Buffer.from(sound(150)))
+  await until(()=>r.state.output==='I remember the')
+ }
+ if(fault==='stalled sound'){
+  r.update()
+  now+=2501
+  r.update()
+ }else actor.fail('unavailable')
+ await until(()=>!r.state.busy&&!r.state.streaming&&!r.state.speaking)
+ assert.equal(m.turns,1)
+ assert.equal(m.lastSaid,reply)
+ assert.equal(m.lastReaction,reply)
+ assert.equal(m.history.at(-1).body,reply)
+ assert.equal(r.state.output,reply)
+ assert.equal(heard.length,1)
+ if(fault.endsWith('sound')){
+  assert.match(r.state.notice,/reply is in your radio log/)
+  assert.match(history(s),/I remember the… \[signal lost\]/)
+ }else assert.deepEqual(heard,[{caption:reply,streaming:false}])
+ assert.equal(a.freeCalls(),0)
+})
 
 test('website tickets require a live same-origin session, a bounded hold and one actor',async t=>{
  const a=await setup(t)
@@ -270,8 +450,25 @@ test('64 players sharing a network can all speak at once with independent sessio
  assert.equal(a.closed.length,64)
 })
 
-for(const early of [false,true])test('hosted decisions use a clean Live reading without replaying the operator, early audio '+early,{timeout:3000},async t=>{
- const a=await setup(t,early)
+for(const timing of ['none','before','after'])test('hosted decisions retire guesses without replaying the operator, guess '+timing+' confirmation',{timeout:3000},async t=>{
+ const a=await setup(t,timing==='before')
+ if(timing==='after'){
+  const {voice,live}=a.model
+  let retired
+  a.model.voice=(v,h)=>{retired=h;return voice(v,h)}
+  a.model.live=(v,recording,h)=>{
+   const actor=live(v,recording,h)
+   return {...actor,say(line){
+    // An old callback arriving during the authorized performance must
+    // neither play the guess nor terminate the replacement speaker.
+    retired.output('Unconfirmed guess.')
+    retired.audio(Buffer.from(sound(100)))
+    retired.fail('unavailable')
+    retired.end()
+    actor.say(line)
+   }}
+  }
+ }
  await capability(false)
  const s=newIncident(41),events=[],done=Promise.withResolvers()
  let expected=''

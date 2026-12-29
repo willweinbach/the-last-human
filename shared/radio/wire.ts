@@ -11,6 +11,17 @@ export const holdSeconds = 24
 export const maxLine = 500
 export const maxMessage = 48 * 1024
 
+// A released website hold is one binary frame. Allow four seconds for
+// startup plus the signed byte count at 768 kbit/s. Never extend a
+// deadline on traffic, and keep text and scripted turns unchanged.
+export function uploadWindowMs(bytes:number) {
+ return bytes>0?Math.min(16000,4000+Math.ceil(bytes/96)):0
+}
+
+export function hostedTurnMs(bytes:number) {
+ return 34000+uploadWindowMs(bytes)+Math.ceil(bytes*500/hz)
+}
+
 // One connection carries one hold-to-talk, typed exchange or in-world call.
 // Closing it invalidates both the model request and all queued audio.
 export type Start =
@@ -29,7 +40,7 @@ export type ServerMessage =
  | {type:'output'; words:string; atMs?:number; endMs?:number}
  | {type:'result'; words:string; result?:Result}
  | {type:'done'}
- | {type:'error'; reason:Fault}
+ | {type:'error'; reason:Fault; unprocessed?:true}
 
 export interface RadioState {
  microphoneTurn?:boolean

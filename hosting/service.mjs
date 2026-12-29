@@ -25,7 +25,7 @@ async function bounded(req,cap){
 
 // Session renewal protects credentials without metering play. Reject
 // bursts of automated requests independently of total turns or audio.
-export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=10500,defer,live=false}){
+export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=6000,jobMs=10500,defer,live=false}){
   const windows=new Map()
   let running=0,warming=false
   // A single native recognizer and synthesizer may be shared by fluid
@@ -84,6 +84,12 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
       h.has('sec-fetch-site')&&!['same-origin','none'].includes(h.get('sec-fetch-site')))return refuse()
     const probe=req.method==='GET'
     if(!probe&&req.method!=='POST')return fault(405,'invalid')
+    // Missing backup files must not recreate the Live ticket counters on
+    // every request. Native model loading remains independently retryable.
+    if(loadEngine){
+      try{engine=loadEngine()}catch{console.error('Radio runtime unavailable')}
+      if(live||engine?.ready)loadEngine=undefined
+    }
     if(!secret||secret.length<40||!live&&!engine?.ready)return probe?Response.json({online:false},{headers:base}):fault(503,'offline')
     if(probe&&!live&&stalled.has('listen'))return Response.json({online:false},{headers:cooldown(10000)})
     const capability={online:true,transport:'speech-v1'}

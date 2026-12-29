@@ -32,11 +32,12 @@ export class LiveTurn {
     pcm=undefined
    }catch{fail('offline')}
   }
+  let acknowledged=false
   socket.onmessage=event=>{
    if(this.closed)return
    if(event.data instanceof ArrayBuffer){
     if(!event.data.byteLength||event.data.byteLength%2||event.data.byteLength>maxPcmBytes){fail('invalid');return}
-    this.gotSound=true
+    this.gotSound=acknowledged=true
     sink(event.data)
     return
    }
@@ -46,7 +47,14 @@ export class LiveTurn {
    if(!msg||typeof msg.type!=='string'||'words' in msg&&(typeof msg.words!=='string'||msg.words.length>950)){
     fail('invalid');return
    }
-   if(msg.type==='error'){fail(msg.reason);return}
+   if(msg.type==='error'){
+    // A generic close can race with a completed decision. Only a first
+    // message explicitly rejecting an unprocessed hold permits fallback.
+    if(start.type==='voice'&&!acknowledged&&msg.reason==='unavailable'&&msg.unprocessed===true)this.submitted=false
+    fail(msg.reason)
+    return
+   }
+   acknowledged=true
    if(msg.type==='done')this.close()
    sink(msg)
   }

@@ -349,6 +349,7 @@ export class Live implements Performance {
  private lastVoiced=0
  private lastHeard=0
  private receivedThrough=0
+ private timedInput=false
  private take?:Take
  private reply?:LiveReply
  private speakerEnded=false
@@ -427,8 +428,13 @@ export class Live implements Performance {
    // A delta covers only the audio up to its timestamp. An entire
    // released recording can already be in flight when its first word lands.
    const end=frame.end_ms
-   this.receivedThrough=typeof end==='number'&&Number.isFinite(end)&&end>=0?
-    Math.max(this.receivedThrough,Math.min(this.inputMs,end)):this.inputMs
+   if(typeof end==='number'&&Number.isFinite(end)&&end>=0){
+    this.receivedThrough=Math.max(this.timedInput?this.receivedThrough:0,Math.min(this.inputMs,end))
+    this.timedInput=true
+   }else{
+    this.timedInput=false
+    this.receivedThrough=this.inputMs
+   }
    if(this.heard.length>maxLine){
     this.finished=true
     this.hooks.fail('length')
@@ -518,7 +524,13 @@ export class Live implements Performance {
    if(elapsed>=startRecoveryMs)this.recover()
    const line=hasWords(this.heard)?transcriptText(this.heard):''
    const local=elapsed>=acceptRecoveryMs&&!line?this.backup?.line:undefined
-   const delay=settleDelay(line,elapsed,now-this.lastHeard,trailing,this.lastVoiced-this.receivedThrough)
+   const missing=this.lastVoiced-this.receivedThrough
+   const sinceDelta=now-this.lastHeard
+   // A late first clause can land after the release timer has already
+   // elapsed. Unless its timestamp accounts for the tail, give a longer
+   // utterance time for a reversal measured from that clause itself.
+   const uncertain=line&&this.lastVoiced>1200&&(!this.timedInput||missing>200)
+   const delay=Math.max(settleDelay(line,elapsed,sinceDelta,trailing,missing),uncertain?1050-sinceDelta:0)
    if(local||delay<=0){
     this.finished=true
     this.recovered=!!local

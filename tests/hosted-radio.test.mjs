@@ -123,6 +123,18 @@ test('speech remains available across instances and long games, rapid bursts bac
  assert.equal((await a.request(say)).status,200)
 })
 
+test('missing backup files cannot reset Live burst counters between requests',async()=>{
+ let attempts=0
+ const a=fixture({}, {engine:undefined,live:true,loadEngine:()=>{attempts++;return {ready:false}}})
+ const ticket=()=>a.request(JSON.stringify({kind:'voice',actor:'ada',bytes:24000}),{'x-kestrel-live':'1'})
+ assert.equal((await (await a.request()).json()).live,'gpt-live-1.2')
+ for(let i=0;i<20;i++)assert.equal((await ticket()).status,200)
+ assert.equal((await ticket()).status,429)
+ a.advance(10001)
+ assert.equal((await ticket()).status,200)
+ assert.equal(attempts,1)
+})
+
 test('simultaneous calls serialize on each model, abort promptly and cannot queue indefinitely',async()=>{
  let high=0,active=0
  const a=fixture({async speak(){

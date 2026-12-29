@@ -3,7 +3,7 @@ import {WebSocketServer} from 'ws'
 import {bridge} from '../server/bridge.ts'
 import {Live} from '../server/live.ts'
 import {phrases} from '../shared/radio/phrases.ts'
-import {hz,protocol} from '../shared/radio/wire.ts'
+import {hostedTurnMs,protocol} from '../shared/radio/wire.ts'
 import {readTurn} from './access.mjs'
 
 // A public socket must never reach the loopback text interpreter, select
@@ -27,7 +27,7 @@ export function liveServer({origin,secret,model,lines,clock=Date.now}){
     res.writeHead(426,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
     res.end()
   })
-  const compact=(map,now)=>{for(const [id,entry] of map)if(entry.until<=now)map.delete(id)}
+  let sweepAt=0
   server.on('upgrade',(req,socket,head)=>{
     socket.on('error',()=>socket.destroy())
     const refuse=()=>socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
@@ -39,14 +39,19 @@ export function liveServer({origin,secret,model,lines,clock=Date.now}){
       if(offered?.length!==2||offered[0]!==protocol)return refuse()
       const now=clock(),grant=readTurn(secret,h,offered[1],now)
       if(!grant)return refuse()
-      compact(seen,now)
+      // The ticket itself is expiry checked on every upgrade. Reclaim
+      // expired replay entries once per second, outside the common path.
+      if(now>=sweepAt){
+        for(const [nonce,until] of seen)if(until<=now)seen.delete(nonce)
+        sweepAt=now+1000
+      }
       // Each player can talk throughout any number of shifts. Only a
       // replay or an overlapping turn on that same session is rejected.
       if(seen.has(grant.nonce)||active.has(grant.id))return refuse()
-      seen.set(grant.nonce,{until:grant.until})
+      seen.set(grant.nonce,grant.until)
       wss.handleUpgrade(req,socket,head,ws=>{
         active.add(grant.id)
-        const timer=setTimeout(()=>ws.terminate(),34000+Math.ceil(grant.bytes*500/hz))
+        const timer=setTimeout(()=>ws.terminate(),hostedTurnMs(grant.bytes))
         ws.once('close',()=>{clearTimeout(timer);active.delete(grant.id)})
         bridge(ws,model,undefined,{...grant,authored})
       })

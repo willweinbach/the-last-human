@@ -1,6 +1,6 @@
 import WebSocket, {type RawData} from 'ws'
 import {people,type Agent} from '../shared/site.ts'
-import {holdSeconds,hz,maxLine,maxReplyBytes,type Start,type Fault,type Result,type ServerMessage} from '../shared/radio/wire.ts'
+import {holdSeconds,hz,maxLine,maxReplyBytes,uploadWindowMs,type Start,type Fault,type Result,type ServerMessage} from '../shared/radio/wire.ts'
 import {check,choice,object,parseScene,preview,words} from './context.ts'
 import {Live,SpeechStart,type LiveHooks,type Performance} from './live.ts'
 import type {Transcribe} from './on-device.ts'
@@ -165,7 +165,11 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  }
  function finish(reason?:Fault) {
   if(closed())return
-  send(reason?{type:'error',reason}:{type:'done'})
+  // ws dispatches this frame only after the entire upload arrives. Once
+  // refused, cleanup closes this turn synchronously, even on a late frame.
+  if(grant&&phase==='capturing'&&reason==='unavailable'&&!bytes&&!live){
+   send({type:'error',reason,unprocessed:true})
+  }else send(reason?{type:'error',reason}:{type:'done'})
   cleanup()
   ws.close(1000)
   setTimeout(()=>ws.terminate(),900).unref()
@@ -374,7 +378,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    duplex=!!(model.voice&&session.duplex)
    phase='capturing'
    started=performance.now()
-   limit(grant?4000:(holdSeconds+3)*1000)
+   limit(grant?uploadWindowMs(grant.bytes):(holdSeconds+3)*1000)
    opening=new SpeechStart()
   } else if(session.type==='cue'){
    duplex=!!(session.duplex&&model.voice)

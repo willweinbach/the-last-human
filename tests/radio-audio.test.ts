@@ -148,14 +148,14 @@ test('a persistent prompt state allows the next deliberate hold but never captur
  assert.deepEqual({grants,stops,taps},{grants:2,stops:4,taps:2})
 })
 
-test('repeated ambiguous holds return to typing and a verified retry still works',async t=>{
+for(const state of ['prompt','unknown'])test('repeated ambiguous '+state+' holds return to typing and a verified retry still works',async t=>{
  let now=0,taps=0,stops=0
  const retry:boolean[]=[]
  fakeCapture(t,()=>taps++)
  t.mock.method(performance,'now',()=>now)
- fake(t,navigator,'permissions',{query:async()=>({state:'prompt'})})
+ fake(t,navigator,'permissions',state==='prompt'?{query:async()=>({state})}:undefined)
  fake(t,navigator,'mediaDevices',{getUserMedia:async()=>{
-  now+=600
+  now+=state==='prompt'?600:420
   const track=Object.assign(new EventTarget(),{enabled:true,readyState:'live',stop(){stops++;this.readyState='ended'}})
   return {getTracks:()=>[track]}
  }})

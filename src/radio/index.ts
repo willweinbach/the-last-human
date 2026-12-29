@@ -11,10 +11,10 @@ import {persuaded} from '../../shared/story/debate.ts'
 import {scene} from '../../shared/radio/scene.ts'
 import {advance} from '../../shared/story/clock.ts'
 import {claimsMapPin,playTurn,readBack,unchangedPin} from '../../shared/radio/turn.ts'
-import {holdSeconds,hz,maxLine,maxReplyBytes,type Fault,type RadioState,type Result,type ServerMessage} from '../../shared/radio/wire.ts'
+import {holdSeconds,hz,hostedTurnMs,maxLine,maxReplyBytes,uploadWindowMs,type Fault,type RadioState,type Result} from '../../shared/radio/wire.ts'
 import {Headset,level,type Capture} from './audio.ts'
 import {available,capability,Link} from './network.ts'
-import {HostedLink} from './hosted.ts'
+import {HostedLink,type HostedEvent} from './hosted.ts'
 
 const localDeadline = LIMIT - .65
 export type {RadioState} from '../../shared/radio/wire.ts'
@@ -45,17 +45,18 @@ type Turn={
  answer:string
  approved?:string
  sentAt:number
+ recognizingAt?:number
  answeredAt?:number
  drainedAt?:number
  printed?:boolean
  zeroAt?:number
- onReturn?:ServerMessage[]
+ onReturn?:HostedEvent[]
  timer?:ReturnType<typeof setTimeout>
  received:boolean
  audio:boolean
  audioParts:ArrayBuffer[]
  audioBytes:number
- stream?:{spoken:string;record?:Talk;announcement?:boolean;mapAnswer?:boolean;hint?:string;captions:{time:number;text:string}[]}
+ stream?:{spoken:string;record?:Talk;announcement?:boolean;fullCaption?:boolean;hint?:string;captions:{time:number;text:string}[]}
  audible:boolean
  done:boolean
  deciding?:boolean
@@ -323,7 +324,7 @@ export class Radio {
   return t
  }
  private connect(t:Turn) {
-  const sink=(event:ServerMessage|ArrayBuffer)=>this.receive(t,event)
+  const sink=(event:HostedEvent|ArrayBuffer)=>this.receive(t,event)
   t.link=this.hosted?new HostedLink(sink,()=>{
    if(this.current!==t||!this.play||!t.audible||!t.answer)return
    if(this.headset.device(t.id,t.answer)){
@@ -388,7 +389,7 @@ export class Radio {
    if(t.answer)t.link?.send({type:'confirm',scene:this.scene(t.id),announce:!!t.stream.announcement})
    this.markStream(t,t.stream.record)
    this.updateSpoken(t)
-   if(map||this.hosted&&!this.streaming(t))this.showMapAnswer(t)
+   if(map||this.hosted&&!this.streaming(t))this.showFullReply(t)
    else if(!t.audio&&!t.stream.spoken)this.publish({input:t.words,from:t.id,phase:'delivered',busy:true})
   }else{
    const wait=t.kind==='voice'&&t.audible
@@ -404,11 +405,11 @@ export class Radio {
   const history=this.s.people[t.id].history
   this.publish({streaming:true,streamingAt:entry?.at,streamingIndex:entry?history.indexOf(entry):undefined})
  }
- private showMapAnswer(t:Turn){
+ private showFullReply(t:Turn){
   if(!t.stream)return
-  // A mic reply can get ahead of the game. Replace any queued guess
-  // with the confirmed destination, even if the speaker is interrupted.
-  t.stream.mapAnswer=true
+  // Replace a queued guess with the confirmed destination or the
+  // complete caption for a recording, even if the actor is interrupted.
+  t.stream.fullCaption=true
   t.stream.captions=[]
   this.publish({input:'',output:t.answer,from:t.id})
  }
@@ -442,9 +443,9 @@ export class Radio {
   stream.record.body=body
   if(m.history.at(-1)===stream.record)m.lastSaid=m.lastReaction=body
   t.answer=body
-  if(unverified)this.showMapAnswer(t)
+  if(unverified)this.showFullReply(t)
  }
- private receive(t:Turn,msg:ServerMessage|ArrayBuffer) {
+ private receive(t:Turn,msg:HostedEvent|ArrayBuffer) {
   if(t!==this.current||t.done)return
   if(this.paused&&this.submitted){
    // A voluntarily released line belongs to its original channel.
@@ -472,6 +473,21 @@ export class Radio {
    return
   }
   switch(msg.type) {
+   case 'fallback':
+    if(msg.stage==='recognition'){
+     // Keep the actual release time for the game deadline. The backup
+     // recognizer gets its own timeout after a refused upload.
+     t.recognizingAt=performance.now()
+    }else{
+     // An unplayed transcript can already have replaced the answer.
+     // Restore the exact line before either recorded or device speech.
+     this.recoverLine(t)
+     t.answeredAt=performance.now()
+     this.publish({streaming:false,streamingAt:undefined,streamingIndex:undefined})
+     this.showFullReply(t)
+     this.changed()
+    }
+    break
    case 'stream':
     if(!t.held&&!t.received&&!t.stream){
      t.stream={spoken:'',announcement:t.kind==='cue',captions:[]}
@@ -512,7 +528,7 @@ export class Radio {
     break
    case 'output':
     if(t.stream&&msg.words){
-     if(t.stream.mapAnswer)break
+     if(t.stream.fullCaption)break
      const old=t.stream.spoken
      t.stream.spoken=clean(msg.words,500)
      if(!t.received&&t.kind==='voice'&&claimsMapPin(t.stream.spoken)){
@@ -521,7 +537,7 @@ export class Radio {
       break
      }
      this.updateSpoken(t)
-     if(t.stream.mapAnswer||t.printed)break
+     if(t.stream.fullCaption||t.printed)break
      // One network delta can contain several words. Spread only those
      // words across its own interval and keep audio playback independent.
      const words=t.stream.spoken
@@ -629,6 +645,7 @@ export class Radio {
    // duration. Time a stall after the last scheduled sample has played.
    t.drainedAt??=now
    if(now-t.drainedAt>=2500){
+    if(this.streaming(t)){this.failed(t,'unavailable');return}
     this.recoverLine(t,true)
     this.finish(t)
    }
@@ -642,8 +659,9 @@ export class Radio {
    this.publish({input:'',output:line,from:t.id,written:true})
   }
   // Allow separate recognition and playback budgets even for a cold start.
-  const queuedMs=this.streaming(t)&&t.kind==='voice'&&!t.received?t.micBytes*500/hz:0
-  if(now-(t.answeredAt??t.sentAt)<(this.hosted?12500+queuedMs:t.kind==='voice'?10000:7000))return
+  const queuedMs=this.streaming(t)&&t.kind==='voice'&&!t.received?
+   uploadWindowMs(t.micBytes)+(t.stream?t.micBytes*500/hz:0):0
+  if(now-(t.answeredAt??t.recognizingAt??t.sentAt)<(this.hosted?12500+queuedMs:t.kind==='voice'?10000:7000))return
   // A provisional recognition packet is never a submitted sentence.
   if(!t.answer&&!t.words){this.failed(t,'silent');return}
   if(!t.answer)this.apply(t)
@@ -745,8 +763,8 @@ export class Radio {
    catch{this.inputLost(t);return}
    if(this.current!==t)return
    t.link?.send({type:'release',scene:submitted})
-   const queuedMs=this.hosted&&this.liveModel?t.micBytes*500/hz:0
-   t.timer=setTimeout(()=>this.receive(t,{type:'error',reason:'unavailable'}),39000+queuedMs)
+   const timeout=this.hosted&&this.liveModel?hostedTurnMs(t.micBytes)+5000:39000
+   t.timer=setTimeout(()=>this.receive(t,{type:'error',reason:'unavailable'}),timeout)
    return
   }
   const id=this.s.active
@@ -1064,6 +1082,7 @@ export class Radio {
    const gap=performance.now()-this.pausedAt
    if(this.current){
     this.current.sentAt+=gap
+    if(this.current.recognizingAt!==undefined)this.current.recognizingAt+=gap
     if(this.current.zeroAt!==undefined)this.current.zeroAt+=gap
     if(this.current.answeredAt!==undefined)this.current.answeredAt+=gap
     if(this.current.drainedAt!==undefined)this.current.drainedAt+=gap

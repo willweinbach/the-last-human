@@ -40,7 +40,7 @@
       "includeFiles": "{runtime/**,node_modules/sherpa-onnx-*/**,node_modules/opus-decoder/**,node_modules/@wasm-audio-decoders/**,node_modules/@eshaz/web-worker/**,node_modules/simple-yenc/**}"
     },
     "api/live.mjs": {
-      "maxDuration": 65,
+      "maxDuration": 80,
       "includeFiles": "{runtime/lines.json,characters/*/personality.md}"
     }
   }

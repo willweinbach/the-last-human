@@ -25,6 +25,7 @@ export type RadioOptions={
  onState?:(state:RadioState)=>void
  onTextInput?:(id:Agent)=>void
  onPermission?:()=>void
+ confirmHold?:(signal:AbortSignal)=>Promise<boolean>
  onChange?:()=>void
  opening?:{first:boolean; air:()=>Bed; resume?:OpeningRecord}
 }
@@ -799,13 +800,23 @@ export class Radio {
     // when permission was already granted. No provider session or audio
     // starts until capture resolves on the same held turn.
     if(t!==this.current||!t.held||t.link||!this.active)return
-    clearTimeout(t.timer)
-    this.connect(t)
-   })
+    const early=new Link(event=>{
+     if(t.link!==early)return
+     if(t.mic)this.receive(t,event)
+     else {early.close();t.link=undefined}
+    })
+    t.link=early
+   },this.options.confirmHold)
    if(!this.active||t!==this.current||!t.held){capture.stop();return}
    t.mic=capture
    clearTimeout(t.timer)
    t.audible=this.play
+   // The local bridge expires an idle socket at 3.5 s. Retire it
+   // before that boundary even if its close event is still queued.
+   if(t.link&&performance.now()-t.sentAt>=3000){
+    t.link.close()
+    t.link=undefined
+   }
    const link=t.link??this.connect(t)
    link.send({type:'voice',scene:this.scene(id),audible:t.audible,duplex:true})
    clearTimeout(t.timer)

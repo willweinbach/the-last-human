@@ -98,9 +98,7 @@ test('an unanswered prompt releases the hold, blocks a duplicate prompt and stop
  assert.deepEqual(grants,[true])
 })
 
-test('a persistent prompt state allows the next deliberate hold but never captures a fresh permission sheet',async t=>{
- let now=0,latency=40,grants=0,stops=0,taps=0
- t.mock.method(performance,'now',()=>now)
+function fakeCapture(t:TestContext,tap:()=>void){
  class Endpoint{
   frequency={}
   Q={}
@@ -117,9 +115,15 @@ test('a persistent prompt state allows the next deliberate hold but never captur
   async close(){}
  })
  fake(t,globalThis,'AudioWorkletNode',class extends Endpoint{
-  constructor(){super();taps++}
+  constructor(){super();tap()}
   port={close:()=>{}}
  })
+}
+
+test('a persistent prompt state allows the next deliberate hold but never captures a fresh permission sheet',async t=>{
+ let now=0,latency=40,grants=0,stops=0,taps=0
+ t.mock.method(performance,'now',()=>now)
+ fakeCapture(t,()=>taps++)
  fake(t,navigator,'permissions',{query:async()=>({state:'prompt'})})
  fake(t,navigator,'mediaDevices',{getUserMedia:async()=>{
   now+=latency
@@ -142,6 +146,50 @@ test('a persistent prompt state allows the next deliberate hold but never captur
  latency=45
  ;(await hold()).stop()
  assert.deepEqual({grants,stops,taps},{grants:2,stops:4,taps:2})
+})
+
+for(const state of ['prompt','unknown'])test('a slow '+state+' mic requires new hold evidence after the grant',async t=>{
+ let now=0,taps=0,stops=0,grants=0
+ let track!:{enabled:boolean;readyState:string}
+ fakeCapture(t,()=>taps++)
+ t.mock.method(performance,'now',()=>now)
+ fake(t,navigator,'permissions',state==='prompt'?{query:async()=>({state})}:undefined)
+ fake(t,navigator,'mediaDevices',{getUserMedia:async()=>{
+  now+=600
+  track=Object.assign(new EventTarget(),{enabled:true,readyState:'live',stop(){stops++;this.readyState='ended'}})
+  return {getTracks:()=>[track]}
+ }})
+ const h=new Headset()
+ t.after(()=>h.dispose())
+ const hold=(confirm:()=>Promise<boolean>,controller=new AbortController())=>
+  h.capture(controller.signal,()=>assert.fail('Unexpected packet'),()=>assert.fail('Input lost'),
+   ok=>{assert(ok);grants++},()=>assert.fail('No preconnect'),confirm)
+ for(let i=1;i<=2;i++){
+  await assert.rejects(hold(async()=>assert.fail('Permission sheet')),/Cancelled/)
+  assert.deepEqual({stops,taps,grants},{stops:i,taps:0,grants:i})
+ }
+ const mic=await hold(async()=>{
+  assert.equal(track.enabled,false)
+  assert.equal(taps,0)
+  return true
+ })
+ assert.equal(track.enabled,true)
+ mic.stop()
+ assert.deepEqual({stops,taps,grants},{stops:3,taps:1,grants:2})
+
+ // A swallowed release has no proof. A later, cancelled confirmation
+ // must stop synchronously even if a positive result arrives afterward.
+ await assert.rejects(hold(async()=>false),/Hold unconfirmed/)
+ assert.equal(track.enabled,false)
+ assert.deepEqual({stops,taps},{stops:4,taps:1})
+ const controller=new AbortController()
+ await assert.rejects(hold(async()=>{
+  controller.abort()
+  assert.equal(track.readyState,'ended')
+  return true
+ },controller),/Hold unconfirmed/)
+ assert.equal(track.enabled,false)
+ assert.deepEqual({stops,taps},{stops:5,taps:1})
 })
 
 function resample(sampleRate:number,input:Float32Array) {

@@ -52,24 +52,27 @@ export function samples(pcm){
   return out
 }
 
-export function speechEngine(dir){
+export function speechEngine(dir,sherpa=load('sherpa-onnx-node')){
   const a=join(dir,'listen')+'/',k=join(dir,'speak')+'/'
-  const sherpa=load('sherpa-onnx-node')
   const library=JSON.parse(readFileSync(join(dir,'lines.json'),'utf8'))
   const clips=join(dir,'clips')
   const openings=new Set(existsSync(clips)?readdirSync(clips):[])
   const recorded=voiceLibrary(join(dir,'voices'))
-  let recognizer,tts
-  const loadRecognizer=()=>recognizer??=new sherpa.OfflineRecognizer({modelConfig:{numThreads:1,
+  // Keep the event loop available for Ada's recording during a cold start.
+  // Warm-up and the first hold share a load. A failed load is retryable.
+  let loading,tts
+  const loadRecognizer=()=>loading??=sherpa.OfflineRecognizer.createAsync({modelConfig:{numThreads:1,
     moonshine:{encoder:a+'encoder_model.ort',mergedDecoder:a+'decoder_model_merged.ort'},tokens:a+'tokens.txt'}})
+    .catch(error=>{loading=undefined;throw error})
   return {
-    ready:!!sherpa.OfflineRecognizer&&!!sherpa.OfflineTts&&
+    ready:typeof sherpa.OfflineRecognizer?.createAsync==='function'&&!!sherpa.OfflineTts&&
       ['encoder_model.ort','decoder_model_merged.ort','tokens.txt'].every(f=>existsSync(a+f))&&
       ['model.int8.onnx','tokens.txt','voices.bin','espeak-ng-data'].every(f=>existsSync(k+f)),
     sentence:key=>Object.hasOwn(library,key)?library[key]:undefined,
-    warm(){loadRecognizer()},
+    warm:loadRecognizer,
     async listen(audio){
-      const stream=loadRecognizer().createStream()
+      const recognizer=await loadRecognizer()
+      const stream=recognizer.createStream()
       stream.acceptWaveform({samples:audio,sampleRate:16000})
       return (await recognizer.decodeAsync(stream)).text.trim()
     },

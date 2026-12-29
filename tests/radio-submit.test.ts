@@ -93,6 +93,23 @@ test('pregranted local radio may open the link but never starts the provider on 
  assert(r.state.listening)
  await r.talk(false,true)
  assert.equal(stops,2)
+
+ // A speculative handshake can expire at the bridge (3.5 s) while
+ // the device is still opening. Only the eventual capture may start it.
+ const sent=frames.mock.callCount()
+ const slow=r.talk(true)
+ await until(()=>connected===3)
+ await delay(4000)
+ assert.equal(frames.mock.callCount(),sent)
+ assert.equal(starts,1)
+ ready()
+ await slow
+ assert(r.state.listening,r.state.notice)
+ input(packet.buffer)
+ await until(()=>starts===2)
+ assert.equal(connected,4)
+ await r.talk(false,true)
+ assert.equal(stops,3)
 })
 
 test('server recovery does not mark the mic as refused or make another recording',async t=>{

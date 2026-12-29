@@ -1,8 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {service} from '../hosting/service.mjs'
-import {samples} from '../hosting/engine.mjs'
+import {samples,speechEngine,clipKey} from '../hosting/engine.mjs'
 import {phraseId} from '../shared/radio/phrases.ts'
 import {HostedLink} from '../src/radio/hosted.ts'
 
@@ -205,6 +208,36 @@ test('an overrun quarantines only the affected native queue, including during a 
  recognition.resolve('Ready')
  await new Promise(resolve=>setImmediate(resolve))
  assert.equal((await (await b.request()).json()).online,true)
+})
+
+test('recognizer loading is shared with the first hold, leaves recordings playable and retries failures',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'kestrel-asr-'))
+ t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ writeFileSync(join(dir,'lines.json'),'{}')
+ mkdirSync(join(dir,'clips'))
+ const opener=wave()
+ writeFileSync(join(dir,'clips',clipKey('ada',phrase)+'.pcm'),opener)
+ const pending=Promise.withResolvers()
+ let builds=0,turns=0
+ const engine=speechEngine(dir,{OfflineRecognizer:{createAsync:async()=>{
+  if(++builds===1)throw Error('Cold start failed')
+  return pending.promise
+ }}})
+ await assert.rejects(engine.warm(),/Cold start failed/)
+ const warm=engine.warm()
+ const mic=engine.listen(samples(wave()))
+ assert.deepEqual(await engine.prepared('ada',phrase),opener)
+ assert.equal(builds,2)
+ assert.equal(turns,0)
+ pending.resolve({
+  createStream:()=>({acceptWaveform:({sampleRate})=>assert.equal(sampleRate,16000)}),
+  decodeAsync:async()=>{turns++;return {text:' Yes. '}}
+ })
+ await warm
+ assert.equal(await mic,'Yes.')
+ await engine.warm()
+ assert.equal(builds,2)
+ assert.equal(turns,1)
 })
 
 test('only an admitted probe schedules one recognizer warm-up, without blocking playback or disabling retries',async()=>{

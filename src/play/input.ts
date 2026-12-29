@@ -385,6 +385,38 @@ export class Input {
     this.talkButton = button
     this.h.talk(true)
   }
+  // A permission sheet may swallow a release. The saved key or pointer
+  // alone cannot establish that the player is still holding Talk.
+  async confirmTalk(signal: AbortSignal) {
+    const source = this.ptt
+    const active = () => !signal.aborted && !document.hidden && document.hasFocus() && this.ptt === source
+    if (!source || !active()) return false
+    if (source === 'pad7' || source === 'pad0') {
+      const index = this.padController.index
+      const pad = index === undefined ? undefined : navigator.getGamepads?.()[index]
+      return !!(pad?.connected && pad.buttons[Number(source.slice(3))]?.pressed)
+    }
+    const key = source === 'KeyV' ? this.talkKey : source
+    const since = performance.now()
+    return new Promise<boolean>(resolve => {
+      const events = new AbortController()
+      const finish = (confirmed: boolean) => {
+        clearTimeout(timer)
+        events.abort()
+        resolve(confirmed && active())
+      }
+      const timer = setTimeout(() => finish(false), 450)
+      const options = {signal: events.signal}
+      signal.addEventListener('abort', () => finish(false), options)
+      window.addEventListener('keydown', e => {
+        if (e.isTrusted && e.repeat && e.timeStamp >= since && eventCode(e) === key) finish(true)
+      }, options)
+      window.addEventListener('pointermove', e => {
+        if (e.isTrusted && e.timeStamp >= since && (e.buttons & 1) && String(e.pointerId) === source &&
+          this.talkButton?.hasPointerCapture(e.pointerId)) finish(true)
+      }, options)
+    })
+  }
   // Only a voluntary button or key release transmits a held turn.
   // A subsequent native lostpointercapture sees an already cleared source.
   release(source: string, cancelled = false) {

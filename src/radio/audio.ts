@@ -24,6 +24,7 @@ export class Headset {
  private disposed=false
  private requesting=false
  private approvedWith?:PermissionState|'unknown'
+ private slowRepeat=false
  private localVoices=new Map<Agent,SpeechSynthesisVoice>()
 
  async enable() {
@@ -206,7 +207,7 @@ export class Headset {
     return open()
    }):open()
   this.requesting=true
-  return new Promise<MediaStream>((resolve,reject)=>{
+  return new Promise<{stream:MediaStream;verify:boolean}>((resolve,reject)=>{
    const cancel=()=>reject(new Error('Cancelled'))
    const finish=()=>{
     this.requesting=false
@@ -215,31 +216,38 @@ export class Headset {
    signal.addEventListener('abort',cancel,{once:true})
    permission.then(stream=>{
     finish()
-    // A one-time grant can keep reporting "prompt". Trust a quick
-    // reacquisition only after a grant with the same state in this tab.
-    // A state change or time for a fresh sheet needs another hold.
-    const prompt=state!=='granted'&&(state==='denied'||this.approvedWith!==state||performance.now()-started>=350)
+    // Some browsers keep reporting "prompt", even after Allow. Discard
+    // the first slow repeat too. For consistently slow devices, require
+    // new physical input after the grant instead of guessing from time.
+    const known=state!=='denied'&&this.approvedWith===state
+    const slow=state!=='granted'&&known&&performance.now()-started>=350
+    const verify=slow&&this.slowRepeat
+    this.slowRepeat=slow
     this.approvedWith=state
-    if(signal.aborted||this.disposed||prompt){
+    if(signal.aborted||this.disposed||state!=='granted'&&(!known||slow&&!verify)){
      stream.getTracks().forEach(track=>track.stop())
      cancel()
      if(!this.disposed)settled?.(true)
-    }else resolve(stream)
+    }else{
+     if(verify)for(const track of stream.getTracks())track.enabled=false
+     resolve({stream,verify})
+    }
    },error=>{
     finish()
     if(error?.message==='Cancelled'){cancel();return}
     this.approvedWith=undefined
+    this.slowRepeat=false
     reject(new Error('Microphone unavailable'))
     if(signal.aborted&&!this.disposed)settled?.(false)
    })
   })
  }
- async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void,settled?:(granted:boolean)=>void,authorized?:()=>void):Promise<Capture> {
+ async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void,settled?:(granted:boolean)=>void,authorized?:()=>void,confirmHold?:(signal:AbortSignal)=>Promise<boolean>):Promise<Capture> {
   if(this.disposed||signal.aborted||!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone unavailable')
   const enabled=this.enable()
   const ctx=this.context
   if(!ctx?.audioWorklet)throw new Error('Microphone unavailable')
-  const stream=await this.requestInput(signal,settled,authorized)
+  const {stream,verify}=await this.requestInput(signal,settled,authorized)
   const tracks=stream.getTracks()
   const releaseMic=()=>tracks.forEach(track=>{if(track.readyState!=='ended')track.stop()})
   if(signal.aborted||this.disposed){releaseMic();throw new Error('Cancelled')}
@@ -265,6 +273,10 @@ export class Headset {
   }
   signal.addEventListener('abort',stop,{once:true})
   try {
+   if(verify){
+    if(!await confirmHold?.(signal)||signal.aborted||this.disposed)throw new Error('Hold unconfirmed')
+    for(const track of tracks)track.enabled=true
+   }
    await this.prepareCapture(ctx)
    if(!await enabled||signal.aborted||this.disposed||!tracks.some(t=>t.readyState==='live'))throw new Error('Cancelled')
    tap=new AudioWorkletNode(ctx,'kestrel-transmitter',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit'})

@@ -138,7 +138,7 @@ export function followup(m:Memory,line:string,index=m.history.length):Followup|u
   const stay=/^(?:(?:yes|okay|ok|sure) )?i(?:(?:'ll| will| can) (?:stay|be here)| (?:won't|will not) leave(?: you(?: alone)?)?)(?: eve)?$/.test(a)
   if(stay||yes||no)return {kind:'company',yes:stay||yes}
  }
- if(m.id==='eve'&&q.includes('remember what we heard')&&!line.includes('?')&&(yes||no||remembersCall.test(a))){
+ if(m.id==='eve'&&q.includes('remember what we heard')&&!line.includes('?')&&(yes||no||remembersCall.test(a)||/^no i (?:won't|will not|can't|cannot)$/.test(a))){
   const keep=yes||remembersCall.test(a)
   return {kind:'memory',yes:keep,preference:keep?'witness':undefined}
  }

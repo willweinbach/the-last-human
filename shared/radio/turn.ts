@@ -252,7 +252,7 @@ export function consistentReply(s:Story,id:Agent,line:string){
  * exchange() with deferred agent history, so improvisation does not leave a
  * second, unseen answer in memory. */
 export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?:Result,availableAtSend?:readonly FileID[],heardThrough?:number) {
- const m=s.people[id],at=m.history.length,prev=m.stance,old=m.lastHeard
+ const m=s.people[id],prev=m.stance,old=m.lastHeard
  const ready=persuaded(m)
  const local=result&&localReading(s,id,line)
  const mode=result?dialogueMode(s,id,line):'fact'
@@ -261,9 +261,10 @@ export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?
  // judgment. For other turns keep the validated intent from the interpreter.
  const reading=interpreted&&mode==='open'?parseReading(interpreted.reading):
   interpreted?.reading.argument&&local?{...local,argument:interpreted.reading.argument}:undefined
- const reaction=exchange(s,id,line,'voice',reading,undefined,availableAtSend,heardThrough)
+ // Delay the robot's reply while preserving the actual input channel.
+ // Typed words must not acquire speech-recognition corrections.
+ const reaction=exchange(s,id,line,via,reading,undefined,availableAtSend,heardThrough,true)
  if (!reaction.response)return reaction
- if (m.history[at]?.speaker==='you')m.history[at].via=via
  const draft=clean(interpreted?.reply,260)
  // Preserve an explicit answer about the operator's identity. A private
  // conversation can introduce a new name or leave only a pass number.

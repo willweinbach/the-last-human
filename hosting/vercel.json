@@ -37,7 +37,7 @@
   "functions": {
     "api/radio.mjs": {
       "maxDuration": 15,
-      "includeFiles": "{runtime/**,node_modules/sherpa-onnx-*/**}"
+      "includeFiles": "{runtime/**,node_modules/sherpa-onnx-*/**,node_modules/opus-decoder/**,node_modules/@wasm-audio-decoders/**,node_modules/@eshaz/web-worker/**,node_modules/simple-yenc/**}"
     }
   }
 }

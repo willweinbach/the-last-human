@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync, statSync} from 'node:fs'
 import {test} from 'node:test'
+import {ranges,speed,duration,captions} from '../tools/first-call.mjs'
+import {openingFiles} from '../tools/portable/build.mjs'
 
 const src = file => new URL('../Cinema/Signal/' + file, import.meta.url)
 const read = file => readFileSync(src(file), 'utf8')
@@ -55,6 +57,40 @@ test('English subtitles follow the actual words in each trimmed, retimed recordi
 })
 
 const short = JSON.parse(read('short/edit.json'))
+
+test('First Call keeps June, the threat, both choices and their cost in fifteen synchronized cues',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  assert.equal(openingFiles(html).name,'first-call')
+  assert(Math.abs(duration-35.5)<.04)
+  const source=read('short/dispatch.vtt')
+  const cues=captions(source).trim().split(/\r?\n\r?\n/).slice(1)
+  assert.equal(cues.length,15)
+  let i=0,offset=0,previous=0
+  const body=[]
+  for(const [a,b] of ranges){
+    for(const cue of source.trim().split(/\r?\n\r?\n/).slice(1)){
+      const [times,...original]=cue.split(/\r?\n/)
+      const [start,end]=times.split(' --> ').map(seconds)
+      if(start<a/short.rate||end>b/short.rate)continue
+      const [timing,...rows]=cues[i++].split('\n')
+      const [on,off]=timing.split(' --> ').map(seconds)
+      assert.equal(normalize(rows.join(' ')),normalize(original.join(' ')))
+      assert(rows.length<=2&&rows.every(row=>row.length<=40))
+      assert(Math.abs(on-(start+offset-a/short.rate)/speed)<.00051)
+      assert(Math.abs(off-(end+offset-a/short.rate)/speed)<.00051)
+      assert(on>=previous&&off-on>1&&off<=duration)
+      previous=off
+      body.push(rows.join(' '))
+    }
+    offset+=(b-a)/short.rate
+  }
+  assert.equal(i,cues.length)
+  const story=body.join(' ')
+  for(const line of ['[June] I need an ambulance.', 'Ada blocked the call.', 'June died.',
+    'shut down the whole power grid', 'In ten minutes, even the hospitals go dark.',
+    'the last human here', 'Convince two of them to vote no.', 'one digit from each',
+    'Enter the code in the Plant.', 'It erases all three.'])assert(story.includes(line),line)
+})
 
 test('Dispatch uses 75 seconds of the Signal cameras and keeps the ending in sync', () => {
   const {width, height, safe, rate, frames, shots, dialogueLifts} = short

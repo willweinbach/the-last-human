@@ -56,6 +56,29 @@ type Menu = 'briefing' | 'help' | 'pause' | 'settings' | 'quit' | 'bindings'
 type Panel = 'view' | 'station' | 'map' | 'radio' | 'quick' | 'inspect'
 const query = new URLSearchParams(location.search)
 
+// A drawer survives many frames. Replace the references whenever the
+// drawer or the live transcript is rebuilt, including channel changes.
+function receiverNodes(drawer: HTMLElement) {
+  const meter = $('.meter', drawer)
+  return {
+    line: $('[data-live-text]', drawer),
+    reply: $('[data-live-reply]', drawer),
+    transcript: $('.transcript', drawer),
+    objective: $('.radio-objective b', drawer),
+    detail: $('.radio-objective p', drawer),
+    phase: $('.phase', drawer),
+    meter,
+    stance: $('.tuning small', drawer),
+    files: $('.file-count', drawer),
+    call: $('[data-go="ptt"]', drawer),
+    replies: $('.compose [data-go="quick"]', drawer),
+    cue: $('.cue-notice', drawer),
+    clock: $('.panel-time', drawer),
+    level: '',
+    listening: meter.classList.contains('talk')
+  }
+}
+
 export class Client {
   pref = preferences()
   private timing = new PictureTiming()
@@ -69,6 +92,7 @@ export class Client {
   private item?: {id: FileID; detail: boolean; fromRadio: boolean}
   private closeUp?: CloseUp
   private followTranscript = true
+  private radioNodes?: ReturnType<typeof receiverNodes>
   private previewed?: Destination
   radioTab: RadioTab = 'talk'
   hud = new Instruments()
@@ -394,6 +418,7 @@ export class Client {
       online: true,
       opening: {first: this.shiftsPlayed === 0, air: () => this.sound!.air, resume: resume?.opening},
       audible: this.pref.audible,
+      onPermission: () => {this.pressedAt = undefined},
       onTextInput: id => {
         if (this.status === 'play' && !this.menu && !this.s.ending && this.s.active === id)
           this.voiceFallback()
@@ -763,6 +788,7 @@ export class Client {
       if (reminder) this.hud.toast(this.s, reminder, 6)
     }
     this.panel = panel
+    this.radioNodes = undefined
     this.previewed = undefined
     if (panel !== 'station') this.station = undefined
     if (panel !== 'inspect') this.item = undefined
@@ -881,6 +907,7 @@ export class Client {
         $('.transcript', this.drawer).innerHTML = history(this.s, this.radio?.state)
         follow = true
         $('.shutdown-slots', this.drawer).outerHTML = codeSlots(this.s)
+        this.radioNodes = undefined
       } else {
         const markup = this.panelMarkup()
         if (this.markup !== markup) this.rebuild(markup)
@@ -917,58 +944,66 @@ export class Client {
       }
     }
     if (this.panel === 'radio') {
+      const ui = this.radioNodes ??= receiverNodes(this.drawer)
       const state = this.radio!.state
       if (state.streaming) {
         // Only the active line changes on an audio packet. Keep the input,
         // earlier messages, selection and scroll position intact.
-        const line = $('[data-live-text]', this.drawer)
+        const line = ui.line
         if (line && line.textContent !== state.output) {
           text(line, state.output)
-          show($('[data-live-reply]', this.drawer), !!state.output)
+          show(ui.reply, !!state.output)
           follow = inTalk
         }
       }
       if (follow && this.followTranscript) {
         // Status and reprisal rows can resize the transcript later in this frame.
-        const transcript = $('.transcript', this.drawer)
+        const transcript = ui.transcript
         queueMicrotask(() => {
           if (transcript.isConnected) transcript.scrollTop = transcript.scrollHeight
         })
       }
       const objective = this.nav.objective
       if (objective) {
-        text($('.radio-objective b', this.drawer), objective.label)
-        text($('.radio-objective p', this.drawer), objective.detail)
+        text(ui.objective, objective.label)
+        text(ui.detail, objective.detail)
       }
-      text($('.phase', this.drawer), phase(state))
-      const meter = $('.meter', this.drawer)
-      meter.classList.toggle('talk', state.listening)
-      meter.style.setProperty('--signal-level', String(Math.min(1, state.level * 1.3)))
+      text(ui.phase, phase(state))
+      const meter = ui.meter
+      if (ui.listening !== state.listening) {
+        ui.listening = state.listening
+        meter.classList.toggle('talk', state.listening)
+      }
+      const level = String(Math.min(1, state.level * 1.3))
+      if (ui.level !== level) {
+        ui.level = level
+        meter.style.setProperty('--signal-level', level)
+      }
       const a = this.s.active ?? 'ada'
-      text($('.tuning small', this.drawer), titleCase(stanceName(this.s.people[a].stance)))
+      text(ui.stance, titleCase(stanceName(this.s.people[a].stance)))
       text(
-        $('.file-count', this.drawer),
+        ui.files,
         String(this.s.inventory.length + agents.filter(id => this.s.people[id].message).length)
       )
-      const call = $('[data-go="ptt"]', this.drawer)
+      const call = ui.call
       if (call) {
         const action = voiceAction(state)
         const local = !action
         if (call.hidden !== local) {
-          const replies = $('.compose [data-go="quick"]', this.drawer)
+          const replies = ui.replies
           if (local && document.activeElement === call) replies.focus({preventScroll: true})
           show(call, !local)
           replies.classList.toggle('primary', local)
         }
         text(call, action)
       }
-      const cue = $('.cue-notice', this.drawer)
+      const cue = ui.cue
       if (cue) {
         text(cue, state.notice)
         show(cue, !!state.notice)
       }
     }
-    const clock = $('.panel-time', this.drawer)
+    const clock = this.radioNodes ? this.radioNodes.clock : $('.panel-time', this.drawer)
     if (clock) text(clock, displayTime(remaining(this.s)))
   }
   rebuild(markup: string) {
@@ -982,6 +1017,7 @@ export class Client {
     const action = focus?.dataset.go
     const reading = focus?.closest('details')?.dataset.read
     const useFocus = focus && this.drawer.contains(focus)
+    this.radioNodes = undefined
     this.drawer.innerHTML = this.markup = markup
     labels(this.drawer, this.pref.keys)
     for (const el of this.drawer.querySelectorAll<HTMLDetailsElement>('details'))

@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
@@ -45,22 +45,23 @@ test('voice remains queued while resume is pending, including a second pause',as
  h.dispose()
 })
 
+function fake(t:TestContext,target:object,key:string,value:unknown){
+ const previous=Object.getOwnPropertyDescriptor(target,key)
+ Object.defineProperty(target,key,{value,configurable:true})
+ t.after(()=>{
+  if(previous)Object.defineProperty(target,key,previous)
+  else Reflect.deleteProperty(target,key)
+ })
+}
+
 test('an unanswered prompt releases the hold, blocks a duplicate prompt and stops a late grant',async t=>{
- const fake=(target:object,key:string,value:unknown)=>{
-  const previous=Object.getOwnPropertyDescriptor(target,key)
-  Object.defineProperty(target,key,{value,configurable:true})
-  t.after(()=>{
-   if(previous)Object.defineProperty(target,key,previous)
-   else Reflect.deleteProperty(target,key)
-  })
- }
  let requests=0,stops=0,grant!:()=>void
- fake(globalThis,'AudioContext',class {
+ fake(t,globalThis,'AudioContext',class {
   audioWorklet={}
   state='running'
   async close(){}
  })
- fake(navigator,'mediaDevices',{getUserMedia:()=>{
+ fake(t,navigator,'mediaDevices',{getUserMedia:()=>{
   requests++
   return new Promise(resolve=>{
    grant=()=>resolve({getTracks:()=>[{stop:()=>{stops++}}]})
@@ -80,6 +81,67 @@ test('an unanswered prompt releases the hold, blocks a duplicate prompt and stop
  await Promise.resolve()
  assert(!device.waitingForInput)
  assert.equal(stops,1)
+
+ // Permission may have been reset since the last grant. Even when a
+ // system sheet eats the key-up, this hold must never become a recording.
+ fake(t,navigator,'permissions',{query:async()=>({state:'prompt'})})
+ const grants:boolean[]=[]
+ const held=new AbortController()
+ const swallowed=device.capture(held.signal,()=>assert.fail('Unreleased audio'),ignore,ok=>grants.push(ok))
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(requests,2)
+ grant()
+ await assert.rejects(swallowed,/Cancelled/)
+ assert(!held.signal.aborted)
+ assert(!device.waitingForInput)
+ assert.equal(stops,2)
+ assert.deepEqual(grants,[true])
+})
+
+test('a persistent prompt state allows the next deliberate hold but never captures a fresh permission sheet',async t=>{
+ let now=0,latency=40,grants=0,stops=0,taps=0
+ t.mock.method(performance,'now',()=>now)
+ class Endpoint{
+  frequency={}
+  Q={}
+  gain={}
+  connect(next:Endpoint){return next}
+  disconnect(){}
+ }
+ fake(t,globalThis,'AudioContext',class extends EventTarget {
+  state='running'
+  audioWorklet={addModule:async()=>{}}
+  createMediaStreamSource(){return new Endpoint()}
+  createBiquadFilter(){return new Endpoint()}
+  createGain(){return new Endpoint()}
+  async close(){}
+ })
+ fake(t,globalThis,'AudioWorkletNode',class extends Endpoint{
+  constructor(){super();taps++}
+  port={close:()=>{}}
+ })
+ fake(t,navigator,'permissions',{query:async()=>({state:'prompt'})})
+ fake(t,navigator,'mediaDevices',{getUserMedia:async()=>{
+  now+=latency
+  const track=Object.assign(new EventTarget(),{readyState:'live',stop(){stops++;this.readyState='ended'}})
+  return {getTracks:()=>[track]}
+ }})
+ const h=new Headset()
+ t.after(()=>h.dispose())
+ const hold=()=>h.capture(new AbortController().signal,()=>assert.fail('No audio'),()=>assert.fail('No interruption'),
+  ok=>{assert(ok);grants++},()=>assert.fail('No preconnect without explicit permission'))
+ await assert.rejects(hold(),/Cancelled/)
+ assert.deepEqual({grants,stops,taps},{grants:1,stops:1,taps:0})
+ const mic=await hold()
+ assert.equal(stops,1)
+ mic.stop()
+ assert.deepEqual({grants,stops,taps},{grants:1,stops:2,taps:1})
+ latency=720
+ await assert.rejects(hold(),/Cancelled/)
+ assert.deepEqual({grants,stops,taps},{grants:2,stops:3,taps:1})
+ latency=45
+ ;(await hold()).stop()
+ assert.deepEqual({grants,stops,taps},{grants:2,stops:4,taps:2})
 })
 
 function resample(sampleRate:number,input:Float32Array) {

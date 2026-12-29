@@ -15,7 +15,7 @@ export async function capability(connect:boolean,signal?:AbortSignal) {
  if(!response.ok||!response.headers.get('content-type')?.startsWith('application/json'))return
  const data=await response.json()
  if(data?.online===true)return {online:true as const,token:data.token as string|undefined,hosted:data.transport==='speech-v1'}
- if(data?.online===false)return {online:false as const,retry:retryDelay(response)}
+ if(data?.online===false)return {online:false as const,retry:retryDelay(response),limited:data.reason==='limit'&&retryDelay(response)>0}
 }
 // Only an explicit local response rules voice out. A failed probe should
 // leave an operator a way to try again without opening a microphone.

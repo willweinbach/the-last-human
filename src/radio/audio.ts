@@ -23,7 +23,7 @@ export class Headset {
  private until=0
  private disposed=false
  private requesting=false
- private accepted=false
+ private approvedWith?:PermissionState|'unknown'
  private localVoices=new Map<Agent,SpeechSynthesisVoice>()
 
  async enable() {
@@ -186,16 +186,21 @@ export class Headset {
    throw error
   })
  }
- private requestInput(signal:AbortSignal,settled?:(granted:boolean)=>void) {
+ private requestInput(signal:AbortSignal,settled?:(granted:boolean)=>void,authorized?:()=>void) {
   if(this.requesting)throw new Error('Permission pending')
-  const open=()=>navigator.mediaDevices.getUserMedia({
-   video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
-  })
+  let state:PermissionState|'unknown'='unknown'
+  let started=0
+  const open=()=>{
+   started=performance.now()
+   if(state==='granted')authorized?.()
+   return navigator.mediaDevices.getUserMedia({
+    video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
+   })
+  }
   // A permission sheet can swallow the physical key-up. A grant from
   // that sheet authorizes future holds, never the prompt itself.
-  let prompt=!this.accepted
   const permission=navigator.permissions?.query?navigator.permissions.query({name:'microphone' as PermissionName})
-   .then(p=>{prompt=p.state!=='granted'},()=>{})
+   .then(p=>{state=p.state},()=>{})
    .then(()=>{
     if(signal.aborted||this.disposed)throw new Error('Cancelled')
     return open()
@@ -210,7 +215,11 @@ export class Headset {
    signal.addEventListener('abort',cancel,{once:true})
    permission.then(stream=>{
     finish()
-    this.accepted=true
+    // A one-time grant can keep reporting "prompt". Trust a quick
+    // reacquisition only after a grant with the same state in this tab.
+    // A state change or time for a fresh sheet needs another hold.
+    const prompt=state!=='granted'&&(state==='denied'||this.approvedWith!==state||performance.now()-started>=350)
+    this.approvedWith=state
     if(signal.aborted||this.disposed||prompt){
      stream.getTracks().forEach(track=>track.stop())
      cancel()
@@ -219,18 +228,18 @@ export class Headset {
    },error=>{
     finish()
     if(error?.message==='Cancelled'){cancel();return}
-    this.accepted=false
+    this.approvedWith=undefined
     reject(new Error('Microphone unavailable'))
     if(signal.aborted&&!this.disposed)settled?.(false)
    })
   })
  }
- async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void,settled?:(granted:boolean)=>void):Promise<Capture> {
+ async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void,settled?:(granted:boolean)=>void,authorized?:()=>void):Promise<Capture> {
   if(this.disposed||signal.aborted||!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone unavailable')
   const enabled=this.enable()
   const ctx=this.context
   if(!ctx?.audioWorklet)throw new Error('Microphone unavailable')
-  const stream=await this.requestInput(signal,settled)
+  const stream=await this.requestInput(signal,settled,authorized)
   const tracks=stream.getTracks()
   const releaseMic=()=>tracks.forEach(track=>{if(track.readyState!=='ended')track.stop()})
   if(signal.aborted||this.disposed){releaseMic();throw new Error('Cancelled')}

@@ -26,9 +26,9 @@ async function bounded(req,cap){
 // An expiring, signed counter travels in a host-only cookie across cold
 // starts. The per-instance windows also bound churn and concurrent replay.
 // They are not a distributed usage ledger. There is no metered provider.
-export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=10500}){
+export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=10500,defer}){
   const windows=new Map()
-  let running=0
+  let running=0,warming=false
   // A single native recognizer and synthesizer may be shared by fluid
   // requests on a warm instance. Serialize each model independently.
   const tails={listen:Promise.resolve(),speak:Promise.resolve()}
@@ -103,11 +103,20 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
     const retry=Math.max(blocked(ip,40,now),blocked('total',180,now),
       s?blocked(s.id,maxCalls,now):blocked('issue'+ip,8,now),
       s&&(s.calls>=maxCalls||s.ms>=maxMs)?s.until-now:0)
-    if(retry)return probe?Response.json({online:false},{headers:cooldown(retry)}):limit(retry)
+    if(retry)return probe?Response.json({online:false,reason:'limit'},{headers:cooldown(retry)}):limit(retry)
     if(probe){
       if(!s){
         if(!admit('issue'+ip,8,60_000,now))return limit(60_000)
         s={until:now+ttl,id:randomBytes(12).toString('hex'),calls:0,ms:0}
+      }
+      // After the first admitted game probe only, load the recognizer
+      // without opening a mic, decoding audio or delaying the response.
+      // A failed warm-up leaves normal lazy initialization available.
+      if(!warming&&engine.warm&&defer){
+        warming=true
+        const warm=new Promise(resolve=>setImmediate(resolve)).then(()=>
+          enqueue('listen',new AbortController().signal,()=>engine.warm())).catch(()=>{})
+        defer(warm)
       }
       return Response.json(capability,{headers:headers(s,ip,now)})
     }
@@ -142,7 +151,7 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
       if(parts.some(x=>!x)||parts.join(' ').length>320)return new Response(null,{status:204,headers:headers(s,ip,now)})
       if(req.signal.aborted)return fault(400,'invalid')
       const line=parts.join(' ')
-      const pcm=engine.prepared?.(data.actor,line)??await enqueue('speak',req.signal,()=>engine.speak(data.actor,line))
+      const pcm=await engine.prepared?.(data.actor,line,data.keys)??await enqueue('speak',req.signal,()=>engine.speak(data.actor,line))
       if(!pcm)return fault(503,'busy')
       if(!pcm.length||pcm.length>960000)return new Response(null,{status:204,headers:headers(s,ip,now)})
       return new Response(pcm,{headers:{...headers(s,ip,now),'Content-Type':'application/octet-stream'}})

@@ -45,8 +45,17 @@ const reserved = /^(?:what if|did|are (?:the|my|those)|can (?:i|we) (?:use|keep|
 const present = /^(?:(?:then|please|just|always|try|instead|so|now|really|immediately|only|first) )*(?:save|send|unblock|patch|preserve|transfer|open|answer|show|release|publish|post|go|use|place|put|pass|protect|take|speak|bring|warn|let|offer|switch|dispatch|call|keep|leave|staff|give|trace|move|ask|run|record|screen|intercept|report|contact|filter|expose|tell|leak|print|play|share|reach|find|get|alert|trust|black out|mask|blur|cut|back|copy|hide|redact|remove|write|submit|separate|flag|allow|treat|hold|make|look|forward|hand|file|reserve|set|monitor|approach|notify|connect|talk|force|sell|sign|store|spread|appeal|stay|upload)\b/
 const companionship = /\b(?:company|stay(?:ing)? (?:with|here|on the (?:radio|line))|on this channel|not alone|alone with|keep talking|remember me|remember you$|i'll stay|save you$|for you$|i(?: will|'ll) (?:make (?:a |you a )?copy|copy (?:you|eve)|keep you awake)$)\b/
 
+// The classifier hears "wrong" strongly in an uncontracted denial.
+// Keep the negative with its sentence and use the same reading for
+// both the consequence and the response to the opening question.
+export function defendsDecision(q:string) {
+ const answer=q.replace(/^(?:(?:well|uh|um|no|nope|i think) )+| (?:ada|atlas|eve)$/g,'')
+ return /^you(?:(?:'re| are| were) (?:definitely |absolutely )?(?:right|not (?:really )?wrong)| (?:aren't|weren't) (?:really )?wrong)(?: at all)?$/.test(answer)
+}
+
 /** Guard the older exact readings and the broader meanings in the same way. */
 export function rejected(q:string) {
+ if(defendsDecision(q))return true
  if(/\b(?:you(?:'re| are) about to|your plan|the blackout)\b.*\b(?:wipe out|destroy|erase)\b.*\b(?:only|last)\b.*\b(?:proof|evidence)\b/.test(q)&&
   !/\b(?:i|we|should|please|help|let|fine|don't|not)\b/.test(q))return false
  return /\b(?:(?:be|is|are|am|was|were|'s|'re|'m|stay|do|manage) (?:all |just |totally |perfectly |completely |still |probably )*(?:fine|okay|ok|alright|all right)|(?:fine|okay|ok) (?:with(?:out)?|by|if)|(?:fine|okay|ok|alright|all right|good) (?:then )?(?:cut|kill|shut|turn|do|go|pull|let)|safe|harmless|unharmed|just fine|no problem|no trouble|no danger|no (?:one|body) (?:will |would )?(?:die|suffer|be hurt)|no (?:casualties|deaths)|nothing bad|won't be any (?:deaths|casualties)|(?:no ?(?:one|body)|none of us) (?:will |would )?have (?:trouble|difficulty)|who cares|doesn't matter|don't mind|already knows?|deserve\w* to (?:be )?(?:die|dead|eras\w*|delet\w*)|better off dead|good riddance|(?:not|never) (?:going to|gonna|willing to|want to)|don't (?:want|bother|try)|doesn't (?:need|depend)|unanswered|because i said so)\b/.test(q)&&

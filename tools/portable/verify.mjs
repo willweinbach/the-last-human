@@ -29,7 +29,10 @@ const env=process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{}
 const absent=spawnSync(process.execPath,[...launch,'--radio-env'],{env,encoding:'utf8',timeout:8000})
 assert.equal(absent.status,1)
 assert.match(absent.stderr,/needs OPENAI_API_KEY/)
-const child=spawn(process.execPath,[...launch,'--port','0'],{env:{...env,OPENAI_API_KEY:'unused-offline-fixture'}})
+// The relocated offline server binds an ephemeral loopback port. Newer
+// Node permission modes also gate listen(), even on 127.0.0.1.
+const network=process.allowedNodeEnvironmentFlags.has('--allow-net')?['--allow-net']:[]
+const child=spawn(process.execPath,[...network,...launch,'--port','0'],{env:{...env,OPENAI_API_KEY:'unused-offline-fixture'}})
 const ended=once(child,'exit')
 const timer=setTimeout(()=>child.kill(),30000)
 try{

@@ -1,3 +1,4 @@
+import {defendsDecision} from './ideas.ts'
 import {powered,signed} from './core.ts'
 import {juneAnswer,remembersCall} from './followup.ts'
 import {withoutMapHint} from './markers.ts'
@@ -187,9 +188,9 @@ export function openingAnswer(s:Story,m:Memory,r:Reading){
  const yes=stance==='yes',no=stance==='no',unsure=stance==='unsure',why=stance==='why'
  if(m.id==='ada'){
   if(/(?:am i wrong again\?|was i wrong\?|tell me (?:i'm|i was) wrong\.)$/.test(last)){
-   if(unsure)return 'I didn’t know either. I made the call anyway. Who pays for it if I’m wrong about the power?'
+   if(unsure||a==='i am not sure')return 'I didn’t know either. I made the call anyway. Who pays for it if I’m wrong about the power?'
    if(why)return 'I could hear people planning attacks. I cut the phones to stop them. Who could have screened those calls?'
-   if(no||/^(?:you(?:'re| are| were) (?:right|not(?: wrong)?$)|you did (?:the right thing|your best)|you (?:aren't|weren't)(?: wrong)?$|you had no choice)\b/.test(a))
+   if(no||defendsDecision(a)||a==='not at all'||/^(?:you(?:'re| are| were) (?:right|not(?: wrong)?$)|you did (?:the right thing|your best)|you (?:aren't|weren't)(?: wrong)?$|you had no choice)\b/.test(a))
     return 'I said that to myself when June called. Who am I leaving out this time?'
    if(yes||/^(?:you (?:did|didn't|couldn't|cannot|can't|can not|should|were|are|let|killed|know|lost|made|had|should've|could've)|you(?:'re|ve)|she (?:was|needed|should)|june (?:was|needed|should)|(?:very |dead |completely )?wrong|obviously|a (?:kid|child)|of course)\b/.test(a))
     return 'A patient on a machine had no part in those attacks. I made them pay for it. Who could screen those calls instead?'

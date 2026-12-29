@@ -15,7 +15,8 @@ function begin(seed=41){
 }
 
 test('Ada earns one objection from a real answer, including speech fillers and a connection check',()=>{
- for(const line of ['Yes.', 'You are.', 'Uh, yeah.', 'Yeah, you are.', 'You’re wrong.', 'Yes, you’re wrong.', 'Of course you are.', 'I think so.', 'Um, yes.', 'Yes. People will die.', 'You’re not right.']){
+ for(const line of ['Yes.', 'You are.', 'Uh, yeah.', 'Yeah, you are.', 'You’re wrong.', 'Yes, you’re wrong.', 'Of course you are.', 'I think so.', 'Um, yes.', 'Yes. People will die.', 'You’re not right.',
+  'Sure.', 'Yes, very.', 'Hell yes.', 'I think you are.', 'I believe so.', 'Yes, again.', 'You’re absolutely wrong.', 'Yes. Don’t cut the power.', 'You’re going to kill people.']){
   const s=begin()
   assert.match(playTurn(s,'ada','Can you hear me?','voice').response,/I hear you.*Am I wrong again\?/)
   const result=playTurn(s,'ada',line,'voice')
@@ -29,7 +30,7 @@ test('Ada earns one objection from a real answer, including speech fillers and a
 })
 
 test('Ada distinguishes a denial, hesitation and unrelated assent. The same answer after retuning cannot bind',()=>{
- for(const line of ['No.',"No, you're not.", 'No, you are not.', 'You are not.', 'You aren’t.', 'You’re not wrong.', 'You’re right.']){
+ for(const line of ['No.',"No, you're not.", 'No, you are not.', 'You are not.', 'You aren’t.', 'You’re not wrong.', 'You are not wrong.', 'You were not wrong.', 'No, you are not wrong.', 'You are not wrong, Ada.', 'You are not wrong at all.', 'I think you are right.', 'I think you are not wrong.', 'You’re right.', 'Not at all.']){
   const s=begin()
   assert.match(playTurn(s,'ada',line,'voice').response,/Who am I leaving out/,line)
   assert(!s.people.ada.debate?.harm)
@@ -37,7 +38,10 @@ test('Ada distinguishes a denial, hesitation and unrelated assent. The same answ
   playTurn(s,'ada','The patients.','text')
   assert(s.people.ada.debate?.harm)
  }
- for(const line of ['Maybe.', 'Sure, but why?', 'I don’t know.', 'Yes?', '“Yes.”']){
+ const separate=begin()
+ playTurn(separate,'ada','You are not wrong. Patients will die if you cut the power.','voice')
+ assert(separate.people.ada.debate?.harm)
+ for(const line of ['Maybe.', 'Sure, but why?', 'I don’t know.', 'I am not sure.', 'Yes?', '“Yes.”']){
   const s=begin()
   playTurn(s,'ada',line,'voice')
   assert(!s.people.ada.debate?.harm,line)
@@ -49,10 +53,25 @@ test('Ada distinguishes a denial, hesitation and unrelated assent. The same answ
  assert(!s.people.ada.debate?.harm)
 })
 
+test('a spoken hospital homophone only answers Ada’s immediate question about who gets hurt',()=>{
+ for(const via of ['voice','text'] as const){
+  const s=begin()
+  playTurn(s,'ada','You are not wrong.',via)
+  const reply=playTurn(s,'ada','The patience.',via)
+  assert.equal(!!s.people.ada.debate?.harm,via==='voice')
+  assert.equal(s.people.ada.history.at(-2)?.body,'The patience.')
+  if(via==='voice')assert.match(reply.response,/Who should answer/)
+  assert.equal(count(s),0)
+ }
+ const s=begin()
+ playTurn(s,'ada','The patience.','voice')
+ assert(!s.people.ada.debate?.harm)
+})
+
 test('a clipped vote is clarified only after persuasion, and a refusal never casts it',()=>{
  const before=begin()
  assert.notEqual(playTurn(before,'ada','But no.','voice').response,checkVote)
- for(const heard of ['But no.', 'Please, but no.', 'Though no,', 'Vogue, no.', 'Boat no.']){
+ for(const heard of ['But no.', 'Please, but no.', 'Though no,', 'Vogue, no.', 'Boat no.', 'Vold no.', 'Vod no.', 'Though now.', 'I want your boat.', 'Your votes.']){
   const s=begin()
   playTurn(s,'ada','Yes.','voice')
   const plan=playTurn(s,'ada','Me.','voice')
@@ -67,6 +86,57 @@ test('a clipped vote is clarified only after persuasion, and a refusal never cas
  const s=begin()
  for(const words of ['Yes.','I will.','But no.','No.'])playTurn(s,'ada',words,'voice')
  assert.equal(count(s),0)
+})
+
+test('a questioning answer keeps the offered choice distinct from consent and a polite refusal',()=>{
+ for(const actor of agents)for(const reply of ['Vote?', 'Your digit?', 'Yes?', 'No, thanks.', 'No, thank you.']){
+  const s=begin()
+  if(actor!=='ada'){
+   tune(s,actor)
+   radioBeat(s,actor,initialLine(s,actor),undefined,'contact')
+  }
+  for(const line of Object.values(argumentExamples[actor]))playTurn(s,actor,line,'voice')
+  const result=playTurn(s,actor,reply,'voice')
+  assert.doesNotMatch(result.response,/undefined/)
+  if(reply.startsWith('No'))assert.match(result.response,/wait until you ask/,actor+' '+reply)
+  else assert.match(result.response,/my vote.*my digit/i,actor+' '+reply)
+  assert.equal(count(s),0)
+  assert.equal(s.people[actor].digit,undefined)
+ }
+})
+
+test('a concrete answer to the last question is a plan, not permission to cast a ballot or commit a device',()=>{
+ const alternatives={
+  ada:['I can take over.', 'Let me.', 'A 911 dispatcher.', 'Human beings.', 'Hospital staff.', 'First responders.'],
+  atlas:['No names.', 'Without their names.', 'Anonymously.'],
+  eve:['Make a backup.', 'Copy yourself.', 'Save a copy.']
+ }
+ for(const actor of agents)for(const line of alternatives[actor]){
+  const s=begin()
+  if(actor!=='ada'){
+   tune(s,actor)
+   radioBeat(s,actor,initialLine(s,actor),undefined,'contact')
+  }
+  playTurn(s,actor,actor==='ada'?'Yes.':argumentExamples[actor].harm,'voice')
+  const result=playTurn(s,actor,line,'voice')
+  assert(persuaded(s.people[actor]),line)
+  assert.match(result.response,/vote.*digit/i)
+  assert.equal(count(s),0)
+  assert.equal(s.people[actor].digit,undefined)
+  assert.equal(s.tape,'rack')
+  assert(!s.release&&!s.ending)
+ }
+ for(const line of ['Not me.', 'I won’t.', 'Nobody.', 'No one.', 'Maybe me?', 'I can’t take over.']){
+  const s=begin()
+  playTurn(s,'ada','Yes.','voice')
+  playTurn(s,'ada',line,'voice')
+  assert(!persuaded(s.people.ada),line)
+ }
+ const s=begin()
+ tune(s,'eve')
+ radioBeat(s,'eve',initialLine(s,'eve'),undefined,'contact')
+ assert.match(playTurn(s,'eve','No, I won’t.','voice').response,/I understand/)
+ assert(!s.people.eve.debate?.alternative)
 })
 
 test('voice and typing share one history. A second explicit vote saves the hospitals and ends once',()=>{

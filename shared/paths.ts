@@ -41,6 +41,13 @@ export class Wayfinding {
  path:Point[]=[]
  lockTag=''
  locks=new Set<GateID>()
+ private costs=new Float64Array(N)
+ private parents=new Int32Array(N)
+ // Positive for an open node, negative for a closed one. Earlier
+ // searches are invisible even if a locked door changed the graph.
+ private marks=new Int32Array(N)
+ private generation=0
+ private heap=new MinHeap()
  constructor(walk:Walking){
   this.walk=walk
   for(let i=0;i<N;i++){
@@ -88,31 +95,32 @@ export class Wayfinding {
   this.update(locked)
   const first=this.nearest(from),end=this.nearest(target)
   if(first<0||end<0)return []
-  const c=new Float64Array(N).fill(Infinity),parents=new Int32Array(N).fill(-1)
-  const closed=new Uint8Array(N)
-  const h=new MinHeap()
-  h.add(first,0);c[first]=0
+  const c=this.costs,parents=this.parents,marks=this.marks,h=this.heap
+  if(this.generation===0x7fffffff){marks.fill(0);this.generation=0}
+  const id=++this.generation
+  h.nodes.length=h.costs.length=0
+  h.add(first,0);c[first]=0;marks[first]=id
   while(h.nodes.length>0){
    const u=h.remove()
-   if(closed[u])continue
-   closed[u]=1
+   if(marks[u]===-id)continue
+   marks[u]=-id
    if(u===end)break
    for(const d of deltas){
     const v=u+d
-    if(!this.pass[v]||closed[v])continue
+    if(!this.pass[v]||marks[v]===-id)continue
     const diag=Math.abs(d)>1&&Math.abs(d)!==nx
     if(diag){
      const x=Math.round(d/nx)*nx
      if(!this.pass[u+x]||!this.pass[v-x])continue
     }
     const cand=c[u]+(diag?Math.SQRT2:1)
-    if(cand>=c[v])continue
-    parents[v]=u;c[v]=cand
+    if(marks[v]===id&&cand>=c[v])continue
+    parents[v]=u;c[v]=cand;marks[v]=id
     const dx=Math.abs(v%nx-end%nx),dz=Math.abs(Math.floor(v/nx)-Math.floor(end/nx))
     h.add(v,cand+Math.max(dx,dz)+.4142135*Math.min(dx,dz))
    }
   }
-  if(!closed[end])return []
+  if(marks[end]!==-id)return []
   const steps:Point[]=[]
   if(this.walk.clear(...target,RADIUS+.02,this.locks))steps.push(target)
   for(let i=end;i!==first;i=parents[i])steps.push(coords(i))

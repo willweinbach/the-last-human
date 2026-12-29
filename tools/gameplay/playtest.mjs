@@ -272,7 +272,10 @@ async function blackout(game) {
   const {page,home,save,mark,ending,go,hall,visible,timer} = game
   await home(41)
   await go('start')
-  for(const seconds of [2,36,72]) {
+  await page.waitForFunction(()=>Number.isFinite(document.querySelector('video')?.duration))
+  const duration=await page.locator('video').first().evaluate(v=>v.duration)
+  assert(Math.abs(duration-35.5)<.2,'Check the opening print')
+  for(const seconds of [2,Math.floor(duration/2),Math.floor(duration)-2]) {
     await page.waitForFunction(t=>document.querySelector('video').currentTime>=t,seconds,
       {timeout:55000,polling:200})
     assert.equal(await save(),null,'Incident started before the film ended')

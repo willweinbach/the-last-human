@@ -8,6 +8,7 @@ import {basename,dirname,join,relative} from 'node:path'
 import {verifyCut} from './first-call.mjs'
 import {notices} from './portable/build.mjs'
 import {catalogue} from './hosted-speech.mjs'
+import {verifyLibrary} from './hosted-library.mjs'
 import {speechEngine} from '../hosting/engine.mjs'
 
 const hash=input=>createHash('sha256').update(input).digest('hex')
@@ -54,6 +55,7 @@ export async function stage(){
  assert(engine.ready,'Missing private speech bundle')
  const {table,hot}=await catalogue()
  assert.deepEqual(JSON.parse(read('hosting/runtime/lines.json')),table,'Refresh the speech catalogue')
+ verifyLibrary(table,'hosting/runtime/voices')
  const root=mkdtempSync('.local/hosted-')
  const copy=(from,to)=>{
   assert(lstatSync(from).isFile()&&/^[\w./@!+ -]+$/.test(to)&&!to.includes('..'),'Unexpected package entry')
@@ -61,7 +63,7 @@ export async function stage(){
   mkdirSync(dirname(dst),{recursive:true})
   copyFileSync(from,dst)
  }
- for(const file of ['api/radio.mjs','assemble.mjs','service.mjs','engine.mjs','package.json','package-lock.json','vercel.json'])
+ for(const file of ['api/radio.mjs','assemble.mjs','service.mjs','engine.mjs','library.mjs','package.json','package-lock.json','vercel.json'])
   copy('hosting/'+file,file)
  for(const key of hot.keys()){
   const name='runtime/clips/'+key+'.pcm'
@@ -69,7 +71,7 @@ export async function stage(){
  }
  for(const name of list('hosting/runtime')){
   if(name.startsWith('clips/'))continue
-  assert(/^(lines\.json|listen\/(encoder_model\.ort|decoder_model_merged\.ort|tokens\.txt|LICENSE)|speak\/(model\.int8\.onnx|tokens\.txt|voices\.bin|LICENSE|espeak-ng-data\/.+))$/.test(name),'Unexpected model file')
+  assert(/^(lines\.json|voices\/(index\.json|(ada|atlas|eve)\.bin)|listen\/(encoder_model\.ort|decoder_model_merged\.ort|tokens\.txt|LICENSE)|speak\/(model\.int8\.onnx|tokens\.txt|voices\.bin|LICENSE|espeak-ng-data\/.+))$/.test(name),'Unexpected model file')
   copy('hosting/runtime/'+name,'runtime/'+name)
  }
  const assets=list('dist/assets')

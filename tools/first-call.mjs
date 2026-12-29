@@ -22,7 +22,12 @@ export function captions(source){
    const [times,...lines]=cue.split(/\r?\n/)
    const [start,end]=times.split(' --> ').map(seconds)
    if(start<a/24||end>b/24)continue
-   if(lines[0].startsWith('A little girl'))lines[0]='[Engineer] '+lines[0]
+   if(lines[0].startsWith('A little girl')){
+    // This cut removes the speaker's previous cue. Restore the label
+    // and balance the two lines without changing the spoken words.
+    const spoken=lines.join(' ').replace('June got hurt.','June\ngot hurt.')
+    lines.splice(0,lines.length,...('[Engineer] '+spoken).split('\n'))
+   }
    const time=t=>clock((offset+t-a/24)/speed)
    out.push([time(start)+' --> '+time(end),...lines].join('\n'))
   }

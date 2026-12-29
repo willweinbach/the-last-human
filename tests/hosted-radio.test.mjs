@@ -73,6 +73,9 @@ test('no arbitrary text synthesis, voices, malformed audio or unbounded requests
  assert.equal((await request(Buffer.alloc(6001))).status,400)
  assert.equal((await request(Buffer.alloc(48000))).status,422)
  assert.equal(samples(Buffer.alloc(48000,9)),undefined)
+ const tone=Buffer.alloc(48000)
+ for(let i=235;i<21681;i++)tone.writeInt16LE(Math.round(3000*Math.sin(i*Math.PI/40)),i*2)
+ assert.equal((await request(tone)).status,422)
  assert.deepEqual(calls,[])
  const audio=wave()
  assert.deepEqual(await (await request(audio)).json(),{words:'041'})
@@ -202,4 +205,65 @@ test('an overrun quarantines only the affected native queue, including during a 
  recognition.resolve('Ready')
  await new Promise(resolve=>setImmediate(resolve))
  assert.equal((await (await b.request()).json()).online,true)
+})
+
+test('only an admitted probe schedules one recognizer warm-up, without blocking playback or disabling retries',async()=>{
+ const jobs=[],pending=Promise.withResolvers()
+ let warming=0,heard=0
+ const a=fixture({warm:async()=>{warming++;await pending.promise},listen:async()=>{heard++;return 'Yes.'}},
+  {defer:job=>jobs.push(job)})
+ await a.request(undefined,{origin:'https://other.example'})
+ await a.request(undefined,{'x-kestrel-radio':'unknown'})
+ assert.equal(jobs.length,0)
+ assert.equal((await a.request()).status,200)
+ await a.request()
+ assert.equal(jobs.length,1)
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(warming,1)
+ assert.equal((await a.request(say)).status,200)
+ const mic=a.request(wave())
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(heard,0)
+ pending.reject(Error('Model not ready yet'))
+ await jobs[0]
+ assert.deepEqual(await (await mic).json(),{words:'Yes.'})
+ assert.equal(heard,1)
+ assert.equal((await (await a.request()).json()).online,true)
+})
+
+test('replayed actor recordings skip the network, respect interrupts and stay separate from device and microphone audio',async t=>{
+ let requests=0
+ t.mock.method(globalThis,'fetch',async(_url,init)=>{
+  requests++
+  assert.equal(typeof init.body,'string')
+  const {actor}=JSON.parse(init.body)
+  if(actor==='eve')return new Response(null,{status:204})
+  return new Response(Buffer.alloc(512000,actor==='ada'?2:3),{headers:{'content-type':'application/octet-stream'}})
+ })
+ const line='The clock is running.'
+ const cue=async(actor,words=line,cancel=false)=>{
+  const events=[],end=Promise.withResolvers()
+  const link=new HostedLink(msg=>{
+   if(msg instanceof ArrayBuffer)events.push(new Uint8Array(msg)[0])
+   else if(msg.type==='done')end.resolve()
+  },()=>events.push('device'))
+  link.send({type:'cue',audible:true,scene:{id:actor},words})
+  if(cancel){
+   link.close()
+   await new Promise(resolve=>setImmediate(resolve))
+  }else await end.promise
+  link.close()
+  return events
+ }
+ assert.deepEqual(await cue('ada'),[2])
+ assert.deepEqual(await cue('ada',line,true),[])
+ assert.deepEqual(await cue('ada'),[2])
+ assert.equal(requests,1)
+ assert.deepEqual(await cue('atlas'),[3])
+ assert.deepEqual(await cue('eve'),['device'])
+ assert.deepEqual(await cue('eve'),['device'])
+ assert.equal(requests,4)
+ for(let i=0;i<18;i++)await cue('ada','Line '+i+'.')
+ await cue('ada')
+ assert.equal(requests,23,'the old recording was evicted at the byte limit')
 })

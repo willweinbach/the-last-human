@@ -1,7 +1,8 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
+import {Wayfinding} from '../shared/paths.ts'
 import {Walking,RADIUS} from '../shared/walk.ts'
-import {gates,onFloor,seeded,type GateID} from '../shared/site.ts'
+import {gates,onFloor,seeded,type Point,type GateID} from '../shared/site.ts'
 import type {Solid} from '../shared/level.ts'
 
 test('Local static search agrees with an exhaustive oriented-box query at edges, turns and wider radii',()=>{
@@ -36,4 +37,20 @@ test('Closed, partially open and explicitly locked panels stay independent of th
  w.doors.east.open=.94;w.refresh()
  assert(w.clear(x,z))
  assert(!w.clear(x,z,RADIUS,new Set(['east'])))
+})
+
+test('reusing a route search clears closed nodes, frontier and parents when a gate locks or reopens',()=>{
+ const w=new Walking([-1,1].map(sign=>({
+  x:sign*11.1,z:13.2,angle:0,hw:9.85,hd:.13,low:0,high:2
+ })))
+ const from:Point=[0,19],to:Point=[0,-15]
+ const planner=new Wayfinding(w)
+ const open=new Wayfinding(w).plan(from,to)
+ assert(open.length>1)
+ for(let i=0;i<3;i++){
+  assert.deepEqual(planner.plan(from,to),open)
+  assert.deepEqual(planner.plan(from,to,{airlock:'ada'}),[])
+  assert.deepEqual(planner.plan(to,from),new Wayfinding(w).plan(to,from))
+  assert.deepEqual(planner.plan(to,to),new Wayfinding(w).plan(to,to))
+ }
 })

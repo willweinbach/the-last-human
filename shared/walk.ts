@@ -155,7 +155,11 @@ export class Walking {
   const p:Point=[x,z]
   for(let i=0;i<4;i++){
    let bump=false
-   for(const b of this.solid)if(push(p,b,r))bump=true
+   // Most substeps never touch a solid. When one does, keep the exact
+   // original resolution order even if a push crosses a sector boundary.
+   if(r>QUERY_MARGIN||this.nearby.get(zone(sector(p[0]),sector(p[1])))?.some(b=>push(p,b,r,false))){
+    for(const b of this.solid)if(push(p,b,r))bump=true
+   }
    for(const b of this.panels)if(push(p,b,r))bump=true
    if(!bump)return p
   }

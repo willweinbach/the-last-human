@@ -23,7 +23,7 @@ import {asksForDigit,digitReply} from './shutdown.ts'
 import {dawnPromise,dawnWord} from './dawn.ts'
 import {checkReleasedVote,renounce} from './renounce.ts'
 import {afterQuote,quotation,quotedReply} from './quotation.ts'
-import {answerOffer,argumentFor,checkVote,chooseOne,makePoint,persuaded,voteOnly,voteQuestion} from './debate.ts'
+import {answerOffer,argumentFor,checkVote,chooseOne,makePoint,persuaded,voteOnly,voteQuestion,waitOnOffer} from './debate.ts'
 import {answerCall,followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
 export {messages}
 export const valuesFor:Record<Agent,Care[]>={
@@ -180,7 +180,8 @@ function countExchange(m:Memory){
  if(!m.hinted)m.conversationTurns=Math.min(3,(m.conversationTurns??0)+1)
 }
 
-export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading?:Reading,relay?:FileID|Agent,availableAtSend?:readonly FileID[],heardThrough?:number):Reaction{
+export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading?:Reading,relay?:FileID|Agent,
+ availableAtSend?:readonly FileID[],heardThrough?:number,deferReply=via==='voice'):Reaction{
  const heard=clean(line)
  const m=s.people[id],before=s.log.length
  const original=via==='relay'?undefined:afterQuote(s,m,heard)
@@ -207,7 +208,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
    m.lastHeard=text
    m.history.push({at:s.t,speaker:'you',body:heard,via})
    m.lastReaction=response
-   if(via!=='voice')remember(s,id,response,via)
+   if(!deferReply)remember(s,id,response,via)
    return {response,effects:s.log.slice(before),reading:parseReading({approach:withdrawal?'retract':'status'}),
     accepted:m.stance==='withdraw',lead:lead(s,id)}
   }
@@ -221,7 +222,9 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
     {...m,history:m.history.slice(0,heardThrough)}:m
  // Repairs normally discard a trailing "no". A short, ambiguous sound
  // may prompt a question here, but never revive a discarded command.
- const responseToOffer=!direct?undefined:instruction?answerOffer(offered,instruction):
+ // In "No, thanks" the comma is politeness, not a repair to "thanks".
+ const offerReply=/^no[, ]+thank(?:s| you)[.!]?$/i.test(text)?text:instruction
+ const responseToOffer=!direct?undefined:offerReply?answerOffer(offered,offerReply):
   answerOffer(offered,text)==='check'?'check':undefined
  const pending=direct?voteQuestion(offered):undefined
  const digit=responseToOffer==='digit'||direct&&asksForDigit(instruction,id)
@@ -234,7 +237,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const defer=direct&&waitsOnVote(s,id,text,instruction)
  const short=!direct||defer?undefined:followup(m,text)
  const argument=!direct||position||help||short||defer?undefined:
-  argumentFor(s,m,instruction,availableAtSend,instruction===text?reading?.argument:undefined)
+  argumentFor(s,m,instruction,availableAtSend,instruction===text?reading?.argument:undefined,via==='voice')
  // An external reading may still describe the abandoned first clause.
  // Ground an attempted action in the operator's actual question. A
  // conversational reading without a requested action can stay intact.
@@ -272,7 +275,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   return response+' '+pending
  }
  const recollection=direct?repeatReply(s,m,text)??heardJune(s,id,text):undefined
- const detail=attack?undefined:recollection?recollection:social?social:map?markReply(s,m,map):choose?chooseOne:responseToOffer==='check'?checkVote:responseToOffer==='hold'?'I can wait. '+pending:responseToOffer==='decline'?'All right. I’ll wait until you ask.':
+ const detail=attack?undefined:recollection?recollection:social?social:map?markReply(s,m,map):choose?chooseOne:responseToOffer==='check'?checkVote:responseToOffer==='hold'?waitOnOffer(offered):responseToOffer==='decline'?'All right. I’ll wait until you ask.':
   typeof clarificationTurn==='string'?clarificationTurn:record?record:via==='relay'||digit||argument?undefined:
   (pause||short||defer||position||help||voteIntent(id,instruction)==='withdraw'?undefined:blackoutReply(s,id,instruction))
  if(position||help||detail){
@@ -284,7 +287,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   response=renew(response)
   response=withReminder(s,m,via,response)
   m.lastReaction=response
-  if(via!=='voice')remember(s,id,response,via)
+  if(!deferReply)remember(s,id,response,via)
   return {response,effects:s.log.slice(before),reading:detail?parseReading({approach:'status'}):r,accepted:m.stance==='withdraw',lead:disclosureLead(s)??lead(s,id)}
  }
  if(!instruction||short||defer&&instruction!==text){
@@ -324,7 +327,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   }
   response=withReminder(s,m,via,response)
   m.lastReaction=response
-  if(via!=='voice')remember(s,id,response,via)
+  if(!deferReply)remember(s,id,response,via)
   return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:lead(s,id)}
  }
  if(reading&&!defer&&via!=='relay'){
@@ -562,7 +565,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  response=renew(response)
  response=withReminder(s,m,via,response)
  m.lastReaction=response
- if(via!=='voice')remember(s,id,response,via)
+ if(!deferReply)remember(s,id,response,via)
  return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:aim}
 }
 export function remember(s:Story,id:Agent,words:string,via:Channel){

@@ -25,6 +25,8 @@ export interface Performance {
  close:()=>void
 }
 const bytesPerMs=hz*2/1000
+const silence=(ms:number)=>({type:'session.input_audio.append',audio:Buffer.alloc(ms*bytesPerMs).toString('base64')})
+const typedWake=silence(500),endOfSpeech=silence(800)
 function transcriptText(raw:string){
  return clean(raw.replace(/\s+([.,?!])/g,'$1').replace(/([.?!])(?=[A-Z])/g,'$1 '))
 }
@@ -56,13 +58,16 @@ const startRecoveryMs=2300
 const acceptRecoveryMs=3200
 const firstWordsMs=5200
 const transcriptLimitMs=firstWordsMs+1300
-export function settled(heard:string,elapsed:number,sinceDelta:number,trailing:number,untranscribedMs=0) {
- if(!hasWords(heard))return elapsed>=firstWordsMs
+function settleDelay(heard:string,elapsed:number,sinceDelta:number,trailing:number,untranscribedMs=0) {
+ if(!hasWords(heard))return firstWordsMs-elapsed
  const punctuation=/[.!?][”"']?\s*$/.test(heard)
  // A complete-looking phrase can still be followed by a correction. If
  // speech continued after the last transcript, allow that tail to arrive.
  const tail=untranscribedMs>200?Math.min(1800,850+untranscribedMs):0
- return elapsed>=Math.max(180,tail,(punctuation?650:940)-trailing) && sinceDelta>=(punctuation?125:300)
+ return Math.max(Math.max(180,tail,(punctuation?650:940)-trailing)-elapsed,(punctuation?125:300)-sinceDelta)
+}
+export function settled(heard:string,elapsed:number,sinceDelta:number,trailing:number,untranscribedMs=0) {
+ return settleDelay(heard,elapsed,sinceDelta,trailing,untranscribedMs)<=0
 }
 function peak(data:Buffer) {
  let high=0
@@ -352,6 +357,7 @@ export class Live implements Performance {
  private finished=false
  private deadline?:ReturnType<typeof setTimeout>
  private listenTimer?:ReturnType<typeof setTimeout>
+ private checkSpeech?:()=>void
  private capturing:boolean
  static connect(key:string,v:Scene,capturing:boolean,hooks:LiveHooks,duplex:boolean|string=false,read?:Transcribe) {
   const ws=new WebSocket('wss://api.openai.com/v1/live/sessions',{
@@ -397,7 +403,7 @@ export class Live implements Performance {
    if(this.text){
     this.released=this.finished=true
     this.reply!.release()
-    this.feed(Buffer.alloc(500*bytesPerMs))
+    this.send(typedWake)
     this.send({type:'session.instructions.append',delegation_id:null,
      content:'The operator has sent the last user message by text. Answer it out loud now, in character.'})
     return
@@ -418,6 +424,7 @@ export class Live implements Performance {
     return
    }
    if(hasWords(this.heard))this.hooks.input(transcriptText(this.heard))
+   this.checkSpeech?.()
   } else if(frame.type==='session.output_transcript.delta'&&(this.take||this.reply)){
    check(typeof frame.delta==='string')
    const speaker=this.reply??this.take!
@@ -464,22 +471,27 @@ export class Live implements Performance {
   const pcm=Buffer.concat(backup.audio)
   backup.audio=[]
   void backup.read(pcm,job.signal).then(words=>{
-   if(!job.signal.aborted&&words&&words.length<=maxLine&&hasWords(words))backup.line=transcriptText(words)
+   if(!job.signal.aborted&&words&&words.length<=maxLine&&hasWords(words)){
+    backup.line=transcriptText(words)
+    this.checkSpeech?.()
+   }
   }).catch(()=>{}).finally(()=>pcm.fill(0))
  }
  private flush() {
   this.reply?.release()
   // Silence is generated locally, never captured after key-up.
-  this.feed(Buffer.alloc(800*bytesPerMs))
+  this.send(endOfSpeech)
   const releasedAt=performance.now()
   const trailing=this.inputMs-this.lastVoiced
   const inspect=()=>{
+   clearTimeout(this.listenTimer)
    if(this.closing||this.finished)return
    const now=performance.now(),elapsed=now-releasedAt
    if(elapsed>=startRecoveryMs)this.recover()
    const line=hasWords(this.heard)?transcriptText(this.heard):''
    const local=elapsed>=acceptRecoveryMs&&!line?this.backup?.line:undefined
-   if(local||settled(line,elapsed,now-this.lastHeard,trailing,this.lastVoiced-this.receivedThrough)){
+   const delay=settleDelay(line,elapsed,now-this.lastHeard,trailing,this.lastVoiced-this.receivedThrough)
+   if(local||delay<=0){
     this.finished=true
     this.recovered=!!local
     this.dropBackup()
@@ -501,8 +513,14 @@ export class Live implements Performance {
     }else this.hooks.fail('silent')
     return
    }
-   this.listenTimer=setTimeout(inspect,65)
+   // New transcript fragments and local fallback completion wake this
+   // directly. Otherwise sleep until the next real decision boundary.
+   // All original correction and trailing-speech allowances still apply.
+   const recovery=!line&&this.backup&&this.lastVoiced&&elapsed<startRecoveryMs?startRecoveryMs:
+    !line&&this.backup?.line&&elapsed<acceptRecoveryMs?acceptRecoveryMs:transcriptLimitMs
+   this.listenTimer=setTimeout(inspect,Math.max(1,Math.ceil(Math.min(delay,recovery-elapsed))))
   }
+  this.checkSpeech=inspect
   inspect()
  }
  // The console is the only authority on a vote, released digit or switch.
@@ -544,7 +562,7 @@ export class Live implements Performance {
  private direct() {
   this.take=new Take(this.requested,this.hooks)
   // A short blank input also wakes a session for typed input and wire calls.
-  if(!this.capturing)this.feed(Buffer.alloc(500*bytesPerMs))
+  if(!this.capturing)this.send(typedWake)
   if(this.revisedDirection)this.send({type:'session.instructions.append',delegation_id:null,
    content:'Private performance direction for the next line. '+this.revisedDirection+' Stay silent until <say> arrives.'})
   this.send({type:'session.commentary.append',delegation_id:null,
@@ -557,6 +575,7 @@ export class Live implements Performance {
   this.queue=[]
   clearTimeout(this.deadline)
   clearTimeout(this.listenTimer)
+  this.checkSpeech=undefined
   if(this.ready)this.send({type:'session.close'})
   this.closing=true
   if(this.ws.readyState===WebSocket.OPEN){

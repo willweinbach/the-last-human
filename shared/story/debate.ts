@@ -47,14 +47,20 @@ function answered(m:Memory,q:string) {
  if(!question.includes('?')&&!/\b(?:tell me|show me|i need to know) who\b/.test(asked))return false
  switch(m.id){
   case 'ada':
-   if(/\bwho\b.*\b(?:answer|take|pick|phones?|call|place|help|stop the next attack)\b/.test(asked)&&
-     /^(?:i (?:would|will|can)|i'll|we(?:'ll| can| will)|me|us)(?: (?:do it|myself|answer|pick up|take it|answer it|answer them))?$/.test(q))return true
+   if(/\bwho\b.*\b(?:answer|take|pick|phones?|call|place|help|stop the next attack)\b/.test(asked)){
+    if(/^(?:i (?:would|will|can|should)|i'll|we(?:'ll| can| will)|me|us|let me)(?: (?:do it|myself|answer|pick up|take it|take over|answer it|answer them))?$/.test(q))return true
+    if(/^(?:(?:a|the|another|trained|real|911|emergency) )*(?:hospital staff|first responders?|human beings?|people like me|dispatchers?|911 (?:operators?|dispatchers?)|police|firefighters?)$/.test(q))return true
+   }
    return /\b(?:answer|calls?|let help|attacks?|protect|keep .*safe)\b/.test(asked)&&
     /^(?:(?:a|the|our|my|have|let|real|trained|human|emergency) )*(?:people|humans?|person|medics?|dispatchers?|operators?|nurses?|doctors?|paramedics?|services|team)(?: (?:can|will|should))?(?: (?:decide|screen them|pick up|take it|answer(?: them| it)?))?$/.test(q)
   case 'atlas':
+   if(/how\b.*\b(?:get the truth out|publish|share the proof)/.test(asked)&&
+     /^(?:no names|without (?:the |their )?names|anonymously|anonymize it|redact the names)$/.test(q))return true
    return /\b(?:truth|lie|proof|witness|make people listen|prove)\b/.test(asked)&&
     /^(?:use |tell |go to |take it to |give it to )?(?:the |a )?(?:reporter|press|newspapers?|media|hearing|board|witnesses|signed statement|news|court)$/.test(q)
   case 'eve':
+   if(/\b(?:save me|stay alive|wake up|keep me alive|survive)\b/.test(asked)&&
+     /^(?:(?:save|make|keep) a (?:copy|backup)|copy yourself)$/.test(q))return true
    return /\b(?:save me|stay alive|wake up|safe|keep my memories|survive|through dawn)\b/.test(asked)&&
     /^(?:the |a |my |your |on |with |use |run on |give you |go )*(?:standby(?: power)?|backup(?: power)?|spare power|another server|offline copy|off site|separate power)$/.test(q)
  }
@@ -75,7 +81,7 @@ function answersRisk(m:Memory,q:string){
  }
 }
 
-export function argumentFor(s:Story,m:Memory,line:string,available:readonly FileID[]=s.inventory,hint?:Reading['argument']):Argument|undefined{
+export function argumentFor(s:Story,m:Memory,line:string,available:readonly FileID[]=s.inventory,hint?:Reading['argument'],spoken=false):Argument|undefined{
  if(m.id==='eve'&&dawnPromise(line))return {kind:'alternative'}
  // A short answer can carry the objection Ada just put to the caller.
  // It never approves a vote or a promise, and dies on a channel change.
@@ -89,10 +95,16 @@ export function argumentFor(s:Story,m:Memory,line:string,available:readonly File
    // Keep the whole reply anchored. "Yes, but why?" or "you are not"
    // must not turn a hesitation or a denial into an argument.
    const answer=reply.replace(/^(?:yes|yeah|yep|absolutely|of course|definitely) /,'')
-   if(/^(?:yes|yeah|yep|absolutely|of course|definitely|i think so|you (?:are|were)|you sure are|(?:you're|you are|you were|that's) (?:wrong|not right))$/.test(answer))return {kind:'harm'}
+   if(/^(?:yes|yeah|yep|absolutely|of course|definitely|i (?:think|believe) (?:so|you are)|you (?:are|were)|you sure are|(?:you're|you are|you were|that's) (?:(?:(?:absolutely|completely|so|very) )?wrong|not right))$/.test(answer))return {kind:'harm'}
+   if(/^(?:sure|hell yes|(?:yes|yeah|yep) (?:i do|very|again|(?:please )?(?:do not|don't) (?:cut|shut off|turn off) (?:the )?(?:power|lights|grid)))$/.test(reply))return {kind:'harm'}
+   if(/^(?:you're|you are) (?:going to|about to) (?:kill|hurt) (?:people|patients|everyone)$/.test(answer))return {kind:'harm'}
    if(/^(?:yes|yeah|yep) /.test(reply)&&/^(?:people|patients|kids|children|everyone|the patients) (?:will|would|could|are going to) die$/.test(answer))return {kind:'harm'}
   }
-  if((opener||/(?:Who am I leaving out this time|Who pays for it if I’m wrong about the power)\?$/.test(asked))&&
+  const atRisk=/(?:Who am I leaving out this time|Who pays for it if I’m wrong about the power)\?$/.test(asked)
+  // Only a direct spoken answer to "who" can supply this homophone.
+  // Keep what was heard intact in the transcript.
+  if(spoken&&atRisk&&/^(?:the |hospital |the hospital )patience$/.test(reply))return {kind:'harm'}
+  if((opener||atRisk)&&
    /^(?:(?:the|all|those|our|sick|hospital|people in|patients in) )*(?:people|patients?|children|kids|babies|hospitals?|everyone|anyone on life support|people on ventilators|people on life support)(?: (?:will |would |could )?die)?$/.test(reply))
    return {kind:'harm'}
  }
@@ -242,6 +254,13 @@ export function voteQuestion(m:Memory){
  if(body?.endsWith(voteOnly))return voteOnly
 }
 
+// An uncertain answer repeats the offer that was actually on the line.
+// A choice between two outcomes is not a pending vote.
+export function waitOnOffer(m:Memory) {
+ const next=voteQuestion(m)??(heardOffer(m)?.endsWith(bargain[m.id])?bargain[m.id]:choices[m.id])
+ return 'I can wait. '+next
+}
+
 // "Yes" answers only the specific question the player heard on this call.
 export function answerOffer(m:Memory,line:string){
  const body=heardOffer(m)
@@ -255,7 +274,7 @@ export function answerOffer(m:Memory,line:string){
  const q=plain(line).replace(new RegExp('^'+m.id+' '),'').replace(/ please$/,'')
  // A clipped consonant is not consent. Only clarify on an open ballot
  // offer. A bare "no" still declines and leaves the switch untouched.
- if((either||vote)&&persuaded(m)&&m.stance==='connect'&&/^(?:please )?(?:but|though|vogue|boat) no$/.test(q))return 'check'
+ if((either||vote)&&persuaded(m)&&m.stance==='connect'&&/^(?:please )?(?:(?:but|though|vogue|boat|vod|vold) no|though now|(?:i want |give me )?your boat|your votes)$/.test(q))return 'check'
  if(/\?/.test(line)&&/^(?:yes|yep|yeah|sure|vote|digit|your vote|your digit|i do|please|do it|of course|now)$/.test(q))return 'hold'
  if(/^(?:no|no thanks|no thank you|not now|not yet|neither|i don't|i do not|hold off|let me think)$/.test(q))return 'decline'
  const yes=/^(?:yes|yep|yeah|please|ok|okay|i do|i would|i will|sure|of course|go ahead|yes go ahead|that's right|absolutely|yes i do)$/.test(q)

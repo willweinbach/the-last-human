@@ -13,6 +13,7 @@ import type {LiveHooks} from '../server/live.ts'
 import {newIncident,radioBeat} from '../shared/story/core.ts'
 import {history,lastWords} from '../src/play/screens.ts'
 import {advance} from '../shared/story/clock.ts'
+import {Link} from '../src/radio/network.ts'
 import {Radio} from '../src/radio/index.ts'
 import {Headset} from '../src/radio/audio.ts'
 import {playTurn,unchangedPin} from '../shared/radio/turn.ts'
@@ -26,7 +27,7 @@ async function until(predicate:()=>boolean) {
  }
 }
 
-async function loopback(t:TestContext,model:Backend) {
+async function loopback(t:TestContext,model:Backend,opened?:()=>void) {
  const game=await createGame({port:0,model})
  t.after(game.close)
  const fetchLocal=globalThis.fetch
@@ -38,10 +39,61 @@ async function loopback(t:TestContext,model:Backend) {
   else Reflect.deleteProperty(globalThis,'location')
  })
  class Loopback extends Socket {
-  constructor(url:URL,protocols:string[]){super(url,protocols,{origin:game.url})}
+  constructor(url:URL,protocols:string[]){
+   super(url,protocols,{origin:game.url})
+   if(opened)this.once('open',opened)
+  }
  }
  t.mock.property(globalThis,'WebSocket',Loopback as unknown as typeof WebSocket)
 }
+
+test('pregranted local radio may open the link but never starts the provider on an abandoned hold',async t=>{
+ let starts=0,stops=0,connected=0
+ await loopback(t,{
+  read:async()=>assert.fail('no text submitted'),
+  live:()=>assert.fail('no output'),
+  voice:()=>{
+   starts++
+   return {append:()=>{},release:()=>{},close:()=>{},say:()=>{}}
+  }
+ },()=>connected++)
+ const frames=t.mock.method(Link.prototype,'send')
+ let input!:(samples:ArrayBuffer)=>void
+ let ready!:()=>void
+ t.mock.method(Headset.prototype,'capture',async(...args:Parameters<Headset['capture']>)=>{
+  assert(args[4])
+  input=args[1]
+  args[4]()
+  await new Promise<void>(ok=>{ready=ok})
+  return {stop:()=>{stops++},release:async()=>{}}
+ })
+ const r=new Radio(newIncident(41),{online:true,audible:false})
+ t.after(()=>r.dispose())
+ await r.enable()
+ r.tune('ada',false)
+ const first=r.talk(true)
+ await until(()=>connected===1)
+ assert.equal(frames.mock.callCount(),0)
+ assert.equal(starts,0)
+ await r.talk(false,true)
+ ready()
+ await first
+ assert.equal(stops,1)
+ assert.equal(starts,0)
+ const second=r.talk(true)
+ await until(()=>connected===2)
+ assert.equal(frames.mock.callCount(),0)
+ assert.equal(starts,0)
+ ready()
+ await second
+ assert.equal(frames.mock.callCount(),1)
+ const packet=Int16Array.from({length:2400},(_,i)=>Math.round(3800*Math.sin(i*.09)))
+ input(packet.buffer)
+ await until(()=>starts===1)
+ assert(r.state.listening)
+ await r.talk(false,true)
+ assert.equal(stops,2)
+})
 
 test('server recovery does not mark the mic as refused or make another recording',async t=>{
  let hook:LiveHooks|undefined,captures=0,editors=0
@@ -1343,4 +1395,40 @@ test('an early guess cannot make a confirmed microphone ballot wait for an unrel
  await until(()=>!r.state.streaming)
  assert.equal(played,1)
  assert.equal(r.state.output,committed)
+})
+
+test('a hosted speech limit survives pause and another hold without reopening the microphone or reporting an outage',async t=>{
+ let open=true,probes=0
+ t.mock.method(globalThis,'fetch',async()=>{
+  probes++
+  return open?Response.json({online:true,transport:'speech-v1'}):
+   Response.json({online:false,reason:'limit'},{headers:{'Retry-After':'60'}})
+ })
+ t.mock.method(Headset.prototype,'capture',()=>assert.fail('Mic opened during a limit'))
+ const s=newIncident(41)
+ let edits=0
+ const r=new Radio(s,{online:true,audible:false,onTextInput:()=>edits++})
+ t.after(()=>r.dispose())
+ await r.enable()
+ r.tune('ada',false)
+ open=false
+ r.pause(true)
+ r.pause(false)
+ await r.enable()
+ const before=probes
+ for(let i=0;i<2;i++){
+  await r.talk(true)
+  await r.talk(false)
+  assert.match(r.state.notice,/limit reached/i)
+  assert(!r.state.online&&r.state.retryVoice)
+  assert.equal(probes,before)
+ }
+ assert.equal(edits,2)
+ assert.equal(s.people.ada.turns,0)
+ open=true
+ const now=performance.now.bind(performance)
+ t.mock.method(performance,'now',()=>now()+61000)
+ r.update()
+ await until(()=>voiceReady(r.state))
+ assert.equal(r.state.notice,'Voice is back.')
 })

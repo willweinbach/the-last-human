@@ -29,6 +29,18 @@ export class Instruments {
   channelStatus: HTMLElement
   minimap: Minimap
   speech = $('#speech')
+  private captionParts?: {actor: HTMLElement; input: HTMLElement; words: HTMLElement}
+  private get parts() {
+    return this.captionParts ??= {
+      actor: $('strong', this.speech),
+      input: $('small', this.speech),
+      words: $('span', this.speech)
+    }
+  }
+  private talkText: HTMLElement
+  private speechColor = ''
+  private micLevel = ''
+  private drawerWarnings?: HTMLElement
   flow = new CaptionFlow(this.speech)
   notice = $('#notice')
   alert = $('#alert')
@@ -66,6 +78,7 @@ export class Instruments {
     this.reprisals = $('.reprisals', this.root)
     this.focus = $('#prompt')
     this.talk = $('#hud-talk', this.root)
+    this.talkText = $('span', this.talk)
     this.channelStatus = $('#channel-status', this.root)
     this.minimap = new Minimap($('#minimap', this.root))
   }
@@ -75,8 +88,8 @@ export class Instruments {
     this.time.style.removeProperty('--clock-remaining')
     text(this.notice, '')
     text(this.alert, '')
-    text($('strong', this.speech), '')
-    text($('span', this.speech), '')
+    text(this.parts.actor, '')
+    text(this.parts.words, '')
     this.pointer = 0
     this.focusID = undefined
     this.focusedItem = undefined
@@ -97,8 +110,8 @@ export class Instruments {
     this.lastCaption = ''
     text(this.alert, '')
     show(this.root, false)
-    text($('small', this.speech), '')
-    show($('small', this.speech), false)
+    text(this.parts.input, '')
+    show(this.parts.input, false)
     show(this.speech, false)
     show(this.notice, false)
   }
@@ -213,7 +226,7 @@ export class Instruments {
       labels(this.root, p.keys)
     }
     const status = r.phase === 'connecting' ? 'Opening Mic' : r.listening ? 'Listening' : r.speaking ? 'Receiving' : r.busy ? 'Waiting' : ''
-    text($('span', this.talk), status ? name + ' · ' + status : action)
+    text(this.talkText, status ? name + ' · ' + status : action)
   }
   captions(s: Story, r: RadioState, sound: string, p: Preferences, inTalk: boolean, source?: string, position?: number, announcement = '', caller?: Agent, phone?: 'office' | 'ops') {
     if (!r.notice && this.voiceNotice) this.dismiss(this.voiceNotice)
@@ -221,8 +234,12 @@ export class Instruments {
     if (notice && notice !== this.voiceNotice) this.toast(s, notice, 6)
     this.voiceNotice = notice
     this.channel(s, r, p, caller)
-    if (r.listening) this.talk.style.setProperty('--mic-level', r.level.toFixed(3))
-    else this.talk.style.removeProperty('--mic-level')
+    const micLevel = r.listening ? r.level.toFixed(3) : ''
+    if (micLevel !== this.micLevel) {
+      this.micLevel = micLevel
+      if (micLevel) this.talk.style.setProperty('--mic-level', micLevel)
+      else this.talk.style.removeProperty('--mic-level')
+    }
     const lineHeld = phone && !r.output && !sound && !announcement && !source && !r.busy
     const words = r.output || sound || announcement || (lineHeld ? (phone === 'office' ? '[Phone on hold, Shift Office]' : '[Phone on hold, Operations]') : '')
     const panel = document.body.dataset.panel
@@ -241,17 +258,21 @@ export class Instruments {
     // Only the operator's current transmission. Avoid duplicating text
     // chat, which already has a permanent line in the radio transcript.
     const heard = r.microphoneTurn ? pendingInput(r) : ''
-    const input = $('small', this.speech)
+    const input = this.parts.input
     text(input, heard ? 'You · ' + heard : '')
     show(input, !!heard)
     const monitoring = !heard && !line && !!panel && !inTalk && (r.listening || (panel === 'map' && r.busy && !r.output))
-    text($('strong', this.speech), monitoring ? phase(r) : line ? name : '')
+    text(this.parts.actor, monitoring ? phase(r) : line ? name : '')
     // Hold the last spoken page during the fade after playback. Returning
     // to the first page would repeat the line when the stream closes.
     if (r.streaming) this.progressive = r.output
     else if (this.progressive !== r.output) this.progressive = ''
-    text($('span', this.speech), this.flow.current(name, line, this.readingTime, !!this.progressive, p.captionSize, r.output ? undefined : position))
-    this.speech.style.setProperty('--accent', r.output && r.from ? people[r.from].color : '#d8dfef')
+    text(this.parts.words, this.flow.current(name, line, this.readingTime, !!this.progressive, p.captionSize, r.output ? undefined : position))
+    const color = r.output && r.from ? people[r.from].color : '#d8dfef'
+    if (this.speechColor !== color) {
+      this.speechColor = color
+      this.speech.style.setProperty('--accent', color)
+    }
     show(this.speech, !!heard || !!line || monitoring)
     // Radio, quick replies and the map share a narrow strip with
     // captions. Give the notice its full reading time once it is free.
@@ -273,10 +294,12 @@ export class Instruments {
       this.time.style.setProperty('--clock-remaining', String(seconds / LIMIT))
     }
     const panel = document.body.dataset.panel
-    if (!panel) updateReprisals(this.reprisals, s)
-    else if (panel === 'radio' || panel === 'quick') {
-      const warnings = $('#drawer .reprisals')
-      if (warnings) updateReprisals(warnings, s)
+    if (panel === 'radio' || panel === 'quick') {
+      if (!this.drawerWarnings?.isConnected) this.drawerWarnings = $('#drawer .reprisals')
+      if (this.drawerWarnings) updateReprisals(this.drawerWarnings, s)
+    } else {
+      this.drawerWarnings = undefined
+      if (!panel) updateReprisals(this.reprisals, s)
     }
     show(this.notice, this.until > this.readingTime)
     // The instrument cluster, reticle and map are hidden while reading.

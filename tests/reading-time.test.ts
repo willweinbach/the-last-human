@@ -23,9 +23,10 @@ test('readers get the same caption pages and notice duration during Eve’s cloc
   const s=newIncident(41)
   if(fast)s.people.eve.reprisal={phase:'active',since:0,until:60,cause:'threat'}
   const w=new Walking([]),nav=new Navigation(w)
-  const style={setProperty(){},removeProperty(){}}
+  let queries=0,accents=0
+  const style={setProperty(name:string){if(name==='--accent')accents++},removeProperty(){}}
   const words={textContent:''}
-  const speech={style,hidden:true,querySelector:(tag:string)=>tag==='span'?words:{}}
+  const speech={style,hidden:true,querySelector:(tag:string)=>{queries++;return tag==='span'?words:{}}}
   const notice={textContent:'',hidden:true}
   const hud:Instruments=Object.assign(Object.create(Instruments.prototype),{
    time:{style},readingTime:0,until:0,talk:{style},notice,speech,alert:{textContent:''},
@@ -43,6 +44,8 @@ test('readers get the same caption pages and notice duration during Eve’s cloc
    hud.advance(.125)
    advance(s,.125)
   }
+  assert.equal(queries,3)
+  assert.equal(accents,1)
   assert.equal(s.t,fast?20:10)
   assert(new Set(pages).size>=3)
   assert.equal(notices.filter(Boolean).length,32)

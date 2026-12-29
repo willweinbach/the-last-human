@@ -24,6 +24,7 @@ export type RadioOptions={
  audible?:boolean
  onState?:(state:RadioState)=>void
  onTextInput?:(id:Agent)=>void
+ onPermission?:()=>void
  onChange?:()=>void
  opening?:{first:boolean; air:()=>Bed; resume?:OpeningRecord}
 }
@@ -103,6 +104,7 @@ export class Radio {
  private probe=0
  private checking=false
  private retryAt=Infinity
+ private limitedUntil=0
  private probed=false
  private headset=new Headset()
  private current?:Turn
@@ -188,13 +190,14 @@ export class Radio {
   this.hosted=!!(info?.online&&info.hosted)
   const online=status===true,retryVoice=status===undefined||!!info?.retry
   if(retryVoice)this.retryAt=performance.now()+(info?.retry||10000)
+  if(info?.online===false&&info.limited)this.limitedUntil=this.retryAt
   // A resume probes capability again. Leave a stable local session
   // alone, including an unrelated message the player is still reading.
   const changed=!this.probed||this.state.online!==online||!!this.state.retryVoice!==retryVoice
   this.probed=true
   if(changed){
    if(online)this.recovered()
-   else this.publish({online,retryVoice,notice:notices.unavailable})
+   else this.publish({online,retryVoice,notice:this.limitedUntil>performance.now()?notices.limit:notices.unavailable})
   }
   const canPlay=await audio
   if(this.disposed||token!==this.probe||!this.live)return
@@ -205,6 +208,7 @@ export class Radio {
  }
  private recovered(){
   this.retryAt=Infinity
+  this.limitedUntil=0
   const notify=this.state.retryVoice&&!this.state.inputUnavailable
   this.publish({online:true,retryVoice:false,notice:notify?'Voice is back.':''})
  }
@@ -215,6 +219,7 @@ export class Radio {
   this.retryAt=performance.now()+10000
   const info=await capability(false).catch(()=>undefined)
   if(info?.retry&&token===this.probe)this.retryAt=performance.now()+info.retry
+  if(info?.online===false&&info.limited&&token===this.probe)this.limitedUntil=this.retryAt
   if(info?.online&&token===this.probe&&this.active&&this.live&&this.state.retryVoice&&!this.current){
    this.hosted=info.hosted
    this.recovered()
@@ -323,7 +328,7 @@ export class Radio {
    }
   },delay=>{
    if(this.current!==t)return
-   this.retryAt=performance.now()+delay
+   this.limitedUntil=this.retryAt=performance.now()+delay
    this.publish({online:false,retryVoice:true})
   }):new Link(sink)
   t.timer=setTimeout(()=>this.failed(t,'unavailable'),t.kind==='voice'?(holdSeconds+3)*1000:35000)
@@ -578,7 +583,7 @@ export class Radio {
    return
   }
   if(reason==='limit'||reason==='unavailable'||reason==='offline'){
-   const limited=reason==='limit'&&this.hosted&&Number.isFinite(this.retryAt)
+   const limited=reason==='limit'&&this.limitedUntil>performance.now()
    const retryVoice=reason!=='limit'||limited
    if(!limited)this.retryAt=retryVoice?performance.now()+10000:Infinity
    this.publish({online:false,retryVoice})
@@ -752,27 +757,32 @@ export class Radio {
   t.timer=setTimeout(()=>{if(t===this.current)this.interrupt()},holdSeconds*1000)
   try {
    if(!this.state.online){
+    if(this.limitedUntil>performance.now()){this.failed(t,'limit');return}
     // Retry only on the next explicit hold. No permission prompt or model
     // request if the key is released or the server is still unavailable.
     const info=await capability(false,t.controller.signal).catch(()=>undefined)
     if(t!==this.current||!t.held||!this.active||!this.live)return
     if(!info?.online){
-     this.failed(t,'offline')
      if(info?.retry)this.retryAt=performance.now()+info.retry
+     if(info?.limited)this.limitedUntil=this.retryAt
+     this.failed(t,info?.limited?'limit':'offline')
      return
     }
     this.hosted=info.hosted
     this.recovered()
    }
    const capture=await this.headset.capture(t.controller.signal,buf=>{
-    if(t===this.current&&this.active){
+    if(t===this.current&&this.active&&t.mic){
      t.link?.send(buf)
      this.meter(t,buf)
     }
    },()=>{if(t.held)this.inputLost(t)},granted=>{
     // A browser permission prompt may take the key-up. A late grant
     // has already been stopped. Never record or submit between holds.
-    if(granted&&this.current===t&&t.held)this.interrupt()
+    if(granted&&this.current===t&&t.held){
+     this.options.onPermission?.()
+     this.interrupt()
+    }
     if(!this.active||this.current||this.s.active!==id||this.s.people[id].history.length!==t.heardThrough||
        typeof document!=='undefined'&&document.hidden)return
     if(granted){
@@ -784,12 +794,20 @@ export class Radio {
      this.publish({inputUnavailable:true,notice:'Microphone unavailable. Text channel open.'})
      this.options.onTextInput?.(id)
     }
+   },this.hosted?undefined:()=>{
+    // Local only. Overlap the loopback handshake with device startup
+    // when permission was already granted. No provider session or audio
+    // starts until capture resolves on the same held turn.
+    if(t!==this.current||!t.held||t.link||!this.active)return
+    clearTimeout(t.timer)
+    this.connect(t)
    })
    if(!this.active||t!==this.current||!t.held){capture.stop();return}
    t.mic=capture
    clearTimeout(t.timer)
    t.audible=this.play
-   this.connect(t).send({type:'voice',scene:this.scene(id),audible:t.audible,duplex:true})
+   const link=t.link??this.connect(t)
+   link.send({type:'voice',scene:this.scene(id),audible:t.audible,duplex:true})
    clearTimeout(t.timer)
    t.timer=setTimeout(()=>this.failed(t,'length'),holdSeconds*1000)
    this.publish({phase:'listening',listening:true,busy:false,inputUnavailable:false})

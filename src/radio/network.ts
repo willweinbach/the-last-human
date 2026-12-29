@@ -9,7 +9,7 @@ export async function capability(connect:boolean,signal?:AbortSignal) {
  const headers:Record<string,string>={'X-Kestrel-Radio':protocol}
  if(connect)headers['X-Kestrel-Connect']='1'
  const response=await fetch(path,{
-  method:'GET',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',headers,
+  method:'GET',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',priority:'high',headers,
   signal:signal?AbortSignal.any([signal,AbortSignal.timeout(3200)]):AbortSignal.timeout(3200)
  })
  if(!response.ok||!response.headers.get('content-type')?.startsWith('application/json'))return

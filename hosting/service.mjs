@@ -78,18 +78,20 @@ export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=
     const data=[s.until,s.id].join('.')
     return {...base,'Set-Cookie':cookie+'='+data+'.'+mac(secret,ip+' '+data)+'; Max-Age='+Math.ceil((s.until-now)/1000)+'; Path=/; Secure; HttpOnly; SameSite=Strict'}
   }
+  // Live probes and tickets need no native model, recordings or index.
+  // Keep this worker's admission counters even if backup loading fails.
+  function prepareBackup(){
+    if(!loadEngine)return
+    try{engine=loadEngine()}catch{console.error('Radio runtime unavailable')}
+    if(live||engine?.ready)loadEngine=undefined
+  }
   return async req=>{
     const now=clock(),url=new URL(req.url),h=req.headers
     if(url.origin!==origin||url.search||h.get('origin')&&h.get('origin')!==origin||
       h.has('sec-fetch-site')&&!['same-origin','none'].includes(h.get('sec-fetch-site')))return refuse()
     const probe=req.method==='GET'
     if(!probe&&req.method!=='POST')return fault(405,'invalid')
-    // Missing backup files must not recreate the Live ticket counters on
-    // every request. Native model loading remains independently retryable.
-    if(loadEngine){
-      try{engine=loadEngine()}catch{console.error('Radio runtime unavailable')}
-      if(live||engine?.ready)loadEngine=undefined
-    }
+    if(!live)prepareBackup()
     if(!secret||secret.length<40||!live&&!engine?.ready)return probe?Response.json({online:false},{headers:base}):fault(503,'offline')
     if(probe&&!live&&stalled.has('listen'))return Response.json({online:false},{headers:cooldown(10000)})
     const capability={online:true,transport:'speech-v1'}
@@ -126,6 +128,7 @@ export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=
     if(ticket){
       if(!live||mic||h.get('x-kestrel-live')!=='1'||h.get('sec-fetch-site')!=='same-origin')return refuse()
     }else{
+      if(live)prepareBackup()
       if(!engine?.ready)return fault(503,'offline')
       if(running>=8)return fault(503,'busy')
       running++
@@ -140,7 +143,9 @@ export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=
         // A hold can straddle expiry. Keep the same session for an
         // in-flight turn and refresh its cookie before signing the grant.
         if(s.until-now<maxAge)s.until=now+ttl
-        return Response.json({ticket:issueTurn(secret,ip,s,turn,now)},{headers:headers(s,ip,now)})
+        const grant={ticket:issueTurn(secret,ip,s,turn,now)}
+        if(turn.kind==='voice')grant.encoding='delta16-v1'
+        return Response.json(grant,{headers:headers(s,ip,now)})
       }
       if(mic){
         if(raw.length%2||raw.length<4800)return fault(400,'silent')

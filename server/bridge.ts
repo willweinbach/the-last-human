@@ -1,4 +1,5 @@
 import WebSocket, {type RawData} from 'ws'
+import {unpackVoice} from '../shared/radio/pcm.ts'
 import {people,type Agent} from '../shared/site.ts'
 import {holdSeconds,hz,maxLine,maxReplyBytes,uploadWindowMs,type Start,type Fault,type Result,type ServerMessage} from '../shared/radio/wire.ts'
 import {check,choice,object,parseScene,preview,words} from './context.ts'
@@ -91,6 +92,10 @@ export function parseStart(data:unknown):Start {
  check(typeof raw.audible==='boolean')
  const audible=raw.audible
  const streaming=raw.duplex===true?{duplex:true as const}:{}
+ if(raw.encoding!==undefined){
+  check(type==='voice'&&raw.encoding==='delta16-v1')
+  return {type,scene,audible,...streaming,encoding:raw.encoding}
+ }
  if(type==='voice') return {type,scene,audible,...streaming}
  const body=words(raw.words,type==='cue'?400:maxLine)
  if (type==='cue') {
@@ -369,7 +374,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    if(session.type==='cue')check(grant.authored(session.words))
   }
   else{
-   check(budget)
+   check(budget&&(session.type!=='voice'||!session.encoding))
    const slot=budget.begin(()=>finish('limit'))
    if(typeof slot==='string'){finish(slot);return}
    lease=slot
@@ -492,8 +497,11 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    if(grant){
     if(binary){
      // No connection to OpenAI until the entire released clip is here.
-     check(session?.type==='voice'&&phase==='capturing'&&Buffer.isBuffer(data)&&data.length===grant.bytes)
-     for(let i=0;i<data.length&&!closed();i+=1920)receive(data.subarray(i,i+1920),true)
+     check(session?.type==='voice'&&phase==='capturing'&&Buffer.isBuffer(data))
+     const frame=session.encoding?unpackVoice(data,grant.bytes):data
+     check(frame&&frame.byteLength===grant.bytes)
+     const pcm=Buffer.isBuffer(frame)?frame:Buffer.from(frame)
+     for(let i=0;i<pcm.length&&!closed();i+=1920)receive(pcm.subarray(i,i+1920),true)
      if(!closed())receive(Buffer.from(JSON.stringify({type:'release',scene:session.scene})),false)
      return
     }

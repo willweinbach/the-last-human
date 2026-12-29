@@ -16,6 +16,7 @@ import {hintFor} from '../shared/story/markers.ts'
 import {scene} from '../shared/radio/scene.ts'
 import {playTurn,unchangedPin} from '../shared/radio/turn.ts'
 import {phrases} from '../shared/radio/phrases.ts'
+import {packVoice,unpackVoice} from '../shared/radio/pcm.ts'
 import {protocol,hostedTurnMs,uploadWindowMs,holdSeconds,hz} from '../shared/radio/wire.ts'
 import {HostedLink} from '../src/radio/hosted.ts'
 import {Radio} from '../src/radio/index.ts'
@@ -144,7 +145,10 @@ async function heldSocket(t){
   protocol=protocol
   readyState=Socket.OPEN
   constructor(){socket=this;queueMicrotask(()=>this.onopen())}
-  send(data){if(data instanceof ArrayBuffer)this.sent=true}
+  send(data){
+   if(data instanceof ArrayBuffer)this.sent=data
+   else this.start=JSON.parse(data)
+  }
   close(){this.readyState=Socket.CLOSED}
   receive(e){this.onmessage({data:JSON.stringify(e)})}
  })
@@ -171,6 +175,9 @@ for(const outcome of ['refused','ambiguous','disconnected','accepted'])test('hos
  link.send({type:'release',scene:scene(s,'ada')})
  await until(()=>client()?.sent)
  const socket=client()
+ assert.equal(socket.start.encoding,'delta16-v1')
+ assert(socket.sent.byteLength<pcm.byteLength)
+ assert.deepEqual(unpackVoice(new Uint8Array(socket.sent),pcm.byteLength),pcm)
  if(outcome==='accepted')socket.receive({type:'stream'})
  if(outcome==='disconnected')socket.onclose()
  else socket.receive({type:'error',reason:'unavailable',unprocessed:outcome!=='ambiguous'})
@@ -179,9 +186,64 @@ for(const outcome of ['refused','ambiguous','disconnected','accepted'])test('hos
  const expected=Number(outcome==='refused')
  assert.equal(a.freeCalls(),expected)
  assert.equal(a.requests.filter(r=>r.body instanceof ArrayBuffer).length,expected)
+ if(expected)assert.deepEqual(a.requests.find(r=>r.body instanceof ArrayBuffer).body,pcm)
  assert.equal(events.filter(e=>e.type==='result').length,expected)
  assert.equal(s.people.ada.turns,expected)
  assert.equal(events.at(-1).type,expected?'done':'error')
+})
+
+test('a server without packing support still receives exactly one original frame after release',async t=>{
+ const {a,socket}=await heldSocket(t)
+ const fetchTicket=globalThis.fetch
+ t.mock.method(globalThis,'fetch',async(...args)=>{
+  const response=await fetchTicket(...args)
+  const {ticket}=await response.json()
+  return Response.json({ticket})
+ })
+ const s=newIncident(7),pcm=syllables(700)
+ const link=new HostedLink(()=>assert.fail(),()=>assert.fail(),()=>assert.fail(),true)
+ t.after(()=>link.close())
+ link.send({type:'voice',scene:scene(s,'ada'),audible:true,duplex:true})
+ link.send(pcm)
+ assert.equal(a.requests.length,1)
+ assert(!socket())
+ link.send({type:'release',scene:scene(s,'ada')})
+ await until(()=>socket()?.sent)
+ assert.equal(socket().start.encoding,undefined)
+ assert.deepEqual(socket().sent,pcm)
+ assert.equal(a.requests.length,2)
+})
+
+test('the signed socket checks the complete lossless recording before any provider starts',async t=>{
+ const a=await setup(t)
+ await capability(false)
+ const raw=syllables(14001)
+ const packed=Buffer.from(packVoice(raw))
+ const start={type:'voice',scene:scene(newIncident(41),'ada'),audible:true,duplex:true,encoding:'delta16-v1'}
+ const open=async()=>{
+  const reply=await (await a.grant({kind:'voice',actor:'ada',bytes:raw.byteLength})).json()
+  assert.equal(reply.encoding,start.encoding)
+  const ws=a.open(reply.ticket)
+  await once(ws,'open')
+  return ws
+ }
+ for(const [encoding,frame] of [[undefined,packed],['unknown',packed],['delta16-v1',packed.subarray(0,-1)],
+    ['delta16-v1',Buffer.concat([packed,Buffer.alloc(1)])],['delta16-v1',raw]]){
+  const ws=await open()
+  ws.send(JSON.stringify({...start,encoding}))
+  ws.send(frame)
+  assert.equal(JSON.parse((await once(ws,'message'))[0]).reason,'invalid')
+  await once(ws,'close')
+  assert.equal(a.starts.length,0)
+ }
+ const input=[]
+ a.model.voice=()=>({append:chunk=>input.push(chunk),release(){},close(){}})
+ const ws=await open()
+ ws.send(JSON.stringify(start))
+ ws.send(packed)
+ assert.equal(JSON.parse((await once(ws,'message'))[0]).type,'stream')
+ assert(Buffer.concat(input).equals(Buffer.from(raw)))
+ ws.close()
 })
 
 test('a late explicit refusal leaves enough time for one backed-up recognition, never a replay',async t=>{

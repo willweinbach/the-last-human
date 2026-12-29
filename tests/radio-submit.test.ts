@@ -27,6 +27,78 @@ async function until(predicate:()=>boolean) {
  }
 }
 
+test('a timed-out opening probe can recover the queued question once without opening a microphone',async t=>{
+ let probes=0,posts=0,heard=0
+ t.mock.method(globalThis,'fetch',async(_url:string,options:RequestInit)=>{
+  if(options.method==='GET'){
+   if(++probes===1)throw new DOMException('Slow startup','TimeoutError')
+   return Response.json({online:true,transport:'speech-v1'})
+  }
+  posts++
+  return new Response(new ArrayBuffer(9600),{headers:{'content-type':'application/octet-stream'}})
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.method(Headset.prototype,'capture',()=>assert.fail('No microphone at startup'))
+ t.mock.method(Headset.prototype,'playback',()=>{heard++;return true})
+ const s=newIncident(41),r=new Radio(s,{online:true})
+ t.after(()=>r.dispose())
+ const checking=r.enable()
+ const question='Did you hear the first call?'
+ r.tune('ada',true,question)
+ assert.equal(r.state.output,question)
+ await checking
+ assert.equal(probes,2)
+ await until(()=>heard>0)
+ assert.equal(posts,1)
+ assert.equal(heard,1)
+ assert.equal(r.state.output,question)
+ assert.equal(s.people.ada.history.filter(line=>line.body===question).length,1)
+})
+
+test('a late startup recovery cannot revive an interrupted call',async t=>{
+ let probes=0,posts=0
+ let recover!:(response:Response)=>void
+ const retry=new Promise<Response>(resolve=>{recover=resolve})
+ t.mock.method(globalThis,'fetch',async(_url:string,options:RequestInit)=>{
+  if(options.method!=='GET')posts++
+  if(++probes===1)throw new DOMException('Slow startup','TimeoutError')
+  return retry
+ })
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ const r=new Radio(newIncident(41),{online:true})
+ t.after(()=>r.dispose())
+ const checking=r.enable()
+ r.tune('ada',true,'Can you hear me?')
+ await until(()=>probes===2)
+ r.interrupt()
+ recover(Response.json({online:true,transport:'speech-v1'}))
+ await checking
+ await delay(10)
+ assert(r.state.online)
+ assert(!r.state.output&&!r.state.speaking)
+ assert.equal(posts,0)
+})
+
+for(const outcome of ['timeout','offline','unavailable','backoff','disposed'])test('bounded opening checks on '+outcome,async t=>{
+ let probes=0
+ t.mock.method(globalThis,'fetch',async()=>{
+  probes++
+  if(outcome==='backoff')return Response.json({online:false,reason:'limit'},{headers:{'Retry-After':'10'}})
+  if(outcome==='offline')return Response.json({online:false})
+  if(outcome==='unavailable')throw new TypeError('Offline')
+  throw new DOMException('Slow startup','TimeoutError')
+ })
+ const r=new Radio(newIncident(41),{online:true,audible:false})
+ t.after(()=>r.dispose())
+ const checking=r.enable()
+ if(outcome==='disposed')r.dispose()
+ await checking
+ assert.equal(probes,outcome==='timeout'?2:1)
+ assert(!r.state.online)
+})
+
 async function loopback(t:TestContext,model:Backend,opened?:()=>void) {
  const game=await createGame({port:0,model})
  t.after(game.close)

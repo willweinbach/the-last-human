@@ -12,8 +12,8 @@ export const maxLine = 500
 export const maxMessage = 48 * 1024
 
 // A released website hold is one binary frame. Allow four seconds for
-// startup plus the signed byte count at 768 kbit/s. Never extend a
-// deadline on traffic, and keep text and scripted turns unchanged.
+// startup plus the full signed PCM size at 768 kbit/s, even when packed.
+// Never extend a deadline on traffic.
 export function uploadWindowMs(bytes:number) {
  return bytes>0?Math.min(16000,4000+Math.ceil(bytes/96)):0
 }
@@ -25,7 +25,7 @@ export function hostedTurnMs(bytes:number) {
 // One connection carries one hold-to-talk, typed exchange or in-world call.
 // Closing it invalidates both the model request and all queued audio.
 export type Start =
- | {type: 'voice'; scene: Scene; audible: boolean; duplex?:true}
+ | {type: 'voice'; scene: Scene; audible: boolean; duplex?:true; encoding?:'delta16-v1'}
  | {type: 'text'; scene: Scene; audible: boolean; words: string; duplex?:true}
  | {type: 'cue'; scene: Scene; audible: true; words: string; duplex?:true}
 

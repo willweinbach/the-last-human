@@ -132,7 +132,25 @@ test('missing backup files cannot reset Live burst counters between requests',as
  assert.equal((await ticket()).status,429)
  a.advance(10001)
  assert.equal((await ticket()).status,200)
+ assert.equal(attempts,0)
+ assert.equal((await a.request(say)).status,503)
  assert.equal(attempts,1)
+ assert.equal((await ticket()).status,200)
+})
+
+test('Live startup and tickets leave the backup engine cold until an admitted fallback',async()=>{
+ let loads=0
+ const {request}=fixture({}, {engine:undefined,live:true,loadEngine:()=>{
+  loads++
+  return {ready:true,listen:async()=> 'Yes.'}
+ }})
+ assert.equal((await request(wave())).status,401)
+ assert.equal((await (await request()).json()).live,'gpt-live-1.2')
+ const turn=JSON.stringify({kind:'voice',actor:'atlas',bytes:48000})
+ assert.equal((await request(turn,{'x-kestrel-live':'1'})).status,200)
+ assert.equal(loads,0)
+ for(let n=0;n<2;n++)assert.deepEqual(await (await request(wave())).json(),{words:'Yes.'})
+ assert.equal(loads,1)
 })
 
 test('simultaneous calls serialize on each model, abort promptly and cannot queue indefinitely',async()=>{

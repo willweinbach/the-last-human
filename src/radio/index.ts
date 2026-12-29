@@ -187,7 +187,13 @@ export class Radio {
   const token=++this.probe
   this.checking=true
   const audio=this.sound?this.headset.enable():Promise.resolve(true)
-  const info=await capability(false).catch(()=>undefined)
+  // During initial asset loading a timed-out capability check can leave
+  // the opening call silent until the regular ten-second retry. Retry
+  // only that GET, while its question is still readable and interruptible.
+  const info=await capability(false).catch(error=>{
+   if(error?.name==='TimeoutError'&&!this.probed&&token===this.probe&&this.live&&this.active)
+    return capability(false).catch(()=>undefined)
+  })
   const status=info?.online
   if(this.disposed||token!==this.probe||!this.live)return
   this.hosted=!!(info?.online&&info.hosted)

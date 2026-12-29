@@ -1,4 +1,5 @@
 import {LiveTurn} from './live-turn.ts'
+import {packVoice} from '../../shared/radio/pcm.ts'
 import {capability,retryDelay} from './network.ts'
 import {phraseId,phrases} from '../../shared/radio/phrases.ts'
 import {hz,holdSeconds,maxLine,maxReplyBytes,path,protocol,type ClientMessage,type Start,type ServerMessage,type Fault} from '../../shared/radio/wire.ts'
@@ -99,10 +100,14 @@ export class HostedLink {
    const response=await this.post(JSON.stringify({actor:start.scene.id,kind:start.type,bytes:pcm?.byteLength??0}),true)
    if(response.status===429){fallback('limit');return}
    if(!response.ok){fallback('offline');return}
-   const {ticket}=await response.json()
+   const {ticket,encoding}=await response.json()
    if(this.closed)return
    if(typeof ticket!=='string'||!/^[-.\w]{60,200}$/.test(ticket)){fallback('offline');return}
-   this.turn=new LiveTurn(ticket,start,pcm,event=>this.emit(event),fallback)
+   // Keep the original frame for an explicit, unprocessed refusal.
+   // Older deployments and noisy holds use the existing PCM transport.
+   const packed=pcm&&encoding==='delta16-v1'?packVoice(pcm):undefined
+   const request:Start=packed&&start.type==='voice'?{...start,encoding:'delta16-v1'}:start
+   this.turn=new LiveTurn(ticket,request,packed??pcm,event=>this.emit(event),fallback)
   }catch{fallback('offline')}
  }
  private async perform(actor:Agent,line:string){

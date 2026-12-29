@@ -1,0 +1,173 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+import {service} from '../hosting/service.mjs'
+import {samples} from '../hosting/engine.mjs'
+import {phraseId} from '../shared/radio/phrases.ts'
+import {HostedLink} from '../src/radio/hosted.ts'
+
+const origin='https://game.example',endpoint=origin+'/api/radio'
+const secret=randomBytes(36).toString('hex')
+const protocol='kestrel.radio.1'
+const phrase='I hear you.',key=await phraseId(phrase)
+const say=JSON.stringify({actor:'ada',keys:[key]})
+function wave(ms=400){
+ const a=Buffer.alloc(ms*48)
+ for(let n=0;n<ms*24;n++)a.writeInt16LE(Math.round(14000*Math.sin(n*.073)*Math.sin(n*.00039)),n*2)
+ return a
+}
+function fixture(overrides={},options={}){
+ let now=1800000000000,cookie
+ const calls=[]
+ const engine={ready:true,sentence:id=>id===key?phrase:undefined,
+  speak:(actor,words)=>{calls.push([actor,words]);return Buffer.alloc(5000)},
+  listen:data=>{calls.push(data.length);return '041'},...overrides}
+ const handle=service({engine,origin,secret,clock:()=>now,...options})
+ const request=async(body,headers={},url=endpoint,signal)=>{
+  const response=await handle(new Request(url,{method:body===undefined?'GET':'POST',body,headers:{
+   'x-kestrel-radio':protocol,'sec-fetch-site':'same-origin',origin,
+   'x-vercel-forwarded-for':'192.0.2.10',
+   ...(cookie?{cookie}:{}),
+   'content-type':typeof body==='string'?'application/json':'application/octet-stream',...headers},signal}))
+  cookie=response.headers.get('set-cookie')?.split(';')[0]??cookie
+  return response
+ }
+ return {request,calls,get cookie(){return cookie},advance:ms=>{now+=ms}}
+}
+
+test('radio binds its short-lived cookie to the official site and address, with no credential in the response',async()=>{
+ const {request,advance}=fixture()
+ assert.equal((await request(say)).status,401)
+ assert.equal((await request(undefined,{origin:'https://outside.example'})).status,403)
+ assert.equal((await request(undefined,{},endpoint+'?text=hi')).status,403)
+ assert.equal((await request(undefined,{},'https://outside.example/api/radio')).status,403)
+ const issue=await request()
+ assert.deepEqual(await issue.json(),{online:true,transport:'speech-v1'})
+ assert.match(issue.headers.get('cache-control'),/no-store/)
+ assert.match(issue.headers.get('set-cookie'),/^__Host-kestrel=.*Max-Age=900; Path=\/; Secure; HttpOnly; SameSite=Strict$/)
+ assert.equal((await request(say,{'sec-fetch-site':'cross-site'})).status,403)
+ assert.equal((await request(say,{origin:''})).status,403)
+ assert.equal((await request(say,{'x-kestrel-radio':'wrong'})).status,403)
+ assert.equal((await request(say,{'x-vercel-forwarded-for':'192.0.2.11'})).status,401)
+ assert.equal((await request(say,{cookie:'__Host-kestrel=invalid'})).status,401)
+ assert.equal((await request(say)).status,200)
+ advance(900001)
+ assert.equal((await request(say)).status,401)
+ assert.equal((await request()).status,200)
+ assert.equal((await request(say)).status,200)
+ for(const f of [fixture({ready:false}),fixture({},{secret:undefined})]){
+  assert.deepEqual(await (await f.request()).json(),{online:false})
+  assert.equal((await f.request(say)).status,503)
+ }
+})
+
+test('no arbitrary text synthesis, voices, malformed audio or unbounded requests',async()=>{
+ const {request,calls}=fixture()
+ await request()
+ for(const bad of ['{',JSON.stringify({actor:'other',keys:[key]}),JSON.stringify({actor:'ada',text:phrase}),JSON.stringify({actor:'ada',keys:[key],extra:1}),JSON.stringify({actor:'ada',keys:Array(11).fill(key)})])
+  assert.equal((await request(bad)).status,400)
+ assert.equal((await request(say.replace(key,'0'.repeat(32)))).status,204)
+ assert.equal((await request('a'.repeat(1025))).status,413)
+ assert.equal((await request(Buffer.alloc(24*48000+2))).status,413)
+ assert.equal((await request(wave(),{'content-type':'audio/wav'})).status,415)
+ assert.equal((await request(Buffer.alloc(6001))).status,400)
+ assert.equal((await request(Buffer.alloc(48000))).status,422)
+ assert.equal(samples(Buffer.alloc(48000,9)),undefined)
+ assert.deepEqual(calls,[])
+ const audio=wave()
+ assert.deepEqual(await (await request(audio)).json(),{words:'041'})
+ assert.equal(calls[0],6400)
+ const response=await request(say)
+ assert.equal(response.headers.get('content-type'),'application/octet-stream')
+ assert.equal((await response.arrayBuffer()).byteLength,5000)
+ assert.deepEqual(calls[1],['ada',phrase])
+})
+
+test('session audio allowance persists across instances, throttled players recover after Retry-After',async()=>{
+ const a=fixture()
+ const b=fixture()
+ await a.request()
+ const tooMuch=Buffer.alloc(24000*48)
+ for(let i=0;i<15;i++)assert.equal((await a.request(tooMuch)).status,422)
+ const probe=await b.request(undefined,{cookie:a.cookie})
+ assert.equal((await probe.json()).online,false)
+ assert.equal(probe.headers.get('retry-after'),'900')
+ assert.equal((await a.request(wave())).status,429)
+ a.advance(900001)
+ assert.equal((await (await a.request()).json()).online,true)
+ for(let i=0;i<40;i++)assert.equal((await a.request(say)).status,200)
+ const limited=await a.request(say)
+ assert.equal(limited.status,429)
+ assert.equal(limited.headers.get('retry-after'),'60')
+ assert.equal((await (await a.request()).json()).online,false)
+ a.advance(60001)
+ assert.equal((await (await a.request()).json()).online,true)
+ assert.equal((await a.request(say)).status,200)
+})
+
+test('simultaneous calls serialize on each model, abort promptly and cannot queue indefinitely',async()=>{
+ let high=0,active=0
+ const a=fixture({async speak(){
+  high=Math.max(high,++active)
+  await new Promise(resolve=>setImmediate(resolve))
+  active--
+  return Buffer.alloc(100)
+ }})
+ await a.request()
+ const statuses=await Promise.all(Array.from({length:5},()=>a.request(say)))
+ assert.deepEqual(statuses.map(r=>r.status),[200,200,200,200,200])
+ assert.equal(high,1)
+ const b=fixture({speak:()=>new Promise(()=>{})},{queueMs:30,jobMs:100})
+ await b.request()
+ const stuck=b.request(say)
+ const waiting=b.request(say)
+ const stop=new AbortController()
+ const cancelled=b.request(say,{},endpoint,stop.signal)
+ stop.abort()
+ assert.equal((await cancelled).status,400)
+ assert.equal((await waiting).status,503)
+ assert.equal((await stuck).status,503)
+ assert.equal((await (await b.request()).json()).online,false)
+})
+
+test('held audio stays private until release, an expired ticket renews once, typed words never go to speech',async t=>{
+ const sent=[],events=[]
+ const original=globalThis.fetch
+ t.after(()=>{globalThis.fetch=original})
+ globalThis.fetch=async(path,init)=>{
+  assert.equal(path,'/api/radio')
+  assert.equal(init.credentials,'same-origin')
+  sent.push(init)
+  if(sent.length===1)return new Response(null,{status:401})
+  if(init.method==='GET')return Response.json({online:true,transport:'speech-v1'})
+  if(typeof init.body==='string')return new Response(Buffer.alloc(5000),{headers:{'content-type':'application/octet-stream'}})
+  return Response.json({words:'Yes.'})
+ }
+ const cancelled=new HostedLink(()=>assert.fail(),()=>assert.fail())
+ cancelled.send({type:'voice',audible:true})
+ cancelled.send(new ArrayBuffer(10000))
+ cancelled.close()
+ cancelled.send({type:'release'})
+ assert.equal(sent.length,0)
+ const done=Promise.withResolvers()
+ const link=new HostedLink(msg=>{events.push(msg);if(msg.type==='done')done.resolve()},()=>done.reject(new Error('Unexpected fallback')))
+ link.send({type:'voice',audible:true})
+ link.send(new ArrayBuffer(12000))
+ assert.equal(sent.length,0)
+ link.send({type:'release'})
+ link.send({type:'release'})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(sent.map(r=>r.method),['POST','GET','POST'])
+ assert.deepEqual(events,[{type:'stream'},{type:'result',words:'Yes.'}])
+ link.send({type:'confirm',scene:{id:'ada',history:[{speaker:'you',body:'private'},{speaker:'ada',body:phrase}]}})
+ await done.promise
+ assert.equal(sent.at(-1).body,say)
+ assert.equal(events[2].byteLength,5000)
+ assert.equal(events.at(-1).type,'done')
+ link.close()
+ const typed=new HostedLink(msg=>events.push(msg),()=>assert.fail())
+ typed.send({type:'text',words:'My name is private.',audible:false})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(sent.length,4)
+ typed.close()
+})

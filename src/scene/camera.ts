@@ -155,7 +155,7 @@ export class Camera {
    this.corner=ext
   }
  }
- static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,{direct=false,...opts}:Options&{direct?:boolean}={},cached?:Bundle){
+ static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,{direct=false,overlap=false,...opts}:Options&{direct?:boolean;overlap?:boolean}={},cached?:Bundle){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'})
   if(!gl)throw Error('Enable WebGL 2 to enter the facility.')
   on(.04,'Opening Kestrel')
@@ -163,7 +163,7 @@ export class Camera {
   const staged:Staged={}
   try{
    // Keep the compact retry and touch-first path at their previous peak.
-   const early=q!=='compact'&&startEarly(direct,document.hidden,navigator)
+   const early=q!=='compact'&&startEarly(direct||overlap,document.hidden,navigator)
    const [b,tex]=await prepareScene(on,cached,early,(source,controller,report)=>{
     const pulse:Progress=(v,m)=>{
      if(controller.signal.aborted)return

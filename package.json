@@ -8,6 +8,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "predev": "node tools/first-call.mjs",
+    "prelanding": "node tools/first-call.mjs",
+    "prebuild": "node tools/first-call.mjs",
     "dev": "node server/start.ts --dev",
     "landing": "node server/start.ts --dev --landing",
     "start": "node server/start.ts",

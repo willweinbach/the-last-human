@@ -64,6 +64,7 @@ export class CaptionFlow {
   private previous = ''
   private layout = ''
   private speaker = ''
+  private metrics?: {measure: Measure; available: number; tag: number}
   private pages: string[] = []
   private started = 0
   constructor(el: HTMLElement) {
@@ -77,7 +78,7 @@ export class CaptionFlow {
     const panel = document.body.dataset.panel
     const touch = document.documentElement.hasAttribute('data-touch')
     const layout = `${name}-${innerWidth}-${innerHeight}-${panel}-${size}-${touch}`
-    if (this.previous !== line || this.layout !== layout) {
+    if (!this.metrics || this.layout !== layout || !this.previous) {
       const ctx = this.context
       const style = getComputedStyle(this.box)
       const em = parseFloat(style.fontSize) || 16
@@ -102,7 +103,11 @@ export class CaptionFlow {
         const width = ctx?.measureText(text).width ?? [...text].length * em * 0.6
         return ctx && 'letterSpacing' in ctx ? width : width + spacing * [...text].length
       }
-      this.pages = captionPages(line, available, measure(name) + em, measure)
+      this.metrics = {measure, available, tag: measure(name) + em}
+    }
+    if (this.previous !== line || this.layout !== layout) {
+      const {measure, available, tag} = this.metrics
+      this.pages = captionPages(line, available, tag, measure)
       if (panel === 'map') this.pages = this.pages.flatMap(page => fitPlanPage(page, available, measure))
       // A panel, resize or text-size change reflows the current utterance.
       // The radio keeps playing, so keep the same position in the line.

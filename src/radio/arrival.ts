@@ -154,6 +154,9 @@ export class Arrival {
     const owesAda=t>=12&&t<120&&!this.introduced.has('ada')&&!ada.turns
     if(bed.missed&&t<12&&this.heard&&!this.introduced.has('ada'))return
     if(bed.missed&&!owesAda){
+      // With Ada already on the line, leave room for a complete answer.
+      // Play just the two stakes over the PA in the first real lull.
+      if(this.introduced.has('ada')&&t-this.freeSince<7)return
       bed.repeat()
       this.reserved=true
       return
@@ -180,11 +183,11 @@ export class Arrival {
         return {id,text:line,signal:'lead'}
       }
     }
-    if(!this.asked&&this.moved!==undefined&&t-this.moved>=1.5){
+    if(!this.asked&&this.moved!==undefined&&t-this.moved>=1.5&&t-this.freeSince>=5){
       this.asked=true
       const d=ada.debate
       const other=this.roster.slice(1).find(({id})=>safe(id))?.id
-      if(other&&t-this.moved<=18&&safe('ada')&&(d?.harm||d?.alternative||d?.clue))
+      if(other&&t-this.moved<=30&&safe('ada')&&(d?.harm||d?.alternative||d?.clue))
         return {id:other,signal:'motion',text:contactQuestion}
     }
   }

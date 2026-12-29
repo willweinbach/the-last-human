@@ -1,4 +1,4 @@
-import {clamp} from '../../shared/site.ts'
+import {clamp,type Agent} from '../../shared/site.ts'
 import {hz} from '../../shared/radio/wire.ts'
 
 export interface Capture {
@@ -23,12 +23,15 @@ export class Headset {
  private until=0
  private disposed=false
  private requesting=false
+ private accepted=false
+ private localVoices=new Map<Agent,SpeechSynthesisVoice>()
 
  async enable() {
   if(this.disposed)return false
   try {
    if(this.holding)return this.ready
    this.context??=new AudioContext({latencyHint:'interactive'})
+   if(this.context.audioWorklet)void this.prepareCapture(this.context).catch(()=>{})
    if(this.context.state!=='running'){
     // Some browsers leave resume pending when playback is not permitted.
     // Keep typed dialogue and captions usable in that case.
@@ -47,6 +50,7 @@ export class Headset {
   const ctx=this.context
   if(!ctx||this.disposed||ctx.state==='closed'||this.holding===hidden)return
   this.holding=hidden
+  if(this.utterance){if(hidden)window.speechSynthesis.pause();else window.speechSynthesis.resume()}
   const ticket=++this.transition
   // The game can advance while resume() is still resolving. Keep the
   // suspended playhead valid through that first frame, including a quick
@@ -70,7 +74,39 @@ export class Headset {
    void ctx.resume().catch(()=>{})
  }
  get waitingForInput(){return this.requesting}
- get playing(){return this.queue.size>0&&this.ready}
+ private utterance?:SpeechSynthesisUtterance
+ private expiry?:ReturnType<typeof setTimeout>
+ get playing(){return (this.queue.size>0||!!this.utterance)&&this.ready}
+ // A personal name or an unscripted combination may not have a recording.
+ // Only a device-local voice may read such a reply.
+ device(id:Agent,line:string){
+  try{
+   const synth=window.speechSynthesis
+   const voices=synth.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang))
+   const names={
+    ada:['Samantha','Serena','Ava','Zoe','Microsoft Zira','Karen'],
+    atlas:['Daniel','Alex','Tom','Aaron','Oliver','Microsoft David'],
+    eve:['Karen','Moira','Tessa','Allison','Fiona','Microsoft Hazel','Samantha']
+   }[id]
+   const voice=this.localVoices.get(id)??names.map(name=>voices.find(v=>v.name===name||v.name.startsWith(name+' '))).find(v=>v&&!Array.from(this.localVoices.values()).includes(v))
+   if(!voice||synth.speaking||synth.pending||this.holding)return false
+   this.localVoices.set(id,voice)
+   const utterance=new SpeechSynthesisUtterance(line)
+   utterance.voice=voice
+   utterance.pitch={ada:1,atlas:.78,eve:1.16}[id]
+   utterance.volume=this.volume
+   const done=()=>{
+    if(this.utterance!==utterance)return
+    this.utterance=undefined
+    clearTimeout(this.expiry)
+   }
+   utterance.onend=utterance.onerror=done
+   this.utterance=utterance
+   this.expiry=setTimeout(()=>{done();synth.cancel()},22000)
+   synth.speak(utterance)
+   return true
+  }catch{this.utterance=undefined;clearTimeout(this.expiry);return false}
+ }
  private scheduled=0
  get playedMs(){
   // Counting scheduled samples keeps captions still during a network gap.
@@ -116,13 +152,18 @@ export class Headset {
    this.queue.delete(source)
    source.disconnect()
   }
-  const start=this.until>ctx.currentTime?this.until:ctx.currentTime+.07
+  const start=this.until>ctx.currentTime?this.until:ctx.currentTime+.028
   this.until=start+audio.duration
   this.scheduled+=audio.duration
   source.start(start)
   return true
  }
  silence() {
+  if(this.utterance){
+   this.utterance=undefined
+   clearTimeout(this.expiry)
+   window.speechSynthesis.cancel()
+  }
   const ctx=this.context, bus=this.bus, meter=this.meter
   if(bus&&ctx) {
    const at=ctx.currentTime
@@ -139,11 +180,26 @@ export class Headset {
  }
  // Browsers can leave permission pending indefinitely. Detach the canceled
  // hold immediately, suppress duplicate prompts and close a late grant.
- private requestInput(signal:AbortSignal) {
+ private prepareCapture(ctx:AudioContext) {
+  return this.worklet??=ctx.audioWorklet.addModule(new URL('./capture.js?no-inline',import.meta.url)).catch(error=>{
+   this.worklet=undefined
+   throw error
+  })
+ }
+ private requestInput(signal:AbortSignal,settled?:(granted:boolean)=>void) {
   if(this.requesting)throw new Error('Permission pending')
-  const permission=navigator.mediaDevices.getUserMedia({
+  const open=()=>navigator.mediaDevices.getUserMedia({
    video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
   })
+  // A permission sheet can swallow the physical key-up. A grant from
+  // that sheet authorizes future holds, never the prompt itself.
+  let prompt=!this.accepted
+  const permission=navigator.permissions?.query?navigator.permissions.query({name:'microphone' as PermissionName})
+   .then(p=>{prompt=p.state!=='granted'},()=>{})
+   .then(()=>{
+    if(signal.aborted||this.disposed)throw new Error('Cancelled')
+    return open()
+   }):open()
   this.requesting=true
   return new Promise<MediaStream>((resolve,reject)=>{
    const cancel=()=>reject(new Error('Cancelled'))
@@ -154,21 +210,29 @@ export class Headset {
    signal.addEventListener('abort',cancel,{once:true})
    permission.then(stream=>{
     finish()
-    if(signal.aborted||this.disposed){
+    this.accepted=true
+    if(signal.aborted||this.disposed||prompt){
      stream.getTracks().forEach(track=>track.stop())
      cancel()
+     if(!this.disposed)settled?.(true)
     }else resolve(stream)
-   },()=>{finish();reject(new Error('Microphone unavailable'))})
+   },error=>{
+    finish()
+    if(error?.message==='Cancelled'){cancel();return}
+    this.accepted=false
+    reject(new Error('Microphone unavailable'))
+    if(signal.aborted&&!this.disposed)settled?.(false)
+   })
   })
  }
- async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void):Promise<Capture> {
+ async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void,settled?:(granted:boolean)=>void):Promise<Capture> {
   if(this.disposed||signal.aborted||!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone unavailable')
   const enabled=this.enable()
   const ctx=this.context
   if(!ctx?.audioWorklet)throw new Error('Microphone unavailable')
-  const stream=await this.requestInput(signal)
+  const stream=await this.requestInput(signal,settled)
   const tracks=stream.getTracks()
-  const releaseMic=()=>tracks.forEach(track=>track.stop())
+  const releaseMic=()=>tracks.forEach(track=>{if(track.readyState!=='ended')track.stop()})
   if(signal.aborted||this.disposed){releaseMic();throw new Error('Cancelled')}
   let active=true,stopped=false,flushed=false,finish:(()=>void)|undefined
   let tap:AudioWorkletNode|undefined,source:MediaStreamAudioSourceNode|undefined
@@ -192,11 +256,7 @@ export class Headset {
   }
   signal.addEventListener('abort',stop,{once:true})
   try {
-   this.worklet??=ctx.audioWorklet.addModule(new URL('./capture.js?no-inline',import.meta.url)).catch(error=>{
-    this.worklet=undefined
-    throw error
-   })
-   await this.worklet
+   await this.prepareCapture(ctx)
    if(!await enabled||signal.aborted||this.disposed||!tracks.some(t=>t.readyState==='live'))throw new Error('Cancelled')
    tap=new AudioWorkletNode(ctx,'kestrel-transmitter',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit'})
    tap.onprocessorerror=lostInput

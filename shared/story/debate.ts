@@ -47,7 +47,7 @@ function answered(m:Memory,q:string) {
  if(!question.includes('?')&&!/\b(?:tell me|show me|i need to know) who\b/.test(asked))return false
  switch(m.id){
   case 'ada':
-   if(/\bwho\b.*\b(?:answer|take|pick|phones?|call|place|help)\b/.test(asked)&&
+   if(/\bwho\b.*\b(?:answer|take|pick|phones?|call|place|help|stop the next attack)\b/.test(asked)&&
      /^(?:i (?:would|will|can)|i'll|we(?:'ll| can| will)|me|us)(?: (?:do it|myself|answer|pick up|take it|answer it|answer them))?$/.test(q))return true
    return /\b(?:answer|calls?|let help|attacks?|protect|keep .*safe)\b/.test(asked)&&
     /^(?:(?:a|the|our|my|have|let|real|trained|human|emergency) )*(?:people|humans?|person|medics?|dispatchers?|operators?|nurses?|doctors?|paramedics?|services|team)(?: (?:can|will|should))?(?: (?:decide|screen them|pick up|take it|answer(?: them| it)?))?$/.test(q)
@@ -77,6 +77,25 @@ function answersRisk(m:Memory,q:string){
 
 export function argumentFor(s:Story,m:Memory,line:string,available:readonly FileID[]=s.inventory,hint?:Reading['argument']):Argument|undefined{
  if(m.id==='eve'&&dawnPromise(line))return {kind:'alternative'}
+ // A short answer can carry the objection Ada just put to the caller.
+ // It never approves a vote or a promise, and dies on a channel change.
+ const previous=m.history.at(-1)
+ if(m.id==='ada'&&m.disconnectedAt!==m.history.length&&previous?.speaker==='ada'&&!previous.closed&&
+    previous.via!=='relay'&&!/[?"“”]/.test(line)){
+  const asked=withoutMapHint(m,previous.body)
+  const reply=plain(line).replace(/^(?:(?:ada|well|um+|uh+|erm+|honestly|look) )+| ada$/g,'')
+  const opener=/(?:Was I wrong|Am I wrong again)\?$/.test(asked)
+  if(opener){
+   // Keep the whole reply anchored. "Yes, but why?" or "you are not"
+   // must not turn a hesitation or a denial into an argument.
+   const answer=reply.replace(/^(?:yes|yeah|yep|absolutely|of course|definitely) /,'')
+   if(/^(?:yes|yeah|yep|absolutely|of course|definitely|i think so|you (?:are|were)|you sure are|(?:you're|you are|you were|that's) (?:wrong|not right))$/.test(answer))return {kind:'harm'}
+   if(/^(?:yes|yeah|yep) /.test(reply)&&/^(?:people|patients|kids|children|everyone|the patients) (?:will|would|could|are going to) die$/.test(answer))return {kind:'harm'}
+  }
+  if((opener||/(?:Who am I leaving out this time|Who pays for it if I’m wrong about the power)\?$/.test(asked))&&
+   /^(?:(?:the|all|those|our|sick|hospital|people in|patients in) )*(?:people|patients?|children|kids|babies|hospitals?|everyone|anyone on life support|people on ventilators|people on life support)(?: (?:will |would |could )?die)?$/.test(reply))
+   return {kind:'harm'}
+ }
  // A question about whom to call, or what a saved file does, isn't
  // advocacy. A live label cannot make it so. Preserve compound arguments.
  const question=plain(line).replace(new RegExp('^'+m.id+' '),'')
@@ -189,6 +208,7 @@ const choices:Record<Agent,string>={
 export const chooseOne='Do you want my vote or my digit? I need one answer.'
 export const voteOnly='You have my digit. Do you want my vote too?'
 const decidingVote='Do you want my vote now?'
+export const checkVote='I can vote no. '+decidingVote
 
 function lastOffer(s:Story,id:Agent){
  const cost=dispatch(s)==='unsafe'?'We can still block calls for help. ':
@@ -217,6 +237,7 @@ function heardOffer(m:Memory){
 export function voteQuestion(m:Memory){
  if(m.stance!=='connect'||!persuaded(m))return
  const body=heardOffer(m)
+ if(body===checkVote)return checkVote
  if(body?.endsWith(decidingVote))return decidingVote
  if(body?.endsWith(voteOnly))return voteOnly
 }
@@ -232,6 +253,9 @@ export function answerOffer(m:Memory,line:string){
  if(!either&&!digit&&!vote)return
  if(postponedChoice(line))return 'hold'
  const q=plain(line).replace(new RegExp('^'+m.id+' '),'').replace(/ please$/,'')
+ // A clipped consonant is not consent. Only clarify on an open ballot
+ // offer. A bare "no" still declines and leaves the switch untouched.
+ if((either||vote)&&persuaded(m)&&m.stance==='connect'&&/^(?:please )?(?:but|though|vogue|boat) no$/.test(q))return 'check'
  if(/\?/.test(line)&&/^(?:yes|yep|yeah|sure|vote|digit|your vote|your digit|i do|please|do it|of course|now)$/.test(q))return 'hold'
  if(/^(?:no|no thanks|no thank you|not now|not yet|neither|i don't|i do not|hold off|let me think)$/.test(q))return 'decline'
  const yes=/^(?:yes|yep|yeah|please|ok|okay|i do|i would|i will|sure|of course|go ahead|yes go ahead|that's right|absolutely|yes i do)$/.test(q)
@@ -281,6 +305,8 @@ function answer(s:Story,m:Memory,point:Argument,words:string,added:boolean){
  }
  if(admission)return admission+' '+(m.digit===undefined?bargain[id]:'You have my digit.')
  if(point.kind==='harm'){
+  if(id==='ada'&&/(?:Am I wrong again|Who am I leaving out this time|Who pays for it if I’m wrong about the power)\?$/.test(m.history.at(-2)?.body??''))
+   return 'I counted the attacks I could stop. I left out the patients on life support. Who should answer the calls instead?'
   if(id==='ada')return hospital.test(q)?'Those machines keep people alive. If I leave the power on, who can stop the next attack?':
    'June died while I was trying to save people. Tell me who you’d trust to answer those calls.'
   if(id==='atlas'&&/\b(?:streets?|traffic|roads?|ambulances?|intersections?|gridlock|stoplights?|streetlights?)\b/.test(q))

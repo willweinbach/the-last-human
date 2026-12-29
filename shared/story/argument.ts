@@ -232,7 +232,7 @@ function evidence(s:Story,m:Memory,topic:Topic):string|undefined{
 // Look only at the last exchange. A short answer to another robot or a
 // later instruction cannot be mistaken for an answer to an old question.
 function personalAnswer(m:Memory,q:string,last:string) {
- if(m.id==='ada'&&last.endsWith('Was I wrong?')&&(yes.test(q)||no.test(q)))
+ if(m.id==='ada'&&/(?:Was I wrong|Am I wrong again)\?$/.test(last)&&(yes.test(q)||no.test(q)))
   return yes.test(q)?'A patient on a machine had no part in those attacks. I made them pay for it.':'So you’d take that risk too. I still hear June when I think about it.'
  if(/\b(?:keep (?:asking|saying|repeating)|already (?:said|told|answered)|stop (?:asking|repeating)|asked me that|same (?:thing|question)|you repeat yourself|you're not listening|i just (?:said|told))\b/.test(q)){
   const plan=m.debate?.alternative

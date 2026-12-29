@@ -13,7 +13,8 @@ import {advance} from '../../shared/story/clock.ts'
 import {claimsMapPin,playTurn,readBack,unchangedPin} from '../../shared/radio/turn.ts'
 import {holdSeconds,hz,maxLine,maxReplyBytes,type Fault,type RadioState,type Result,type ServerMessage} from '../../shared/radio/wire.ts'
 import {Headset,level,type Capture} from './audio.ts'
-import {available,Link,voiceStatus} from './network.ts'
+import {available,capability,Link} from './network.ts'
+import {HostedLink} from './hosted.ts'
 
 const localDeadline = LIMIT - .65
 export type {RadioState} from '../../shared/radio/wire.ts'
@@ -31,7 +32,7 @@ type Turn={
  id:Agent
  kind:'voice'|'text'|'cue'
  controller:AbortController
- link?:Link
+ link?:Link|HostedLink
  mic?:Capture
  micBytes:number
  micLevel:number
@@ -92,6 +93,8 @@ export class Radio {
  private s:Story
  private options:RadioOptions
  private live=false
+ private hosted=false
+ private unclear=0
  private audible:boolean
  private volume=1
  private paused=false
@@ -179,9 +182,12 @@ export class Radio {
   const token=++this.probe
   this.checking=true
   const audio=this.sound?this.headset.enable():Promise.resolve(true)
-  const status=await voiceStatus()
+  const info=await capability(false).catch(()=>undefined)
+  const status=info?.online
   if(this.disposed||token!==this.probe||!this.live)return
-  const online=status===true,retryVoice=status===undefined
+  this.hosted=!!(info?.online&&info.hosted)
+  const online=status===true,retryVoice=status===undefined||!!info?.retry
+  if(retryVoice)this.retryAt=performance.now()+(info?.retry||10000)
   // A resume probes capability again. Leave a stable local session
   // alone, including an unrelated message the player is still reading.
   const changed=!this.probed||this.state.online!==online||!!this.state.retryVoice!==retryVoice
@@ -202,13 +208,17 @@ export class Radio {
   const notify=this.state.retryVoice&&!this.state.inputUnavailable
   this.publish({online:true,retryVoice:false,notice:notify?'Voice is back.':''})
  }
- // A capability read does not open a microphone, create a session token
- // or ask for audio. Retry only after the service fails during play.
+ // A capability read can renew a host-only session. No microphone or
+ // player input is involved. Respect the service's backoff on resume.
  private async checkAgain(){
   const token=this.probe
   this.retryAt=performance.now()+10000
-  if(await available()&&token===this.probe&&this.active&&this.live&&this.state.retryVoice&&!this.current)
+  const info=await capability(false).catch(()=>undefined)
+  if(info?.retry&&token===this.probe)this.retryAt=performance.now()+info.retry
+  if(info?.online&&token===this.probe&&this.active&&this.live&&this.state.retryVoice&&!this.current){
+   this.hosted=info.hosted
    this.recovered()
+  }
  }
  deferEditor(key:string){
   this.publish({notice:'Voice unavailable. '+key+' · Type a reply.'})
@@ -304,7 +314,18 @@ export class Radio {
   return t
  }
  private connect(t:Turn) {
-  t.link=new Link(event=>this.receive(t,event))
+  const sink=(event:ServerMessage|ArrayBuffer)=>this.receive(t,event)
+  t.link=this.hosted?new HostedLink(sink,()=>{
+   if(this.current!==t||!this.play||!t.audible||!t.answer)return
+   if(this.headset.device(t.id,t.answer)){
+    t.audio=true
+    this.publish({speaking:true,busy:false,phase:'speaking',input:'',output:t.answer})
+   }
+  },delay=>{
+   if(this.current!==t)return
+   this.retryAt=performance.now()+delay
+   this.publish({online:false,retryVoice:true})
+  }):new Link(sink)
   t.timer=setTimeout(()=>this.failed(t,'unavailable'),t.kind==='voice'?(holdSeconds+3)*1000:35000)
   return t.link
  }
@@ -320,6 +341,7 @@ export class Radio {
  private apply(t:Turn,result?:Result) {
   if(t.received||!t.words||!this.active||t.kind==='cue')return
   t.received=true
+  this.unclear=0
   const owner=this.s.people[t.id]
   const map=t.stream&&(mapRequest(t.id,t.words,owner.lastSaid)!==undefined||!!clueFollowup(owner,t.words))
   const ready=persuaded(owner)
@@ -357,7 +379,7 @@ export class Radio {
    if(t.answer)t.link?.send({type:'confirm',scene:this.scene(t.id),announce:!!t.stream.announcement})
    this.markStream(t,t.stream.record)
    this.updateSpoken(t)
-   if(map)this.showMapAnswer(t)
+   if(map||this.hosted)this.showMapAnswer(t)
    else if(!t.audio&&!t.stream.spoken)this.publish({input:t.words,from:t.id,phase:'delivered',busy:true})
   }else{
    const wait=t.kind==='voice'&&t.audible
@@ -366,6 +388,9 @@ export class Radio {
   this.changed()
  }
  private markStream(t:Turn,entry?:Talk){
+  // Hosted speech returns a complete line. Progressive captions would
+  // skip to its last page on a narrow display.
+  if(this.hosted)return
   const history=this.s.people[t.id].history
   this.publish({streaming:true,streamingAt:entry?.at,streamingIndex:entry?history.indexOf(entry):undefined})
  }
@@ -553,8 +578,9 @@ export class Radio {
    return
   }
   if(reason==='limit'||reason==='unavailable'||reason==='offline'){
-   const retryVoice=reason!=='limit'
-   this.retryAt=retryVoice?performance.now()+10000:Infinity
+   const limited=reason==='limit'&&this.hosted&&Number.isFinite(this.retryAt)
+   const retryVoice=reason!=='limit'||limited
+   if(!limited)this.retryAt=retryVoice?performance.now()+10000:Infinity
    this.publish({online:false,retryVoice})
   }
   if(fallback&&finalized&&t.received){
@@ -564,7 +590,7 @@ export class Radio {
   }
   this.publish({notice:reason==='silent'&&t.kind==='voice'?voiceNotice(t):notices[reason]??notices.unavailable})
   const muted=reason==='silent'&&!t.micLevel&&t.micBytes>=hz*2*.1
-  if(t.kind==='voice'&&!t.received&&(muted||['offline','unavailable','limit','busy'].includes(reason))){
+  if(t.kind==='voice'&&!t.received&&(muted||this.hosted&&reason==='silent'&&++this.unclear>=2||['offline','unavailable','limit','busy'].includes(reason))){
    if(muted)this.publish({inputUnavailable:true})
    this.options.onTextInput?.(t.id)
   }
@@ -605,7 +631,8 @@ export class Radio {
    const line=words&&/[.!?…]["'”’)]?$/.test(words)?t.answer:t.approved||t.answer
    this.publish({input:'',output:line,from:t.id,written:true})
   }
-  if(now-t.sentAt<7000)return
+  // Allow separate recognition and playback budgets even for a cold start.
+  if(now-(t.answeredAt??t.sentAt)<(this.hosted?12500:t.kind==='voice'?10000:7000))return
   // A provisional recognition packet is never a submitted sentence.
   if(!t.answer&&!t.words){this.failed(t,'silent');return}
   if(!t.answer)this.apply(t)
@@ -640,7 +667,7 @@ export class Radio {
   this.airingSince=performance.now()
   this.arrival?.spoken(id,event?.signal)
   t.answer=line
-  if(this.play&&this.state.online)this.markStream(t,this.s.people[id].history.findLast(h=>h.speaker===id&&h.body===line))
+  if(!this.hosted&&this.play&&this.state.online)this.markStream(t,this.s.people[id].history.findLast(h=>h.speaker===id&&h.body===line))
   else this.publish({output:line,from:id})
   // On replay assets can be ready before the local capability check. The
   // opening remains immediately readable and interruptible while it resolves.
@@ -648,6 +675,7 @@ export class Radio {
  }
  private playCue(t:Turn) {
   if(!this.state.online||!this.play){this.finish(t);return}
+  t.audible=true
   this.connect(t).send({type:'cue',scene:this.scene(t.id),audible:true,words:t.answer,duplex:true})
  }
  send(line:string,restore?:(id:Agent,words:string)=>void) {
@@ -693,7 +721,7 @@ export class Radio {
    // unfinished line. An old input event must not cut off a newer reply.
    if(cancelled||!t.mic){
     this.interrupt()
-    if(!cancelled)this.publish({notice:shortHold})
+    if(!cancelled&&!this.waitingForMicrophone)this.publish({notice:shortHold})
     return
    }
    // A pickup during the last packet flush or while a reading is pending
@@ -726,9 +754,14 @@ export class Radio {
    if(!this.state.online){
     // Retry only on the next explicit hold. No permission prompt or model
     // request if the key is released or the server is still unavailable.
-    const online=await available(t.controller.signal)
+    const info=await capability(false,t.controller.signal).catch(()=>undefined)
     if(t!==this.current||!t.held||!this.active||!this.live)return
-    if(!online){this.failed(t,'offline');return}
+    if(!info?.online){
+     this.failed(t,'offline')
+     if(info?.retry)this.retryAt=performance.now()+info.retry
+     return
+    }
+    this.hosted=info.hosted
     this.recovered()
    }
    const capture=await this.headset.capture(t.controller.signal,buf=>{
@@ -736,7 +769,22 @@ export class Radio {
      t.link?.send(buf)
      this.meter(t,buf)
     }
-   },()=>{if(t.held)this.inputLost(t)})
+   },()=>{if(t.held)this.inputLost(t)},granted=>{
+    // A browser permission prompt may take the key-up. A late grant
+    // has already been stopped. Never record or submit between holds.
+    if(granted&&this.current===t&&t.held)this.interrupt()
+    if(!this.active||this.current||this.s.active!==id||this.s.people[id].history.length!==t.heardThrough||
+       typeof document!=='undefined'&&document.hidden)return
+    if(granted){
+     this.publish({inputUnavailable:false,notice:''})
+     const previous=this.s.people[id].history.at(-1)
+     if(previous?.speaker===id&&!previous.closed&&previous.body.endsWith('?'))this.cue(id,previous.body)
+     else this.cue(id,'I’m still here. Go on.')
+    }else{
+     this.publish({inputUnavailable:true,notice:'Microphone unavailable. Text channel open.'})
+     this.options.onTextInput?.(id)
+    }
+   })
    if(!this.active||t!==this.current||!t.held){capture.stop();return}
    t.mic=capture
    clearTimeout(t.timer)
@@ -839,7 +887,8 @@ export class Radio {
   t.deciding=true
   t.audible=this.play
   t.answer=call.text
-  if(this.play&&this.state.online)this.markStream(t,spoken)
+  if(this.hosted)this.publish({output:t.answer,from:id})
+  else if(this.play&&this.state.online)this.markStream(t,spoken)
   else this.publish({output:t.answer,from:id})
   this.playCue(t)
  }

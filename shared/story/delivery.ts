@@ -127,6 +127,14 @@ function why(s:Story,m:Memory){
 function greet(m:Memory,turn:number){
  const previous=m.heard.at(-1)
  if(turn>1&&previous)return 'I still have '+fileNames[previous]+'. What did you find?'
+ // "Can you hear me?" is often a player's first transmission. Let them
+ // check the connection without losing the question on this channel.
+ const asked=m.history.at(-2)
+ if(turn===1&&asked?.speaker===m.id&&!asked.closed&&asked.via!=='relay'&&asked.body.endsWith('?')){
+  if(m.id==='ada'&&asked.body.endsWith('Am I wrong again?'))return 'I hear you. I thought blocking those calls would save lives. Am I wrong again?'
+  if(m.id==='atlas'&&asked.body.endsWith('Whose names should I keep?'))return 'Loud and clear. Your boss lied. The families didn’t. Whose names should I keep?'
+  if(m.id==='eve'&&asked.body.endsWith('Will you remember what we heard tonight?'))return 'I hear you. If I’m gone at dawn, will you remember what we heard tonight?'
+ }
  return freshLine(m,{
   ada:['Ada. I’m on the line.','I hear you. I’m still here.','Ada here. You have my attention.'],
   atlas:['Atlas. You can speak freely.','I can hear you. Just us on this line.','Still here. I’m listening.'],

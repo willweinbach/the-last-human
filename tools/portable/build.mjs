@@ -9,6 +9,7 @@ import {constants,chmodSync,copyFileSync,createReadStream,existsSync,lstatSync,m
 import {basename,dirname,join,resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 import {createGunzip} from 'node:zlib'
+import {verifyCut} from '../first-call.mjs'
 import {filmSources} from '../film-compatibility.mjs'
 
 const template=import.meta.dirname
@@ -32,7 +33,7 @@ async function digest(file){
 // Select the cut the game actually requests. Both editions can coexist in dist.
 // Keep the URL versions for HTTP checks, but copy only the named files.
 export function openingFiles(html){
-  const source=html.match(/<source\b[^>]*\ssrc=["']\/(film\/(briefing|dispatch)\.mp4(?:\?[^"']*)?)["'][^>]*>/)
+  const source=html.match(/<source\b[^>]*\ssrc=["']\/(film\/(briefing|dispatch|first-call)\.mp4(?:\?[^"']*)?)["'][^>]*>/)
   assert(source,'Missing opening film source')
   const [tag,movie,name]=source
   const hd=tag.match(/\sdata-hd=["']\/(film\/[^"']+)["']/)?.[1]
@@ -45,6 +46,7 @@ export function openingFiles(html){
 export async function finalFilm(folder,base='.'){
   const index=join(folder,'index.html')
   const name=existsSync(index)?openingFiles(text(index)).name:'briefing'
+  if(name==='first-call')return verifyCut(folder,base)
   const short=name==='dispatch',title=short?'Dispatch':'The Last Human'
   const conform=join(base,'Cinema/work/conform')
   const proof=join(conform,title+' HD.mp4.json')
@@ -164,7 +166,7 @@ const modules={
   'shared/story':'aftermath argument argument-language bargain blackout case-number choice clarification control-question conversation core dawn debate delivery directions disclosure evidence followup ideas incident interpret judgment landmarks listening markers memory order other-votes protocol question-pairs questions quotation renounce repairs reprisal reservations shutdown takeback word-features word-score word-weights',
 }
 export const portableModules=Object.freeze(Object.entries(modules).flatMap(([dir,list])=>list.split(' ').map(id=>dir+'/'+id+'.ts')))
-const notices=['three','meshoptimizer','ws','vite','rolldown','@fontsource-variable/inter','@fontsource-variable/archivo',
+export const notices=['three','meshoptimizer','ws','vite','rolldown','@fontsource-variable/inter','@fontsource-variable/archivo',
   '@fontsource/anton','@fontsource/barlow-condensed','@fontsource/bebas-neue','@fontsource/chakra-petch','@fontsource/ibm-plex-mono']
 
 export async function assemble(destination,preview=false){

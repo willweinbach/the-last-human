@@ -1,0 +1,1 @@
+{"name":"kestrel-radio","private":true,"type":"module","engines":{"node":"26.x"},"dependencies":{"sherpa-onnx-node":"1.13.8"}}

@@ -187,6 +187,8 @@ try{
  page.on('pageerror',()=>report.pageErrors++)
  page.on('response',r=>{if(!r.ok()&&r.status()!==304)report.assetErrors++})
  await page.addInitScript(({quietInput,samples})=>{
+  // This harness supplies an already-authorized synthetic input.
+  if(navigator.permissions)Object.defineProperty(navigator.permissions,'query',{value:async()=>({state:'granted'})})
   const r=window.testAudio={opened:0,clips:0,seconds:0,released:0,first:0,sent:false,meter:0}
   // Deliberately remove the normal capture entry point altogether.
   const input={async getUserMedia(c){
@@ -255,7 +257,7 @@ try{
  report.sawLive=true
  assert(await page.evaluate(()=>testAudio.simulated()&&!testAudio.opened))
  assert.equal(await page.locator('#hud-talk').getAttribute('aria-keyshortcuts'),'Space')
- const listening=count=>page.waitForFunction(n=>testAudio.opened===n&&document.querySelector('#hud-talk span')?.textContent==='Listening',count,{timeout:11000})
+ const listening=count=>page.waitForFunction(n=>testAudio.opened===n&&document.querySelector('#hud-talk span')?.textContent.endsWith('Listening'),count,{timeout:11000})
  if(onDevice){
   // A silent first attempt on the on-screen button must not start a
   // session or leave a stale warning over the next keyboard transmission.
@@ -353,7 +355,7 @@ try{
   report.phase=await activePage.evaluate(()=>({
    status:document.body.dataset.stage,
    signal:document.querySelector('#drawer .phase')?.textContent,
-   listening:document.querySelector('#hud-talk span')?.textContent==='Listening',
+   listening:document.querySelector('#hud-talk span')?.textContent.endsWith('Listening'),
    opened:testAudio.opened
   })).catch(()=>undefined)
  }

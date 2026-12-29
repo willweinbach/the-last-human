@@ -1,21 +1,25 @@
 import {path,protocol,maxMessage,maxPcmBytes,type ClientMessage,type ServerMessage} from '../../shared/radio/wire.ts'
 
-async function capability(connect:boolean,signal?:AbortSignal) {
+export function retryDelay(response:Response){
+ const seconds=Number(response.headers.get('retry-after'))
+ return seconds>0&&seconds<=900?seconds*1000:0
+}
+
+export async function capability(connect:boolean,signal?:AbortSignal) {
  const headers:Record<string,string>={'X-Kestrel-Radio':protocol}
  if(connect)headers['X-Kestrel-Connect']='1'
  const response=await fetch(path,{
-  method:'GET',mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store',headers,
+  method:'GET',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',headers,
   signal:signal?AbortSignal.any([signal,AbortSignal.timeout(3200)]):AbortSignal.timeout(3200)
  })
  if(!response.ok||!response.headers.get('content-type')?.startsWith('application/json'))return
  const data=await response.json()
- if(data?.online===true)return data as {online:true;token?:string}
- if(data?.online===false)return {online:false as const}
+ if(data?.online===true)return {online:true as const,token:data.token as string|undefined,hosted:data.transport==='speech-v1'}
+ if(data?.online===false)return {online:false as const,retry:retryDelay(response)}
 }
 // Only an explicit local response rules voice out. A failed probe should
 // leave an operator a way to try again without opening a microphone.
 export async function voiceStatus(signal?:AbortSignal) {
- if(typeof WebSocket!=='function')return false
  try{return (await capability(false,signal))?.online}
  catch{return undefined}
 }
@@ -42,7 +46,7 @@ export class Link {
  private async open(){
   const ticket=await capability(true,this.abort.signal)
   if(this.closed)return
-  if(!ticket?.online||!ticket.token){this.fail();return}
+  if(!ticket?.online||ticket.hosted||!ticket.token){this.fail();return}
   const url=new URL(path,location.href)
   url.protocol=location.protocol==='https:'?'wss:':'ws:'
   const ws=this.socket=new WebSocket(url,[protocol,ticket.token])
@@ -77,7 +81,7 @@ export class Link {
   if(this.socket?.readyState===WebSocket.OPEN){
    if(this.socket.bufferedAmount>192000){this.fail();return}
    this.socket.send(packet)
-  } else if(this.pending.length<72)this.pending.push(packet)
+  } else if(this.pending.length<160)this.pending.push(packet)
   else this.fail()
  }
  close() {

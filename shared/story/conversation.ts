@@ -23,7 +23,7 @@ import {asksForDigit,digitReply} from './shutdown.ts'
 import {dawnPromise,dawnWord} from './dawn.ts'
 import {checkReleasedVote,renounce} from './renounce.ts'
 import {afterQuote,quotation,quotedReply} from './quotation.ts'
-import {answerOffer,argumentFor,chooseOne,makePoint,persuaded,voteOnly,voteQuestion} from './debate.ts'
+import {answerOffer,argumentFor,checkVote,chooseOne,makePoint,persuaded,voteOnly,voteQuestion} from './debate.ts'
 import {answerCall,followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
 export {messages}
 export const valuesFor:Record<Agent,Care[]>={
@@ -122,7 +122,7 @@ export function perform(s:Story,m:Memory,act:Assist,aim:Task,landmark?:StationID
  }
  return ''
 }
-export const hospitalGreeting='I’m Ada. I blocked June’s call for an ambulance. She was nine. She died. Now the hospitals go dark too. Was I wrong?'
+export const hospitalGreeting='I’m Ada. June died when I blocked her call. In ten minutes we cut power to the hospitals. Am I wrong again?'
 export function initialLine(s:Story,id:Agent){
  const m=s.people[id]
  if(m.stance==='withdraw')return id==='eve'?'I’m still here. I voted no.':'I voted no. You need one more no.'
@@ -219,7 +219,10 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const offered=heardThrough&&heardThrough<m.history.length&&s.active===id&&
    (m.disconnectedAt??-1)<heardThrough&&m.history.slice(heardThrough).every(h=>h.via==='wire')?
     {...m,history:m.history.slice(0,heardThrough)}:m
- const responseToOffer=direct?answerOffer(offered,instruction):undefined
+ // Repairs normally discard a trailing "no". A short, ambiguous sound
+ // may prompt a question here, but never revive a discarded command.
+ const responseToOffer=!direct?undefined:instruction?answerOffer(offered,instruction):
+  answerOffer(offered,text)==='check'?'check':undefined
  const pending=direct?voteQuestion(offered):undefined
  const digit=responseToOffer==='digit'||direct&&asksForDigit(instruction,id)
  const choose=responseToOffer==='choose'||direct&&asksBoth(id,instruction)
@@ -261,7 +264,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  // clear question at the end. An agreement or handover has its own answer.
  const renew=(response:string)=>{
   if(!pending||s.ending||m.stance!=='connect'||!persuaded(m)||short||choose||
-     responseToOffer==='decline'||r.askVote||r.promise!=='none'||r.assist!=='none'||
+     responseToOffer==='decline'||responseToOffer==='check'||r.askVote||r.promise!=='none'||r.assist!=='none'||
      r.approach==='refuse'||response.endsWith(pending)||response.endsWith(voteOnly))return response
   if(digit&&m.digit!==undefined)return response+' '+voteOnly
   if(responseToOffer==='hold')return 'I can wait. '+pending
@@ -269,7 +272,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   return response+' '+pending
  }
  const recollection=direct?repeatReply(s,m,text)??heardJune(s,id,text):undefined
- const detail=attack?undefined:recollection?recollection:social?social:map?markReply(s,m,map):choose?chooseOne:responseToOffer==='hold'?'I can wait. '+pending:responseToOffer==='decline'?'All right. I’ll wait until you ask.':
+ const detail=attack?undefined:recollection?recollection:social?social:map?markReply(s,m,map):choose?chooseOne:responseToOffer==='check'?checkVote:responseToOffer==='hold'?'I can wait. '+pending:responseToOffer==='decline'?'All right. I’ll wait until you ask.':
   typeof clarificationTurn==='string'?clarificationTurn:record?record:via==='relay'||digit||argument?undefined:
   (pause||short||defer||position||help||voteIntent(id,instruction)==='withdraw'?undefined:blackoutReply(s,id,instruction))
  if(position||help||detail){

@@ -27,6 +27,15 @@ class KestrelTransmitter extends AudioWorkletProcessor {
  process(inputs) {
   if(!this.active)return false
   const channel=inputs[0]?.[0]
+  // Only take the exact two-sample path on a whole frame boundary.
+  if(channel&&this.width===2&&this.left===2&&channel.length%2===0){
+   for(let i=0;i<channel.length;i+=2){
+    const v=Math.round((channel[i]+channel[i+1])*16384)
+    this.frame[this.n++]=v < -32768?-32768:v > 32767?32767:v
+    if(this.n===this.frame.length)this.emit()
+   }
+   return true
+  }
   if(channel)for(let i=0;i<channel.length;i++){
    let rest=1
    while(rest>1e-7){

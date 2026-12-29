@@ -1,4 +1,5 @@
 import {choices, commands, glyph, labels, rebind, standard, type Command} from './keyboard.ts'
+import {hospitalGreeting} from '../../shared/story/conversation.ts'
 import {Film} from './film.ts'
 import {restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
 import {carriedKey} from './transition.ts'
@@ -450,7 +451,8 @@ export class Client {
       }
       if (!this.camera) {
         const camera = await Camera.ready(this.canvas, this.pref.quality, progress, {
-          fourK, sizing: this.sizing, direct: this.status === 'wait' && !this.recovering
+          fourK, sizing: this.sizing, direct: this.status === 'wait' && !this.recovering,
+          overlap: this.status === 'opening' && !this.recovering
         })
         if (generation !== this.generation) {
           camera.dispose()
@@ -554,9 +556,9 @@ export class Client {
     this.enter('play')
     this.canvas.focus({preventScroll: true})
     this.shiftsPlayed++
-    if (!this.restoring) this.radio!.tune('ada', false)
+    if (!this.restoring) this.radio!.tune('ada', true, hospitalGreeting)
     this.hud.channel(this.s, this.radio!.state, this.pref)
-    if (!this.restoring) this.sound?.openingAlarm()
+    if (!this.restoring) this.sound?.openingAlarm(true)
     this.restoring = this.saved = undefined
     this.checkpoint()
     this.previous = performance.now()
@@ -1022,7 +1024,9 @@ export class Client {
       const since = this.pressedAt
       this.pressedAt = undefined
       const tap = since !== undefined && performance.now() - since < 350
+      const asking = this.radio?.waitingForMicrophone
       void this.radio?.talk(false, cancelled || tap)
+      if (asking) return
       if (!cancelled && since !== undefined && this.free) {
         if (tap) this.open('quick')
         else if (this.radio && !voiceReady(this.radio.state)) this.voiceFallback()
@@ -1033,13 +1037,13 @@ export class Client {
     this.answerCaller()
     if (!this.s.active) this.radio?.tune('ada', false)
     this.pressedAt = this.free ? performance.now() : undefined
-    if (this.sound?.recording === 'call') return
     const state = this.radio?.state
     if (state && !voiceReady(state) && this.panel !== 'radio' &&
       (state.inputUnavailable || !state.retryVoice)) {
       if (state.inputUnavailable || !this.free) this.voiceFallback()
       return
     }
+    if (this.sound?.recording) this.sound.stopRecording()
     void this.radio?.talk(true)
   }
   send(line: string) {

@@ -12,7 +12,7 @@ To preview the [landing page](docs/Landing.md) after building, run `npm start --
 
 On the Mac with the built game, double-click [Play.command](Play.command). The launcher opens your default browser and uses a free local port if 4177 is busy. This launcher can use a configured live radio account. To play offline without looking up a key, run `npm start -- --offline` from the game folder and open the address it prints. Leave the Terminal window open as you play. Press Control-C there to stop the server.
 
-For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. Sign in to the GitHub CLI with access to this private repository. From a fresh checkout with Node 24 or later, run
+For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. Sign in to the GitHub CLI with access to this private repository. Install Node 24 or later and FFmpeg with libx264. From a fresh checkout, run
 
 ```sh
 ./tools/restore-media.sh --game
@@ -35,7 +35,7 @@ Under **Settings → Display → Picture**, **Automatic** starts at the desktop 
 
 ## Your first conversation
 
-Press **1**, **2** or **3** to reach Ada, Atlas or Eve. Ask about June or tell them who else could get hurt. Listen to what they fear. You can make a case for a safer plan and ask for a vote without picking up anything.
+Ada calls as soon as you enter the hall. Her question is a real turn. You can answer in a few words, interrupt, ask why or change channels. Press **1**, **2** or **3** to reach Ada, Atlas or Eve. Ask about June or tell them who else could get hurt. Listen to what they fear. You can make a case for a safer plan and ask for a vote without picking up anything.
 
 Press **T** to type and **Enter** to send, or **Q** to choose a reply. Ask a robot you’ve persuaded for a NO vote or a digit. A second NO ends the shift immediately. For the other way out, press **M**, choose **Red Switch** under **Plant** and follow the route. Enter Ada’s digit first, then Atlas’s, then Eve’s and press **Enter**. Lift the safety cover, then hold the switch to commit. Release early to cancel.
 
@@ -61,7 +61,9 @@ You can still ask them to mark a place by name. Try “Mark the red switch on my
 
 ### Live radio
 
-With a configured server, the game automatically uses live radio. The server can send push-to-talk audio, typed messages, quick replies and relevant game context to OpenAI. API charges may apply. The server accepts one billable turn at a time and keeps the credential private. Run `npm start -- --offline` for local text without credential lookup. See [how the radio works](server/README.md) for the data flow, local configuration and limits.
+On the [hosted game](https://the-last-human-sage.vercel.app/), Ada speaks first. Hold **Space** or the Talk button to answer. If the browser prompts for permission, allow it and hold again. Only a released recording goes to the same site for English speech recognition. The browser decides story consequences and requests audio by authored sentence ID. Deny access or go offline to continue in text. See [hosted radio](hosting/README.md) for limits and deployment.
+
+A local server with a configured account can also use live radio. The server can send push-to-talk audio, typed messages, quick replies and relevant game context to OpenAI. API charges may apply. The server accepts one billable turn at a time and keeps the credential private. Run `npm start -- --offline` for local text without credential lookup. See [how the radio works](server/README.md) for the data flow, local configuration and limits.
 
 ## Project map
 
@@ -80,12 +82,12 @@ With a configured server, the game automatically uses live radio. The server can
 
 ## Move the game to a second computer
 
-On the production Mac, use the [Dispatch prints and verification record](Cinema/Signal/short/README.md#make-the-local-prints) in `Cinema/work/conform`. A playable checkout alone lacks that studio record. After rebuilding, run the following command with a new filename each time.
+The build cuts the 35.5-second opening and two matching encodes from the restored Dispatch HD print. The original prints stay unchanged. The edit and matching captions are in [the cut script](tools/first-call.mjs). After rebuilding, run the following command with a new filename each time.
 
 ```sh
 sh tools/portable/archive.sh "The Last Human.zip"
 ```
 
-The [packager](tools/portable/build.mjs) checks the 4K master, matching HD copy, captions, mesh, lighting and texture manifest. It copies the browser game, minimal server, licenses and [play instructions](tools/portable/PLAY.txt) into a self-contained folder. The archive script extracts the ZIP, checks it against that folder and starts a local server with file access limited to the extracted copy. It verifies all 6,600 texture page addresses and tests seeking in the film before making the ZIP available. The archive contains no production credential or developer key lookup.
+The [packager](tools/portable/build.mjs) checks the selected opening, fallback print, captions, mesh, lighting and texture manifest. It copies the browser game, minimal server, licenses and [play instructions](tools/portable/PLAY.txt) into a self-contained folder. The archive script extracts the ZIP, checks it against that folder and starts a local server with file access limited to the extracted copy. It verifies all 6,600 texture page addresses and tests seeking in the film before making the ZIP available. The archive contains no production credential or developer key lookup.
 
 On the receiving computer, unpack the whole folder and use Node.js 24 or later. The play shortcuts launch the local dialogue version. No package installation is needed. For live voice, supply the receiving player's own server environment as described in the play instructions. For the separate editable film package, see [Move the editable production](Cinema/README.md#move-the-editable-production).

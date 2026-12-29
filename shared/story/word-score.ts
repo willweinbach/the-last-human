@@ -4,13 +4,25 @@ import weights from './word-weights.ts'
 
 // Three independent probabilities. "people" is an objection about the
 // city at large, which can be true without challenging this robot's goal.
-const bytes=Uint8Array.from(atob(weights),c=>c.charCodeAt(0))
-const header=new DataView(bytes.buffer,0,24)
-const terms=Array.from({length:6},(_,i)=>header.getFloat32(i*4,true))
-const coefficients=new Int8Array(bytes.buffer,24)
-if(coefficients.length!==buckets*labels.length)throw Error('Incomplete dialogue model')
+function decode(){
+ const native=(Uint8Array as typeof Uint8Array & {fromBase64?:(s:string)=>Uint8Array}).fromBase64
+ if(native)return native(weights)
+ const raw=atob(weights),bytes=new Uint8Array(raw.length)
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+ return bytes
+}
+function model(){
+ const bytes=decode()
+ const header=new DataView(bytes.buffer,bytes.byteOffset,24)
+ const terms=Array.from({length:6},(_,i)=>header.getFloat32(i*4,true))
+ const coefficients=new Int8Array(bytes.buffer,bytes.byteOffset+24,bytes.length-24)
+ if(coefficients.length!==buckets*labels.length)throw Error('Incomplete dialogue model')
+ return {terms,coefficients}
+}
+let loaded:ReturnType<typeof model>|undefined
 
 export function scoreWords(id:Agent,text:string){
+ const {terms,coefficients}=loaded??=model()
  const scores=terms.slice(0,3)
  for(const [index,count] of features(id,text)){
   for(let c=0;c<3;c++)scores[c]+=coefficients[c*buckets+index]*terms[3+c]*count

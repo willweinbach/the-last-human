@@ -202,8 +202,9 @@ export class Sound {
     if(!this.paused&&!this.disposed)this.cues?.ui(name)
   }
 
-  openingAlarm(){
+  openingAlarm(afterContact=false){
     if(this.disposed||this.s.ending||this.announcing||this.s.t>=emergencyDuration)return
+    if(afterContact){this.missed=true;return}
     this.announcing=true
     this.syncAlarm(true)
   }

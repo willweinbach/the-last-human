@@ -147,7 +147,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  const closed=()=>phase==='closed'
  function send(msg:ServerMessage|Buffer) {
   if(ws.readyState!==WebSocket.OPEN||closed())return
-  if(ws.bufferedAmount>512*1024){cleanup();ws.terminate();return}
+  if(ws.bufferedAmount>maxReplyBytes+64*1024){cleanup();ws.terminate();return}
   if(Buffer.isBuffer(msg))played=true
   ws.send(Buffer.isBuffer(msg)?msg:JSON.stringify(msg))
  }
@@ -424,7 +424,9 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    session.scene=v
    phase='released'
    released=performance.now()
-   limit(duplex?26000:9400)
+   // A released website recording still has to play through the model.
+   const queuedMs=grant?Math.ceil(bytes*500/hz):0
+   limit(duplex?26000+queuedMs:9400)
    if(duplex)send({type:'stream'})
    live.release()
    return

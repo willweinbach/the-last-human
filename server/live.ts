@@ -344,6 +344,7 @@ export class Live implements Performance {
  private backup?:{read:Transcribe;audio:Buffer[];job?:AbortController;line?:string}
  private recovered=false
  private inputMs=0
+ private sentThrough=0
  private lastVoiced=0
  private lastHeard=0
  private receivedThrough=0
@@ -424,7 +425,11 @@ export class Live implements Performance {
    this.heard+=frame.delta
    if(hasWords(this.heard))this.dropBackup()
    this.lastHeard=performance.now()
-   this.receivedThrough=this.inputMs
+   // A delta covers only the audio up to its timestamp. An entire
+   // released recording can already be in flight when its first word lands.
+   const end=frame.end_ms
+   this.receivedThrough=typeof end==='number'&&Number.isFinite(end)&&end>=0?
+    Math.max(this.receivedThrough,Math.min(this.inputMs,end)):this.inputMs
    if(this.heard.length>maxLine){
     this.finished=true
     this.hooks.fail('length')
@@ -447,6 +452,9 @@ export class Live implements Performance {
   }
  }
  private feed(chunk:Buffer) {
+  // Live consumes PCM on an audio clock. A burst at session start has
+  // not yet played through, even though the socket accepted every byte.
+  this.sentThrough=Math.max(performance.now(),this.sentThrough)+chunk.length/bytesPerMs
   this.send({type:'session.input_audio.append',audio:chunk.toString('base64')})
  }
  append(chunk:Buffer) {
@@ -488,7 +496,7 @@ export class Live implements Performance {
   this.reply?.release()
   // Silence is generated locally, never captured after key-up.
   this.send(endOfSpeech)
-  const releasedAt=performance.now()
+  const releasedAt=Math.max(performance.now(),this.sentThrough)
   const trailing=this.inputMs-this.lastVoiced
   const inspect=()=>{
    clearTimeout(this.listenTimer)

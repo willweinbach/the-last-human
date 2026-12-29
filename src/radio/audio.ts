@@ -23,6 +23,7 @@ export class Headset {
  private until=0
  private disposed=false
  private requesting=false
+ private unconfirmed=0
  private approvedWith?:PermissionState|'unknown'
  private localVoices=new Map<Agent,SpeechSynthesisVoice>()
 
@@ -186,7 +187,7 @@ export class Headset {
    throw error
   })
  }
- private requestInput(signal:AbortSignal,settled?:(granted:boolean)=>void,authorized?:()=>void) {
+ private requestInput(signal:AbortSignal,settled?:(retryVoice:boolean)=>void,authorized?:()=>void) {
   if(this.requesting)throw new Error('Permission pending')
   let state:PermissionState|'unknown'='unknown'
   let started=0
@@ -237,7 +238,7 @@ export class Headset {
    })
   })
  }
- async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void,settled?:(granted:boolean)=>void,authorized?:()=>void,confirmHold?:(signal:AbortSignal)=>Promise<boolean>):Promise<Capture> {
+ async capture(signal:AbortSignal,packet:(buffer:ArrayBuffer)=>void,lost:()=>void,settled?:(retryVoice:boolean)=>void,authorized?:()=>void,confirmHold?:(signal:AbortSignal)=>Promise<boolean>):Promise<Capture> {
   if(this.disposed||signal.aborted||!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone unavailable')
   const enabled=this.enable()
   const ctx=this.context
@@ -271,11 +272,14 @@ export class Headset {
    if(verify){
     if(!await confirmHold?.(signal)||signal.aborted||this.disposed){
      stop()
-     if(!signal.aborted&&!this.disposed)settled?.(true)
+     // Repeated missing releases can also be a motionless pointer on a
+     // slow device. Stop the track first, then offer the existing text box.
+     if(!signal.aborted&&!this.disposed)settled?.(++this.unconfirmed<3)
      throw new Error('Cancelled')
     }
     for(const track of tracks)track.enabled=true
    }
+   this.unconfirmed=0
    await this.prepareCapture(ctx)
    if(!await enabled||signal.aborted||this.disposed||!tracks.some(t=>t.readyState==='live'))throw new Error('Cancelled')
    tap=new AudioWorkletNode(ctx,'kestrel-transmitter',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit'})

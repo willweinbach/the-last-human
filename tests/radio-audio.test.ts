@@ -148,6 +148,29 @@ test('a persistent prompt state allows the next deliberate hold but never captur
  assert.deepEqual({grants,stops,taps},{grants:2,stops:4,taps:2})
 })
 
+test('repeated ambiguous holds return to typing and a verified retry still works',async t=>{
+ let now=0,taps=0,stops=0
+ const retry:boolean[]=[]
+ fakeCapture(t,()=>taps++)
+ t.mock.method(performance,'now',()=>now)
+ fake(t,navigator,'permissions',{query:async()=>({state:'prompt'})})
+ fake(t,navigator,'mediaDevices',{getUserMedia:async()=>{
+  now+=600
+  const track=Object.assign(new EventTarget(),{enabled:true,readyState:'live',stop(){stops++;this.readyState='ended'}})
+  return {getTracks:()=>[track]}
+ }})
+ const h=new Headset()
+ t.after(()=>h.dispose())
+ const hold=(held=false)=>h.capture(new AbortController().signal,()=>assert.fail('No audio'),()=>assert.fail('No loss'),
+  ok=>retry.push(ok),undefined,async()=>held)
+ for(let i=0;i<3;i++)await assert.rejects(hold(),/Cancelled/)
+ assert.deepEqual({retry,stops,taps},{retry:[true,true,false],stops:3,taps:0})
+ const mic=await hold(true)
+ mic.stop()
+ await assert.rejects(hold(),/Cancelled/)
+ assert.deepEqual({retry,stops,taps},{retry:[true,true,false,true],stops:5,taps:1})
+})
+
 for(const state of ['prompt','unknown'])test('a slow '+state+' mic requires new hold evidence after the grant',async t=>{
  let now=0,taps=0,stops=0,grants=0
  let track!:{enabled:boolean;readyState:string}

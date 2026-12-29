@@ -39,7 +39,7 @@ async function studio(t:TestContext,view:Scene,capture:boolean,duplex:boolean|st
   assert(message.value)
   return JSON.parse(message.value[0].toString())
  }
- const send=(type:string,delta?:string)=>peer.send(JSON.stringify({type,delta}))
+ const send=(type:string,delta?:string,end_ms?:number)=>peer.send(JSON.stringify({type,delta,end_ms}))
  t.after(()=>{
   live.close()
   peer.terminate()
@@ -304,4 +304,38 @@ test('after a confirmed mic decision, a mismatched vote never reaches audio or c
  send('session.output_transcript.delta','I vote no.')
  assert.equal(await finished,'unavailable')
  assert.deepEqual(result,{input:'Have you voted?',output:'',audio:0})
+})
+
+
+test('a queued recording waits for the last spoken words before committing a decision',async t=>{
+ const {live,next,send,heard}=await studio(t,scene(newIncident(41),'atlas'),true,true)
+ await next()
+ // The entire released hold is already queued when the hosted connection
+ // becomes ready. A network gap is not the end of the operator's sentence.
+ for(let i=0;i<16;i++)live.append(Buffer.alloc(4800,21))
+ live.release()
+ send('session.started')
+ for(let i=0;i<17;i++)await next()
+ send('session.input_transcript.delta','Publish the proof.',600)
+ let committed=false
+ void heard.then(()=>{committed=true})
+ await delay(1100)
+ assert(!committed)
+ send('session.input_transcript.delta',' Without names.',1600)
+ assert.equal(await heard,'Publish the proof. Without names.')
+})
+
+test('a delayed correction at the end of a released hold cannot be dropped',async t=>{
+ const {live,next,send,heard}=await studio(t,scene(newIncident(41),'ada'),true,true)
+ await next()
+ for(let i=0;i<20;i++)live.append(Buffer.alloc(4800,21))
+ live.release()
+ send('session.started')
+ for(let i=0;i<21;i++)await next()
+ send('session.input_transcript.delta','Please vote',600)
+ await delay(1250)
+ send('session.input_transcript.delta',' no. Wait,',1400)
+ await delay(710)
+ send('session.input_transcript.delta',' don’t.',2000)
+ assert.equal(await heard,'Please vote no. Wait, don’t.')
 })

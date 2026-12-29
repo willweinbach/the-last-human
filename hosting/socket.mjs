@@ -3,7 +3,7 @@ import {WebSocketServer} from 'ws'
 import {bridge} from '../server/bridge.ts'
 import {Live} from '../server/live.ts'
 import {phrases} from '../shared/radio/phrases.ts'
-import {protocol} from '../shared/radio/wire.ts'
+import {hz,protocol} from '../shared/radio/wire.ts'
 import {readTurn} from './access.mjs'
 
 // A public socket must never reach the loopback text interpreter, select
@@ -46,7 +46,7 @@ export function liveServer({origin,secret,model,lines,clock=Date.now}){
       seen.set(grant.nonce,{until:grant.until})
       wss.handleUpgrade(req,socket,head,ws=>{
         active.add(grant.id)
-        const timer=setTimeout(()=>ws.terminate(),34000)
+        const timer=setTimeout(()=>ws.terminate(),34000+Math.ceil(grant.bytes*500/hz))
         ws.once('close',()=>{clearTimeout(timer);active.delete(grant.id)})
         bridge(ws,model,undefined,{...grant,authored})
       })

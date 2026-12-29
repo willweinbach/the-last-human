@@ -642,7 +642,8 @@ export class Radio {
    this.publish({input:'',output:line,from:t.id,written:true})
   }
   // Allow separate recognition and playback budgets even for a cold start.
-  if(now-(t.answeredAt??t.sentAt)<(this.hosted?12500:t.kind==='voice'?10000:7000))return
+  const queuedMs=this.streaming(t)&&t.kind==='voice'&&!t.received?t.micBytes*500/hz:0
+  if(now-(t.answeredAt??t.sentAt)<(this.hosted?12500+queuedMs:t.kind==='voice'?10000:7000))return
   // A provisional recognition packet is never a submitted sentence.
   if(!t.answer&&!t.words){this.failed(t,'silent');return}
   if(!t.answer)this.apply(t)
@@ -744,7 +745,8 @@ export class Radio {
    catch{this.inputLost(t);return}
    if(this.current!==t)return
    t.link?.send({type:'release',scene:submitted})
-   t.timer=setTimeout(()=>this.receive(t,{type:'error',reason:'unavailable'}),39000)
+   const queuedMs=this.hosted&&this.liveModel?t.micBytes*500/hz:0
+   t.timer=setTimeout(()=>this.receive(t,{type:'error',reason:'unavailable'}),39000+queuedMs)
    return
   }
   const id=this.s.active
@@ -782,16 +784,16 @@ export class Radio {
      t.link?.send(buf)
      this.meter(t,buf)
     }
-   },()=>{if(t.held)this.inputLost(t)},granted=>{
+   },()=>{if(t.held)this.inputLost(t)},retryVoice=>{
     // A browser permission prompt may take the key-up. A late grant
     // has already been stopped. Never record or submit between holds.
-    if(granted&&this.current===t&&t.held){
+    if(this.current===t&&t.held){
      this.options.onPermission?.()
      this.interrupt()
     }
     if(!this.active||this.current||this.s.active!==id||this.s.people[id].history.length!==t.heardThrough||
        typeof document!=='undefined'&&document.hidden)return
-    if(granted){
+    if(retryVoice){
      this.publish({inputUnavailable:false,notice:''})
      const previous=this.s.people[id].history.at(-1)
      if(previous?.speaker===id&&!previous.closed&&previous.body.endsWith('?'))this.cue(id,previous.body)

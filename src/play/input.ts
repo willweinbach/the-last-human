@@ -385,6 +385,17 @@ export class Input {
     this.talkButton = button
     this.h.talk(true)
   }
+  // The browser may consume the release entirely. Retire only the
+  // permission gesture, without sending a turn or disturbing movement.
+  // Keep suppressing repeats until key-up or the next fresh press.
+  forgetPermissionHold() {
+    const source = this.ptt
+    if (source === undefined) return
+    for (const [key, action] of this.pressed) if (action === source) this.pressed.delete(key)
+    if (/^\d+$/.test(source)) this.pending.delete(Number(source))
+    this.ptt = undefined
+    this.talkButton = undefined
+  }
   // A permission sheet may swallow a release. The saved key or pointer
   // alone cannot establish that the player is still holding Talk.
   async confirmTalk(signal: AbortSignal) {

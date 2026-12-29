@@ -555,6 +555,32 @@ function talkFixture() {
   return {input, calls}
 }
 
+test('a permission sheet that consumes key-up leaves the next deliberate Talk press usable', () => {
+  const {input, calls} = talkFixture()
+  input.pressed.set('KeyW', 'KeyW')
+  input.pressed.set('Space', 'KeyV')
+  input.speak('KeyV')
+  input.forgetPermissionHold()
+  assert.deepEqual([...input.pressed], [['KeyW', 'KeyW']])
+  input.pressed.set('Space', 'KeyV')
+  input.speak('KeyV')
+  input.keyUp('Space')
+  assert.deepEqual(calls, ['begin', 'begin', 'send'])
+})
+
+test('a permission gesture cannot release a subsequent hold on another input', () => {
+  const {input, calls} = talkFixture()
+  input.pending.add(12)
+  input.speak('12')
+  input.forgetPermissionHold()
+  assert.equal(input.pending.size, 0)
+  input.speak('pad7')
+  input.up({pointerId: 12} as PointerEvent)
+  assert.deepEqual(calls, ['begin', 'begin'])
+  input.release('pad7')
+  assert.deepEqual(calls, ['begin', 'begin', 'send'])
+})
+
 test('only voluntary pointer release sends and a late capture loss cannot submit twice', () => {
   const {input, calls} = talkFixture()
   const finger = {pointerId: 12} as PointerEvent

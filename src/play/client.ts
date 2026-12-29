@@ -418,7 +418,10 @@ export class Client {
       online: true,
       opening: {first: this.shiftsPlayed === 0, air: () => this.sound!.air, resume: resume?.opening},
       audible: this.pref.audible,
-      onPermission: () => {this.pressedAt = undefined},
+      onPermission: () => {
+        this.pressedAt = undefined
+        this.controls.forgetPermissionHold()
+      },
       confirmHold: signal => this.controls.confirmTalk(signal),
       onTextInput: id => {
         if (this.status === 'play' && !this.menu && !this.s.ending && this.s.active === id)

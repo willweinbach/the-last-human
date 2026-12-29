@@ -63,9 +63,11 @@ export function speechEngine(dir){
       stream.acceptWaveform({samples:audio,sampleRate:16000})
       return (await recognizer.decodeAsync(stream)).text.trim()
     },
-    async speak(actor,text){
+    prepared(actor,text){
       const clip=join(dir,'clips',clipKey(actor,text)+'.pcm')
       if(existsSync(clip))return readFileSync(clip)
+    },
+    async speak(actor,text){
       tts??=new sherpa.OfflineTts({model:{numThreads:1,kitten:{model:k+'model.int8.onnx',
         tokens:k+'tokens.txt',voices:k+'voices.bin',dataDir:k+'espeak-ng-data'}},silenceScale:.72})
       const [sid,speed]=cast[actor]

@@ -127,7 +127,9 @@ test('simultaneous calls serialize on each model, abort promptly and cannot queu
  assert.equal((await cancelled).status,400)
  assert.equal((await waiting).status,503)
  assert.equal((await stuck).status,503)
- assert.equal((await (await b.request()).json()).online,false)
+ assert.equal((await (await b.request()).json()).online,true)
+ assert.equal((await b.request(wave())).status,200)
+ assert.equal((await b.request(say)).status,503)
 })
 
 test('held audio stays private until release, an expired ticket renews once, typed words never go to speech',async t=>{
@@ -171,4 +173,33 @@ test('held audio stays private until release, an expired ticket renews once, typ
  await new Promise(resolve=>setImmediate(resolve))
  assert.equal(sent.length,4)
  typed.close()
+})
+
+
+test('an overrun quarantines only the affected native queue, including during a late completion',async()=>{
+ const pending=Promise.withResolvers()
+ let delayed=true
+ const a=fixture({
+  speak:()=>delayed?pending.promise:Buffer.alloc(6000),
+  prepared:actor=>actor==='atlas'?Buffer.alloc(5000):undefined
+ },{jobMs:25})
+ await a.request()
+ assert.equal((await a.request(say)).status,503)
+ assert.equal((await a.request(wave())).status,200)
+ assert.equal((await a.request(say.replace('ada','atlas'))).status,200)
+ assert.equal((await a.request(say)).status,503)
+ delayed=false
+ pending.resolve(Buffer.alloc(1000))
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal((await a.request(say)).status,200)
+ const recognition=Promise.withResolvers()
+ const b=fixture({listen:()=>recognition.promise},{jobMs:25})
+ await b.request()
+ assert.equal((await b.request(wave())).status,503)
+ const held=await b.request()
+ assert.equal((await held.json()).online,false)
+ assert.equal(held.headers.get('retry-after'),'10')
+ recognition.resolve('Ready')
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal((await (await b.request()).json()).online,true)
 })

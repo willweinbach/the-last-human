@@ -32,13 +32,14 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
   // A single native recognizer and synthesizer may be shared by fluid
   // requests on a warm instance. Serialize each model independently.
   const tails={listen:Promise.resolve(),speak:Promise.resolve()}
-  let healthy=true
+  const stalled=new Set()
   function enqueue(kind,signal,work){
     // The caller may leave while queued or during native inference. Unblock
     // that caller immediately, but keep the model locked until the actual
-    // task settles. A stuck instance must stop advertising ready.
+    // task settles. A slow synthesis cannot take down recognition or a
+    // prepared answer. Resume that queue when the native work returns.
     return new Promise((resolve,reject)=>{
-      if(signal.aborted||!healthy)return resolve()
+      if(signal.aborted||stalled.has(kind))return resolve()
       let finished=false
       const leave=(value,error)=>{
         finished=true
@@ -51,12 +52,12 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
       const wait=setTimeout(cancel,queueMs)
       signal.addEventListener('abort',cancel,{once:true})
       tails[kind]=tails[kind].then(async()=>{
-        if(finished||!healthy){leave();return}
+        if(finished||stalled.has(kind)){leave();return}
         clearTimeout(wait)
-        const job=setTimeout(()=>{healthy=false;leave()},jobMs)
+        const job=setTimeout(()=>{stalled.add(kind);leave()},jobMs)
         try{leave(await work())}
         catch(error){leave(undefined,error)}
-        finally{clearTimeout(job)}
+        finally{clearTimeout(job);stalled.delete(kind)}
       })
     })
   }
@@ -92,7 +93,8 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
       h.has('sec-fetch-site')&&!['same-origin','none'].includes(h.get('sec-fetch-site')))return refuse()
     const probe=req.method==='GET'
     if(!probe&&req.method!=='POST')return fault(405,'invalid')
-    if(!healthy||!secret||secret.length<40||!engine?.ready)return probe?Response.json({online:false},{headers:base}):fault(503,'offline')
+    if(!secret||secret.length<40||!engine?.ready)return probe?Response.json({online:false},{headers:base}):fault(503,'offline')
+    if(probe&&stalled.has('listen'))return Response.json({online:false},{headers:cooldown(10000)})
     const capability={online:true,transport:'speech-v1'}
     if(probe&&!h.has('x-kestrel-radio'))return Response.json(capability,{headers:base})
     if(h.get('x-kestrel-radio')!=='kestrel.radio.1'||!probe&&h.get('origin')!==origin)return refuse()
@@ -139,7 +141,8 @@ export function service({engine,secret,origin,clock=Date.now,queueMs=6000,jobMs=
       const parts=data.keys.map(engine.sentence)
       if(parts.some(x=>!x)||parts.join(' ').length>320)return new Response(null,{status:204,headers:headers(s,ip,now)})
       if(req.signal.aborted)return fault(400,'invalid')
-      const pcm=await enqueue('speak',req.signal,()=>engine.speak(data.actor,parts.join(' ')))
+      const line=parts.join(' ')
+      const pcm=engine.prepared?.(data.actor,line)??await enqueue('speak',req.signal,()=>engine.speak(data.actor,line))
       if(!pcm)return fault(503,'busy')
       if(!pcm.length||pcm.length>960000)return new Response(null,{status:204,headers:headers(s,ip,now)})
       return new Response(pcm,{headers:{...headers(s,ip,now),'Content-Type':'application/octet-stream'}})

@@ -86,6 +86,16 @@ export async function catalogue(){
    for(const words of path)add(playTurn(one,actor,words,'voice').response,actor)
    if(path.length>=2)add(playTurn(one,actor,'Vote no','voice').response,actor)
   }
+  // These are natural first-minute questions, including the third-turn
+  // private lead. Pre-render long, consequential answers on the build Mac.
+  for(const path of [['Who are you?'],['What happened to June?'],['Why?'],['Yes'],['No'],['What can I do?'],
+   ['Can you hear me?','Why did you block the call?','What happened to June?'],['How can I help?'],
+   ['Why are you doing this?'],['How do I stop you?'],['Mark the red switch on my map.'],['Where am I?']]){
+   const one=newIncident(41)
+   tune(one,actor)
+   radioBeat(one,actor,actor==='ada'?hospitalGreeting:initialLine(one,actor),undefined,'contact')
+   for(const words of path)add(playTurn(one,actor,words,'voice').response,actor)
+  }
   for(const other of agents){
    const about=newIncident(41)
    tune(about,actor)

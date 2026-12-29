@@ -433,10 +433,14 @@ export class Radio {
   let body=spoken,actor=spoken
   if(stream.hint){
    const hint=stream.hint
-   let n=Math.min(hint.length,spoken.length)
-   while(n>0&&!spoken.endsWith(' '+hint.slice(0,n)))n--
-   if(n)actor=spoken.slice(0,-n).trimEnd()
-   body=actor+' '+hint
+   // A rejected map claim leaves only the clue, starting at word one.
+   if(hint.startsWith(spoken))actor=''
+   else{
+    let n=Math.min(hint.length,spoken.length)
+    while(n>0&&!spoken.endsWith(' '+hint.slice(0,n)))n--
+    if(n)actor=spoken.slice(0,-n).trimEnd()
+   }
+   body=actor?actor+' '+hint:hint
   }
   const unverified=claimsMapPin(actor)
   if(unverified)body=stream.hint||unchangedPin

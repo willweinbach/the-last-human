@@ -278,25 +278,15 @@ test('hosted corrections use the production speech catalogue',async t=>{
   }
  })
  const words='Why are you doing this?'
- for(const kind of ['text','voice'])for(const [lead,claim] of [
-  ['','I pinned it for you. Go and see.'],
-  ['She worked nights. ','I marked the spot on the plan.']
- ])await t.test(kind+' corrects a false pin claim once '+(lead?'after sound':'before sound'),async t=>{
+ async function reply(t,kind,id,lead,claim,clue){
   const a=await setup(t)
   a.lines.clear()
   for(const line of lines)a.lines.add(line)
   const corrections=[],played=[],events=[]
   let speaker
-  function response(h){
-   return {close(){},addHint(line){
-    corrections.push(line)
-    h.output(line)
-    h.audio(Buffer.alloc(4800,42))
-    h.end()
-   }}
-  }
-  a.model.message=(_v,_line,h)=>{speaker=h;return response(h)}
-  a.model.voice=(v,h)=>({...response(h),append(){},
+  const response={close(){},addHint(line){corrections.push(line)}}
+  a.model.message=(_v,_line,h)=>{speaker=h;return response}
+  a.model.voice=(v,h)=>({...response,append(){},
    release(){h.started('gpt-live-1.2',people[v.id].voice);h.final(words)},
    confirm(){speaker=h}
   })
@@ -306,36 +296,92 @@ test('hosted corrections use the production speech catalogue',async t=>{
    stop(){},release:async()=>append(syllables(1000))
   }))
   t.mock.method(Headset.prototype,'playback',packet=>{played.push(new Uint8Array(packet)[0]);return true})
-  const s=newIncident(41),m=s.people.ada,r=new Radio(s,{online:true})
+  const s=newIncident(41),m=s.people[id],r=new Radio(s,{online:true})
   t.after(()=>r.dispose())
   await r.enable()
-  r.tune('ada',false)
+  r.tune(id,false)
+  if(clue){
+   playTurn(s,id,'Who are you?',kind)
+   playTurn(s,id,'What was June like?',kind)
+   assert.equal(m.cluePin,undefined)
+  }
   if(kind==='text')assert(r.send(words))
   else {await r.talk(true);await r.talk(false)}
   await until(()=>speaker)
+  const approved=m.lastSaid
   a.sockets[0].on('message',(data,binary)=>{if(!binary)events.push(JSON.parse(data))})
   if(lead){
    speaker.output(lead)
    speaker.audio(Buffer.alloc(4800,11))
    await until(()=>played.length)
   }
-  speaker.output(lead+claim)
-  speaker.audio(Buffer.alloc(4800,27))
+  if(claim){
+   speaker.output(lead?lead+' '+claim:claim)
+   speaker.audio(Buffer.alloc(4800,27))
+  }
   speaker.end()
-  await until(()=>!r.state.busy&&!r.state.streaming&&!r.state.speaking)
-  assert.equal(events.at(-1)?.type,'done')
-  assert.deepEqual(corrections,[unchangedPin])
-  assert.deepEqual(played,lead?[11,42]:[42])
-  assert(!r.state.notice)
+  assert.deepEqual(corrections,[clue?hintFor(id,clue):unchangedPin])
+  async function finish(){
+   speaker.output(corrections[0])
+   speaker.audio(Buffer.alloc(4800,42))
+   speaker.end()
+   await until(()=>!r.state.busy&&!r.state.streaming&&!r.state.speaking)
+   assert.equal(events.at(-1)?.type,'done')
+   assert.deepEqual(played,lead?[11,42]:[42])
+   assert.equal(corrections.length,1)
+   assert(!r.state.notice)
+   assert.equal(a.freeCalls(),0)
+   assert.equal(a.requests.filter(q=>q.method==='POST').length,1)
+  }
+  return {s,m,r,speaker,approved,finish}
+ }
+ for(const kind of ['text','voice'])for(const [lead,claim] of [
+  ['','I pinned it for you. Go and see.'],
+  ['She worked nights.','I marked the spot on the plan.']
+ ])await t.test(kind+' corrects a false pin claim once '+(lead?'after sound':'before sound'),async t=>{
+  const {m,r,finish}=await reply(t,kind,'ada',lead,claim)
+  await finish()
   assert.equal(r.state.output,unchangedPin)
   assert.equal(m.history.at(-1).body,unchangedPin)
   assert.equal(m.turns,1)
   assert.equal(m.mark,undefined)
   assert.equal(m.cluePin,undefined)
   assert.equal(m.stance,'connect')
-  assert.equal(a.freeCalls(),0)
-  assert.equal(a.requests.filter(q=>q.method==='POST').length,1)
  })
+ for(const id of agents)for(const kind of ['text','voice'])for(const mode of ['direct','after sound','interrupted','ordinary']){
+  await t.test(id+' '+kind+' keeps one earned clue · '+mode,async t=>{
+   const lead=mode==='after sound'||mode==='ordinary'?'It was a long night.':''
+   const claim=mode==='ordinary'?'':'I pinned it for you.'
+   const clue={ada:'call',atlas:'order',eve:'echo'}[id]
+   const {s,m,r,speaker,approved,finish}=await reply(t,kind,id,lead,claim,clue)
+   const hint=hintFor(id,clue)
+   const answer=claim?hint:lead+' '+hint
+   function checkLine(expected){
+    assert.equal(m.history.at(-1).body,expected)
+    assert.equal(m.lastSaid,expected)
+    assert.equal(m.lastReaction,expected)
+    assert.equal(history(s).split(hint).length,2)
+   }
+   if(mode==='interrupted'){
+    const part=hint.split(' ').slice(0,3).join(' ')
+    speaker.output(part)
+    speaker.audio(Buffer.alloc(4800,42))
+    await until(()=>r.state.output===part)
+    checkLine(hint)
+    r.interrupt()
+    checkLine(approved)
+   }else{
+    if(lead)for(const match of hint.matchAll(/ /g))speaker.output(hint.slice(0,match.index))
+    await finish()
+    assert.equal(r.state.output,answer)
+    checkLine(answer)
+   }
+   assert.equal(m.turns,3)
+   assert.equal(m.stance,'connect')
+   assert.equal(m.cluePin,clue)
+   assert.deepEqual(s.log.filter(e=>e.signal==='clue-pin').map(e=>e.target),[clue])
+  })
+ }
 })
 
 test('website tickets require a live same-origin session, a bounded hold and one actor',async t=>{

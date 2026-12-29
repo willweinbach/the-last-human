@@ -39,12 +39,17 @@ export function samples(pcm){
   const margin=Math.max(1,Math.floor(energies.length*.1))
   if(energies.at(-1-margin)<2*energies[margin])return
   const gain=Math.min(32,24000/peak)/32768
+  // A word spoken as soon as Talk opens can start in the first frame.
+  // Give the fallback recognizer at least 80 ms of lead-in using zeros
+  // after release. Keep the real onset and up to 250 ms of its context.
+  const padding=Math.max(0,8*frame-start)
   start=Math.max(0,start-6000)
   end=Math.min(count,end+6000)
   // The game worklet has already low-passed the device input. Convert
   // 24 to 16 kHz without writing a WAV or passing metadata to a decoder.
-  const out=new Float32Array(Math.floor((end-start)/3)*2)
-  for(let i=0,n=start;i<out.length;i+=2,n+=3){
+  const offset=padding/3*2
+  const out=new Float32Array(offset+Math.floor((end-start)/3)*2)
+  for(let i=offset,n=start;i<out.length;i+=2,n+=3){
     const mid=pcm.readInt16LE(2*n+2)
     out[i]=(pcm.readInt16LE(2*n)*2+mid)*gain/3
     out[i+1]=(pcm.readInt16LE(2*n+4)*2+mid)*gain/3

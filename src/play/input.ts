@@ -534,6 +534,9 @@ export class Input {
     }, 250)
   }
   lock() {
+    // Closing a panel schedules mouse look. A Talk press can start before
+    // that timer fires. Pointer lock would cancel the button's capture.
+    if (this.talkButton || this.holding) return
     if (this.opts.drag || this.opts.touch || document.pointerLockElement || !this.h.free()) return
     try {
       this.canvas.requestPointerLock?.()?.catch(() => {})

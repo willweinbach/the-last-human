@@ -3,6 +3,19 @@ precision highp float;
 precision highp int;
 precision highp sampler2DArray;
 precision highp usampler2D;
+#ifdef PASS_OPAQUE
+#define PASS_VAL 0
+#define KIND_VAL 0
+#elif defined(PASS_MIRROR)
+#define PASS_VAL 1
+#define KIND_VAL uKind
+#elif defined(PASS_PRIMARY)
+#define PASS_VAL 0
+#define KIND_VAL uKind
+#else
+#define PASS_VAL uPass
+#define KIND_VAL uKind
+#endif
 #ifdef PACKED_SCENE
 flat in vec4 faceTag;
 centroid in vec4 pointMetal;
@@ -58,6 +71,7 @@ layout(std140) uniform LampOutput { vec4 powerBank[1024]; };
 layout(std140) uniform LampAxes { vec4 axesBank[1024]; };
 uniform usampler2D uGroups;
 uniform highp sampler2DShadow uFixtures;
+uniform vec2 uFixturesInvSize;
 uniform vec4 uWear;
 uniform float uFloorWear;
 uniform usampler2D uAddress;
@@ -102,6 +116,9 @@ uniform int uLimit;
 uniform int uFloor;
 uniform vec3 uVertical;
 out vec4 frag;
+#ifdef PASS_OPAQUE
+uniform bool uDepthOnly;
+#endif
 const float PI=3.141592654;
 float sq(float x){return x*x;}
 float sat(float v){return clamp(v,0.,1.);}
@@ -155,23 +172,41 @@ float visibility(int id,vec3 D,float dist,float h,float range,vec4 U,float cosin
  // A slope bias covers the footprint of one depth sample on the
  // receiver. Near contact keeps the smaller physical tolerance.
  float bias=.002+dist*min(.044,.009/max(cosine,.16));
- return textureLod(uFixtures,vec3(address/vec2(textureSize(uFixtures,0)),(dist-bias)/range),0.);
+ return textureLod(uFixtures,vec3(address*uFixturesInvSize,(dist-bias)/range),0.);
 }
-vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough,vec3 specular,vec3 base,float facing){
+vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float a2,float visFacing,vec3 specular,vec3 base,float facing){
  vec4 P=powerBank[2*id];
  vec3 D=P.xyz-pos;
  float l2=dot(D,D);
- if(l2>P.w*P.w||dot(normal,D)<-.08)return vec3(0);
+ float nd=dot(normal,D);
+ if(l2>P.w*P.w||nd<-.08)return vec3(0);
  vec4 a=powerBank[2*id+1];
  vec4 U=axesBank[2*id];
 #ifdef PACKED_SCENE
  // The negative width marks a precisely axis-aligned, downward light.
  // In this case the two original tangent clamps act directly on x and z.
- float h,area,w2;
- vec3 delta;
+ float h;
+ vec4 V;
+ vec3 n;
  if(U.w<0.){
   h=D.y;
   if(h<=0.)return vec3(0);
+ }else{
+  V=axesBank[2*id+1];
+  n=cross(U.xyz,V.xyz);
+  h=dot(-D,n);
+  if(h<=0.)return vec3(0);
+ }
+ int c=int(abs(a.w)+.5);
+ float pwr=uPower[c];
+ bool isExit=gateLamp(c)&&exitStrip(P.y);
+ if(pwr<=0.&&!(uBlackout>0.&&isExit))return vec3(0);
+ float dist=sqrt(l2);
+ float clear=visibility(id,D,dist,h,P.w,U,nd/max(.0001,dist));
+ if(clear<=0.)return vec3(0);
+ float area,w2;
+ vec3 delta;
+ if(U.w<0.){
   float t=h/max(.044,reflectDir.y);
   vec2 Q=reflectDir.xz*t-D.xz;
   delta=D;
@@ -179,10 +214,6 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
   area=U.z;
   w2=sq(U.x)+sq(U.y);
  }else{
-  vec4 V=axesBank[2*id+1];
-  vec3 n=cross(U.xyz,V.xyz);
-  h=dot(-D,n);
-  if(h<=0.)return vec3(0);
   float t=h/max(.044,-dot(reflectDir,n));
   vec3 Q=reflectDir*t-D;
   vec2 xy=clamp(vec2(dot(Q,U.xyz),dot(Q,V.xyz)),vec2(-U.w,-V.w),vec2(U.w,V.w));
@@ -190,17 +221,22 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
   area=4.*U.w*V.w;
   w2=sq(U.w)+sq(V.w);
  }
- float dist=sqrt(l2);
- int c=int(abs(a.w)+.5);
- vec3 radiant=a.rgb*(uPower[c]*(c==1?house(P.z):1.)*(1.-smoothstep(.70*P.w,P.w,dist)));
+ float falloff=1.-smoothstep(.70*P.w,P.w,dist);
+ vec3 radiant=a.rgb*(pwr*(c==1?house(P.z):1.)*falloff);
 #else
  vec4 V=axesBank[2*id+1];
  vec3 n=cross(U.xyz,V.xyz);
  float h=dot(-D,n);
  if(h<=0.)return vec3(0);
- float dist=sqrt(l2);
  int c=int(a.w+.5);
- vec3 radiant=a.rgb*(uPower[c]*(c==1?house(P.z):1.)*(1.-smoothstep(.70*P.w,P.w,dist)));
+ float pwr=uPower[c];
+ bool isExit=gateLamp(c)&&exitStrip(P.y);
+ if(pwr<=0.&&!(uBlackout>0.&&isExit))return vec3(0);
+ float dist=sqrt(l2);
+ float clear=visibility(id,D,dist,h,P.w,U,nd/max(.0001,dist));
+ if(clear<=0.)return vec3(0);
+ float falloff=1.-smoothstep(.70*P.w,P.w,dist);
+ vec3 radiant=a.rgb*(pwr*(c==1?house(P.z):1.)*falloff);
  // Closest point on the rectangular luminaire to the reflected view direction.
  float t=h/max(.044,-dot(reflectDir,n));
  vec3 Q=reflectDir*t-D;
@@ -211,7 +247,6 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  float NoL=max(.0001,dot(normal,L));
  vec3 H=normalize(view+L);
  float NoH=sat(dot(normal,H)),VoH=sat(dot(view,H));
- float a2=max(.00009,sq(sq(rough)));
  float f=NoH*NoH*(a2-1.)+1.;
  float spec=a2/(PI*f*f);
 #ifdef PACKED_SCENE
@@ -220,7 +255,7 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  float projected=max(.0001,4.*U.w*V.w*h/(dist*l2+.0001));
 #endif
  spec=spec/(1.+projected*spec*.47);
- float vis=.5/(NoL*sqrt(facing*facing*(1.-a2)+a2)+facing*sqrt(NoL*NoL*(1.-a2)+a2)+.0001);
+ float vis=.5/(NoL*visFacing+facing*sqrt(NoL*NoL*(1.-a2)+a2)+.0001);
  vec3 F=fresnel(specular,VoH);
  // Integrate the finite lamp footprint in the near field.
 #ifdef PACKED_SCENE
@@ -230,15 +265,14 @@ vec3 shadeLamp(int id,vec3 pos,vec3 view,vec3 normal,vec3 reflectDir,float rough
  float radiance=clamp(h/dist,0.,1.)*NoL/max(.075,l2+.48*(sq(U.w)+sq(V.w)));
  float fill=(c==2||c==6||c==7||c==8||c==9||c==12||c==14)?.069:.012;
 #endif
- if(gateLamp(c)&&exitStrip(P.y)){
+ if(isExit){
   float level=max(max(radiant.r,radiant.g),radiant.b);
   if(level>.001)radiant=gateColor(radiant/level)*level;
+  if(uBlackout>0.){
+   radiant+=vec3(9.,.32,.14)*uBlackout*falloff;
+   fill+=.13*uBlackout;
+  }
  }
- if(uBlackout>0.&&gateLamp(c)&&exitStrip(P.y)){
-  radiant+=vec3(9.,.32,.14)*uBlackout*(1.-smoothstep(.7*P.w,P.w,dist));
-  fill+=.13*uBlackout;
- }
- float clear=visibility(id,D,dist,h,P.w,U,dot(normal,D)/max(.0001,dist));
  return radiant*(min(vec3(1.5),spec*vis*F*.144)+base*fill)*radiance*clear;
 }
 vec3 ambientAt(int k,vec3 p,float level){
@@ -263,12 +297,12 @@ vec3 offScreen(vec3 p,vec3 R,float rough){
  int k=s.x+s.y*n.x;
  int d=s.x<n.x-1?1:0,e=s.y<n.y-1?n.x:0;
  float lod=clamp(5.85+log2(max(.023,rough*rough*1.52)),.12,5.32);
- if(uLimit==1||uPass==1)return ambientAt(k+(f.x>.5?d:0)+(f.y>.5?e:0),hit,lod);
+ if(uLimit==1||PASS_VAL==1)return ambientAt(k+(f.x>.5?d:0)+(f.y>.5?e:0),hit,lod);
  vec3 A=ambientAt(k,hit,lod);
- if(d>0)A=mix(A,ambientAt(k+d,hit,lod),f.x);
- if(e>0){
+ if(d>0&&f.x>0.)A=mix(A,ambientAt(k+d,hit,lod),f.x);
+ if(e>0&&f.y>0.){
   vec3 B=ambientAt(k+e,hit,lod);
-  if(d>0)B=mix(B,ambientAt(k+d+e,hit,lod),f.x);
+  if(d>0&&f.x>0.)B=mix(B,ambientAt(k+d+e,hit,lod),f.x);
   A=mix(A,B,f.y);
  }
  // Use a continuous window around each work lamp. Interpolate with
@@ -284,10 +318,11 @@ vec3 offScreen(vec3 p,vec3 R,float rough){
 // Aprons contain true neighbouring samples. Neither tile seams nor sub-images
 // may inject a spurious derivative into the normal or roughness fields.
 void closeView(vec2 coordinates,bool panel,inout vec3 pigment,inout vec3 relief){
+ if(PASS_VAL!=0)return;
  vec2 dx=dFdx(coordinates),dy=dFdy(coordinates);
  float a=length(dx),b=length(dy);
  float footprint=max(min(a,b),max(a,b)*.214)*uResident;
- if(uPass!=0||footprint>=1.2)return;
+ if(footprint>=1.2)return;
  vec2 base=panel?clamp(coordinates,0.,.999999):fract(coordinates);
 #ifdef PACKED_SCENE
  if(faceTag.y<0.){base=base.yx;dx=dx.yx;dy=dy.yx;}
@@ -427,6 +462,9 @@ vec3 reflectedStrips(int first,vec3 R,float rough,float dist,vec3 normal){
  return result;
 }
 void main(){
+#ifdef PASS_OPAQUE
+ if(uDepthOnly){frag=vec4(0.);return;}
+#endif
 #ifdef PACKED_SCENE
  // Decode finishSlot from the original flat word. The vertex stage
  // already applied physical span to the object-space deposition UVs.
@@ -441,7 +479,7 @@ void main(){
  float dist=max(.003,length(sight));
  // Preserve more print and surface detail at a distance without adding
  // texture samples. Keep close-ups and the half-resolution mirror stable.
- float detailBias=uPass==0?-.4*smoothstep(1.6,7.5,dist):0.;
+ float detailBias=PASS_VAL==0?-.4*smoothstep(1.6,7.5,dist):0.;
  vec3 view=sight/dist;
  vec3 n0=normalize(N)*(gl_FrontFacing?1.:-1.);
  vec3 n=n0;
@@ -574,14 +612,14 @@ void main(){
   rough=clamp(rough+wear+.072-.177*sat((reflectance-.04)/.56),.078,.978);
   n=surfaceNormal((surface.rg*2.-1.)*.169,n0,deposit);
   n=surfaceNormal((nativeRelief.rg-vec2(128./255.))*.73,n,tex);
- }else if(layer==LETTERS){
+ }else if(KIND_VAL!=0&&layer==LETTERS){
   vec4 plate=texture(uText,tex,detailBias);
   if(plate.a<.04){frag=vec4(0.);return;} // decals have no depth writes
   alpha=plate.a;
   float dots=texture(uBase,vec3(wp.xy*2.+wp.zz,uExtra.x)).r;
   base*=min(plate.rgb/plate.a,vec3(1.))*(.934+.09*dots);
   rough=.57;
- }else if(layer==SKY){
+ }else if(KIND_VAL!=0&&layer==SKY){
   // Only transmitted scenery sees the two-surface refractive cone.
   // The angular field stays fixed under a change of lens or resolution.
   vec2 uv=vec2(tex.x,clamp(tex.y,.012,.988));
@@ -611,7 +649,7 @@ void main(){
   transmitted+=vec3(.94,.75,.51)*linear(valley.rgb)*charge*circuit*2.95;
   frag=vec4(transmitted*vec3(.66,.90,.86),1.);
   return;
- }else if(layer==WINDOW){
+ }else if(KIND_VAL!=0&&layer==WINDOW){
   // A sheltered vertical pane. Long water trails only reach the open
   // parts between mullions. Keep the texture's true horizontal scale.
   vec2 q=vec2(wp.x+wp.z,-wp.y);
@@ -685,14 +723,14 @@ void main(){
   rough=.186+.245*(mask-.74);
   metal=.13;
  }
- if(uPass==0&&(uKind==1||layer==DISPLAY||layer==AMBIENT||layer==117||metal>.64)&&dist<3.46){
+ if(PASS_VAL==0&&(KIND_VAL==1||layer==DISPLAY||layer==AMBIENT||layer==117||metal>.64)&&dist<3.46){
   vec2 p=vec2(wp.x+wp.z*.95,wp.y+wp.z*.077)*5.3;
   float print_=max(.0,texture(uBase,vec3(p,uTouch.y)).r-.756);
   float skin=print_*(1.-smoothstep(1.55,3.46,dist));
   rough+=skin*.81;
   base=mix(base,vec3(.63,.62,.605),.25*skin);
  }
- if(uKind==1&&layer!=WINDOW){
+ if(KIND_VAL==1&&layer!=WINDOW){
   float mark=texture(uBase,vec3((wp.xy+wp.zz)*.79,uWear.w)).r-.736;
   rough=clamp(rough+mark*.67,.06,.5);
   alpha=.115+mark*.37+.24*pow(1.-abs(dot(view,n)),3.);
@@ -700,7 +738,7 @@ void main(){
  // Two separate interfaces cross the ray. Both are dielectric, including
  // the sheltered surface. Reserve diffuse scattering for water and dirt.
  int firstStrip=-1;
- if(uKind==1&&uPass==0){
+ if(KIND_VAL==1&&PASS_VAL==0){
   // Limit the treatment to the two broad faces of the sealed 25.4 mm
   // unit. Interior covers, monitors and the entrance vestibule stay clear.
   if(n0.z>.999&&abs(wp.z+24.0127)<.013)firstStrip=int(uStripBanks.x);
@@ -750,14 +788,14 @@ void main(){
   float cosine=sqrt(mix(facing*facing,1.,rough*rough*rough));
   loss=fresnel(F0,cosine);
  }
- bool clearCover=uKind==1&&layer!=WINDOW;
+ bool clearCover=KIND_VAL==1&&layer!=WINDOW;
  if(clearCover)diffuse=vec3(0.);
  float illumination=house(wp.z);
  vec3 color=diffuse*flux*uGainLight*illumination*(1.-loss);
  // Preserve the print's dye separation in midtones, with the remainder
  // supplied by the AgX display transform. Calibrated on the desk and
  // handset shadows before adding reflections and emitted light.
- if(pigment>0.&&uKind==0&&metal<.25&&light<.001){
+ if(pigment>0.&&KIND_VAL==0&&metal<.25&&light<.001){
   float lo=min(color.r,min(color.g,color.b)),hi=max(color.r,max(color.g,color.b));
   float purity=(hi-lo)/(hi+lo+.0001);
   float energy=dot(color,vec3(.2126,.7152,.0722));
@@ -771,11 +809,11 @@ void main(){
   color=body*body;
  }
  if(!clearCover)color+=F0*(flux*(.132+0.71*metal)+vec3(.014,.018,.024))*illumination;
- if(uPass==0&&light<1.1&&rough<.94&&uSpecular>.0&&(wp.y>.018||n0.y<.9||uFloor==0)){
+ if(PASS_VAL==0&&light<1.1&&rough<.94&&uSpecular>.0&&(wp.y>.018||n0.y<.9||uFloor==0)){
   vec3 sampleScene=offScreen(wp,R,rough);
   float occ=clamp(dot(flux,vec3(.64,.77,.61)),0.,1.);
   float energy=mix(.13,1.,sqrt(occ))*(1.-.54*rough)*mix(.33,1.,sqrt(sunlight));
-  if(uKind==1)energy=clamp((layer==WINDOW?.39:.67)/(alpha+.08),.76,2.86);
+  if(KIND_VAL==1)energy=clamp((layer==WINDOW?.39:.67)/(alpha+.08),.76,2.86);
   vec3 spec=mix(F0,F,1.-rough*.84);
   color+=spec*min(sampleScene,vec3(1.25+3.*(1.-rough)))*energy*(clearCover?.25:1.)*uSpecular*illumination*(1.-smoothstep(.745,.94,rough));
  }
@@ -804,7 +842,7 @@ void main(){
   }
   // The primary camera sees the authored prism radiance. Compensate
   // only the filtered fixture image in the half-resolution floor pass.
-  if(uPass==1){
+  if(PASS_VAL==1){
    float overhead=step(2.25,wp.y)*smoothstep(.16,.66,-n0.y)*smoothstep(1.7,3.8,light);
    if(wp.y>5.7&&overhead>.5){
     // Five pole luminaires, one downward prism each. The corresponding
@@ -831,7 +869,7 @@ void main(){
   if(strip)color+=vec3(1.,.028,.012)*light*uBlackout;
  }
  float apronContact=1.,apronSheen=1.;
- if(uPass==0&&wp.y<.022&&n0.y>.91){
+ if(PASS_VAL==0&&wp.y<.022&&n0.y>.91){
   if(wp.z>22.2){
    // The road and its 1 mm paint share a separate receiver 180 mm
    // below the lobby. Do not stamp it on wheel stops or drain covers.
@@ -861,7 +899,7 @@ void main(){
    color*=contact;
   }
  }
- if(uPass==0&&wp.y<.022&&n0.y>.91&&uFloor>0){
+ if(PASS_VAL==0&&wp.y<.022&&n0.y>.91&&uFloor>0){
   vec2 hit=gl_FragCoord.xy/uScreen;
   vec2 shift=(n.xz-n0.xz)*(.005+.014*rough);
   vec2 film=clamp(hit+shift,.001,.999);
@@ -878,29 +916,33 @@ void main(){
   mirror+=.218*(textureLod(uMirror,clamp(film+d*.44,.001,.999),lod+.22).rgb+textureLod(uMirror,clamp(film-d*.44,.001,.999),lod+.22).rgb);
   mirror+=.142*(textureLod(uMirror,clamp(film+d,.001,.999),lod+.49).rgb+textureLod(uMirror,clamp(film-d,.001,.999),lod+.49).rgb);
   color+=F*mirror*(1.-rough*.98)*apronContact*apronSheen;
- }else if(uPass!=1){
+ }else if(PASS_VAL!=1){
   ivec3 cell=ivec3(clamp(floor((wp+vec3(23,1,26))*2.),vec3(0),vec3(95,15,99)));
-  float specWeight=(1.-smoothstep(.644,.895,rough))*(layer==WINDOW?.44:uKind==1?.25:.056+.944*sunlight);
+  float specWeight=(1.-smoothstep(.644,.895,rough))*(layer==WINDOW?.44:KIND_VAL==1?.25:.056+.944*sunlight);
   if(uLimit>0&&specWeight>.001&&light<1.1){
    uvec4 packedIDs=texelFetch(uGroups,ivec2(cell.x,cell.y+16*cell.z),0);
    int left=int((uLimit==1?packedIDs.y:uLimit==2?packedIDs.z:packedIDs.x)>>27u);
-   for(int j=0;j<3;j++){
-    if(left<=0)break;
-    uvec4 entry=packedIDs&uvec4(511u);
-    for(int k=0;k<4;k++){
-     if(k>=left)break;
-     color+=specWeight*shadeLamp(int(entry[k]),wp,view,n,R,rough,F0,diffuse,facing);
+   if(left>0){
+    float a2=max(.00009,sq(sq(rough)));
+    float visFacing=sqrt(facing*facing*(1.-a2)+a2);
+    for(int j=0;j<3;j++){
+     if(left<=0)break;
+     uvec4 entry=packedIDs&uvec4(511u);
+     for(int k=0;k<4;k++){
+      if(k>=left)break;
+      color+=specWeight*shadeLamp(int(entry[k]),wp,view,n,R,a2,visFacing,F0,diffuse,facing);
+     }
+     left-=4;packedIDs>>=uvec4(9u);
     }
-    left-=4;packedIDs>>=uvec4(9u);
    }
   }
  }
- if(uTorch>.002&&uPass==0){
+ if(uTorch>.002&&PASS_VAL==0){
   float e=dot(-view,uForward);
   float fall=(smoothstep(.841,.972,e)*.51+smoothstep(.973,.995,e)*.64)/(1.+dist*dist*.265);
   color+=uTorch*vec3(.89,.949,1.)*fall*(diffuse*facing*4.36+pow(facing,max(3.,23./rough))*F*1.2);
  }
- if(uGuide.w>.05&&uPass==0){
+ if(uGuide.w>.05&&PASS_VAL==0){
   vec3 d=uGuide.xyz-wp;float ls=dot(d,d);
   color+=uGuideColor*(diffuse+.085)*max(0.,dot(normalize(d),n))*.46*uGuide.w/(.082+ls);
  }
@@ -908,7 +950,7 @@ void main(){
  // remains high among the fixtures, out of the normal line of sight.
  float haze=1.-exp(-dist*(.00042+max(0.,wp.y-2.1)*.00026));
  color=mix(color,vec3(.048,.063,.089)*uDim,haze);
- if(uKind==1&&!clearCover)color+=vec3(.021,.037,.062)*(.4+.6*(1.-facing))*uDim;
+ if(KIND_VAL==1&&!clearCover)color+=vec3(.021,.037,.062)*(.4+.6*(1.-facing))*uDim;
  if(uFailure.x>=0.){
   // Trip successive banks in world space, including the reflected pass.
   // A steady, single fade replaces the traveling loss for reduced motion.

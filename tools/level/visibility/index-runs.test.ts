@@ -87,9 +87,29 @@ function draw(single:boolean,mirror:boolean,side=false,outside=false,worker=fals
  const clip=new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
  if(mirror)clip.multiply(new Matrix4().makeScale(1,-1,1))
  v.begin(rig,new Frustum().setFromProjectionMatrix(clip),clip,eye,mirror)
- v.draw(0,()=>{})
+ const rooms:string[]=[]
+ assert.equal(v.hasRecorded,false)
+ v.draw(0,r=>rooms.push(r),true)
  const keep=outside?[0,1,2,3,4,5,6]:mirror?[0,3,4,5,6]:[0,2,4,5,6]
- assert.deepEqual(seen,Array.from({length:repeats},()=>keep).flat())
+ const expected=Array.from({length:repeats},()=>keep).flat()
+ assert.deepEqual(seen,expected)
+ const stats=()=>[v.draws,v.triangles,v.submissions]
+ const original=stats()
+ // Both the colour and the virtual-texture pass need exactly the visible
+ // triplets in their original order, including the first bound index page.
+ for(let pass=0;pass<2;pass++){
+  assert(v.hasRecorded)
+  bound=-1
+  seen.length=0
+  v.draws=v.triangles=v.submissions=0
+  const replayed:string[]=[]
+  v.replay(r=>replayed.push(r))
+  assert.deepEqual(seen,expected)
+  assert.deepEqual(replayed,rooms)
+  assert.deepEqual(stats(),original)
+ }
+ v.begin(rig,new Frustum().setFromProjectionMatrix(clip),clip,eye,mirror)
+ assert.equal(v.hasRecorded,false)
 }
 test('both axes retain winding, displacement, slivers and the correct side of the floor reflection',()=>{
  for(const single of [true,false])for(const side of [true,false])for(const mirror of [true,false]){

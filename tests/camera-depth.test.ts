@@ -52,3 +52,21 @@ test('the film cube is complete and neutral greys remain ordered',()=>{
  }
  assert(last>250)
 })
+
+test('opaque depth and colour use the same projected vertices and recorded runs',()=>{
+ const vertex=readFileSync(new URL('../src/scene/site.vert',import.meta.url),'utf8')
+ const fragment=readFileSync(new URL('../src/scene/site.frag',import.meta.url),'utf8')
+ const camera=readFileSync(new URL('../src/scene/camera.ts',import.meta.url),'utf8')
+ // A second program or forcing invariant position changed the rounding of
+ // nearly coincident cable surfaces in Echo on compact Metal.
+ assert.doesNotMatch(vertex,/invariant\s+gl_Position/)
+ assert.equal(vertex.match(/gl_Position\s*=/g)?.length,1)
+ assert.match(vertex,/float gap=code>=4\?\.002:\.00135;/)
+ assert.match(vertex,/pos\.xz\+=gap\*\(tileSide\*2\.-1\.\);[^]*gl_Position=uClip\*pos;[^]*if\(uDepthOnly\)return;/)
+ assert.match(fragment,/#ifdef PASS_OPAQUE\s+if\(uDepthOnly\)\{frag=vec4\(0\.\);return;\}/)
+ assert.match(fragment,/#elif defined\(PASS_MIRROR\)/)
+ assert.match(fragment,/#elif defined\(PASS_PRIMARY\)/)
+ const pass=camera.slice(camera.indexOf('const opaque=this.setOpaque'),camera.indexOf('opaqueBind.finish()'))
+ assert.match(pass,/setupProgram\(opaque,false\)[^]*opaque\.i\('uDepthOnly',1\)[^]*visibility\.draw\(0,[^]*gl\.depthFunc\(gl\.EQUAL\)[^]*opaque\.i\('uDepthOnly',0\)[^]*visibility\.replay\(opaqueBind\.bind\)/)
+ assert.doesNotMatch(pass,/\.bind\(\)|depthProgram/)
+})

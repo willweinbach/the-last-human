@@ -120,3 +120,22 @@ test('the on-air sentence is private, notices wait for the caption, and the one-
  assert(heard.hidden)
  assert.equal(heard.textContent,'')
 })
+
+test('CaptionFlow reuses cached style metrics across successive lines under the same layout',t=>{
+ let styleReads=0
+ const globals:Record<string,unknown>={
+  innerWidth:1280,innerHeight:720,
+  getComputedStyle:()=>{styleReads++;return {fontSize:'18px',maxWidth:'640px',fontWeight:'400',fontFamily:'sans-serif',letterSpacing:'0px'}},
+  document:{body:{dataset:{panel:''}},documentElement:{hasAttribute:()=>false},createElement:()=>({getContext:()=>null})}
+ }
+ for(const [k,value] of Object.entries(globals)){
+  const old=Object.getOwnPropertyDescriptor(globalThis,k)
+  Object.defineProperty(globalThis,k,{value,configurable:true})
+  t.after(()=>{if(old)Object.defineProperty(globalThis,k,old);else Reflect.deleteProperty(globalThis,k)})
+ }
+ const flow=new CaptionFlow({} as HTMLElement)
+ assert.equal(flow.current('Ada','First spoken line.',1,false,1),'First spoken line.')
+ assert.equal(flow.current('Ada','',2,false,1),'')
+ assert.equal(flow.current('Ada','Second spoken line.',3,false,1),'Second spoken line.')
+ assert.equal(styleReads,1)
+})

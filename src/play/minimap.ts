@@ -117,6 +117,22 @@ export function minimapPins(s: Story, w: Pick<Walking, 'x' | 'z'>, target?: Dest
   return pins
 }
 
+interface PinSlot {
+  el: SVGGElement
+  chevron: SVGPathElement
+  contact?: string
+  clue?: string
+  goal: boolean
+  hidden: boolean
+  color: string
+  edge: boolean
+  stationPin: boolean
+  transform: string
+  chevronTransform: string
+}
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000
+
 export class Minimap {
   private world: SVGGElement
   private heading: SVGPathElement
@@ -125,10 +141,18 @@ export class Minimap {
   private routeWindow: SVGCircleElement
   private capsule: SVGCircleElement
   private label: HTMLElement
-  private pins: SVGGElement[]
+  private pins: PinSlot[]
   private lockStamp?: string
   private path?: Point[]
   private pathTail = ''
+  private lastX = NaN
+  private lastZ = NaN
+  private lastYaw = NaN
+  private lastTape?: Story['tape']
+  private lastRouteTarget?: Destination
+  private lastPinStamp = ''
+  private lastLabelTarget?: Destination
+  private lastLabelColor = ''
 
   constructor(root: HTMLElement) {
     this.world = root.querySelector('[data-map-world]')!
@@ -138,49 +162,118 @@ export class Minimap {
     this.routeWindow = root.querySelector('#mini-route-window circle')!
     this.capsule = root.querySelector('[data-station="tape"]')!
     this.label = root.querySelector('#minimap-destination')!
-    this.pins = Array.from(root.querySelectorAll<SVGGElement>('.mini-pin'))
+    this.pins = Array.from(root.querySelectorAll<SVGGElement>('.mini-pin')).map(el => ({
+      el,
+      chevron: el.firstElementChild as SVGPathElement,
+      contact: el.dataset.contact,
+      clue: el.dataset.clue,
+      goal: el.dataset.goal !== undefined,
+      hidden: el.hasAttribute('hidden'),
+      color: '',
+      edge: el.hasAttribute('data-edge'),
+      stationPin: el.hasAttribute('data-station-pin'),
+      transform: '',
+      chevronTransform: ''
+    }))
   }
 
   update(s: Story, w: Walking, nav: Navigation) {
-    const locked = gateNames.filter(id => s.gates[id])
-    const lockStamp = locked.join('/')
+    let lockStamp = ''
+    for (const id of gateNames) if (s.gates[id]) lockStamp += id + '/'
     if (this.lockStamp !== lockStamp) {
       this.lockStamp = lockStamp
+      const locked = gateNames.filter(id => s.gates[id])
       this.locks.setAttribute('d', locked.map(id => {
         const {x, z, width, axis} = gates[id]
         return axis === 'x' ? `M${x},${z - width / 2}v${width}` : `M${x - width / 2},${z}h${width}`
       }).join(''))
     }
-    setAttribute(this.world, 'transform', `translate(${-w.x} ${-w.z})`)
-    setAttribute(this.heading, 'transform', shape(0, 0, w.yaw))
-    this.capsule.toggleAttribute('hidden', s.tape !== 'rack')
+    const qx = round3(w.x), qz = round3(w.z), qyaw = round3(w.yaw)
+    const moved = qx !== this.lastX || qz !== this.lastZ
+    if (moved) {
+      this.lastX = qx
+      this.lastZ = qz
+      this.world.setAttribute('transform', `translate(${-qx} ${-qz})`)
+      this.routeWindow.setAttribute('transform', `translate(${qx} ${qz})`)
+    }
+    if (qyaw !== this.lastYaw) {
+      this.lastYaw = qyaw
+      this.heading.setAttribute('transform', shape(0, 0, qyaw))
+    }
+    if (this.lastTape !== s.tape) {
+      this.lastTape = s.tape
+      this.capsule.toggleAttribute('hidden', s.tape !== 'rack')
+    }
+    const pathChanged = this.path !== nav.path || this.lastRouteTarget !== nav.target
     if (this.path !== nav.path) {
       this.path = nav.path
       this.pathTail = nav.path.slice(1).join(' ')
     }
-    setAttribute(this.line, 'points', nav.target && this.pathTail ? `${w.x},${w.z} ${this.pathTail}` : '')
-    setAttribute(this.routeWindow, 'transform', `translate(${w.x} ${w.z})`)
+    if (moved || pathChanged) {
+      this.lastRouteTarget = nav.target
+      setAttribute(this.line, 'points', nav.target && this.pathTail ? `${qx},${qz} ${this.pathTail}` : '')
+    }
 
     const target = nav.target ?? (nav.objective && objectiveDestination(s, nav.objective))
+    let pinStamp = `${target ?? ''}|${s.tape}|${s.inventory.length}`
+    for (const agent of agents) {
+      const p = s.people[agent]
+      pinStamp += `|${p.cluePin ?? ''},${p.mark ?? ''}`
+    }
+    if (!moved && pinStamp === this.lastPinStamp) return
+    this.lastPinStamp = pinStamp
+
     const pins = minimapPins(s, w, target)
-    for (const el of this.pins) {
-      const {contact, clue, goal} = el.dataset
-      const pin = goal !== undefined ? (target ? pins[0] : undefined) :
-        pins.find(p => p.id !== target && p.owner === (clue ?? contact) && isClue(p.id) === (clue !== undefined))
-      el.toggleAttribute('hidden', !pin)
+    for (const slot of this.pins) {
+      const pin = slot.goal ? (target ? pins[0] : undefined) :
+        pins.find(p => p.id !== target && p.owner === (slot.clue ?? slot.contact) && isClue(p.id) === (slot.clue !== undefined))
+      const hide = !pin
+      if (slot.hidden !== hide) {
+        slot.hidden = hide
+        slot.el.toggleAttribute('hidden', hide)
+      }
       if (!pin) continue
       const color = pin.owner ? people[pin.owner].color : ''
-      if (el.style.getPropertyValue('--pin-color') !== color) el.style.setProperty('--pin-color', color)
-      el.toggleAttribute('data-edge', pin.edge)
-      el.toggleAttribute('data-station-pin', !!pin.owner && !isClue(pin.id))
-      setAttribute(el, 'transform', `translate(${pin.x} ${pin.z})`)
-      if (pin.edge) setAttribute(el.firstElementChild as SVGPathElement, 'transform', shape(0, 0, pin.bearing))
+      if (slot.color !== color) {
+        slot.color = color
+        slot.el.style.setProperty('--pin-color', color)
+      }
+      if (slot.edge !== pin.edge) {
+        slot.edge = pin.edge
+        slot.el.toggleAttribute('data-edge', pin.edge)
+      }
+      const stationPin = !!pin.owner && !isClue(pin.id)
+      if (slot.stationPin !== stationPin) {
+        slot.stationPin = stationPin
+        slot.el.toggleAttribute('data-station-pin', stationPin)
+      }
+      const tr = `translate(${round3(pin.x)} ${round3(pin.z)})`
+      if (slot.transform !== tr) {
+        slot.transform = tr
+        slot.el.setAttribute('transform', tr)
+      }
+      if (pin.edge) {
+        const ctr = shape(0, 0, round3(pin.bearing))
+        if (slot.chevronTransform !== ctr) {
+          slot.chevronTransform = ctr
+          slot.chevron.setAttribute('transform', ctr)
+        }
+      }
     }
     show(this.label, !!target)
-    if (!target) return
+    if (!target) {
+      this.lastLabelTarget = undefined
+      return
+    }
     const owner = pins[0].owner
     const color = owner ? people[owner].color : ''
-    if (this.label.style.getPropertyValue('--pin-color') !== color) this.label.style.setProperty('--pin-color', color)
-    text(this.label, titleCase(mapNode(target).label))
+    if (this.lastLabelColor !== color) {
+      this.lastLabelColor = color
+      this.label.style.setProperty('--pin-color', color)
+    }
+    if (this.lastLabelTarget !== target) {
+      this.lastLabelTarget = target
+      text(this.label, titleCase(mapNode(target).label))
+    }
   }
 }

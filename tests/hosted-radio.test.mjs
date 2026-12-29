@@ -64,6 +64,21 @@ test('radio binds its short-lived cookie to the official site and address, with 
  }
 })
 
+test('an immediate word gets the same decoder lead as a short pause without extending capture',()=>{
+ const voice=wave()
+ const before=Buffer.from(voice)
+ const padded=samples(Buffer.concat([Buffer.alloc(80*48),voice]))
+ assert.equal(padded.length,(400+80)*16)
+ for(const gap of [0,10,30,50,70]){
+  const result=samples(Buffer.concat([Buffer.alloc(gap*48),voice]))
+  assert.equal(result.length,padded.length)
+  assert.deepEqual(result,padded)
+ }
+ assert.deepEqual(voice,before)
+ assert.deepEqual(samples(Buffer.concat([Buffer.alloc(500*48),voice])),
+   samples(Buffer.concat([Buffer.alloc(250*48),voice])))
+})
+
 test('no arbitrary text synthesis, voices, malformed audio or unbounded requests',async()=>{
  const {request,calls}=fixture()
  await request()
@@ -82,7 +97,7 @@ test('no arbitrary text synthesis, voices, malformed audio or unbounded requests
  assert.deepEqual(calls,[])
  const audio=wave()
  assert.deepEqual(await (await request(audio)).json(),{words:'041'})
- assert.equal(calls[0],6400)
+ assert.equal(calls[0],(400+80)*16)
  const response=await request(say)
  assert.equal(response.headers.get('content-type'),'application/octet-stream')
  assert.equal((await response.arrayBuffer()).byteLength,5000)

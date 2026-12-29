@@ -593,6 +593,30 @@ test('only voluntary pointer release sends and a late capture loss cannot submit
   assert.deepEqual(calls, ['begin', 'drop', 'begin', 'send'])
 })
 
+test('the delayed return to mouse look cannot steal a new Talk press after closing the radio', () => {
+  const {input, calls} = talkFixture()
+  const pointer = {pointerId: 12} as PointerEvent
+  const button = {hasPointerCapture: () => true} as unknown as HTMLElement
+  let locks = 0
+  input.h.free = () => true
+  input.opts = {drag: false, touch: false} as typeof input.opts
+  input.canvas = {requestPointerLock: () => { locks++ }} as unknown as HTMLCanvasElement
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  Object.defineProperty(globalThis, 'document', {value: {pointerLockElement: null}, configurable: true})
+  try {
+    input.speak('12', button)
+    input.lock()
+    assert.equal(locks, 0)
+    input.up(pointer)
+    assert.deepEqual(calls, ['begin', 'send'])
+    input.lock()
+    assert.equal(locks, 1)
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'document', previous)
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
+})
+
 test('lost focus and a silently disappearing controller each cancel a held turn', () => {
   const {input, calls} = talkFixture()
   input.speak('KeyV')

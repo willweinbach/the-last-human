@@ -186,9 +186,12 @@ class Blockers {
   }
   return true
  }
- hidden({min:l,max:h}:Box3){
-  const o=this.eye,x=l.x-o[0],X=h.x-o[0],y=l.y-o[1],Y=h.y-o[1],z=l.z-o[2],Z=h.z-o[2]
+ hiddenCoords(lx:number,ly:number,lz:number,hx:number,hy:number,hz:number){
+  const o=this.eye,x=lx-o[0],X=hx-o[0],y=ly-o[1],Y=hy-o[1],z=lz-o[2],Z=hz-o[2]
   return this.covered(0,x,X,y,Y,z,Z)||this.covered(2,z,Z,x,X,y,Y)||this.covered(1,y,Y,z,Z,x,X)
+ }
+ hidden({min:l,max:h}:Box3){
+  return this.hiddenCoords(l.x,l.y,l.z,h.x,h.y,h.z)
  }
 }
 
@@ -225,7 +228,7 @@ export function visibilityTransfers(plan:VisibilityPlan){
 }
 
 export class Visibility {
- private readonly identity=new Matrix4()
+ readonly identity=new Matrix4()
  private readonly apron=new Matrix4().makeTranslation(0,apronShift,0)
  private gl:GL
  private multi:WEBGL_multi_draw|null
@@ -233,12 +236,24 @@ export class Visibility {
  private blockers=new Blockers()
  private counts:Int32Array
  private offsets:Int32Array
+ private planes=new Float64Array(24)
  private frustum!:Frustum
  private mirror=false
  private scratch=new Box3()
  private page=0
  private channel=0
  private eye=new Vector3()
+ private recGroups:Group[]=[]
+ private recPages=new Int32Array(256)
+ private recStarts=new Int32Array(256)
+ private recLengths=new Int32Array(256)
+ private recTris=new Int32Array(256)
+ private recOffsets:Int32Array
+ private recCounts:Int32Array
+ private recFlushes=0
+ private recTotal=0
+ private recording=false
+ private flushTris=0
  views?:WebGLVertexArrayObject[]
  pack(b:Mesh){return b.visibilityPlan?b.visibilityPlan.pages:packRuns(b,this.groups)}
  private ranges=0
@@ -246,6 +261,7 @@ export class Visibility {
  draws=0
  triangles=0
  submissions=0
+ get hasRecorded(){return this.recFlushes>0}
  constructor(gl:GL,b:Mesh){
   this.gl=gl
   this.multi=gl.getExtension('WEBGL_multi_draw')
@@ -258,11 +274,26 @@ export class Visibility {
   }
   this.offsets=new Int32Array(total)
   this.counts=new Int32Array(total)
+  this.recOffsets=new Int32Array(total)
+  this.recCounts=new Int32Array(total)
+ }
+ private frustumHits(x:number,y:number,z:number,X:number,Y:number,Z:number){
+  const pl=this.planes
+  for(let i=0;i<24;i+=4){
+   const nx=pl[i],ny=pl[i+1],nz=pl[i+2]
+   if(nx*(nx>0?X:x)+ny*(ny>0?Y:y)+nz*(nz>0?Z:z)+pl[i+3]<0)return false
+  }
+  return true
  }
  begin(rig:Rig,frustum:Frustum,clip:Matrix4,eye:Vector3,mirror:boolean){
   this.draws=this.triangles=this.submissions=0
+  this.recFlushes=this.recTotal=0;this.recording=false
   this.frustum=frustum;this.mirror=mirror
   this.eye.copy(eye)
+  for(let i=0;i<6;i++){
+   const pl=frustum.planes[i],n=pl.normal,o=i*4
+   this.planes[o]=n.x;this.planes[o+1]=n.y;this.planes[o+2]=n.z;this.planes[o+3]=pl.constant
+  }
   this.blockers.begin(clip,eye,mirror,frustum)
   for(const groups of this.groups)for(const g of groups){
    g.visible=false
@@ -275,7 +306,8 @@ export class Visibility {
    const road=mirror&&onApron(b)
    g.pose=i!==undefined?rig.transforms[i]:road?this.apron:this.identity
    const box=g.pose===this.identity?g.box:this.scratch.copy(g.box).applyMatrix4(g.pose)
-   if((mirror&&box.max.y<mirrorCut)||!frustum.intersectsBox(box))continue
+   const {min:l,max:h}=box
+   if((mirror&&h.y<mirrorCut)||!this.frustumHits(l.x,l.y,l.z,h.x,h.y,h.z))continue
    // World-space blockers are valid only in their original projection.
    if(g.panels.length&&!road)this.blockers.add(g.panels)
    g.visible=true
@@ -291,18 +323,47 @@ export class Visibility {
   const gap=first-this.end
   if(this.ranges&&this.channel===channel&&(gap===0||(this.end>=batchStart&&gap>0&&gap<=(this.multi?480:960)*3))){
    this.counts[this.ranges-1]+=gap+count
-   this.triangles+=gap/3
+   const add=(gap+count)/3
+   this.triangles+=add;this.flushTris+=add
   }else{
    this.offsets[this.ranges]=first*(this.views?2:4)
    this.counts[this.ranges++]=count
+   const add=count/3
+   this.triangles+=add;this.flushTris+=add
   }
   this.channel=channel
   this.end=first+count
-  this.triangles+=count/3
+ }
+ private ensureRec(flushes:number,ranges:number){
+  if(flushes>=this.recPages.length){
+   const n=this.recPages.length*2
+   const grow=(a:Int32Array)=>{const b=new Int32Array(n);b.set(a);return b}
+   this.recPages=grow(this.recPages);this.recStarts=grow(this.recStarts)
+   this.recLengths=grow(this.recLengths);this.recTris=grow(this.recTris)
+  }
+  if(this.recTotal+ranges>this.recOffsets.length){
+   const n=Math.max(this.recOffsets.length*2,this.recTotal+ranges)
+   const grow=(a:Int32Array)=>{const b=new Int32Array(n);b.set(a);return b}
+   this.recOffsets=grow(this.recOffsets);this.recCounts=grow(this.recCounts)
+  }
  }
  private flush(group:Group,bind:Bind){
   const {gl,multi,counts,offsets,ranges}=this
   if(!ranges)return
+  if(this.recording){
+   this.ensureRec(this.recFlushes,ranges)
+   const idx=this.recFlushes++,start=this.recTotal
+   this.recGroups[idx]=group
+   this.recPages[idx]=this.page
+   this.recStarts[idx]=start
+   this.recLengths[idx]=ranges
+   this.recTris[idx]=this.flushTris
+   for(let j=0;j<ranges;j++){
+    this.recOffsets[start+j]=offsets[j]
+    this.recCounts[start+j]=counts[j]
+   }
+   this.recTotal=start+ranges
+  }
   const type=this.views?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT
   if(this.views)gl.bindVertexArray(this.views[this.page])
   bind(group.data.room,group.pose)
@@ -314,9 +375,11 @@ export class Visibility {
    this.draws+=ranges
   }
   this.submissions+=ranges
-  this.ranges=0
+  this.ranges=0;this.flushTris=0
  }
- draw(kind:number,bind:Bind){
+ draw(kind:number,bind:Bind,record=false){
+  if(record){this.recording=true;this.recFlushes=0;this.recTotal=0}
+  this.flushTris=0
   let previous:Group|undefined
   for(const g of this.groups[kind]){
    if(!g.visible)continue
@@ -325,14 +388,15 @@ export class Visibility {
    previous=g
    const packed=this.views?g.packed:undefined,layout=packed?.layout
    if(g.parts.length){
-    const p=g.parts,box=this.scratch,l=packed?.lane
+    const p=g.parts,l=packed?.lane
     const raised=g.pose===this.apron
     const k=l?sector(l,this.eye.x,this.eye.y,this.eye.z,this.mirror):0
     for(let j=0;j<p.length;j+=pieceStride){
-     if(this.mirror&&p[j+4]+(raised?apronShift:0)<mirrorCut)continue
-     box.min.fromArray(p,j);box.max.fromArray(p,j+3)
-     if(raised){box.min.y+=apronShift;box.max.y+=apronShift}
-     if(!this.frustum.intersectsBox(box)||this.blockers.hidden(box))continue
+     const yMax=raised?p[j+4]+apronShift:p[j+4]
+     if(this.mirror&&yMax<mirrorCut)continue
+     const xMin=p[j],yMin=raised?p[j+1]+apronShift:p[j+1],zMin=p[j+2]
+     const xMax=p[j+3],zMax=p[j+5]
+     if(!this.frustumHits(xMin,yMin,zMin,xMax,yMax,zMax)||this.blockers.hiddenCoords(xMin,yMin,zMin,xMax,yMax,zMax))continue
      const o=j/pieceStride*runStride
      if(layout&&k&&layout[k]){
       this.queue(g,bind,layout[o+k],layout[o+k+1],layout[o],k,layout[k])
@@ -341,5 +405,27 @@ export class Visibility {
    }else if(kind||g.pose!==this.identity||!this.blockers.hidden(g.box))this.queue(g,bind,b.first,b.count,layout?.[0])
   }
   if(previous)this.flush(previous,bind)
+  if(record)this.recording=false
+ }
+ replay(bind:Bind){
+  const {gl,multi,views,recFlushes,recGroups,recPages,recStarts,recLengths,recTris,recOffsets,recCounts}=this
+  const type=views?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT
+  let boundPage=-1
+  for(let i=0;i<recFlushes;i++){
+   const page=recPages[i]
+   if(views&&page!==boundPage){gl.bindVertexArray(views[page]);boundPage=page}
+   const group=recGroups[i]
+   bind(group.data.room,group.pose)
+   const start=recStarts[i],len=recLengths[i]
+   if(len>1&&multi){
+    multi.multiDrawElementsWEBGL(gl.TRIANGLES,recCounts,start,type,recOffsets,start,len)
+    this.draws++
+   }else{
+    for(let j=0;j<len;j++)gl.drawElements(gl.TRIANGLES,recCounts[start+j],type,recOffsets[start+j])
+    this.draws+=len
+   }
+   this.submissions+=len
+   this.triangles+=recTris[i]
+  }
  }
 }

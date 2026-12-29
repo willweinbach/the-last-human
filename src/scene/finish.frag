@@ -6,7 +6,7 @@ uniform sampler2D uGlow;
 uniform sampler2D uWide;
 uniform highp sampler2D uDepth;
 uniform highp sampler3D uAgX;
-uniform float uReversed;
+uniform vec2 uDepthAB;
 uniform vec2 uSize;
 uniform vec4 uGrade;
 uniform float uSeconds;
@@ -28,15 +28,15 @@ vec3 film(vec3 c){
 // the edge of the desk, estimate the tangent from the nearer depth match
 // on *each* axis so the silhouette cannot borrow the wall behind it.
 uniform float uPixelScale;
-float zAt(vec2 uv){float d=texture(uDepth,uv).x;return .041/(uReversed>.5?.041/94.+d*(1.-.041/94.):1.+d*(.041/94.-1.));}
+float zAt(vec2 uv){float d=texture(uDepth,uv).x;return .041/(uDepthAB.x+d*uDepthAB.y);}
 vec3 relativeAt(vec2 uv,vec2 px,vec2 o,vec3 ray,float z){
  float h=zAt(uv+px*o);
  return ray*(h-z)+vec3(o*(uPixelScale*h),0.);
 }
-float basin(vec3 offset,vec3 normal,float bias,float r){
+float basin(vec3 offset,vec3 normal,float bias,float invR2){
  float d2=dot(offset,offset);
  float cosine=dot(normal,offset)*inversesqrt(max(1.e-11,d2));
- float falloff=max(0.,1.-d2/(r*r));
+ float falloff=max(0.,1.-d2*invR2);
  return max(0.,cosine-bias)*falloff*falloff;
 }
 float contact(vec2 uv,vec2 px){
@@ -62,8 +62,9 @@ float contact(vec2 uv,vec2 px){
   float f=(float(i)+.43+.36*fract(roll*7.39))*(1./12.);
   vec2 o=round(dir*(1.16+extent*f*f));
   float radius=(.034+.052*f)*reach;
-  total+=basin(relativeAt(uv,px,o,ray,z),normal,.068,radius);
-  total+=basin(relativeAt(uv,px,-o,ray,z),normal,.068,radius);
+  float invR2=1./(radius*radius);
+  total+=basin(relativeAt(uv,px,o,ray,z),normal,.068,invR2);
+  total+=basin(relativeAt(uv,px,-o,ray,z),normal,.068,invR2);
   dir=mat2(.3623749,.9320324,-.9320324,.3623749)*dir;
  }
  return exp2(-.134*total*(1.-smoothstep(.008,.024,pixel)));

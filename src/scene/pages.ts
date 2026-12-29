@@ -104,13 +104,17 @@ export class PagePool{
   p.f('uSize',this.size)
   const old=visibility.triangles
   p.i('uWet',0)
-  visibility.draw(0,(_,pose)=>p.matrix('uWorld',pose))
+  let prevPose:Matrix4|undefined
+  const bindPose=(_:unknown,pose:Matrix4)=>{if(pose!==prevPose){p.matrix('uWorld',pose);prevPose=pose}}
+  if(visibility.hasRecorded)visibility.replay(bindPose)
+  else visibility.draw(0,bindPose)
   if(this.plan.catalog[WINDOW]){
    // Keep full RGB feedback from equipment seen through glass. Test
    // against those depths but include the reverse of the weather face.
    p.i('uWet',1)
    gl.colorMask(false,false,false,true);gl.depthMask(false);gl.disable(gl.CULL_FACE)
-   visibility.draw(1,(_,pose)=>p.matrix('uWorld',pose))
+   prevPose=undefined
+   visibility.draw(1,bindPose)
    gl.colorMask(true,true,true,true);gl.depthMask(true);gl.enable(gl.CULL_FACE)
   }
   this.rendered+=visibility.triangles-old

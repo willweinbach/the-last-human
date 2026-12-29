@@ -4,9 +4,8 @@ import {Film} from './film.ts'
 import {restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
 import {carriedKey} from './transition.ts'
 import {AdaOrbit} from './ada-orbit.ts'
-import {Camera} from '../scene/camera.ts'
+import type {Camera} from '../scene/camera.ts'
 import {firstFrame, readyForRehearsal} from '../scene/first-frame.ts'
-import {Rig} from '../scene/set.ts'
 import {agents, agentName, rooms, people, isAgent, stations, type Agent, type StationID} from '../../shared/site.ts'
 import {Walking} from '../../shared/walk.ts'
 import {newIncident, moveRoom, displayTime, remaining, stanceName} from '../../shared/story/core.ts'
@@ -55,6 +54,11 @@ type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'ending'
 type Menu = 'briefing' | 'help' | 'pause' | 'settings' | 'quit' | 'bindings'
 type Panel = 'view' | 'station' | 'map' | 'radio' | 'quick' | 'inspect'
 const query = new URLSearchParams(location.search)
+let sceneModule: Promise<typeof import('../scene/camera.ts')> | undefined
+const loadScene = () => (sceneModule ??= import('../scene/camera.ts').catch(err => {
+  sceneModule = undefined
+  throw err
+}))
 
 // A drawer survives many frames. Replace the references whenever the
 // drawer or the live transcript is rebuilt, including channel changes.
@@ -267,6 +271,7 @@ export class Client {
     })
     this.applyPreferences()
     this.enter('home')
+    setTimeout(() => { void loadScene().catch(() => {}) }, 200)
     requestAnimationFrame(t => this.tick(t))
   }
   watchGraphics() {
@@ -473,6 +478,8 @@ export class Client {
     }
     progress(0, 'Opening Kestrel')
     try {
+      const {Camera, Rig} = await loadScene()
+      if (generation !== this.generation) return
       const fourK = this.nativeTextures
       if (!this.cameraMatches) {
         this.camera?.dispose()

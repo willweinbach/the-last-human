@@ -268,16 +268,20 @@ try{
   await listening(1)
   await page.waitForTimeout(530)
   await page.mouse.up()
-  await page.locator('#notice:visible').filter({hasText:'No microphone signal'}).waitFor({timeout:5000})
+  // A muted hold opens the typed channel. The drawer owns the visible
+  // notice and lets the player try the same microphone again.
+  await page.locator('#drawer .cue-notice:visible').filter({hasText:'No microphone signal'}).waitFor({timeout:5000})
+  assert(await text.isVisible())
   assert(await page.evaluate(()=>testAudio.track.readyState==='ended'))
   assert.equal(report.sessions,0)
   report.muted=true
  }
- // Space should talk even when a different HUD button has focus.
- await page.locator('#hud [data-go="pause"]').focus()
+ // Retry from the open radio. On a normal hold, Space should also work
+ // when another HUD button has focus.
+ await page.locator(onDevice?'#drawer [data-go="ptt"]':'#hud [data-go="pause"]').focus()
  await page.keyboard.down('Space')
  await listening(onDevice?2:1)
- assert.equal(await page.locator('#notice:visible').filter({hasText:'No microphone signal'}).count(),0)
+ assert.equal(await page.locator('#notice:visible, #drawer .cue-notice:visible').filter({hasText:'No microphone signal'}).count(),0)
  assert.equal(await page.locator('#modal:visible').count(),0)
  const clock=await page.locator('#hud .timer time').textContent()
  await page.waitForFunction(previous=>document.querySelector('#hud .timer time')?.textContent!==previous,clock,{timeout:2500})
@@ -309,7 +313,7 @@ try{
   return {opened,stopped:track?.readyState==='ended',clips,seconds,first:Math.round(first),meter}
  })
  report.releasedMs=Math.round(performance.now()-arm)
- await page.keyboard.press('r')
+ if(!onDevice)await page.keyboard.press('r')
  await page.waitForTimeout(725)
  const drawer=page.locator('#drawer:visible')
  await drawer.waitFor({timeout:6000})

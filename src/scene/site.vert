@@ -40,6 +40,9 @@ flat out vec4 mat;
 flat out int signal;
 flat out int layer;
 #endif
+#ifdef PASS_OPAQUE
+uniform bool uDepthOnly;
+#endif
 void main(){
 #ifdef PACKED_SCENE
  vec3 wp,N;
@@ -58,6 +61,10 @@ void main(){
   tileSide=vec2(code&1,(code>>1)&1);
   pos.xz+=gap*(tileSide*2.-1.);
  }
+ gl_Position=uClip*pos;
+#ifdef PASS_OPAQUE
+ if(uDepthOnly)return;
+#endif
  wp=pos.xyz;
 #ifdef PACKED_SCENE
  N=uStationary?normal:mat3(uWorld)*normal;
@@ -116,5 +123,4 @@ void main(){
  info=surface;
  signal=bus&31;
 #endif
- gl_Position=uClip*pos;
 }

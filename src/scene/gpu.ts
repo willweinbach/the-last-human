@@ -10,18 +10,42 @@ import {required,filtering,handle,type Bundle,type GL} from './assets.ts'
 export class Program {
  gl:GL;id:WebGLProgram
  loc=new Map<string,WebGLUniformLocation|null>()
- constructor(gl:GL,vert:string,frag:string){
+ private shaders:WebGLShader[]=[]
+ private disposed=false
+ constructor(gl:GL,vert:string,frag:string,defer=false){
   this.gl=gl
   const id=required(gl.createProgram(),'shader program');this.id=id
-  const link=(src:string,type:number)=>{
+  const attach=(src:string,type:number)=>{
    const shader=required(gl.createShader(type),'shader')
+   this.shaders.push(shader)
    gl.shaderSource(shader,src);gl.compileShader(shader)
-   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error('Shader compiler  '+gl.getShaderInfoLog(shader))
-   gl.attachShader(id,shader);gl.deleteShader(shader)
+   gl.attachShader(id,shader)
   }
-  link(vert,gl.VERTEX_SHADER);link(frag,gl.FRAGMENT_SHADER)
-  gl.linkProgram(id)
-  if(!gl.getProgramParameter(id,gl.LINK_STATUS))throw Error('Shader link  '+gl.getProgramInfoLog(id))
+  try{
+   attach(vert,gl.VERTEX_SHADER);attach(frag,gl.FRAGMENT_SHADER)
+   gl.linkProgram(id)
+  }catch(error){
+   this.dispose()
+   throw error
+  }
+  if(!defer)this.verify()
+ }
+ private releaseShaders(){
+  for(const shader of this.shaders)this.gl.deleteShader(shader)
+  this.shaders.length=0
+ }
+ verify(){
+  if(this.disposed)throw Error('Shader program disposed')
+  if(!this.shaders.length)return this
+  const {gl,id}=this
+  if(!gl.getProgramParameter(id,gl.LINK_STATUS)){
+   const failed=this.shaders.find(shader=>!gl.getShaderParameter(shader,gl.COMPILE_STATUS))
+   const message=failed?'Shader compiler  '+gl.getShaderInfoLog(failed):'Shader link  '+gl.getProgramInfoLog(id)
+   this.dispose()
+   throw Error(message)
+  }
+  this.releaseShaders()
+  return this
  }
  bind(){this.gl.useProgram(this.id);return this}
  u(name:string){
@@ -37,7 +61,12 @@ export class Program {
  sampler(n:string,k:number,t:WebGLTexture,type?:number){
   const g=this.gl;g.activeTexture(g.TEXTURE0+k);g.bindTexture(type??g.TEXTURE_2D,t);this.i(n,k)
  }
- dispose(){this.gl.deleteProgram(this.id)}
+ dispose(){
+  if(this.disposed)return
+  this.disposed=true
+  this.releaseShaders()
+  this.gl.deleteProgram(this.id)
+ }
 }
 export class Target{
  gl:GL;fb:WebGLFramebuffer;tex:WebGLTexture;depth?:WebGLTexture
@@ -109,10 +138,11 @@ export class Target{
   gl.deleteFramebuffer(this.fb);gl.deleteTexture(this.tex);if(this.depth)gl.deleteTexture(this.depth)
  }
 }
-export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false,depth?:Uint16Array<ArrayBuffer>) {
+export function cluster(gl:GL,d:LevelIndex,programs:WebGLProgram|WebGLProgram[],packed=false,depth?:Uint16Array<ArrayBuffer>) {
  // Two packed vec4 pairs per luminaire. Each std140 block exactly fits
  // the WebGL 2 minimum uniform block size (16 KiB for 512 fixtures).
  if(d.lamps.length>512)throw Error('Lighting bank exceeds 512 emitters')
+ const list=Array.isArray(programs)?programs:[programs]
  const light=new Float32Array(512*8),axes=new Float32Array(512*8)
  // The #9ac5f6 window cards illuminate the diffuse bake. As in the
  // Cycles set (Cinema/src/walk.py), they are invisible to glossy rays.
@@ -126,17 +156,18 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false,dep
  }
  const {keys}=fixtureCells(d.lamps,diffuseOnly)
  const bank=(name:string,k:number,values:Float32Array)=>{
-  const index=gl.getUniformBlockIndex(program,name)
-  if(index===gl.INVALID_INDEX)throw Error('Missing emitter block '+name)
   const b=required(gl.createBuffer(),name)
   gl.bindBuffer(gl.UNIFORM_BUFFER,b)
   gl.bufferData(gl.UNIFORM_BUFFER,values,gl.STATIC_DRAW)
-  gl.uniformBlockBinding(program,index,k)
+  for(const program of list){
+   const index=gl.getUniformBlockIndex(program,name)
+   if(index!==gl.INVALID_INDEX)gl.uniformBlockBinding(program,index,k)
+  }
   gl.bindBufferBase(gl.UNIFORM_BUFFER,k,b)
   return b
  }
  // Culling always uses the physical axes, prior to the shader-only encoding.
- const grid=packets(keys,light,axes,diffuseOnly)
+ const grid=packets(keys,light,axes,diffuseOnly,depth)
  if(packed)for(let i=0;i<d.lamps.length;i++){
   const j=i*8,c=light[j+7]
   // The sign marks the brighter bounce group. Zero has standard fill.
@@ -167,7 +198,7 @@ export function cluster(gl:GL,d:LevelIndex,program:WebGLProgram,packed=false,dep
  gl.texParameteri(t,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  gl.texParameteri(t,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(t,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
- return {groups,buffers,shadow}
+ return {groups,buffers,shadow,shadowSize:[w,h] as const}
 }
 // The material id, tint, roughness and circuit must agree at all three
 // corners. Smooth emission is intentionally absent from this comparison.

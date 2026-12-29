@@ -78,7 +78,7 @@ export class CaptionFlow {
     const panel = document.body.dataset.panel
     const touch = document.documentElement.hasAttribute('data-touch')
     const layout = `${name}-${innerWidth}-${innerHeight}-${panel}-${size}-${touch}`
-    if (!this.metrics || this.layout !== layout || !this.previous) {
+    if (!this.metrics || this.layout !== layout) {
       const ctx = this.context
       const style = getComputedStyle(this.box)
       const em = parseFloat(style.fontSize) || 16

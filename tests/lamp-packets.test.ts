@@ -1,21 +1,22 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {packets} from '../src/scene/lamp-packets.ts'
+import {across,lampSide} from '../shared/fixture-depth.ts'
 
 type Cell=[number,number,number]
 const center:Cell=[46,2,52] // [0, .5] m along each axis
 function fixture(){
  const keys=new Uint16Array(24*4*25*12).fill(65535)
  const light=new Float32Array(512*8),axes=new Float32Array(512*8)
- function down(id:number,y=1,r=10){
-  light.set([.25,y,.25,r],8*id)
+ function down(id:number,y=1,r=10,x=.25,z=.25){
+  light.set([x,y,z,r],8*id)
   axes.set([1,0,0,.1,0,0,1,.25],8*id)
  }
  function assign([x,y,z]:Cell,ids:number[]){
   keys.set(ids,12*((x>>2)+24*((y>>2)+4*(z>>2))))
  }
- function read(diffuseOnly?:Uint8Array){
-  const {width,height,data}=packets(keys,light,axes,diffuseOnly)
+ function read(diffuseOnly?:Uint8Array,depth?:Uint16Array){
+  const {width,height,data}=packets(keys,light,axes,diffuseOnly,depth)
   assert.equal(width,96)
   assert.equal(height,1600)
   return ([x,y,z]:Cell,limit=3)=>{
@@ -78,4 +79,48 @@ test('window cards stay out of reflections without promoting a lower-ranked ligh
  for(const i of [0,2,5,9,11])cards[ids[i]]=1
  const read=bank.read(cards)
  for(const n of [1,2,3])assert.deepEqual(read(center,n),ids.slice(0,n*4).filter(id=>!cards[id]))
+})
+
+test('static shadow depth culls fully occluded interior voxels without promoting lower-ranked lights',()=>{
+ const bank=fixture()
+ const ids=[0,1,2,3,4,5]
+ for(const id of ids)bank.down(id,3.5,10,1.5,1.5)
+ bank.assign(center,ids)
+ const edge:Cell=[0,2,52]
+ bank.assign(edge,[0,1])
+ // Depth texture covers lamps 0..5 on the first row of tiles.
+ const rowW=across*lampSide
+ const depth=new Uint16Array(rowW*lampSide).fill(65535)
+ // Occlude lamp 1 and lamp 4 with a shallow wall at ~0.5 m (500/65535 * 10m = 0.076m).
+ for(const blocked of [1,4]){
+  const x0=blocked*lampSide
+  for(let y=0;y<lampSide;y++)depth.fill(500,y*rowW+x0,y*rowW+x0+lampSide)
+ }
+ const read=bank.read(undefined,depth)
+ // Quality limit 1 only inspected indices 0..3; lamp 4/5 must not be promoted into limit 1.
+ assert.deepEqual(read(center,1),[0,2,3])
+ assert.deepEqual(read(center,2),[0,2,3,5])
+ assert.deepEqual(read(center,3),[0,2,3,5])
+ // Edge cells stay unculled for exterior geometry.
+ assert.deepEqual(read(edge,3),[0,1])
+})
+
+
+test('keep a lamp when the nearest face or edge is lit even though its corners lie in shadow',()=>{
+ const bank=fixture()
+ bank.down(0,1)
+ bank.down(1,1,10,1,.25)
+ bank.assign(center,[0,1])
+ // At (.25, .499, .25), lamp zero has reference depth .04945.
+ // The eight corners instead suggest that depth .052 blocks it.
+ const depth=new Uint16Array(across*lampSide*lampSide).fill(Math.round(.052*65535))
+ for(let y=0;y<lampSide;y++)depth.fill(Math.round(.073*65535),y*across*lampSide+lampSide,y*across*lampSide+2*lampSide)
+ assert.deepEqual(bank.read(undefined,depth)(center),[0,1])
+})
+
+test('missing shadow data cannot remove a fixture',()=>{
+ const bank=fixture()
+ bank.down(0,3.5,10,1.5,1.5)
+ bank.assign(center,[0])
+ assert.deepEqual(bank.read(undefined,new Uint16Array(lampSide*lampSide))(center),[0])
 })

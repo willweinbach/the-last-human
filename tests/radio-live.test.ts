@@ -306,7 +306,6 @@ test('after a confirmed mic decision, a mismatched vote never reaches audio or c
  assert.deepEqual(result,{input:'Have you voted?',output:'',audio:0})
 })
 
-
 test('a queued recording waits for the last spoken words before committing a decision',async t=>{
  const {live,next,send,heard}=await studio(t,scene(newIncident(41),'atlas'),true,true)
  await next()
@@ -338,4 +337,33 @@ test('a delayed correction at the end of a released hold cannot be dropped',asyn
  await delay(710)
  send('session.input_transcript.delta',' don’t.',2000)
  assert.equal(await heard,'Please vote no. Wait, don’t.')
+})
+
+test('released speech plays through the upstream input clock in order, then sends silence',{timeout:6000},async t=>{
+ const {live,next,send}=await studio(t,scene(newIncident(41),'ada'),true,true)
+ await next()
+ const chunks=Array.from({length:32},(_,i)=>Buffer.alloc(4800,i+1))
+ for(const chunk of chunks)live.append(chunk)
+ live.release()
+ send('session.started')
+ const started=performance.now()
+ for(const chunk of chunks){
+  const frame=await next()
+  assert.equal(frame.type,'session.input_audio.append')
+  assert(Buffer.from(frame.audio,'base64').equals(chunk))
+ }
+ assert(performance.now()-started>1200,'A multi-second recording must not be burst into the provider')
+ assert(Buffer.from((await next()).audio,'base64').equals(Buffer.alloc(800*48)))
+})
+
+test('closing a paced input stops the queued audio before it goes upstream',{timeout:4000},async t=>{
+ const {live,next,send}=await studio(t,scene(newIncident(41),'ada'),true,true)
+ await next()
+ for(let i=0;i<240;i++)live.append(Buffer.alloc(4800,11))
+ live.release()
+ send('session.started')
+ assert.equal((await next()).type,'session.input_audio.append')
+ live.close()
+ let sent=1
+ while((await next()).type!=='session.close')assert(++sent<=20,'Drained private audio after interruption')
 })

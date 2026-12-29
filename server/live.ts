@@ -345,6 +345,7 @@ export class Live implements Performance {
  private recovered=false
  private inputMs=0
  private sentThrough=0
+ private inputTimer?:ReturnType<typeof setTimeout>
  private lastVoiced=0
  private lastHeard=0
  private receivedThrough=0
@@ -416,9 +417,7 @@ export class Live implements Performance {
      content:'The operator has sent the last user message by text. Answer it out loud now, in character.'})
     return
    }
-   for(const b of this.queue)this.feed(b)
-   this.queue=[]
-   if(this.released)this.flush()
+   this.drainInput()
    if(this.requested)this.direct()
   } else if(frame.type==='session.input_transcript.delta'&&this.capturing&&!this.finished){
    check(typeof frame.delta==='string')
@@ -451,11 +450,25 @@ export class Live implements Performance {
    this.hooks.fail('unavailable')
   }
  }
- private feed(chunk:Buffer) {
-  // Live consumes PCM on an audio clock. A burst at session start has
-  // not yet played through, even though the socket accepted every byte.
-  this.sentThrough=Math.max(performance.now(),this.sentThrough)+chunk.length/bytesPerMs
-  this.send({type:'session.input_audio.append',audio:chunk.toString('base64')})
+ private drainInput() {
+  this.inputTimer=undefined
+  if(this.closing)return
+  // A complete website hold can span 24 seconds. Keep only a short
+  // lead on the provider's real-time audio clock, including after a
+  // slow connection or delayed timer. The rest remains interruptible.
+  while(this.queue.length){
+   const now=performance.now()
+   const ahead=this.sentThrough-now
+   if(ahead>=1600){
+    this.inputTimer=setTimeout(()=>this.drainInput(),Math.ceil(ahead-1440))
+    return
+   }
+   const chunk=this.queue.shift()!
+   if(this.reply?.active&&peak(chunk)>=200)this.reply.interrupt()
+   this.sentThrough=Math.max(now,this.sentThrough)+chunk.length/bytesPerMs
+   this.send({type:'session.input_audio.append',audio:chunk.toString('base64')})
+  }
+  if(this.released)this.flush()
  }
  append(chunk:Buffer) {
   if(this.released||this.closing||!this.capturing)return
@@ -465,13 +478,13 @@ export class Live implements Performance {
    this.lastVoiced=this.inputMs
    if(this.reply?.active)this.reply.interrupt()
   }
-  if(this.ready)this.feed(chunk)
-  else this.queue.push(chunk)
+  this.queue.push(chunk)
+  if(this.ready&&!this.inputTimer)this.drainInput()
  }
  release() {
   if(this.released||this.closing)return
   this.released=true
-  if(this.ready)this.flush()
+  if(this.ready&&!this.queue.length)this.flush()
  }
  private dropBackup(){
   this.backup?.job?.abort()
@@ -588,6 +601,7 @@ export class Live implements Performance {
   if(this.closing)return
   this.dropBackup()
   this.queue=[]
+  clearTimeout(this.inputTimer)
   clearTimeout(this.deadline)
   clearTimeout(this.listenTimer)
   this.checkSpeech=undefined

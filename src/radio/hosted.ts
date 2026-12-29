@@ -24,7 +24,9 @@ export class HostedLink {
  private fail(reason:Fault){this.emit({type:'error',reason})}
  private async post(body:string|ArrayBuffer){
   const deadline=AbortSignal.any([this.abort.signal,AbortSignal.timeout(12000)])
-  const send=()=>fetch(path,{method:'POST',mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error',
+  // WebKit applies the document's no-referrer policy to the Origin
+  // header on same-origin POSTs. Send only our own origin on this route.
+  const send=()=>fetch(path,{method:'POST',mode:'same-origin',credentials:'same-origin',referrerPolicy:'strict-origin',cache:'no-store',redirect:'error',
    signal:deadline,
    headers:{'X-Kestrel-Radio':protocol,'Content-Type':typeof body==='string'?'application/json':'application/octet-stream'},body})
   let response=await send()

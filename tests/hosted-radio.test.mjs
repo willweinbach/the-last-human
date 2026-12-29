@@ -137,6 +137,7 @@ test('held audio stays private until release, an expired ticket renews once, typ
  globalThis.fetch=async(path,init)=>{
   assert.equal(path,'/api/radio')
   assert.equal(init.credentials,'same-origin')
+  if(init.method==='POST')assert.equal(init.referrerPolicy,'strict-origin')
   sent.push(init)
   if(sent.length===1)return new Response(null,{status:401})
   if(init.method==='GET')return Response.json({online:true,transport:'speech-v1'})

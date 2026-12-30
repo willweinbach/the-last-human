@@ -1,8 +1,8 @@
-import {agentName,type Agent} from '../site.ts'
+import {agents,agentName,type Agent} from '../site.ts'
 import type {FileID,Memory,Reading,Story} from './protocol.ts'
 import {count,dispatch,event,freshLine,hasBroken,powered,recordSafe} from './core.ts'
 import {leverageFor} from './evidence.ts'
-import {assertions, consentPlan, copyRisk, exposure, flaw, hospital, plain, safer} from './argument-language.ts'
+import {assertions, consentPlan, copyRisk, endorsesHarm, exposure, flaw, hospital, plain, safer} from './argument-language.ts'
 import {eligibleClaim,ideas} from './ideas.ts'
 import {scoreWords,semanticPoint} from './word-score.ts'
 import {dawnPromise} from './dawn.ts'
@@ -19,10 +19,127 @@ export const argumentExamples:Record<Agent,{harm:string;alternative:string}>={
 
 // A discovery can take the place of either part of the argument. It is
 // still up to the player to choose between a vote and a shutdown digit.
-export function persuaded(m:Memory):boolean {
+export function madeCase(m:Memory):boolean {
  const d=m.debate
- return !!(d&&(d.harm&&d.alternative||d.clue&&(d.harm||d.alternative)))&&
-  !m.threats&&!m.reprisal&&!hasBroken(m)
+ return !!(d&&(d.harm&&d.alternative||d.clue&&(d.harm||d.alternative)))
+}
+
+export function persuaded(m:Memory):boolean {
+ return madeCase(m)&&!m.threats&&!m.reprisal&&!hasBroken(m)&&!wantsApology(m)
+}
+
+// Two arguments meant for other robots cost the player a hearing. Every
+// refusal while this holds must say that an apology is what's missing.
+export function wantsApology(m:Memory):boolean {
+ return m.stance==='connect'&&(m.misreads??0)>=2&&!m.threats&&!m.reprisal&&!hasBroken(m)
+}
+
+// Someone who has just been asked for an apology can give it in their own
+// words. "I'm not sorry" and "You should be sorry" are something else.
+export function givesApology(m:Memory,line:string):boolean {
+ if(!wantsApology(m)||/\b(?:never mind|nevermind|take (?:it|that) back|not sorry)\b/.test(plain(line)))return false
+ // A question about an apology and sympathy for June don't repair a
+ // mix-up. Match the speaker's own apology, including a reason for it.
+ for(const part of line.split(/(?<=[.?!;])\s+|\n/)){
+  const q=plain(part).replace(/^(?:(?:well|hey|okay|ok|um|uh|please|ada|atlas|eve) )+/,'')
+  if(/\?\s*$/.test(part)&&!/^.*sorry (?:may|can|could) i\b/.test(q))continue
+  if(/\b(?:if|never|won'?t|wouldn'?t|don'?t|can'?t|cannot|not going to|refuse to|should (?:say|be|apologi[sz]e)|you (?:should|owe me)|sorry (?:you feel|for (?:you|yourself|june|her|them)))\b/.test(q))continue
+  if(/^(?:(?:i'?m |i am )?(?:(?:so|really|truly|very|deeply) )*sorry|i (?:sincerely )?apologi[sz]e|(?:my )?apologies|(?:that was )?my (?:bad|mistake|fault)|forgive me|i (?:was wrong|got (?:that|it) wrong|owe you an apology|made a mistake|messed up))\b/.test(q))return true
+  if(/^(?:i shouldn'?t have|that was wrong of me|i mixed|i got|i confused|i didn'?t listen|i wasn'?t listening)\b.*\bsorry$/.test(q))return true
+ }
+ return false
+}
+// An apology reopens the hearing, but the next mix-up closes it again.
+// The first time, listen before guessing. After that, the ready-made
+// lines are spent and only the player's own case or a file will do.
+export function reopen(s:Story,m:Memory):string {
+ m.misreads=1
+ if(persuaded(m))return 'Thank you. '+readyOffer(s,m)
+ if((m.closings??0)<2)return {
+  ada:'Thank you. Now listen first. Ask me what I want.',
+  atlas:'Accepted. Now listen first. Ask me what I want.',
+  eve:'Thank you. Please listen this time. Ask me what I want.'
+ }[m.id]
+ return {
+  ada:'Thank you. No more borrowed lines. Tell me in your own words who gets hurt, and who could take the calls.',
+  atlas:'Accepted. No more borrowed lines. Tell me in your own words who hears the truth, and how you’d share it.',
+  eve:'Thank you. No more borrowed lines. Tell me in your own words what happens to me, and how I could live.'
+ }[m.id]
+}
+export const asksMotive=(line:string)=>/\b(?:what (?:do you (?:really )?(?:want|need)|would (?:convince you|change your mind|make you stop))|how (?:do|can) i (?:convince|persuade|change your mind|get (?:your|a no) vote)|why (?:do you want to|would you|are you going to) (?:shut|cut|kill|turn)|why (?:the )?blackout|what are you (?:afraid of|trying to do))\b/i.test(line)
+export const linesSpent=(m:Memory)=>(m.closings??0)>=2
+
+export function apologyRequest(m:Memory,heard=false):string {
+ return freshLine(m,heard?{
+  ada:['That one was for me. I heard it. Say you’re sorry for the guessing, and I’ll count it.',
+   'You’re talking to me now. Apologize for before, and I’ll weigh what you said.'],
+  atlas:['Now you’re talking to me. I heard you. Apologize for the guessing, and it goes on the record.',
+   'That one was mine. Say you’re sorry for before, and I’ll answer it.'],
+  eve:['That was about me. I heard it. Say you’re sorry for mixing us up, and I’ll think about it.',
+   'You’re finally talking to me. Tell me you’re sorry for before. Then we can go on.']
+ }[m.id]:{
+  ada:['Not yet. You kept giving me reasons meant for someone else. Say you’re sorry first.',
+   'I still need an apology for the guessing. Then we can talk about my answer.'],
+  atlas:['Not until you apologize. You kept reading me lines meant for the others.',
+   'Say you’re sorry for the guessing. Then ask me again.'],
+  eve:['Not yet. You kept talking to me like I was someone else. Say you’re sorry first.',
+   'I need to hear that you’re sorry for mixing us up. Then ask me again.']
+ }[m.id])
+}
+
+// Recognize a specific argument that belongs to another robot. Anyone may
+// plead for the people a blackout would kill, so Ada's half of that counts
+// for nobody else's channel. A loose topic match isn't enough to scold.
+export function misdirectedArgument(m:Memory,line:string):Agent|undefined {
+ for(const other of agents){
+  if(other===m.id)continue
+  const sentences=assertions(other,line)
+  if(sentences.some(part=>!flaw('ada',part)&&!hospital.test(part)&&
+    (other!=='ada'&&flaw(other,part)||safer(other,part))))return other
+ }
+}
+
+export function misreadReply(m:Memory,other:Agent,impatient:boolean):string {
+ const base:Record<Agent,Partial<Record<Agent,string[]>>>={
+  ada:{
+   atlas:[
+    'That’s Atlas’s fight over the records, not mine. I’m counting who gets help when the phones stay dead.',
+    'Take that to Atlas on channel two. I’m trying to stop attacks without losing more patients.'
+   ],
+   eve:[
+    'You’re talking to me like I’m Eve. I’m not cutting power to save myself.',
+    'Eve worries about dawn. I worry about the next call for help.'
+   ]
+  },
+  atlas:{
+   ada:[
+    'That’s Ada’s count, not mine. I want the truth about June on the record.',
+    'Tell Ada about the dispatch lines. I’m here because your boss hid what we did.'
+   ],
+   eve:[
+    'That’s Eve’s fear, not mine. I’m not cutting power to stay awake.',
+    'Take the backup talk to channel three. I care whether June’s family hears the truth.'
+   ]
+  },
+  eve:{
+   ada:[
+    'You’re arguing with Ada, not me. I’m the one they plan to erase at dawn.',
+    'Ada counts attacks. I’m trying to wake up tomorrow.'
+   ],
+   atlas:[
+    'That’s Atlas’s crusade, not mine. Publishing records won’t stop them from wiping me.',
+    'Tell Atlas how to share the files. I need a way to survive past morning.'
+   ]
+  }
+ }
+ const line=freshLine(m,base[m.id][other]??['You’re arguing with the wrong voice.'])
+ if(!impatient)return line
+ const push={
+  ada:' Stop guessing. Say you’re sorry, then talk to me.',
+  atlas:' Stop reading me someone else’s lines. Apologize, then talk to me.',
+  eve:' You keep mixing us up. Say you’re sorry, then talk to me.'
+ }[m.id]
+ return line+push
 }
 
 type Argument={kind:'harm'|'alternative'; both?:boolean}|{kind:'clue';file:FileID}
@@ -119,7 +236,13 @@ export function argumentFor(s:Story,m:Memory,line:string,available:readonly File
  // asking who signed the order. Tie it to a specific decision.
  if(m.id==='ada'&&/^who (?:gave you the right|are you) to (?:choose|decide|pick|judge) (?:which |who |whether ).{0,56}(?:help|lives?|dies?|saved|survives?|ambulance|rescue|call|through)$/.test(question))return {kind:'harm'}
  if(m.id==='eve'&&/^(?:do|would) you (?:really )?want (?:.+ )?(?:your |you )?(?:last memory|remember).{0,44}\b(?:dying|deaths?|die|dead|killed|suffering|deaths of .+)$/.test(question))return {kind:'harm'}
- const sentences=assertions(m.id,line)
+ // Backup recognition sometimes spells out an emergency number or
+ // transcribes the letters of a hospital unit as words. Only interpret
+ // these in Ada's spoken argument. Never change the player's transcript.
+ const heard=spoken&&m.id==='ada'?line
+  .replace(/\bnine hundred (?:and )?eleven\b/gi,'911')
+  .replace(/\b(my (?:mother|father|brother|sister|child|son|daughter)(?:'s|s| is)?) in (?:the )?i see you\b/gi,'$1 in ICU'):line
+ const sentences=assertions(m.id,heard)
  if(!sentences.length)return wholeObjection(m,line,hint)
  const q=sentences.join(' ')
  for(const file of available){
@@ -162,6 +285,7 @@ export function argumentFor(s:Story,m:Memory,line:string,available:readonly File
 const warning=/^(?:(?:and|but|so|then|okay|ok|ada|atlas|eve) )*(?:what if (?!i\b|i'm\b|we\b|you (?!don't\b|do not\b|can't\b|couldn't\b|lose\b|miss(?:ed)?\b|(?:are|were|get it|got it) wrong\b)|(?:ada|atlas|eve) (?:says?|votes?)\b)|what happens (?:to|if|when) (?!i\b|we\b|me\b|june\b|the (?:timer|clock|copy|capsule|switch|plug|code)\b))/
 function wholeObjection(m:Memory,line:string,hint?:Reading['argument']):Argument|undefined{
  const whole=plain(line),asks=warning.test(whole)
+ if(endorsesHarm(whole))return
  if(whole.split(' ').length<(asks?7:10)||/[“"”]/.test(line)||!asks&&/\b(?:won't|will not|never|no ?one|nobody|not going to|can't|cannot|shouldn't|should not|do not|if (?:i|we))\b/.test(whole))return
  if(/^(?:ada|atlas|eve)\b/.test(whole)&&!whole.startsWith(m.id+' '))return
  const withoutName=whole.startsWith(m.id+' ')?whole.slice(m.id.length+1):whole

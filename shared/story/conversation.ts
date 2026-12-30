@@ -23,7 +23,7 @@ import {asksForDigit,digitReply} from './shutdown.ts'
 import {dawnPromise,dawnWord} from './dawn.ts'
 import {checkReleasedVote,renounce} from './renounce.ts'
 import {afterQuote,quotation,quotedReply} from './quotation.ts'
-import {answerOffer,argumentFor,checkVote,chooseOne,makePoint,persuaded,voteOnly,voteQuestion,waitOnOffer} from './debate.ts'
+import {answerOffer,argumentFor,checkVote,chooseOne,makePoint,apologyRequest,asksMotive,givesApology,madeCase,misdirectedArgument,misreadReply,persuaded,reopen,wantsApology,voteOnly,voteQuestion,waitOnOffer} from './debate.ts'
 import {answerCall,followup,answerFollowup,agreementQuestion,handoverQuestion} from './followup.ts'
 export {messages}
 export const valuesFor:Record<Agent,Care[]>={
@@ -275,7 +275,11 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   return response+' '+pending
  }
  const recollection=direct?repeatReply(s,m,text)??heardJune(s,id,text):undefined
- const detail=attack?undefined:recollection?recollection:social?social:map?markReply(s,m,map):choose?chooseOne:responseToOffer==='check'?checkVote:responseToOffer==='hold'?waitOnOffer(offered):responseToOffer==='decline'?'All right. I’ll wait until you ask.':
+ // They asked for this apology. Take it in the player's own words.
+ const mended=direct&&givesApology(m,instruction)
+ if(wantsApology(m)&&!mended&&r.approach==='apology')r.approach='ask'
+ if(direct&&m.relisten&&!wantsApology(m)&&asksMotive(text))delete m.relisten
+ const detail=attack?undefined:mended&&!argument?reopen(s,m):recollection?recollection:social?social:map?markReply(s,m,map):choose?chooseOne:responseToOffer==='check'?checkVote:responseToOffer==='hold'?waitOnOffer(offered):responseToOffer==='decline'?'All right. I’ll wait until you ask.':
   typeof clarificationTurn==='string'?clarificationTurn:record?record:via==='relay'||digit||argument?undefined:
   (pause||short||defer||position||help||voteIntent(id,instruction)==='withdraw'?undefined:blackoutReply(s,id,instruction))
  if(position||help||detail){
@@ -288,7 +292,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   response=withReminder(s,m,via,response)
   m.lastReaction=response
   if(!deferReply)remember(s,id,response,via)
-  return {response,effects:s.log.slice(before),reading:detail?parseReading({approach:'status'}):r,accepted:m.stance==='withdraw',lead:disclosureLead(s)??lead(s,id)}
+  return {response,effects:s.log.slice(before),reading:detail?parseReading({approach:'status'}):r,accepted:m.stance==='withdraw',lead:disclosureLead(s)??lead(s,id),scripted:mended}
  }
  if(!instruction||short||defer&&instruction!==text){
   // Agreeing on which fields belong in the public copy does not by
@@ -412,7 +416,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  m.lastHeard=instruction;m.turns++
  m.history.push({at:s.t,speaker:'you',body:heard,via})
  let shown:FileID[]=[]
- let message='',repaired=false
+ let message='',repaired=false,scripted=mended
  if(pause){
   message=s.release?'The filter is on. Names, voices and addresses stay here. I’ll leave it alone.':
    'I’ll leave the public file alone. Ask me to hide the names when you’re ready.'
@@ -420,6 +424,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
    message+=' You asked me to vote no. My vote could stop the power cut.'
  }
  const filterReply=message
+ if(mended)m.misreads=1
  // Check the claim before granting trust. "I already signed" sounds
  // candid, but the missing signature proves the lie immediately.
  const conflict=untrue(s,r)
@@ -438,7 +443,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  if(shown.length)changeTrust(m,1)
  if(!repeated&&!conflict){
   if(newCare.length&&r.approach!=='intimidate'&&!host)changeTrust(m,1)
-  const makingAmends=m.reprisal&&!m.threats&&(r.approach==='apology'||r.approach==='retract')
+  const makingAmends=(!!m.reprisal||m.threats>0)&&(r.approach==='apology'||r.approach==='retract')
   if(!makingAmends&&(r.tone==='compassionate'||r.tone==='candid')&&!m.addressed){m.addressed=true;changeTrust(m,1)}
   if(host)changeTrust(m,-1)
  }
@@ -460,7 +465,9 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
   (!m.offers.some(p=>p.status==='open')||/\b(?:dispatchers?|operators?|phones?|human dispatch)\b/i.test(instruction))){
   message=s.patched?handoverQuestion:'We still need people on the phones. Pass the route test in Operations. Then ask me again.'
  }else if(r.approach==='apology'||r.approach==='retract'){
-  if(m.regrets<m.threats+m.falsehoods+1){
+  const hasOffense=m.threats>0||m.falsehoods>0||hasBroken(m)||!!m.reprisal||m.trust<0
+  if(r.approach==='apology'&&(m.regrets<m.threats+m.falsehoods+1||m.trust<0&&!m.threats&&!m.reprisal&&!hasBroken(m))||
+     r.approach==='retract'&&hasOffense&&m.regrets<m.threats+m.falsehoods+1){
    m.regrets++;if(!repeated)changeTrust(m,1)
   }
   if(m.threats&&s.safety)message='Close the cover first. I can still see the safety light.'
@@ -500,21 +507,47 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  const point=argument&&peaceful&&!filesBlocked&&!hasBroken(m)&&
    (argument.kind==='clue'||m.stance==='connect'&&!m.reprisal&&!m.threats)&&
    !pause&&!shown.length&&!r.evidence.length&&(r.assist==='none'||standbyPlan)&&r.claim==='none'&&
-   r.approach!=='apology'&&r.approach!=='retract'&&r.approach!=='refuse'
+   (r.approach!=='apology'||mended)&&r.approach!=='retract'&&r.approach!=='refuse'
    ?makePoint(s,m,instruction,argument):undefined
  if(point){
-  if(point.added&&point.kind==='alternative'){
-   // A later, unrelated promise cannot displace an independent plan.
-   if(dawn&&m.dawn===dawn)m.alternativePledge='dawn'
-   else if(r.promise!=='none'&&m.offers.some(o=>o.target===r.promise&&o.status==='open'))
-    m.alternativePledge=r.promise
-   else delete m.alternativePledge
+  if(point.added){
+   if(point.kind==='clue')m.misreads=0
+   if(point.kind==='alternative'){
+    // A later, unrelated promise cannot displace an independent plan.
+    if(dawn&&m.dawn===dawn)m.alternativePledge='dawn'
+    else if(r.promise!=='none'&&m.offers.some(o=>o.target===r.promise&&o.status==='open'))
+     m.alternativePledge=r.promise
+    else delete m.alternativePledge
+   }
   }
   // A previous refusal is not a standing order to end the game while the
   // player is negotiating for digits. A fresh request can seal the vote.
   if(point.added&&persuaded(m)&&was==='connect'&&!r.askVote)m.petition=false
-  if(!message&&r.promise==='none')message=point.message
+  if(wantsApology(m)){message=apologyRequest(m,true);scripted=true}
+  else if(mended&&r.promise==='none')message='Thank you. '+point.message
+  else if(!message&&r.promise==='none')message=point.message
+ }else if(!argument&&direct&&peaceful&&m.stance==='connect'&&!hasBroken(m)&&!m.reprisal&&!m.threats&&!digit&&!r.askVote&&
+   r.promise==='none'&&r.assist==='none'&&!shown.length&&!r.evidence.length&&r.claim==='none'&&!pause&&
+   r.approach!=='apology'&&r.approach!=='retract'&&r.approach!=='refuse'){
+  // A finished case stays finished. Someone already won over can still
+  // point out the mix-up, but doesn't take back what they heard.
+  const wrongTarget=misdirectedArgument(m,instruction)
+  if(wrongTarget){
+   if(!madeCase(m)&&(m.misreads??0)<2){
+    m.misreads=(m.misreads??0)+1
+    if(m.misreads===2){
+     changeTrust(m,-1)
+     m.closings=Math.min(2,(m.closings??0)+1)
+     m.relisten=true
+    }
+   }
+   if(!message||wantsApology(m)){
+    message=misreadReply(m,wrongTarget,wantsApology(m))
+    scripted=true
+   }
+  }
  }
+ if((r.askVote||r.approach==='withdraw')&&!message&&peaceful&&wantsApology(m))message=apologyRequest(m)
  if(digit&&peaceful){
   if(m.stance==='connect')m.petition=false
   message=digitReply(s,m)
@@ -566,7 +599,7 @@ export function exchange(s:Story,id:Agent,line:string,via:Channel='text',reading
  response=withReminder(s,m,via,response)
  m.lastReaction=response
  if(!deferReply)remember(s,id,response,via)
- return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:aim}
+ return {response,effects:s.log.slice(before),reading:r,accepted:m.stance==='withdraw',lead:aim,scripted}
 }
 export function remember(s:Story,id:Agent,words:string,via:Channel){
  const m=s.people[id]

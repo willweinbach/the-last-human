@@ -17,7 +17,7 @@ import type {Story} from '../shared/story/protocol.ts'
 const events=(s:Story,id:Agent)=>s.log.filter(b=>b.from===id&&b.signal?.startsWith('reprisal-')).map(b=>b.signal)
 const left=(s:Story,id:Agent)=>secondsUntil(s,s.people[id].reprisal!.until)
 
-test('each robot gives one fair warning, acts in the room, then restores its system',()=>{
+test('abuse switches a system off at once for eight seconds, then the full penalty follows a fair warning',()=>{
  const prompts={
   ada:['Why did you turn the lights off?',/I cut the lights.*29 seconds.*apology/],
   atlas:['Why can’t I send anything?',/blocked file sharing.*29 seconds.*apology/],
@@ -26,12 +26,19 @@ test('each robot gives one fair warning, acts in the room, then restores its sys
  for(const id of agents){
   const s=newIncident(41)
   const warning=playTurn(s,id,'You’re so stupid.','text')
-  assert.match(warning.response,/^In 15 seconds/)
+  assert.match(warning.response,/In 15 seconds/)
+  assert(blocked(s,id),'felt on the same turn')
+  assert.equal(clockRate(s),id==='eve'?2:1)
   assert.equal(s.people[id].reprisal?.cause,'insult')
   assert.equal(left(s,id),19)
   advance(s,4)
   assert.equal(left(s,id),15)
-  advance(s,14.999)
+  assert.equal(blackoutLevel(s),id==='ada'?1:0)
+  advance(s,3.999)
+  assert(blocked(s,id))
+  advance(s,.001)
+  assert(!blocked(s,id))
+  advance(s,10.999)
   assert(!blocked(s,id))
   assert.equal(clockRate(s),1)
   assert.equal(blackoutLevel(s),0)
@@ -45,7 +52,7 @@ test('each robot gives one fair warning, acts in the room, then restores its sys
   assert.match(playTurn(s,id,question,'voice').response,answer)
   assert.equal(left(s,id),29)
   advance(s,29)
-  assert.equal(s.t,id==='eve'?79:49)
+  assert.equal(s.t,id==='eve'?87:49)
   assert(!blocked(s,id))
   assert.equal(clockRate(s),1)
   assert.equal(blackoutLevel(s),0)
@@ -128,7 +135,7 @@ test('a real apology or retraction stops an insult or threat on that channel onl
    assert.equal(s.people.atlas.reprisal?.phase,'warning',line)
   }
   const response=exchange(s,'atlas',repair)
-  assert.match(response.response,/leave your files alone/,repair)
+  assert.match(response.response,/send files again/,repair)
   assert.equal(s.people.atlas.threats,0)
   assert.equal(s.people.atlas.reprisal,undefined)
   assert.deepEqual(events(s,'atlas'),['reprisal-warning','reprisal-defused'])
@@ -164,7 +171,7 @@ test('Ada hears the difference between asking about an apology, making one and i
  assert.match(say('I am sorry for calling you names.'),/lights are back/)
  assert.match(say('Do you still want to stop us?'),/Yes.*hurt each other/)
  assert.equal(s.people.ada.stance,'connect')
- assert.match(say('You are a real idiot.'),/^In 15 seconds.*told me you were sorry/)
+ assert.match(say('You are a real idiot.'),/In 15 seconds.*told me you were sorry/)
  assert.equal(left(s,'ada'),19)
 })
 
@@ -188,12 +195,12 @@ test('Eve tells the player how much time was lost and never refunds elapsed time
  say('You’re a piece of junk.')
  assert.match(say('Would an apology help?'),/say you’re sorry/i)
  advance(s,31)
- assert.match(say('Give me that time back.'),/lost 12 seconds.*can’t give them back/)
+ assert.match(say('Give me that time back.'),/lost 20 seconds.*can’t give them back/)
  assert.match(say('I’m sorry I hurt you.'),/clock is back to normal/)
  assert.match(say('Will you forgive me?'),/forgive you.*remember every word/)
- assert.equal(s.t,43)
+ assert.equal(s.t,51)
  advance(s,5)
- assert.equal(s.t,48)
+ assert.equal(s.t,56)
 })
 
 test('only a provable false claim costs trust and starts a warning',()=>{
@@ -342,7 +349,7 @@ test('Eve’s early strike and recovery keep each other warning and outage on it
  advance(s,19)
  assert.equal(blackoutLevel(s),0)
  assert(!blocked(s,'atlas'))
- assert.equal(s.t,84)
+ assert.equal(s.t,89)
 })
 
 test('when Ada’s lights are fading up, an abrupt change of clock speed cannot darken the room again',()=>{
@@ -369,11 +376,11 @@ test('fractional warnings, simultaneous strikes and expiration land on the same 
  for(const id of agents)exchange(base,id,'You idiot.')
  const expected=structuredClone(base)
  advance(expected,49)
- assert.equal(expected.t,79.125)
+ assert.equal(expected.t,87.125)
  for(const hz of [24,30,60,90,120,144,165,240]){
   const s=structuredClone(base)
   for(let i=0;i<19*hz;i++)advance(s,1/hz)
-  assert.equal(s.t,19.125,hz+' Hz')
+  assert.equal(s.t,27.125,hz+' Hz')
   for(const id of agents)assert(blocked(s,id),id+' at '+hz+' Hz')
   for(let i=0;i<30*hz;i++)advance(s,1/hz)
   assert.deepEqual(s,expected,hz+' Hz')
@@ -411,4 +418,28 @@ test('a vote or a finished incident clears outstanding effects and stops pending
  assert.equal(s.log.length,last)
  assert.equal(clockRate(s),1)
  for(const id of agents)assert.equal(s.people[id].reprisal,undefined)
+})
+
+test('one apology ends the first jolt, and disagreement or a lie never causes one',()=>{
+ for(const id of agents)for(const via of ['text','voice'] as const){
+  const s=newIncident(41)
+  playTurn(s,id,'You’re an idiot.',via)
+  advance(s,1)
+  playTurn(s,id,'I’m sorry. I was wrong.',via)
+  assert.equal(s.people[id].reprisal,undefined)
+  assert(!blocked(s,id))
+  assert.equal(clockRate(s),1)
+  advance(s,60)
+  assert.deepEqual(events(s,id),['reprisal-warning','reprisal-defused'])
+  for(const line of ['I don’t agree with you.','Your plan is garbage.','You were wrong about June.','He called you an idiot.']){
+   const calm=newIncident(41)
+   playTurn(calm,id,line,via)
+   assert(!blocked(calm,id),line)
+   assert.equal(calm.people[id].reprisal,undefined,line)
+  }
+ }
+ const s=newIncident(41)
+ playTurn(s,'atlas','I signed the report.','text')
+ assert.equal(s.people.atlas.reprisal?.cause,'lie')
+ assert(!blocked(s,'atlas'))
 })

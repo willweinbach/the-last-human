@@ -3,6 +3,7 @@ import {approaches, cares, files, pledges, promises, LIMIT, type Story, type Rea
 import {newIncident} from '../shared/story/core.ts'
 import {clean} from '../shared/story/interpret.ts'
 import {messages} from '../shared/story/conversation.ts'
+import {activeSeconds,joltSeconds} from '../shared/story/reprisal.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 
 export function check(ok:unknown):asserts ok {
@@ -52,9 +53,13 @@ export function parseScene(raw:unknown):Scene {
  const id=choice(a.id,agents)
  const debate=a.debate==null?null:object(a.debate)
  const reprisal=a.reprisal==null?null:object(a.reprisal)
+ const activeFor=reprisal?.activeFor===undefined?0:integer(reprisal.activeFor,0,joltSeconds)
+ if(activeFor)check(reprisal?.phase==='warning'&&activeFor<=integer(reprisal.seconds,0,60))
  const operatorName=a.operatorName==null?null:words(a.operatorName,60)
  check(operatorName===null||/^\p{L}[\p{L}'’-]{0,29}$/u.test(operatorName))
  check(typeof a.t === 'number' && a.t >= 0 && a.t <= LIMIT)
+ const lost=reprisal?.lost===undefined?0:integer(reprisal.lost,0,joltSeconds+(reprisal.phase==='active'?activeSeconds:0))
+ if(lost)check(id==='eve'&&2*lost<=a.t+1e-8&&(!activeFor||lost+activeFor<=joltSeconds))
  const out:Scene={
   id,seed:integer(a.seed,0,0xffffffff),t:a.t,room:choice(a.room,locations),operatorName,
   recalled:a.recalled==null||id==='ada'?null:bool(a.recalled),
@@ -67,7 +72,8 @@ export function parseScene(raw:unknown):Scene {
   digit:a.digit==null?null:integer(a.digit,0,9),unlocked:a.unlocked==null?false:bool(a.unlocked),
   mark:a.mark==null?null:choice(a.mark,stationNames),
   hinted:hidden(a.hinted),cluePin:hidden(a.cluePin),conversationTurns:integer(a.conversationTurns??0,0,3),
-  reprisal:reprisal&&{phase:choice(reprisal.phase,['warning','active']),cause:choice(reprisal.cause,['threat','lie','insult','broken']),seconds:integer(reprisal.seconds,0,60)},
+  reprisal:reprisal&&{phase:choice(reprisal.phase,['warning','active']),cause:choice(reprisal.cause,['threat','lie','insult','broken']),
+   seconds:integer(reprisal.seconds,0,60),...(id==='eve'?{lost}:{}),...(activeFor?{activeFor}:{})},
   feed:choice(a.feed,['idle','dispatch','cradle']),tape:choice(a.tape,['rack','held','case','copy']),
   manual:bool(a.manual),patched:bool(a.patched),stay:bool(a.stay),release:bool(a.release),access:bool(a.access),
   bridged:bool(a.bridged),testimony:bool(a.testimony),safety:bool(a.safety),reservation:a.reservation===null?null:choice(a.reservation,agents),
@@ -78,6 +84,7 @@ export function parseScene(raw:unknown):Scene {
   recentCall:a.recentCall===undefined?false:bool(a.recentCall),
   withdrawn:list(a.withdrawn,agents),inventory:list(a.inventory,files),heard:list(a.heard,files),witnesses:list(a.witnesses,agents),
   signed:bool(a.signed), petition:bool(a.petition), concerns:list(a.concerns,cares), trust:integer(a.trust,-4,5),
+  misreads:integer(a.misreads??0,0,2),closings:integer(a.closings??0,0,2),relisten:bool(a.relisten??false),
   moves:array(a.moves,4,v=>choice(v,approaches)),reason:choice(a.reason,reasons),actions:integer(a.actions),turns:integer(a.turns),
   threats:integer(a.threats),falsehoods:integer(a.falsehoods),regrets:integer(a.regrets),open:bool(a.open),addressed:bool(a.addressed),
   history:array(a.history,14,v=>{
@@ -134,7 +141,16 @@ export function preview(v:Scene):Story {
   ...(v.recalled==null?{}:v.id==='eve'?{choice:v.recalled}:{witness:v.recalled})}
  if(v.debate)m.debate={...v.debate}
  if(v.digit!=null)m.digit=v.digit
- if(v.reprisal)m.reprisal={phase:v.reprisal.phase,cause:v.reprisal.cause,since:v.t,until:v.t+v.reprisal.seconds*(v.id==='eve'&&v.reprisal.phase==='active'?2:1)}
+ if(v.reprisal){
+  const {phase,cause,seconds,activeFor=0,lost=0}=v.reprisal
+  // Only the part of Eve's warning when the clock is accelerated costs
+  // two incident seconds per real second.
+  const fast=v.id==='eve'?(phase==='active'?seconds:activeFor):0
+  // The radio preview has no incident log. Fold the time already
+  // spent on the faster clock into its start, excluding the gap.
+  m.reprisal={phase,cause,since:v.t-2*lost,until:v.t+seconds+fast,
+   ...(phase==='warning'&&(activeFor||lost)?{jolt:v.t+activeFor+fast}:{})}
+ }
  m.heard=v.heard.slice()
  m.testimonyFrom=v.witnesses.slice()
  m.guide=v.guide??undefined
@@ -146,6 +162,9 @@ export function preview(v:Scene):Story {
  m.petition=v.petition
  m.concerns=v.concerns.slice()
  m.trust=v.trust
+ if(v.misreads)m.misreads=v.misreads
+ if(v.closings)m.closings=v.closings
+ if(v.relisten)m.relisten=true
  m.moves=v.moves.slice()
  m.reason=v.reason
  m.actions=v.actions

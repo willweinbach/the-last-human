@@ -277,7 +277,7 @@ export function playTurn(s:Story,id:Agent,line:string,via:'voice'|'text',result?
  const breach=m.reprisal?.cause==='broken'&&reaction.reading.topic==='promise'&&
   (reaction.reading.approach==='explain'||reaction.reading.approach==='personal')
  const hint=reaction.effects.find(e=>e.signal==='clue-pin')?.text
- const consequence=ready!==persuaded(m)||reaction.effects.some(e=>e.signal!=='argument-harm'&&e.signal!=='argument-alternative'&&e.signal!=='clue-pin')||m.reprisal&&!breach
+ const consequence=reaction.scripted||ready!==persuaded(m)||reaction.effects.some(e=>e.signal!=='argument-harm'&&e.signal!=='argument-alternative'&&e.signal!=='clue-pin')||m.reprisal&&!breach
  if (!identity && !(id==='eve'&&staying(line)!==undefined) && !groundedRecall(m,line,old) && prev===m.stance &&
   !consequence && !s.ending && conversational(s,id,reaction.reading,draft,mode) && draft!==m.lastSaid &&
   (old.toLowerCase()!==line.toLowerCase() || !draft.includes(old))) {

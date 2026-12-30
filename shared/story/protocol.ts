@@ -50,6 +50,9 @@ export type Reprisal={
  since:number
  until:number
  cause:'threat'|'lie'|'insult'|'broken'
+ // Direct abuse switches the system off at once, briefly. The warning
+ // for the full penalty keeps counting underneath.
+ jolt?:number
 }
 export type Memory={
  // Decisions that outlive a page reload. The tab has no transcript of
@@ -83,6 +86,11 @@ export type Memory={
  offers:Contract[]
  trust:number
  turns:number
+ misreads?:number
+ // How often mix-ups have ended a hearing, and whether the player still
+ // has to ask what this robot wants before the ready-made lines return.
+ closings?:number
+ relisten?:boolean
  repliesOwed?:number
  threats:number
  falsehoods:number
@@ -177,4 +185,4 @@ export type Story={
 export type Task={target:StationID; label:string; detail:string;urgent?:boolean;request?:true}
 export type Act={success:boolean; message:string; cue?:string;changed?:boolean; close?:boolean}
 export type Choice={id:string;title:string;explanation:string;hold?:number;danger?:boolean;disabled?:boolean;hot?:boolean;group?:string}
-export type Reaction={response:string;effects:Beat[];reading:Reading;accepted:boolean;lead:Task}
+export type Reaction={response:string;effects:Beat[];reading:Reading;accepted:boolean;lead:Task;scripted?:boolean}

@@ -1,6 +1,6 @@
 import {agentName, agents} from '../../shared/site.ts'
 import {count, hasBroken} from '../../shared/story/core.ts'
-import {persuaded} from '../../shared/story/debate.ts'
+import {linesSpent, persuaded, wantsApology} from '../../shared/story/debate.ts'
 import {leverageFor} from '../../shared/story/evidence.ts'
 import {nextTask} from '../../shared/story/judgment.ts'
 import {isFile, type Story, type Task} from '../../shared/story/protocol.ts'
@@ -31,7 +31,10 @@ export function currentObjective(s: Story): Objective {
     ? `${agentName(id)} voted no. Ask for a digit or talk to another robot.`
     : `${agentName(id)} voted no and gave you a digit. Try another channel.`)
   if (m.digit !== undefined) return talk(`You have ${agentName(id)}’s digit. You can still ask for a no vote.`)
+  if (wantsApology(m)) return talk(`${agentName(id)} wants to hear you’re sorry for mixing up the channels.`)
   if (persuaded(m)) return talk(`${agentName(id)} is ready to listen. Ask for a no vote or a digit.`)
+  if (linesSpent(m)) return talk(`${agentName(id)} wants to hear your own case or see a file.`)
+  if (m.relisten) return talk(`${agentName(id)} is listening again. What matters most to them?`)
   if (m.debate?.clue && canShareDigit(m)) return talk(`${agentName(id)} admitted it. Ask for the digit or make a case for a no vote.`)
   if (m.debate?.harm) return talk(`${agentName(id)} sees the risk. What could work instead?`)
   if (m.debate?.alternative) return talk(`${agentName(id)} heard your plan. ` + {

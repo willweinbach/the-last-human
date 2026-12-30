@@ -1,4 +1,4 @@
-import {clockRate,resolveReprisals} from './reprisal.ts'
+import {clockRate,effectEnd,resolveReprisals} from './reprisal.ts'
 import {agentName,agents,people,seeded,type Agent} from '../site.ts'
 import {LIMIT,type Story,type Memory,type Feed} from './protocol.ts'
 import {count,dispatch,event,finish,freshLine,hasBroken,lock,powered,radioBeat,remaining,routePower,signed,teamOnline} from './core.ts'
@@ -267,7 +267,7 @@ export function advance(s:Story,dt:number,awaitingTransmission=false){
   const rate=clockRate(s)
   const target=s.t+left*rate,second=Math.round(target)
   const end=Math.min(LIMIT,second>s.t&&Math.abs(target-second)<1e-9?second:target)
-  const nextEffect=Math.min(...agents.map(id=>s.people[id].reprisal?.until??LIMIT))
+  const nextEffect=Math.min(...agents.map(id=>effectEnd(s,id)??LIMIT))
   const before=s.t
   const nextClock=warningTimes.find(t=>t>s.t)??LIMIT
   const check=s.t<110?110:s.t<480?Math.floor(s.t/5)*5+5:LIMIT

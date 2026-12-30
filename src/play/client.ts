@@ -48,6 +48,7 @@ import {CloseUp} from './close-up.ts'
 import {codeSlots, keypadAction} from './keypad.ts'
 import {Input, focusFirst} from './input.ts'
 import {FnKey} from './fn-key.ts'
+import {blocked} from '../../shared/story/reprisal.ts'
 import {Instruments, phase} from './hud.ts'
 import {emergencyLight} from '../audio/emergency.ts'
 import {voiceReady} from '../../shared/radio/wire.ts'
@@ -1222,7 +1223,7 @@ export class Client {
     if (!c.group || (c.group !== 'Keypad' && !result.success)) this.feedback(result)
   }
   relay(item: Agent | FileID) {
-    if (this.s.people.atlas.reprisal?.phase === 'active') {
+    if (blocked(this.s, 'atlas')) {
       this.hud.toast(this.s, 'Atlas blocked file transfers. Call him on channel 2.')
       return
     }

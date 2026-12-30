@@ -34,14 +34,19 @@ const struck:Record<Agent,string>={
 export function reprisals(s:Story) {
  const seen = new Set<Agent>()
  let fastAt:number|undefined
+ let joltEnd=Infinity
  let lost=0
  for(const b of s.log){
-  if(b.signal==='reprisal-start'&&b.from){
+  if((b.signal==='reprisal-start'||b.signal==='reprisal-warning'&&b.until!==undefined)&&b.from){
    seen.add(b.from)
-   if(b.from==='eve')fastAt=b.at
+   if(b.from==='eve'){
+    if(fastAt!==undefined)lost+=(Math.min(b.at,joltEnd)-fastAt)/2
+    fastAt=b.at
+    joltEnd=b.signal==='reprisal-warning'?b.until!:Infinity
+   }
   }else if(fastAt!==undefined&&(b.type==='finish'||b.from==='eve'&&(b.signal==='reprisal-end'||b.signal==='reprisal-defused'))){
    // The incident clock advanced two seconds for every real second.
-   lost+=(b.at-fastAt)/2
+   lost+=(Math.min(b.at,joltEnd)-fastAt)/2
    fastAt=undefined
   }
  }

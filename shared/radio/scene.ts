@@ -4,7 +4,7 @@ import {clean,regretIntent} from '../story/interpret.ts'
 import {choiceEvidence,testimonyStatus,witnessEvidence} from '../story/reservations.ts'
 import {introduction,promisedCompany} from '../story/memory.ts'
 import {settledTurn,withoutQuotes} from '../story/repairs.ts'
-import {secondsUntil} from '../story/reprisal.ts'
+import {jolted,secondsUntil,timeLost} from '../story/reprisal.ts'
 
 // A channel carries only its owner's memories. Other agents expose their
 // public vote, never their words, offers, fears or evidence.
@@ -67,7 +67,10 @@ export function scene(s:Story, id:Agent, includeText=true) {
   }:null,
   digit:m.digit??null, unlocked:!!s.unlocked,mark:m.mark??null,
   hinted:m.hinted??null,cluePin:m.cluePin??null,conversationTurns:m.conversationTurns??0,
-  reprisal:m.reprisal?{phase:m.reprisal.phase,cause:m.reprisal.cause,seconds:Math.ceil(secondsUntil(s,m.reprisal.until))}:null,
+  reprisal:m.reprisal?{phase:m.reprisal.phase,cause:m.reprisal.cause,
+   seconds:Math.ceil(secondsUntil(s,m.reprisal.until)-1e-9),
+   ...(id==='eve'?{lost:timeLost(s)}:{}),
+   ...(jolted(s,id)?{activeFor:Math.ceil(secondsUntil(s,m.reprisal.jolt!)-1e-9)}:{})}:null,
   feed:s.feed, tape:s.tape, manual:s.manual, patched:s.patched, stay:s.stay, release:s.release, access:s.access,
   bridged:s.bridged, testimony:s.testimony, safety:s.safety,
   reservation:s.transfer?.from ?? null, reserveSeconds:s.transfer?Math.max(0,Math.ceil(s.transfer.until-s.t)):0,
@@ -75,6 +78,7 @@ export function scene(s:Story, id:Agent, includeText=true) {
   opening:s.introductoryRound!==undefined,playedCall:!!s.playedCall,recentCall:s.playedAt!==undefined&&s.playedAt<=s.t&&s.t-s.playedAt<=60,
   inventory:s.inventory.slice(), heard:m.heard.slice(), witnesses:m.testimonyFrom.slice(),
   signed:Boolean(m.message), petition:m.petition, concerns:m.concerns.slice(), trust:m.trust,
+  misreads:m.misreads??0,closings:m.closings??0,relisten:!!m.relisten,
   moves:m.moves.slice(-4), reason:m.reason, actions:m.actions, turns:m.turns, threats:m.threats,
   falsehoods:m.falsehoods, regrets:m.regrets, open:m.open, addressed:m.addressed,
   earlier:[...new Set(quotes.map(q=>clean(q,180)))],guide:m.guide??null,

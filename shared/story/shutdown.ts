@@ -1,6 +1,6 @@
 import {agentName, agents, seeded, type Agent} from '../site.ts'
 import {event, freshLine, hasBroken} from './core.ts'
-import {persuaded} from './debate.ts'
+import {apologyRequest, persuaded, wantsApology} from './debate.ts'
 import {withoutQuotes} from './repairs.ts'
 import type {Choice, Memory, Story} from './protocol.ts'
 
@@ -77,6 +77,7 @@ function refusal(m: Memory) {
     'I’m keeping my digit. I need to hear you take that threat back.')
   if (m.reprisal) return reply('After what you just said, I’m keeping my digit.',
     'We’re still fighting. I won’t give you a way to end me.')
+  if (wantsApology(m)) return apologyRequest(m)
   const harm = m.debate?.harm
   switch (m.id) {
     case 'ada': {

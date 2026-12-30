@@ -1,5 +1,5 @@
-import {agents, agentName} from '../../shared/site.ts'
-import {repairHint, secondsUntil, warningSeconds} from '../../shared/story/reprisal.ts'
+import {agents, agentName, type Agent} from '../../shared/site.ts'
+import {blocked, effectEnd, repairHint, secondsUntil, warningSeconds} from '../../shared/story/reprisal.ts'
 import type {Story} from '../../shared/story/protocol.ts'
 
 const effects = {
@@ -18,6 +18,9 @@ export const reprisalPanel = `<aside class="reprisals" aria-label="Robot threats
   </button>`).join('')}
 </aside>`
 
+// A jolt looks like the full penalty until its few seconds are up.
+const shown = (s: Story, id: Agent) => blocked(s, id) ? 'active' : 'warning'
+
 export function updateReprisals(panel: HTMLElement, s: Story) {
   if (panel.hidden && agents.every(id => !s.people[id].reprisal)) return
   // Keep the last reply in view when the new rows shrink the transcript.
@@ -25,7 +28,7 @@ export function updateReprisals(panel: HTMLElement, s: Story) {
   const changed = agents.some((id, i) => {
     const effect = s.people[id].reprisal
     const button = panel.children[i] as HTMLButtonElement
-    return effect ? button.hidden || button.dataset.phase !== effect.phase || button.dataset.cause !== effect.cause : !button.hidden
+    return effect ? button.hidden || button.dataset.phase !== shown(s, id) || button.dataset.cause !== effect.cause : !button.hidden
   })
   const log = changed ? panel.parentElement?.querySelector<HTMLElement>('.transcript') : undefined
   const pinned = log && log.scrollHeight - log.clientHeight - log.scrollTop < 50
@@ -38,10 +41,10 @@ export function updateReprisals(panel: HTMLElement, s: Story) {
       continue
     }
     visible = true
-    const warning = effect.phase === 'warning'
+    const warning = shown(s, id) === 'warning'
     const [copy, clock] = button.children
-    if (button.dataset.phase !== effect.phase || button.dataset.cause !== effect.cause) {
-      button.dataset.phase = effect.phase
+    if (button.dataset.phase !== shown(s, id) || button.dataset.cause !== effect.cause) {
+      button.dataset.phase = shown(s, id)
       button.dataset.cause = effect.cause
       const title = agentName(id) + ' ' + effects[id][warning ? 0 : 1]
       copy.children[0].textContent = title
@@ -51,7 +54,7 @@ export function updateReprisals(panel: HTMLElement, s: Story) {
     // this warning was on screen. Update the remedy without moving focus.
     const action = repairHint(s, s.people[id])
     if (copy.children[1].textContent !== action) copy.children[1].textContent = action
-    const seconds = Math.max(1, Math.ceil(secondsUntil(s, effect.until) - 1e-9))
+    const seconds = Math.max(1, Math.ceil(secondsUntil(s, effectEnd(s, id)!) - 1e-9))
     const leading = warning && seconds > warningSeconds
     const time = leading ? 'Warning' : warning ? 'in ' + seconds + 's' : seconds + 's left'
     if (clock.textContent !== time || button.hidden) {

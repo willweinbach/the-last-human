@@ -13,6 +13,7 @@ type Cause=Reprisal['cause']
 export const warningSeconds=15
 const warningLead=4
 export const activeSeconds=30
+export const joltSeconds=8
 const reasons:Record<Cause,string>={
  threat:'You threatened me.',lie:'You lied to me.',insult:'You insulted me.',broken:'You broke your word.'
 }
@@ -20,6 +21,11 @@ const warnings:Record<Agent,string>={
  ada:'In 15 seconds I cut the lights.',
  atlas:'In 15 seconds I block every file you try to send.',
  eve:'In 15 seconds I’ll make your clock run twice as fast.'
+}
+const jolts:Record<Agent,string>={
+ ada:'Lights out. In 15 seconds I cut them again, for longer.',
+ atlas:'Files blocked. In 15 seconds I block them again, for longer.',
+ eve:'I just sped up your clock. In 15 seconds I do it again, for longer.'
 }
 const insult:Record<Agent,string>={
  ada:'I won’t be spoken to like that.',
@@ -120,37 +126,58 @@ export function retractAttack(m:Memory,line:string){
  return /^(?:(?:my |the )?(?:insults?|orders?)|insult(?:ed|ing)? you|order(?:ed|ing)? you around|(?:tell|told|telling) you to shut up|(?:being|was) (?:so )?(?:rude|mean))$/.test(action)
 }
 
-export const blocked=(s:Story,id:Agent)=>!s.ending&&s.people[id].reprisal?.phase==='active'
+export const jolted=(s:Story,id:Agent)=>{
+ const e=s.people[id].reprisal
+ return e?.phase==='warning'&&e.jolt!==undefined&&s.t<e.jolt
+}
+export const blocked=(s:Story,id:Agent)=>!s.ending&&(s.people[id].reprisal?.phase==='active'||jolted(s,id))
 export const clockRate=(s:Story)=>blocked(s,'eve')?2:1
+// When this effect next starts, pauses or ends.
+export const effectEnd=(s:Story,id:Agent)=>{
+ const e=s.people[id].reprisal
+ return e&&(jolted(s,id)?e.jolt!:e.until)
+}
 
 // The incident clock runs twice as fast during Eve's attack. A promise of
 // 15 seconds to respond still means 15 seconds at the player's microphone.
-function fastWindow(s:Story){
+function fastWindows(s:Story):[number,number][]{
  const e=s.people.eve.reprisal
- if(!e)return
- return e.phase==='warning'?{begin:e.until,end:e.until+2*activeSeconds}:{begin:s.t,end:e.until}
+ if(!e)return []
+ if(e.phase==='active')return [[s.t,e.until]]
+ const later:[number,number]=[e.until,e.until+2*activeSeconds]
+ return jolted(s,'eve')?[[s.t,e.jolt!],later]:[later]
 }
 
 // Radio's last-moment fallback also uses this conversion when a pending
 // warning could expire between key-up and the end of the incident.
 export function secondsUntil(s:Story,target:number){
- const span=Math.max(0,target-s.t),fast=fastWindow(s)
- if(!fast)return span
- return span-Math.max(0,Math.min(target,fast.end)-fast.begin)/2
+ let seconds=Math.max(0,target-s.t)
+ for(const [begin,end] of fastWindows(s))seconds-=Math.max(0,Math.min(target,end)-begin)/2
+ return seconds
 }
 function afterSeconds(s:Story,seconds:number){
- const target=s.t+seconds,fast=fastWindow(s)
- if(!fast)return target
- return target+Math.max(0,Math.min(target-fast.begin,(fast.end-fast.begin)/2))
+ let at=s.t,left=seconds
+ for(const [begin,end] of fastWindows(s)){
+  if(left<=begin-at)break
+  left-=begin-at
+  if(left<=(end-begin)/2)return begin+2*left
+  left-=(end-begin)/2
+  at=end
+ }
+ return at+left
 }
 function setEffect(s:Story,m:Memory,next?:Reprisal){
  // Starting Eve's clock early, or talking her down, changes the game
  // timestamp of other effects without moving their real deadlines.
  const running=m.id==='eve'?[s.people.ada.reprisal,s.people.atlas.reprisal]
-  .flatMap(effect=>effect?[{effect,left:secondsUntil(s,effect.until)}]:[]):[]
+  .flatMap(effect=>effect?[{effect,left:secondsUntil(s,effect.until),
+   jolt:effect.jolt!==undefined&&effect.jolt>s.t?secondsUntil(s,effect.jolt):undefined}]:[]):[]
  if(next)m.reprisal=next
  else delete m.reprisal
- for(const {effect,left} of running)effect.until=afterSeconds(s,left)
+ for(const {effect,left,jolt} of running){
+  effect.until=afterSeconds(s,left)
+  if(jolt!==undefined)effect.jolt=afterSeconds(s,jolt)
+ }
 }
 
 type Repair='harm'|'alternative'
@@ -218,6 +245,18 @@ function remedy(s:Story,m:Memory){
  return m.id==='ada'?'I’m listening for an apology.':m.id==='atlas'?'You could start with an apology.':'You can still say you’re sorry.'
 }
 
+// Eve spends one extra second per real second on the faster clock.
+// Count a short burst only until it ends or the longer attack starts.
+// The gap between them costs no extra time.
+export function timeLost(s:Story){
+ const e=s.people.eve.reprisal
+ if(!e)return 0
+ const first=e.phase==='active'?s.log.findLast(b=>b.from==='eve'&&b.signal==='reprisal-warning'):undefined
+ const prior=first?.until===undefined?0:Math.min(first.until,e.since)-first.at
+ const end=e.phase==='active'?s.t:Math.min(s.t,e.jolt??e.since)
+ return Math.max(0,Math.floor((prior+end-e.since)/2+1e-9))
+}
+
 // Answer follow-ups about an action the robot actually took, including
 // the way back. Keep these distinct from questions about the grid itself.
 export function reprisalReply(s:Story,m:Memory,line:string){
@@ -249,7 +288,7 @@ export function reprisalReply(s:Story,m:Memory,line:string){
   return
  }
  const askedAboutAnApology=/\b(?:if i (?:say (?:i'm |i am )?sorry|apologi[sz]e)|would (?:an apology|saying sorry)|will (?:an apology|you forgive me)|(?:do i (?:need|have) to|should i|can i) (?:say sorry|apologi[sz]e)|i (?:didn't|did not) mean (?:it|that))\b/.test(text)
- const action=e.phase==='active'
+ const action=blocked(s,m.id)
  if(askedAboutAnApology){
   if(m.threats&&s.safety||e.cause==='broken')return remedy(s,m)
   const fix=m.id==='ada'?action?'turn the lights back on':'leave the lights on':
@@ -261,13 +300,13 @@ export function reprisalReply(s:Story,m:Memory,line:string){
  const match=m.id==='ada'?/\b(?:in the dark|it (?:so )?dark|lights? (?:back|out|go out|went out|off|on)|(?:cut|kill|dim|turn (?:off|on)|restore|to) (?:my |the )?(?:lights?|lighting))\b/:
   m.id==='atlas'?/\b(?:(?:(?:un)?(?:block|lock)(?:ed|ing)?|restore|to) (?:the |my |our )?(?:files?|transfers?|file sharing)|can(?:'t|not) (?:i )?send|files? (?:are (?:blocked|locked)|back|won't send)|file (?:lock|sharing))\b/:
   /\b(?:(?:slow|stop|double|speed|sped|reset|fix|restore|change|to) (?:up |down |speeding up )?(?:our |my |the )?(?:clock|time|timer)|(?:time|clock|timer) (?:is |goes |going |running |moving |runs )*(?:so |twice (?:as )?|too )?(?:fast|faster|wrong)|losing time)\b/
- if(m.id==='eve'&&action&&/\b(?:give (?:me )?(?:my |that |the )?(?:time|seconds?) back|get (?:my |that |the )?(?:time|seconds?) back|how (?:much time|many seconds) (?:did i lose|did you (?:take|steal)|have i lost))\b/.test(text)){
-  const lost=Math.floor((s.t-e.since)/2)
+ if(m.id==='eve'&&(action||e.jolt!==undefined)&&/\b(?:give (?:me )?(?:my |that |the )?(?:time|seconds?) back|get (?:my |that |the )?(?:time|seconds?) back|how (?:much time|many seconds) (?:did i lose|did you (?:take|steal)|have i lost))\b/.test(text)){
+  const lost=timeLost(s)
   return (lost>0?'You lost '+lost+(lost===1?' second.':' seconds.')+' I can’t give '+(lost===1?'it':'them')+' back.':'I can slow the clock. I can’t give you that time back.')+' '+remedy(s,m)
  }
  if(!ask&&!match.test(text))return
  if(action&&/\bhow (?:can|do) i get .+ back\b/.test(text))return remedy(s,m)+' I can undo it right now.'
- const left=Math.max(1,Math.ceil(secondsUntil(s,e.until)-1e-9))
+ const left=Math.max(1,Math.ceil(secondsUntil(s,effectEnd(s,m.id)!)-1e-9))
  const what=action?active[m.id]:
   m.id==='ada'?'I’ll cut the lights.':m.id==='atlas'?'I’ll block your files.':'I’ll speed up the clock.'
  const time=left===1?'1 second':left+' seconds'
@@ -283,12 +322,16 @@ export function warn(s:Story,m:Memory,cause:Cause){
   const left=Math.max(1,Math.ceil(secondsUntil(s,m.reprisal.until)-1e-9))
   return active[m.id]+' '+left+(left===1?' second':' seconds')+' left. '+remedy(s,m)
  }
- setEffect(s,m,{phase:'warning',since:s.t,until:afterSeconds(s,warningLead+warningSeconds),cause})
+ // A lie or a broken promise gets a warning first. Abuse lands at once.
+ const attack=cause==='insult'||cause==='threat',seconds=warningLead+warningSeconds
+ setEffect(s,m,{phase:'warning',since:s.t,cause,
+  until:m.id==='eve'?s.t+seconds+(attack?joltSeconds:0):afterSeconds(s,seconds),
+  ...(attack?{jolt:m.id==='eve'?s.t+2*joltSeconds:afterSeconds(s,joltSeconds)}:{})})
  const previous=s.log.findLast(e=>e.from===m.id&&e.signal?.startsWith('reprisal-'))
  const apology=previous?.signal==='reprisal-defused'&&previous.detail==='apology'
  const why=cause==='insult'?(apology?'You told me you were sorry.':insult[m.id]):cause==='broken'?'':reasons[cause]
- const line=warnings[m.id]+' '+(why?why+' ':'')+remedy(s,m)
- event(s,'alert',line,m.id,undefined,{signal:'reprisal-warning',detail:cause})
+ const line=(attack?jolts:warnings)[m.id]+' '+(why?why+' ':'')+remedy(s,m)
+ event(s,'alert',line,m.id,undefined,{signal:'reprisal-warning',detail:cause,until:m.reprisal!.jolt})
  return line
 }
 
@@ -304,7 +347,7 @@ function strike(s:Story,m:Memory,automatic:boolean){
 function clearEffect(s:Story,m:Memory,effect:Reprisal){
  // Preserve the time left on the player's screen at this instant. A
  // later change in Eve's clock must not move a fade already in progress.
- const until=s.t+secondsUntil(s,effect.until)
+ const until=s.t+secondsUntil(s,effectEnd(s,m.id)!)
  setEffect(s,m)
  return until
 }
@@ -312,7 +355,7 @@ function clearEffect(s:Story,m:Memory,effect:Reprisal){
 export function standDown(s:Story,m:Memory,reason:'promise'|'vote'|'proof'|'apology'|Repair){
  const effect=m.reprisal
  if(!effect||s.ending||effect.cause==='broken'&&hasBroken(m))return
- const line=effect.phase==='active'?restored[m.id]:canceled[m.id]
+ const line=blocked(s,m.id)?restored[m.id]:canceled[m.id]
  const until=clearEffect(s,m,effect)
  event(s,'action',line,m.id,undefined,{signal:'reprisal-defused',detail:reason,until})
  return line

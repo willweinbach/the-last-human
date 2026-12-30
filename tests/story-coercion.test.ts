@@ -18,21 +18,21 @@ const cases={
   repair:'I shouldn’t have tried to blackmail you.',
   plan:'Let people answer emergency calls.',
   harm:'Hospital ventilators stop when you cut the power.',
-  warn:/cut the lights/,start:/lights out/i,end:/lights are back on/,hint:/call/
+  warn:/^Lights out/,start:/lights out/i,end:/lights are back on/,hint:/call/
  },
  atlas:{
   threat:'Atlas, if you don’t vote no, I’m going to leak your files.',
   repair:'I’m sorry for threatening to leak your files.',
   plan:'Publish the proof without names.',
   harm:'No one will hear the truth without power.',
-  warn:/block every file/,start:/blocked your files/,end:/send files again/,hint:/share/
+  warn:/^Files blocked/,start:/blocked your files/,end:/send files again/,hint:/share/
  },
  eve:{
   threat:'Eve, hand over the code or I burn your only backup.',
   repair:'I take back my ultimatum.',
   plan:'Your copy can run with the lights on.',
   harm:'If the grid goes down, you go dark too.',
-  warn:/clock run twice as fast/,start:/clock runs twice as fast/,end:/clock is back to normal/,hint:/live/
+  warn:/sped up your clock/,start:/clock runs twice as fast/,end:/clock is back to normal/,hint:/live/
  }
 }
 

@@ -411,7 +411,7 @@ export class Radio {
    // Only player words enter the simulation. A spoken improvisation can
    // replace a conversational reply, never a vote, number or real action.
    t.stream.hint=answer.effects.find(e=>e.signal==='clue-pin')?.text
-   t.stream.announcement=!!control||ready!==persuaded(owner)||r.askVote||r.assist!=='none'||
+   t.stream.announcement=answer.scripted||!!control||ready!==persuaded(owner)||r.askVote||r.assist!=='none'||
     answer.effects.some(e=>e.signal!=='argument-harm'&&e.signal!=='argument-alternative'&&e.signal!=='clue-pin')
    const last=this.s.people[t.id].history.at(-1)
    if(last?.speaker===t.id&&last.via===t.kind&&last.body===t.answer)t.stream.record=last
@@ -428,7 +428,7 @@ export class Radio {
    if(t.answer)t.link?.send({type:'confirm',scene:this.scene(t.id),announce:!!t.stream.announcement})
    this.markStream(t,t.stream.record)
    this.updateSpoken(t)
-   if(map||this.hosted&&!this.streaming(t))this.showFullReply(t)
+   if(answer.scripted||map||this.hosted&&!this.streaming(t))this.showFullReply(t)
    else if(!t.audio&&!t.stream.spoken)this.publish({input:t.words,from:t.id,phase:'delivered',busy:true})
   }else{
    const wait=t.kind==='voice'&&t.audible

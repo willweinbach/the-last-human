@@ -40,18 +40,21 @@ function prepareModels(){
 // The story assembles these sentences from fragments. Generate just the
 // fixed remedies and integer countdowns, never dialogue from a real shift.
 function addReprisals(actor,add){
- const s=newIncident(41),m=s.people[actor]
- add(warn(s,m,'insult'))
- for(const phase of ['warning','active']){
-  assert.equal(m.reprisal.phase,phase)
-  // After a proposed alternative the robot asks about harm instead.
-  if(phase==='active')m.debate={alternative:argumentExamples[actor].alternative}
-  add(reprisalReply(s,m,'Would an apology help?'))
-  for(;s.t<m.reprisal.until;s.t+=clockRate(s)){
-   add(reprisalReply(s,m,'How do I stop this?'))
-   if(actor==='eve'&&phase==='active')add(reprisalReply(s,m,'How much time did I lose?'))
+ // An insult takes effect immediately. A lie leaves the full warning
+ // window intact. Both paths have unique countdowns and remedies.
+ for(const cause of ['insult','lie']){
+  const s=newIncident(41),m=s.people[actor]
+  add(warn(s,m,cause))
+  for(const phase of ['warning','active']){
+   assert.equal(m.reprisal.phase,phase)
+   if(phase==='active')m.debate={alternative:argumentExamples[actor].alternative}
+   for(;s.t<m.reprisal.until;s.t+=clockRate(s)){
+    add(reprisalReply(s,m,'Would an apology help?'))
+    add(reprisalReply(s,m,'How do I stop this?'))
+    if(actor==='eve')add(reprisalReply(s,m,'How much time did I lose?')??'')
+   }
+   resolveReprisals(s)
   }
-  resolveReprisals(s)
  }
 }
 

@@ -24,7 +24,7 @@ const storyKeys = [
 ] as const
 const memoryKeys = [
   'dawn', 'dawnRetraction', 'mark', 'conversationTurns', 'hinted', 'cluePin', 'digit', 'reprisal',
-  'heard', 'testimonyFrom', 'actionLog', 'concerns', 'moves', 'trust', 'turns', 'repliesOwed',
+  'heard', 'testimonyFrom', 'actionLog', 'concerns', 'moves', 'trust', 'misreads', 'closings', 'relisten', 'turns', 'repliesOwed',
   'threats', 'falsehoods', 'regrets', 'addressed', 'petition', 'stance', 'reason', 'convincedAt',
   'guide', 'open', 'acting', 'next', 'actions', 'promisedHelp', 'filterPaused', 'metAt', 'cautioned', 'alternativePledge'
 ] as const
@@ -100,7 +100,7 @@ function validPerson(m: Checkpoint['people'][number]) {
     optional(hiddenFiles,m.hinted) && optional(hiddenFiles,m.cluePin) && optional(dawn,m.dawn) &&
     optional(alternativeSources,m.alternativePledge) &&
     (!m.dawnRetraction || one(dawn,m.dawnRetraction.promise) && flag(m.dawnRetraction.afterVote)) &&
-    (!m.reprisal || one(['warning','active'],m.reprisal.phase) && finite(m.reprisal.since) && finite(m.reprisal.until) &&
+    (!m.reprisal || one(['warning','active'],m.reprisal.phase) && finite(m.reprisal.since) && finite(m.reprisal.until) && times([m.reprisal.jolt]) &&
       one(['threat','lie','insult','broken'],m.reprisal.cause)) &&
     (m.digit === undefined || Number.isInteger(m.digit) && within(m.digit,0,9)) &&
     [m.addressed,m.petition,m.open,m.acting,m.promisedHelp,m.cautioned,m.signed].every(flag) &&
@@ -109,7 +109,8 @@ function validPerson(m: Checkpoint['people'][number]) {
     (!d || flag(d.harm) && flag(d.alternative) && optional(files,d.clue)) &&
     Array.isArray(r.appearance) && r.appearance.every(finite) && optional(pledges,r.preference) &&
     times([r.company,r.lastAt,m.conversationTurns,m.repliesOwed]) &&
-    [r.witness,r.choice,r.heardMotive].every(v => v === undefined || flag(v)) &&
+    [m.misreads,m.closings].every(n => n === undefined || Number.isInteger(n) && within(n,0,2)) &&
+    [r.witness,r.choice,r.heardMotive,m.relisten].every(v => v === undefined || flag(v)) &&
     Array.isArray(m.offers) && m.offers.every(p => one(pledges,p.target) &&
       one(['open','honored','released','broken'],p.status) && finite(p.at) && finite(p.changed))
 }

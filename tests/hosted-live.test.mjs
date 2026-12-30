@@ -14,6 +14,8 @@ import {people,agents} from '../shared/site.ts'
 import {hiddenFiles} from '../shared/discoveries.ts'
 import {newIncident,radioBeat} from '../shared/story/core.ts'
 import {advance} from '../shared/story/clock.ts'
+import {reprisalReply,warn} from '../shared/story/reprisal.ts'
+import {argumentExamples,wantsApology} from '../shared/story/debate.ts'
 import {hintFor} from '../shared/story/markers.ts'
 import {scene} from '../shared/radio/scene.ts'
 import {playTurn,unchangedPin} from '../shared/radio/turn.ts'
@@ -383,6 +385,76 @@ test('hosted corrections use the production speech catalogue',async t=>{
   }
   assert(!lines.has('You are an idiot.'))
   assert(!lines.has('operator input stays private'))
+ })
+ await t.test('every second of a warning, burst, gap and full countermeasure has an approved reading',()=>{
+  for(const id of agents)for(const cause of ['insult','threat','lie','broken']){
+   const s=newIncident(41),m=s.people[id]
+   warn(s,m,cause)
+   for(let i=0;i<49;i++){
+    assert(m.reprisal)
+    for(const question of ['Would an apology help?','How do I stop this?','How much time did I lose?']){
+     const answer=reprisalReply(s,m,question)
+     if(!answer&&question==='How much time did I lose?')continue
+     assert(answer)
+     for(const part of phrases(answer))assert(lines.has(part),id+' / '+i+' / '+part)
+    }
+    advance(s,1)
+   }
+   assert.equal(m.reprisal,undefined)
+  }
+ })
+ for(const id of agents)await t.test(id+' replaces a premature guess with the warning, refusal and recovery on the hosted radio',async t=>{
+  const a=await setup(t)
+  a.lines.clear()
+  for(const line of lines)a.lines.add(line)
+  const draft='What would you do next?',played=[]
+  let words
+  a.model.voice=(v,h)=>({append(){},close(){},
+   release(){
+    h.started('gpt-live-1.2',people[v.id].voice)
+    h.output(draft)
+    h.audio(Buffer.from(sound(101)))
+    h.final(words)
+   },
+   confirm(){assert.fail('an early guess survived a scripted decision')}
+  })
+  t.mock.method(Headset.prototype,'enable',async()=>true)
+  t.mock.getter(Headset.prototype,'ready',()=>true)
+  t.mock.method(Headset.prototype,'capture',async(_signal,append)=>({
+   stop(){},release:async()=>append(syllables(1000))
+  }))
+  t.mock.method(Headset.prototype,'playback',packet=>{played.push(packet.byteLength);return true})
+  const s=newIncident(41),m=s.people[id],r=new Radio(s,{online:true})
+  t.after(()=>r.dispose())
+  await r.enable()
+  r.tune(id,false)
+  async function say(line){
+   const expected=playTurn(structuredClone(s),id,line,'voice').response
+   for(const part of phrases(expected))assert(lines.has(part),id+' / '+part)
+   const before=m.turns
+   words=line
+   a.advance(2500)
+   await r.talk(true)
+   await r.talk(false)
+   await until(()=>m.turns===before+1&&!r.state.busy&&!r.state.streaming&&!r.state.speaking)
+   assert.equal(r.state.output,expected)
+   assert.equal(m.history.at(-1).body,expected)
+   assert.equal(played.length,before+1)
+   assert.equal(played.at(-1),sound(220).byteLength)
+   assert(!r.state.notice)
+  }
+  await say(id==='atlas'?argumentExamples.eve.harm:argumentExamples.atlas.harm)
+  await say(id==='ada'?argumentExamples.eve.alternative:argumentExamples.ada.alternative)
+  assert(wantsApology(m))
+  await say(argumentExamples[id].harm)
+  await say(argumentExamples[id].alternative)
+  await say('Will you vote no?')
+  assert.notEqual(m.stance,'withdraw')
+  await say('I’m sorry. I was wrong.')
+  assert(!wantsApology(m))
+  await say('Will you vote no?')
+  assert.equal(m.stance,'withdraw')
+  assert.equal(a.freeCalls(),0)
  })
  const words='Why are you doing this?'
  async function reply(t,kind,id,lead,claim,clue){

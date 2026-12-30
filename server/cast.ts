@@ -6,6 +6,7 @@ import {defect,documentFor} from '../shared/story/evidence.ts'
 import {messages} from '../shared/story/conversation.ts'
 import {LIMIT,promises,type Story} from '../shared/story/protocol.ts'
 import {accepts,willingToSpeak} from '../shared/story/judgment.ts'
+import {wantsApology} from '../shared/story/debate.ts'
 import {clueLocation,hintFor,withoutMapHint} from '../shared/story/markers.ts'
 import {reservation,testimonyStatus} from '../shared/story/reservations.ts'
 import type {Scene} from '../shared/radio/scene.ts'
@@ -129,6 +130,7 @@ export function liveConversation(v:Scene,line?:string) {
  if(line)input.push({type:'message',role:'user',content:[{type:'input_text',text:line}]})
  // Entries with user-supplied strings must never become trusted directions.
  const board={room:facts.operatorRoom,timeLeft:facts.timeLeft,decision:facts.yourDecision.stance,
+  ...(facts.negotiation?{negotiation:facts.negotiation}:{}),
   public:facts.publicBoard,received:facts.received,relayed:facts.relayedStatements,
   nextAmbulanceTest:facts.nextAmbulanceTest,trust:facts.trust,retaliation:v.reprisal,
   changedMind:v.withdrawn.includes(v.id),sawEvidence:v.debate?.clue,mapPin:facts.yourMapPin,
@@ -154,6 +156,7 @@ function yourDecision(s:Story,id:Agent){
  if(m.stance==='withdraw')return {stance:'withdrawn',reason:m.reason}
  const ready=accepts(s,{...m,petition:true})
  if(ready)return {stance:'ready if asked',reason:ready}
+ if(wantsApology(m))return {stance:'holding',reason:'waiting for an apology for mixing up channels'}
  const broken=m.offers.find(p=>p.status==='broken')
  if(broken)return {stance:'holding',reason:'broken agreement',terms:promises[broken.target]}
  if(m.trust<0&&!m.heard.length&&!kept(m))return {stance:'holding',reason:'no trusted evidence'}
@@ -180,6 +183,8 @@ export function brief(v:Scene) {
   district:s.case.district,rollout:s.case.deadline,
   ownPriority:motive(m), trust:m.trust<0?'guarded':m.trust>2?'growing trust':'cautious',
   pointsRaised:v.debate, yourCountermeasure:v.reprisal,
+  negotiation:wantsApology(m)?'Waiting for an apology for confusing us. Keep the points already made.':
+   m.relisten&&!m.debate?.clue&&!m.debate?.alternative&&!m.debate?.harm?'They apologized. Listen for what matters to you.':undefined,
   publicBoard:{
    withdrawn:v.withdrawn,dispatch:dispatch(s),feed:s.feed,cradleProtected:powered(s),capsule:s.tape,
    signed:signed(s),anonymized:s.release,escrow:s.access,accountByEve:s.testimony,

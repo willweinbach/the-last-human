@@ -381,7 +381,7 @@ test('a long answer does not spend another caller’s air under a fast clock',t=
   const {s,radio,step,until,close}=run(41)
   until(29)
   if(fast){
-   warn(s,s.people.eve,'insult')
+   warn(s,s.people.eve,'lie')
    until(49)
    assert.equal(s.people.eve.reprisal?.phase,'active')
   }

@@ -18,7 +18,8 @@ import {testimonyStatus} from '../../shared/story/reservations.ts'
 import {dawnWord} from '../../shared/story/dawn.ts'
 import {promisedCompany} from '../../shared/story/memory.ts'
 import {documentFor, fileNames, leverageFor, pulseSymbols, anonymousMask, privateMask} from '../../shared/story/evidence.ts'
-import {persuaded} from '../../shared/story/debate.ts'
+import {blocked as fileBlock} from '../../shared/story/reprisal.ts'
+import {linesSpent, persuaded, wantsApology} from '../../shared/story/debate.ts'
 import {argumentsFor} from './arguments.ts'
 import {isFile, promises, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
 import {comparison, shiftResult, type ShiftRecord} from './comparison.ts'
@@ -332,6 +333,15 @@ function replies(s: Story) {
     list.push(['apology', 'I’m sorry. I was wrong.'])
   if (s.transfer?.from === id) list.unshift(['cancel', 'Cancel the standby request.'])
   if (s.active === id && pendingVote(s, id)) list.unshift(['wait', 'Wait for my signal before you vote no.'])
+  if (wantsApology(m)) {
+    const at = list.findIndex(([action]) => action === 'apology')
+    if (at >= 0) list.splice(at, 1)
+    list.unshift(['apology', 'I’m sorry. I was wrong.'])
+  }
+  if (m.relisten && !wantsApology(m) && !linesSpent(m) && !persuaded(m) && m.stance === 'connect') {
+    const at = list.findIndex(([action]) => action === 'personal')
+    if (at >= 0) list.unshift(...list.splice(at, 1))
+  }
   if (m.reprisal) {
     const repair = m.reprisal.cause === 'broken' ? 'I broke my promise. Can we renegotiate our deal?'
       : m.reprisal.cause === 'lie' ? 'I lied. I’m sorry.'
@@ -376,7 +386,7 @@ export function quick(s: Story, navigation = '') {
 }
 
 function archive(s: Story, id: Agent) {
-  const blocked = s.people.atlas.reprisal?.phase === 'active'
+  const blocked = fileBlock(s, 'atlas')
   const m = s.people[id]
   const available: (FileID | Agent)[] = [...s.inventory, ...agents.filter(id => s.people[id].message)]
   return `<div class="scroll stack">

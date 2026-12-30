@@ -27,21 +27,74 @@ export function consentPlan(q:string){
    (!/^ask /.test(topic)||topic!==plan||/\b(?:consent|permission)$/.test(topic))
 }
 
+// Normalize common dropped-apostrophe ASR contractions before negation and
+// rejection checks so missing punctuation cannot invert or miss a claim.
+function normalizeSpoken(q:string){
+ return q.replace(/\b(don|won|can|didn|doesn|wouldn|couldn|shouldn|isn|aren|wasn|weren|haven|hasn|hadn)t\b/g,"$1't")
+  .replace(/\byoure\b/g,"you're").replace(/\byoull\b/g,"you'll").replace(/\btheyre\b/g,"they're")
+  .replace(/\bthats\b/g,"that's").replace(/\btheres\b/g,"there's").replace(/\bive\b/g,"i've").replace(/\bim\b/g,"i'm")
+  .replace(/\bill (?=(?:stay|take|do|help|sign|save|keep|put|answer|go|be|make|tell|give|back|protect|test|run|check|handle|watch|carry|show|bring|leave|let|stop|call|get)\b)/g,"i'll ")
+}
+const spokenFiller=/^(?:(?:um+|uh+|erm+|hmm+|oh|actually|well|hey|i mean|and|but|right|okay|ok|alright|so(?! (?:what|be)\b)|you know(?! (?:what|how|who|why|where|that)\b)|like(?! i\b)|listen(?! to\b)|look(?! at\b)) )+/
+const agreeing=/\b(?:okay|ok|alright|right)\b/
+// "Okay" can start an objection or signal agreement. Speech recognition
+// often loses the comma. Look for a consequence, question or remedy
+// following the condition instead of relying on the pause.
+function acceptsCondition(body:string){
+ if(!/^(?:with|without|if)\b/.test(body))return false
+ // After "if", require a condition before looking for a consequence.
+ // A subject by itself ("everyone in the hospital") can be quite long.
+ const boundary=body.startsWith('if ')?/^if .*?\b(?:cut|kill|shut|turn|go|goes|trust|die|dies|sounds?|stops?|loses?|fails?|posts?|leaks?|publishes?|out|down|off|dark|dead|gone)\b/.exec(body):undefined
+ if(body.startsWith('if ')&&!boundary)return true
+ const tail=boundary?body.slice(boundary[0].length):body.split(' ').slice(3).join(' ')
+ // "Okay if the hospital loses power" accepts it. A second clause
+ // ("... who will get help?" or "... the children will die") objects.
+ return !/\b(?:how|who|why|what|where|then|trace|route|send|notify|there (?:won't|will|would)|\w+ (?:can|could|will|would|won't|can't|cannot|might|disappears?|vanishes|misses|loses|dies))\b/.test(tail)
+}
+
+// Keep explicit support for the harm out of both the phrase matcher and
+// the whole-sentence fallback, even when a live interpretation suggests it.
+export function endorsesHarm(line:string){
+ const opening=spokenFiller.exec(line)?.[0]??''
+ const body=line.slice(opening.length).replace(/^(?:ada|atlas|eve) /,'')
+ const q=body.replace(/^(?:(?:then|just|please|go (?:on|ahead) and|let's|i say|we should|you should) )+/,'')
+ const outcome=/\b(?:die|dies|dead|suffer|freeze|burn|drown|go dark|loses? power|go without power|kill|erase|destroy|fail|be erased)\b/
+ if(outcome.test(q)){
+  if(/\b(?:for all i care|should (?:just )?(?:die|suffer|go dark)|(?:fine|okay) by me)\b/.test(q))return true
+  if(/^(?:let|have|i (?:hope|want|wish))\b/.test(q)&&
+     !/\b(?:not|don't|never|won't|nobody|no one|before|prevent|stop|protect|save|avoid)\b/.test(q))return true
+ }
+ // An imperative with a consequence ("Cut the grid and you go dark")
+ // can be a warning. An instruction to cut it by itself cannot.
+ if(/^(?:cut|kill|shut off|turn off|turn) (?:the )?(?:power|electricity|grid|lights)\b/.test(q)&&
+    !/\b(?:on|and|or|instead)\b/.test(q))return true
+ return agreeing.test(opening)&&(
+  /^(?:cut|kill|shut|turn|pull|switch|flip)\b(?!.*\band (?:you|they|there|no one|nobody|the)\b)/.test(q)||
+  /^(?:do(?! you\b)|by|go(?! (?:on air|public|to)\b))\b/.test(q)||acceptsCondition(q))
+}
+
 export function assertions(id:Agent,words:string) {
  const result:string[]=[]
  const spoken=withoutQuotes(words).replace(/[’‘]/g,"'")
  if(/^(?:ada|atlas|eve)\b/.test(plain(spoken))&&!plain(spoken).startsWith(id+' '))return result
  let previous=''
  for(const sentence of spoken.split(/[.?!;…\n]+/)){
-  let q=plain(sentence).replace(new RegExp('^'+id+' '),'').replace(closing,'')
+  let q=normalizeSpoken(plain(sentence)).replace(new RegExp('^'+id+' '),'').replace(closing,'')
   if(/\b(?:power|electricity|grid)$/.test(previous))q=q.replace(/\b(needs?|rely on) it\b/,'$1 power')
   previous=q
   if(/^why (?:do|would|did|will|are) you (?:want to |plan to |going to )?(?:shut down|cut|turn off|shut off|kill|disable) (?:the |all |our )?(?:power|power grid|lights|phones|cell service|grid)$/.test(q))continue
   if(/^i(?: will|'ll| promise to) test (?:the |a )?route for (?:the )?(?:next )?ambulance$/.test(q))continue
   // Do not turn a question about an existing fact or a choice into a proposal.
   if(/^(?:how did|when did|which|do you (?:have|get|want|remember|prefer)|who did)\b|\bwhich (?:one|version|copy)\b/.test(q))continue
+  if(!q||hearsay.test(q)||dismissed.test(q)||disputed.test(q)||unsafe.test(q)||endorsesHarm(q))continue
+  // Hear what follows a spoken hesitation, unless it only agrees.
+  const opening=spokenFiller.exec(q)?.[0]??''
+  const body=q.slice(opening.length).replace(new RegExp('^'+id+' '),'')
+  if(opening&&body.split(' ').length>=3){
+   if(unsafe.test(body)||disputed.test(body)||rejected(body))continue
+   q=body
+  }else if(rejected(q))continue
   const concrete=/^(?:what happens to (?:a |the |our |those )?(?:patients?|hospital|babies|kids|newborns?|people)|maybe (?:we |you )?(?:try|send|let|give|take)|if we (?:leave|keep) (?:the )?(?:power|lights|grid) on)\b/.test(q)
-  if(!q||hearsay.test(q)||dismissed.test(q)||disputed.test(q)||unsafe.test(q)||rejected(q))continue
   if(id==='eve'&&(copyRisk.test(q)||survivalRisk.test(q))){result.push(q);continue}
   // An actual proposed remedy or challenge can take the form of a question.
   // Preserve hypotheticals about a fact, quotes and guesses as non-actions.
@@ -82,6 +135,7 @@ const service=/\b(?:help|calls?|phones?|emergenc\w*|rescue|911|ambulances?|lines
 export function flaw(id:Agent,q:string) {
  switch(id){
   case 'ada':{
+   if(/^my (?:mother|father|brother|sister|child|son|daughter)(?:'s|s| is)? in (?:the )?(?:icu|intensive care|critical care)(?: tonight| to night| right now)?$/.test(q))return true
    if(/\b(?:ten|10|eleven|11|dozens?|hundreds?|thousands?|more than \d+|\d\d+|far more|twice as many)\b/.test(q)&&
      /\b(?:on (?:the |those |breathing )?machines?|on (?:life support|ventilators?)|ventilators?|breath\w* (?:with|through|by)|patients?|in (?:the )?(?:icu|hospital))\b/.test(q)&&
      !/^(?:how many|what time|did you|were there|are there|who were)\b/.test(q))return true

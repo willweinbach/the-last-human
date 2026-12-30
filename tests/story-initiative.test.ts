@@ -108,15 +108,15 @@ test('the pressure threshold is a clock event, independent of subsequent clicks'
  assert(!exchange(s,'eve','Withdraw or I will pull the switch.').accepted)
  assert.equal(s.people.eve.reprisal?.phase,'warning')
  const slow=structuredClone(s)
- // Eve's 30 seconds of double speed cost 30 seconds of real play.
- advance(s,499.9)
+ // Eve's 8 and 30 seconds of double speed cost 38 seconds of real play.
+ advance(s,491.9)
  assert(Math.abs(s.t-529.9)<1e-8)
  assert.equal(s.people.eve.stance,'connect')
  advance(s,1)
  assert.equal(s.people.eve.stance,'withdraw')
  assert(!s.people.eve.open)
  assert.equal(s.people.eve.convincedAt,530)
- for(let i=0;i<5009;i++)advance(slow,.1)
+ for(let i=0;i<4929;i++)advance(slow,.1)
  assert.deepEqual(s.log,slow.log)
  execute(s,'kill','lower')
  assert.equal(s.people.eve.stance,'connect')

@@ -220,7 +220,7 @@ export class Cues {
     const system=tripTarget(b)
     if(system&&b.signal){
       const restored=b.signal==='intervention'||b.signal==='reprisal-defused'&&interruptedTrip(s,b)
-      if(!this.stopped&&!s.ending)this.reprisal(system,restored?'reprisal-end':b.signal,this.bearing(system))
+      if(!this.stopped&&!s.ending)this.reprisal(system,restored?'reprisal-end':b.signal==='reprisal-warning'&&b.until!==undefined?'reprisal-start':b.signal,this.bearing(system))
       return
     }
     const target=b.atStation??(id?channel[id]:'vote')

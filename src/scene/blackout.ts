@@ -1,7 +1,7 @@
 import {clamp,isAgent,type Room,type Vec} from '../../shared/site.ts'
 import type {Light} from '../../shared/level.ts'
 import type {Beat,Story} from '../../shared/story/protocol.ts'
-import {activeSeconds,secondsUntil} from '../../shared/story/reprisal.ts'
+import {activeSeconds,blocked,effectEnd,secondsUntil} from '../../shared/story/reprisal.ts'
 
 // When a second robot intervenes, the system that comes back belongs to
 // the attacker. The ally is only the voice on the radio.
@@ -16,7 +16,7 @@ export function interruptedTrip(s:Story,end:Beat){
  if(!target)return
  for(let i=s.log.lastIndexOf(end)-1;i>=0;i--){
   const e=s.log[i]
-  if(tripTarget(e)===target)return e.signal==='reprisal-start'?e:undefined
+  if(tripTarget(e)===target)return e.signal==='reprisal-start'||e.signal==='reprisal-warning'&&end.at<(e.until??0)?e:undefined
  }
 }
 
@@ -53,7 +53,7 @@ export function reserveLight(lamps:Light[],room:Room,eye:Vec,view:Vec) {
 // transfer and a resumed game starts at the right point in the outage.
 export function blackoutLevel(s:Story){
  const trip=s.people.ada.reprisal
- if(trip?.phase==='active')return smooth(Math.min((s.t-trip.since)/.32,secondsUntil(s,trip.until)/2.4))
+ if(trip&&blocked(s,'ada'))return smooth(Math.min((s.t-trip.since)/.32,secondsUntil(s,effectEnd(s,'ada')!)/2.4))
  if(!s.ending)for(let i=s.log.length-1;i>=0&&s.t-s.log[i].at<1;i--){
   const end=s.log[i]
   if(end.signal!=='reprisal-defused'&&end.signal!=='intervention'||tripTarget(end)!=='ada')continue

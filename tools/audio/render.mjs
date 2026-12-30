@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 import { cartBounds } from './fixture.ts'
+import { cuts } from '../../src/audio/cuts.ts'
 
 process.env.PLAYWRIGHT_BROWSERS_PATH??=resolve('.local/playwright')
 const engine=process.env.ENGINE||'chromium'
@@ -173,9 +174,9 @@ try{
         const move={...still}
         if(test==='reel'){
           if(at(0)){face('call');act('call')}
-          if(at(1)||at(9))act('call','play')
-          if(at(11))mixer.stopRecording()
-          if(at(12))act('echo')
+          if(at(1)||at(10))act('call','play')
+          if(at(12))mixer.stopRecording()
+          if(at(13))act('echo')
           r.speaking=t>=2.85&&t<4.25
           if(t>=2.85&&t<4.8)r.output='Transmission'
         }
@@ -497,9 +498,9 @@ try{
       assert.ok(stop>1.53&&stop<1.76)
       for(const {t,time,distances} of rows){
         if(t>=3&&t<4.8)assert.equal(time,stop)
-        if(t<1||t>=8.8&&t<9||t>=11)assert.equal(time,null)
+        if(t<1||t>=9.8&&t<10||t>=12)assert.equal(time,null)
         if(time!==null){
-          assert.ok(time>=previous&&time<=5.135465)
+          assert.ok(time>=previous&&time<=cuts.witness.june[1])
           total+=.1905*(time-previous)
         }
         previous=time??0

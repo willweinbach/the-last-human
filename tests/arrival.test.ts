@@ -10,6 +10,7 @@ import {warn} from '../shared/story/reprisal.ts'
 import {hospitalGreeting} from '../shared/story/conversation.ts'
 import {Radio} from '../src/radio/index.ts'
 import {Sound} from '../src/audio/index.ts'
+import {cuts} from '../src/audio/cuts.ts'
 
 function driver(t:TestContext,{alarm=true}={}){
   let now=10
@@ -45,7 +46,7 @@ test('the tape at 6, 8 or 10 seconds finishes with two quiet seconds, Ada once, 
     }
     const stop=s.t
     assert.equal(sound.air.completed,1)
-    assert(stop-at>=5.3)
+    assert(stop-at>=cuts.witness.june[1]+.2&&stop-at<cuts.witness.june[1]+.3)
     while(s.t<36){
       step(.05)
       if(sound.announcement)heard.add(sound.announcement)
@@ -232,11 +233,17 @@ test('parking a robot during June preserves the tape and the original time of th
   play()
   until(30)
   radioBeat(s,'atlas','I found a message from the hospital.')
-  until(34)
+  // Keep the last plea audible, then leave the same two seconds of quiet
+  // regardless of the length of the recorded call.
+  const end=29+.22+cuts.witness.june[1]
+  until(end-.05)
   assert(sound.recording&&!radio.state.output)
-  until(36)
+  until(end+.05)
+  assert(!sound.recording&&!radio.state.output)
+  assert.equal(sound.air.completed,1)
+  until(end+1.95)
   assert(!radio.state.output)
-  until(37)
+  until(end+2.5)
   assert.match(radio.state.output,/hospital/)
   assert.equal(s.people.atlas.history[0].at,30)
   close()

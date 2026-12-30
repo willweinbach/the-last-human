@@ -69,10 +69,9 @@ The shot profiles are deliberate. June’s bedroom and the vigil use the same ra
 
 [Performances](audio/performances.json) lists the voice sessions. The timed transcripts above contain the actual edits. First Call opens on the unhurried original performance. The failed connection takes up the last second of a single shot. The engineer confronts Ada directly. The guide and radio handle the instructions after the cut to play. After a full watch Ada asks “The hospitals go dark too. Am I wrong again?” on the radio. The pickup uses her existing performances in `ada-invitation-2` (1.990–3.887 s) and `ada-first-1` (6.130 s through the end). Skipping or losing the film keeps her longer introduction. Both versions accept the same answers.
 
-The in-game evidence player has a fixed slot. [recording.py](recording.py) adapts the same take for the evidence bank. Keep its words identical to the unabridged call. If the performance changes, rebuild the evidence and dialogue tracks, check the waveform and align the disconnect tone to the change on the phone at frame 161.
+June’s [original 5.92-second call](audio/june.mp3) plays at the same speed in both the film and the desk recorder. The recorder adds its own telephone filtering. When changing the performance, align the disconnect tone to frame 161, update the witness cut points and caption timing, then rebuild the evidence bank and mix. The waveform generator stamps the audio URL to keep Eve’s adjacent recording synchronized after a release.
 
 ```sh
-python "$C/recording.py"
 python tools/audio/press.py --witness
 python "$C/mix.py"
 ```

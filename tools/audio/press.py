@@ -454,8 +454,8 @@ def foley():
 
 def emergency_call():
     # Exactly the same performance, breath and timing as First Call.
-    line=take(Path('Cinema/Afterlight/audio/call-041.flac')).mean(1)
-    assert len(line)==round(F*5.135465)
+    line=take(Path('Cinema/Afterlight/audio/june.mp3')).mean(1)
+    assert len(line)==round(F*5.92)
     wire=normal(filt(line,290,4200,4))
     voice=.50*normal(filt(line,120,7700))+.57*wire
     add(voice,.068,wire,.045)

@@ -1,5 +1,6 @@
 import { clamp, seeded, type Room } from '../../shared/site.ts'
 import { cuts } from './cuts.ts'
+import { witnessCut } from '../../shared/trace.ts'
 import { arrival, finishes, place, type Ear, type Field, type Position } from './space.ts'
 
 type Bank=keyof typeof cuts
@@ -190,7 +191,9 @@ export class Mixer {
     await Promise.allSettled(banks.map(async bank=>{
       let data=decoded.get(bank)?.deref()
       if(!data){
-        const res=await fetch('/audio/'+bank+'.mp3',{signal:this.controller.signal})
+        // The recording and the offsets into the same MP3 must change together.
+        const revision=bank==='witness'?'?cut='+witnessCut:''
+        const res=await fetch('/audio/'+bank+'.mp3'+revision,{signal:this.controller.signal})
         if(!res.ok)return
         const bytes=await res.arrayBuffer()
         if(this.destroyed)return

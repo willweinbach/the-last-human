@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { statSync } from 'node:fs'
+import { statSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { witnessCut, witnessSeconds } from '../shared/trace.ts'
 import { newIncident } from '../shared/story/core.ts'
 import { execute, inspect } from '../shared/story/consoles.ts'
 import { Walking } from '../shared/walk.ts'
@@ -183,8 +185,10 @@ test('June reel stays synchronized across start, game pause, radio interruption,
   assert.ok(Math.abs(tick(4.68)!-(held!+1))<.0001)
   play()
   assert.equal(audio.tapeTime,0)
-  assert.ok(Math.abs(tick(10.03)!-5.13)<.0001)
-  assert.equal(tick(10.04),undefined)
+  const duration=cuts.witness.june[1]
+  const end=4.68+.22+duration
+  assert.ok(Math.abs(tick(end-.01)!-(duration-.01))<.0001)
+  assert.equal(tick(end+.01),undefined)
   play()
   audio.stopRecording()
   assert.equal(audio.tapeTime,undefined)
@@ -260,6 +264,14 @@ test('Outgoing words pause both recordings until the subtitle area is free',()=>
   }
 })
 
+test('the tape, waveform and cache key match the full opening performance',()=>{
+  assert.equal(cuts.witness.june[1],5.92)
+  assert.equal(witnessSeconds,cuts.witness.june[1])
+  const file=readFileSync(new URL('../public/audio/witness.mp3',import.meta.url))
+  assert.equal(witnessCut,createHash('sha256').update(file).digest('hex').slice(0,16))
+  assert.ok(cuts.witness.echo[0]>cuts.witness.june[0]+witnessSeconds+.08)
+})
+
 test('the recorder plays all four sentences from June’s call and pages with the saved audio',()=>{
   const s=newIncident(41),sound=new Sound(s,{muted:true}),walk=new Walking([])
   sound.action('call',inspect(s,'call'))
@@ -274,13 +286,14 @@ test('the recorder plays all four sentences from June’s call and pages with th
   const second=sound.caption.indexOf('I can'),third=sound.caption.indexOf('Please,')
   const last=sound.caption.lastIndexOf('Please.')
   assert.ok(first>0&&first<second)
-  assert.ok(at(.85)<second)
-  assert.ok(at(1.03)>=second)
-  assert.ok(at(2.48)<third)
-  assert.ok(at(2.66)>=third)
-  assert.ok(at(4.25)<last)
-  assert.ok(at(4.43)>=last)
-  assert.equal(at(5.15),undefined)
+  assert.ok(at(1.2)<second)
+  assert.ok(at(1.38)>=second)
+  assert.ok(at(2.85)<third)
+  assert.ok(at(3.03)>=third)
+  assert.ok(at(4.93)<last)
+  assert.ok(at(5.11)>=last)
+  assert.ok(at(5.9)>=last)
+  assert.equal(at(5.93),undefined)
   sound.dispose()
 })
 

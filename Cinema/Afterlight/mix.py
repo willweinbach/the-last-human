@@ -111,8 +111,8 @@ class Print:
 
 def opening():
     p=Print('first-call')
-    # Give the entire performance the room it had at the microphone. The
-    # in-game evidence bank still has a separate, shorter playback slot.
+    # Keep the complete performance. The evidence player uses the same take
+    # at the same speed, including the breath before the first plea.
     p.actor('june',.813,0,5.92,-17.5,kind='phone')
     p.actor('engineer',8.01,0,2.49,-17.82)
     p.actor('challenge',11.52,0,1.89,-17.73)

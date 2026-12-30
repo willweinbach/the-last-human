@@ -32,7 +32,7 @@ The timeline plays a finished print. To change a shot, render its 3D scene, grad
 
 ## Rebuilding the films
 
-The game uses finished movies. The following steps are for editing or reproducing the production. Run from the repository root on a Mac with Blender 5.3.1 on PATH, Python 3.13, Node 24 or later, a C++17 compiler, and FFmpeg and ffprobe with libx264 and ProRes support. The instrument faces use DIN Alternate Bold. The time cards use Avenir Next. Allow room for 2,160 16-bit PNGs, 29 sets, ProRes files and an additional 35 GiB of disk reserve. Blender runs one camera at a time.
+The game uses finished movies. The following steps are for editing or reproducing the production. Run from the repository root on a Mac with Blender 5.3.1 on PATH, Python 3.13, Node 24 or later, a C++17 compiler, and FFmpeg and ffprobe with libx264 and ProRes support. The instrument faces use DIN Alternate Bold. The time cards use Avenir Next. Allow room for 2,160 16-bit PNGs, 22 camera files, ProRes files and an additional 35 GiB of disk reserve. Blender runs one camera at a time.
 
 In a fresh checkout with access to the private release assets, run the following. Skip `--game` when the current game is already installed. An existing `--studio` restore includes both archives.
 
@@ -57,11 +57,13 @@ For an inexpensive three-frame lighting test, choose a separate directory. Set S
 
 ```sh
 SRC="$PWD/$R/Originals" blender -b --factory-startup --disable-autoexec \
-  --python-exit-code 1 -P "$C/expose.py" -- on-pair \
+  --python-exit-code 1 -P "$C/future.py" -- on-pair \
   --proofs --width 1280 --samples 12 --out "$R/study"
 ```
 
-Use the same command with `scene.py` and one of the opening camera names for a close study of the bedroom, station, Ada, hospital or city.
+Use `scene.py` for any of the six opening shots, `future.py` for the hospital blackout and both terrace sequences, and `expose.py` for the remaining ending shots. The production runner makes this selection from the roll name.
+
+The shot profiles are deliberate. June’s bedroom and the vigil use the same rabbit, fabric and paper. The reserve indicator on the monitor is down to its last segment at the blackout. The marigolds in Daybreak grow in the same planters beside the queue in Blackout. The animated cut from the two-shot to the paper in the recipient’s hand occurs at frame 121 of the exchange. Keep the two cameras on the same performance clock.
 
 ### Sound and picture continuity
 

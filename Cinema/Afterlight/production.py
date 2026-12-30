@@ -25,6 +25,19 @@ CLOSE = {'heard', 'breath', 'upstairs', 'waiting', 'on-pair', 'on-gift', 'out-ta
 TERRACE = {'garden','horizon','pair','gift','line','tap','vigil'}
 
 
+def program(shot):
+    stage = ROLLS[shot][1]
+    if shot in OPENING:return HERE/'scene.py'
+    if stage in TERRACE or shot=='out-bed':return HERE/'future.py'
+    return HERE/'expose.py'
+
+
+def scans(name):
+    paths = sorted((ROOT/'assets').glob(name+'_*.jpg'))
+    assert len(paths)==3, name
+    return paths
+
+
 def digest(path):
     with path.open('rb') as f:
         return hashlib.file_digest(f,'sha256').hexdigest()
@@ -39,9 +52,7 @@ def sources(shot, stages=STAGES):
             record.append(HERE/'fabrics.py')
             textiles=['white_oak_veneer','rough_linen'] if stage.startswith('june-') else ['cotton_jersey','rough_linen']
             for cloth in textiles:
-                maps=sorted((ROOT/'assets').glob(cloth+'_*.jpg'))
-                assert len(maps)==3
-                record.extend(maps)
+                record.extend(scans(cloth))
         if stage.startswith('june-'):
             record.append(HERE/'folds.py')
         if shot=='heard':record.append(HERE/'portrait.py')
@@ -49,6 +60,20 @@ def sources(shot, stages=STAGES):
             record.extend((HERE/'bedside.py', HERE/'cast.py', ROOT/'assets/woman-in-sweater.glb'))
         if shot in ('two-blocks','ten-minutes'):
             record.append(HERE/'weather.py')
+    if stage in TERRACE:
+        record.extend([HERE/'future.py',HERE/'petals.py',HERE/'fabrics.py',HERE/'patina.py'])
+        record.extend(scans('white_oak_veneer')+scans('concrete_floor_01'))
+        if shot.startswith('on-') or stage=='vigil':
+            record.append(HERE/'folds.py')
+        if stage=='vigil':
+            record.append(stages/'june-call/june-call-v002.blend')
+            record.extend(scans('rough_linen'))
+        elif shot.startswith('out-'):
+            record.extend(scans('rust_coarse_01'))
+    if shot=='out-bed':
+        record.extend([HERE/(m+'.py') for m in ['future','sets','crane','cast','fabrics','bedside']])
+        record.extend(scans('rough_linen')+scans('cotton_jersey'))
+        record.append(ROOT/'assets/woman-in-sweater.glb')
     if stage in PLANS:
         name = stage+'-'+PLANS[stage]['stage']+'.blend'
         record.append(stages/stage/name)
@@ -122,7 +147,7 @@ def expose(shot,args):
     if not complete:
         print('Shooting',shot,flush=True)
         cmd=[args.blender,'-b','--factory-startup','--disable-autoexec','-t',str(args.threads),
-             '--python-exit-code','1','-P',str(HERE/('scene.py' if shot in OPENING else 'expose.py')),'--',shot,
+             '--python-exit-code','1','-P',str(program(shot)),'--',shot,
              '--stages',str(args.stages),'--out',str(args.out),'--width','2560',
              '--samples','48' if shot in CLOSE else '36']
         if not stage.is_file():cmd.append('--save')

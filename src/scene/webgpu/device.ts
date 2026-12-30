@@ -11,15 +11,27 @@ export async function acquire(q: Quality, touch: boolean) {
   const gpu = navigator.gpu
   if (!gpu) return
   const memory = (navigator as Navigator & {deviceMemory?: number}).deviceMemory
-  const adapter = await gpu.requestAdapter().catch(() => null)
-  if (!adapter) return
-  const small = smallScene(q, touch, memory, adapter.limits.maxBufferSize) ||
-    adapter.limits.maxTextureDimension2D < 8192 || adapter.info?.isFallbackAdapter
-  const device = await adapter.requestDevice({
-    label: 'Kestrel',
-    requiredLimits: small ? {} : {maxBufferSize: fullLimit}
-  })
-  return {device, small: !!small, format: gpu.getPreferredCanvasFormat()}
+  // On a hybrid laptop, give the browser a chance to select the discrete
+  // adapter. Leave phones on their normal power policy. If a larger device
+  // request fails, ask a fresh adapter for the bounded WebGPU edition.
+  const preferFast = !touch && q !== 'compact'
+  let bounded = false
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const fast = preferFast && !attempt
+    const adapter = await gpu.requestAdapter(fast ? {powerPreference:'high-performance'} : {}).catch(() => null)
+    if (!adapter) {
+      if (fast) continue
+      return
+    }
+    const small = bounded || smallScene(q, touch, memory, adapter.limits.maxBufferSize) ||
+      adapter.limits.maxTextureDimension2D < 8192 || !!adapter.info?.isFallbackAdapter
+    const device = await adapter.requestDevice({
+      label: 'Kestrel',
+      requiredLimits: small ? {} : {maxBufferSize: fullLimit}
+    }).catch(() => undefined)
+    if (device) return {device, small, format: gpu.getPreferredCanvasFormat()}
+    bounded = true
+  }
 }
 
 export function buffer(device: GPUDevice, usage: number, data: ArrayBufferView, label: string) {

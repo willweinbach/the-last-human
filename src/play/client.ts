@@ -2,6 +2,8 @@ import {choices, commands, glyph, labels, rebind, standard, type Command} from '
 import {hospitalGreeting} from '../../shared/story/conversation.ts'
 import {afterFirstCall} from '../radio/calls.ts'
 import {Film, endingFilm} from './film.ts'
+import {firstPicture, openingAudio} from './entry.ts'
+import {fetchPhone} from '../scene/phone-pack.ts'
 import {GameAnalytics, type Entry} from './game-analytics.ts'
 import {markEntry, pendingEntry, restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
 import {carriedKey} from './transition.ts'
@@ -121,6 +123,9 @@ export class Client {
   private titleRoom = new TitleRoom($('#poster'), shift, portrait)
   opening = $('#opening')
   private firstLine = hospitalGreeting
+  private soundReady?: Promise<void>
+  private greeting?: Promise<void>
+  private transfer?: {controller: AbortController, archive?: Promise<Blob>}
   // Only the player's natural end event completes the story. Skip, media
   // errors, new shifts without an opening and recovery keep the full lead.
   film = new Film(failed => this.skipFilm(failed, !failed))
@@ -130,6 +135,7 @@ export class Client {
   private arrivedAt = 0
   load = $('#wait')
   stage = $('#stage')
+  private progress = $<HTMLProgressElement>('#entry-progress')
   canvas = $<HTMLCanvasElement>('#view')
   drawer = $('#drawer')
   modal = $('#modal')
@@ -470,12 +476,14 @@ export class Client {
     })
     this.sound = new Sound(this.s, this.pref)
     this.applyPreferences()
-    void this.sound.enable()
+    this.loading = true
+    this.soundReady = this.sound.enable()
+    // Network availability is independent of the first recorded line.
     void this.radio.enable()
     this.enter(film ? 'opening' : 'wait')
     if (!resume) markEntry(this.seed, film || needsBriefing ? 'briefing' : watched ? 'watched' : 'skipped')
     this.firstLine = film || watched ? afterFirstCall : hospitalGreeting
-    if (!resume) this.radio.prepareGreeting('ada', this.firstLine)
+    if (!resume) this.greeting = this.radio.prepareGreeting('ada', this.firstLine, film ? hospitalGreeting : undefined)
     if (film) {
       this.metrics.openFilm('first-call', false)
       this.film.start()
@@ -500,10 +508,15 @@ export class Client {
     const size = this.camera && this.cameraMatches && this.camera.options.sizing === this.sizing
       ? [this.canvas.width, this.canvas.height]
       : pictureSize(this.pref, this.sizing, innerWidth, innerHeight, devicePixelRatio, limit)
-    text($('#picture-size', this.modal), size.join(' × '))
+    const mode = this.camera && this.cameraMatches ? (this.camera.renderer === 'webgpu' ? 'WebGPU' : 'Software') : ''
+    text($('#picture-size', this.modal), size.join(' × ') + (mode ? ' · ' + mode : ''))
   }
   async prepare(resume = false) {
     const generation = ++this.generation
+    // A driver failure can synchronously start a replacement camera while
+    // this one is still opening. Both can read the same immutable archive.
+    const transfer = this.transfer ??= {controller: new AbortController(), archive: undefined}
+    const archive = () => transfer.archive ??= fetchPhone(__PHONE_SCENE__, transfer.controller.signal)
     this.lastFilmDraw = -Infinity
     this.load.classList.remove('handover')
     this.loading = true
@@ -511,10 +524,18 @@ export class Client {
     show($('#recovery'), false)
     const progress = (v: number, message: string) => {
       if (generation !== this.generation) return
+      this.progress.value = v
       text(this.stage, `${titleCase(message)} · ${Math.round(v * 100)}%`)
     }
     progress(0, 'Opening Kestrel')
     try {
+      const fonts = Promise.allSettled([
+        document.fonts.load('400 18px "Messina Sans Mono"'),
+        document.fonts.load('600 21px "Messina Sans"')
+      ])
+      const compact = this.pref.touch || this.pref.quality === 'compact' || this.graphicsRetries > 1
+      // The transfer may fail before the renderer has even imported.
+      if (compact && !this.cameraMatches) void archive().catch(() => {})
       const {Camera, Rig} = await loadScene()
       if (generation !== this.generation) return
       const fourK = this.nativeTextures
@@ -524,7 +545,7 @@ export class Client {
           phoneURL: __PHONE_SCENE__, touch: this.pref.touch, software: this.graphicsRetries > 1,
           fourK, sizing: this.sizing, direct: this.status === 'wait' && !this.recovering,
           duringFilm: () => generation === this.generation && this.status === 'opening' && !this.recovering
-        })
+        }, archive)
         if (generation !== this.generation) {
           camera.dispose()
           return
@@ -545,19 +566,20 @@ export class Client {
           this.nav.update(this.s, this.pref.autoRoute, true)
         }
       }
-      await Promise.all([
-        document.fonts.load('400 18px "Messina Sans Mono"'),
-        document.fonts.load('600 21px "Messina Sans"')
-      ])
+      await fonts
       if (generation !== this.generation) return
       this.camera.options.sizing = this.sizing
-      this.camera.resize()
-      this.draw(0.016)
-      await this.camera.presented()
-      if (generation !== this.generation) return
-      progress(1, 'Ready')
+      progress(.97, 'Entering the facility')
+      if (this.recovering || this.status === 'opening') {
+        const camera = this.camera
+        show(this.canvas)
+        const current = () => generation === this.generation && this.camera === camera
+        if (!await firstPicture(camera, current, () => this.draw(0.016)) || !current()) return
+        if (this.status === 'opening') this.lastFilmDraw = performance.now()
+      }
       this.loading = false
       if (this.recovering) {
+        progress(1, 'Ready')
         this.recovering = false
         this.enter('play')
         if (resume && !document.hidden && document.hasFocus()) {
@@ -565,14 +587,21 @@ export class Client {
           this.canvas.focus({preventScroll: true})
         } else this.overlay('pause')
         this.draw(0)
-      } else if (this.status === 'wait') void this.begin(true)
+      } else if (this.status === 'wait') void this.begin()
     } catch (err) {
       if (generation !== this.generation) return
       this.loading = false
       this.failed(err instanceof Error ? err.message : 'Unable to load the facility.')
+    } finally {
+      if (generation === this.generation && this.transfer === transfer) this.endTransfer()
     }
   }
+  private endTransfer() {
+    this.transfer?.controller.abort()
+    this.transfer = undefined
+  }
   failed(message: string) {
+    this.endTransfer()
     if (!this.error) this.metrics.loadFailed(this.recovering)
     this.load.classList.remove('handover')
     this.error = message
@@ -596,7 +625,7 @@ export class Client {
     }
     if (!completed) {
       this.firstLine = hospitalGreeting
-      this.radio?.prepareGreeting('ada', this.firstLine)
+      this.greeting = this.radio?.prepareGreeting('ada', this.firstLine)
     }
     this.needsBriefing = failed
     markEntry(this.seed, failed ? 'briefing' : completed ? 'watched' : 'skipped')
@@ -605,38 +634,39 @@ export class Client {
     if (this.error) this.failed(this.error)
     else if (!this.loading) void this.begin()
   }
-  async begin(justDrawn = false) {
+  async begin() {
+    const {camera, generation} = this
+    if (!camera || this.status !== 'wait' || this.loading || this.error) return
     // Keep both the ten-minute clock and the emergency announcement behind an explicit
     // start if the player requested the film but couldn't watch it.
     if (this.needsBriefing) {
       this.overlay('briefing')
       return
     }
-    const {camera, generation} = this
-    if (!camera || this.status !== 'wait') return
     const current = () => this.status === 'wait' && this.generation === generation && this.camera === camera
-    // Keep the loading layer over the drawing buffer until the GPU has
-    // actually finished. The radio, siren and ten-minute clock start together.
-    if (!justDrawn) {
-      this.load.classList.add('handover')
-      try {
-        const {w, h} = camera
-        camera.resize()
-        // A just-presented buffer covers the first frame on a full watch.
-        // A skip, a long pause or a different display needs a fresh one.
-        if (performance.now() - this.lastFilmDraw > 750 || camera.w !== w || camera.h !== h) {
-          show(this.canvas)
-          this.draw(0)
-        }
-        await camera.presented()
-      } catch (err) {
-        if (current()) this.failed(err instanceof Error ? err.message : 'Unable to draw the facility.')
-        return
-      } finally {
-        if (this.generation === generation) this.load.classList.remove('handover')
+    this.loading = true
+    if (Number.isFinite(this.lastFilmDraw)) this.load.classList.add('handover')
+    try {
+      if (!this.pref.muted && this.pref.master) await openingAudio([this.soundReady, this.greeting])
+      if (!current()) return
+      this.progress.value = .99
+      show(this.canvas)
+      // A completed rehearsal at the current size is already the opening
+      // shot. Wait for any pending presentation without queuing a copy.
+      const warm = Number.isFinite(this.lastFilmDraw)
+      if (!await firstPicture(camera, current, () => this.draw(0), {warm})) return
+    } catch (err) {
+      if (current()) this.failed(err instanceof Error ? err.message : 'Unable to draw the facility.')
+      return
+    } finally {
+      if (this.generation === generation) {
+        this.loading = false
+        this.load.classList.remove('handover')
       }
     }
     if (!current() || camera.lost) return
+    this.progress.value = 1
+    text(this.stage, 'Ready · 100%')
     this.enter('play')
     this.metrics.ready(
       agents.some(id => this.s.people[id].turns > 0),
@@ -655,6 +685,8 @@ export class Client {
   }
   dispose() {
     this.recovering = false
+    this.endTransfer()
+    this.greeting = this.soundReady = undefined
     this.controls.clear()
     this.radio?.dispose()
     this.sound?.dispose()
@@ -1639,11 +1671,13 @@ export class Client {
       const video = this.film.media
       if (!this.loading && !this.error && !document.hidden && !video.paused && !video.seeking &&
           video.readyState === video.HAVE_ENOUGH_DATA) {
-        if (readyForRehearsal(video.duration - video.currentTime, now, this.lastFilmDraw)) {
+        const camera = this.camera
+        if ((camera.renderer !== 'webgpu' || !camera.saturated) &&
+            readyForRehearsal(video.duration - video.currentTime, now, this.lastFilmDraw)) {
           this.lastFilmDraw = now
           show(this.canvas)
-          this.camera.resize()
-          this.draw(0)
+          camera.resize()
+          if (this.camera === camera && !camera.lost) this.draw(0)
         } else this.camera.pages.warm(now)
       }
       return
@@ -1672,13 +1706,14 @@ export class Client {
       this.sound.update(this.w, this.radio.state)
       this.hud.audioStatus(this.s, this.sound.interrupted)
       if (this.s.t - this.savedAt >= 3) this.checkpoint()
-      if (this.sizing === 'native') {
+      if (this.sizing === 'native' && this.camera.renderer === 'webgpu') {
         // Judge the picture players actually see, including a busy radio
         // and walks between rooms. A menu or lost focus interrupts the run.
         const watching = this.free && !this.loading && !this.s.ending && !document.hidden && document.hasFocus()
-        if (this.timing.sample(delta, watching)) {
+        if (this.timing.sample(delta, watching, !this.camera.saturated)) {
           this.camera.options.sizing = 'reduced'
           this.camera.resize()
+          if (!this.camera) return
         }
       }
       this.sound.ring(arrival?.phone, arrival?.ring ?? 0)

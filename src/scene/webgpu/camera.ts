@@ -88,7 +88,7 @@ export class NativeCamera {
     this.allocateOutput()
   }
 
-  static async ready(canvas: HTMLCanvasElement,q: Quality,on: Progress,opts: Options,gpu: Hardware) {
+  static async ready(canvas: HTMLCanvasElement,q: Quality,on: Progress,opts: Options,gpu: Hardware,compact?: ()=>Promise<Blob>) {
     const {device:d,small} = gpu
     let camera: NativeCamera | undefined
     let openingAssets = false
@@ -104,7 +104,7 @@ export class NativeCamera {
       openingAssets = true
       const [b,t] = await prepareScene(on,undefined,early,
         (source,controller,report)=>surfaces(d,mips,source,q,controller,report),
-        stale=>stale?.dispose(),undefined,small ? opts.phoneURL : undefined,true)
+        stale=>stale?.dispose(),undefined,small ? (await compact?.() ?? opts.phoneURL) : undefined,'webgpu')
       openingAssets = false
       on(.91,'Focusing the camera')
       const p = await compile
@@ -207,12 +207,14 @@ export class NativeCamera {
     })
   }
 
+  get saturated() { return this.pending >= 2 }
+
   draw(shot: Shot,interactive = false) {
     if (this.lost || this.disposed) return
     this.rig.frame(shot)
     // Bound work in flight even on a severely throttled GPU. Input,
     // negotiation and actor state still advance on every animation tick.
-    if (interactive && this.pending>=2) {
+    if (interactive && this.saturated) {
       if (!document.hidden && performance.now()-this.lastCompletion>stallLimit) this.reportLoss()
       return
     }

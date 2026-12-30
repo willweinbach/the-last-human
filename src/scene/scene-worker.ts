@@ -1,9 +1,9 @@
 import {building} from './assets.ts'
-import {planVisibility,visibilityTransfers} from './visibility.ts'
+import {planVisibility,visibilityTransfers,type Renderer} from './visibility.ts'
 import type {SceneMessage} from './open-scene.ts'
 
 const port=globalThis as unknown as {postMessage:(value:SceneMessage,transfer?:Transferable[])=>void}
-async function read({phoneURL,native}:{phoneURL?:string,native:boolean}){
+async function read({archive,renderer}:{archive?:string|Blob,renderer:Renderer}){
  if(typeof fetch!=='function'||typeof DecompressionStream!=='function'||typeof WebAssembly==='undefined'){
   port.postMessage({unsupported:true});return
  }
@@ -13,8 +13,8 @@ async function read({phoneURL,native}:{phoneURL?:string,native:boolean}){
   if(tick<=previous)return
   previous=tick
   port.postMessage({fraction})
- },images=>port.postMessage({images}),phoneURL)
- const plan=planVisibility(bundle,!native)
+ },images=>port.postMessage({images}),archive)
+ const plan=planVisibility(bundle,renderer)
  bundle.visibilityPlan=plan
  const {vertices,indices,corners}=bundle
  port.postMessage({bundle},[vertices.buffer,indices.buffer,corners.buffer,...(bundle.depth?[bundle.depth.buffer]:[]),...visibilityTransfers(plan)])

@@ -24,7 +24,7 @@ export function emergencyLight(elapsed: number, steady: boolean) {
 
 export class EmergencyAudio {
   private mix: Mixer
-  private announcement: Promise<AudioBuffer | undefined>
+  readonly announcement: Promise<AudioBuffer | undefined>
   private cancel?: () => void
 
   constructor(mix: Mixer) {

@@ -12,9 +12,14 @@ export function level(buf:ArrayBuffer) {
  return clamp(Math.sqrt(sum*4/Math.max(1,data.length))*5.5)
 }
 
-async function callBytes(url:URL,signal:AbortSignal) {
- const response=await fetch(url,{mode:'same-origin',credentials:'omit',redirect:'error',priority:'high',signal})
+async function callBytes(url:URL,signal:AbortSignal,priority:RequestPriority='high') {
+ const response=await fetch(url,{mode:'same-origin',credentials:'omit',redirect:'error',priority,signal})
  if(response.ok&&!signal.aborted)return response.arrayBuffer()
+}
+type Call = {
+ controller:AbortController
+ bytes:Promise<ArrayBuffer|undefined>
+ decoded?:Promise<AudioBuffer|undefined>
 }
 
 export class Headset {
@@ -30,7 +35,7 @@ export class Headset {
  private requesting=false
  private unconfirmed=0
  private approvedWith?:PermissionState|'unknown'
- private prepared?:{href:string;controller:AbortController;bytes:Promise<ArrayBuffer|undefined>}
+ private prepared=new Map<string,Call>()
 
  async enable() {
   if(this.disposed)return false
@@ -103,44 +108,69 @@ export class Headset {
  get waitingForInput(){return this.requesting}
  get playing(){return this.queue.size>0&&this.outputReady}
  get canDecode(){return this.outputReady&&typeof this.context?.decodeAudioData==='function'}
- // A new shift has one known opening line. Keep only its compressed bytes
- // while the film and hall load. Only the actual cue can start playback.
- prepareCall(url:URL) {
-  if(this.disposed||this.prepared?.href===url.href)return
-  this.discardCall()
-  if(typeof AbortSignal.any!=='function'||typeof AbortSignal.timeout!=='function')return
+ private requestCall(url:URL,priority:RequestPriority) {
+  const existing=this.prepared.get(url.href)
+  if(existing)return existing
   const controller=new AbortController()
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])
-  const bytes=callBytes(url,signal).catch(()=>{
+  const bytes=callBytes(url,signal,priority).catch(()=>{
    // If connectivity returns before the cue, allow the normal request.
-   if(this.prepared?.controller===controller)this.prepared=undefined
+   if(this.prepared.get(url.href)?.controller===controller)this.prepared.delete(url.href)
    return undefined
   })
-  this.prepared={href:url.href,controller,bytes}
+  const call:Call={controller,bytes}
+  this.prepared.set(url.href,call)
+  return call
+ }
+ // The shorter question follows the film. Also fetch the compressed
+ // skip take, but never wait on it unless the player actually skips.
+ prepareCall(url:URL,alternate?:URL) {
+  if(this.disposed||typeof AbortSignal.any!=='function'||typeof AbortSignal.timeout!=='function')return
+  for(const [href,call] of this.prepared)if(href!==url.href&&href!==alternate?.href){
+   call.controller.abort()
+   this.prepared.delete(href)
+  }
+  this.requestCall(url,'high')
+  if(alternate)this.requestCall(alternate,'low')
+ }
+ // Decoding does not schedule sound, start a session or request input.
+ // Playback below consumes the same promise even if the player skips
+ // while a decode is pending.
+ async readyCall(url:URL) {
+  const ctx=this.context,call=this.prepared.get(url.href)
+  if(!call||!ctx||!ctx.decodeAudioData||this.disposed)return
+  call.decoded??=call.bytes.then(data=>{
+   if(data&&!this.disposed&&!call.controller.signal.aborted)return ctx.decodeAudioData(data)
+  }).catch(()=>undefined)
+  await call.decoded
  }
  discardCall() {
-  this.prepared?.controller.abort()
-  this.prepared=undefined
+  for(const call of this.prepared.values())call.controller.abort()
+  this.prepared.clear()
  }
  // Recorded calls and live speech share the playhead, meter, volume and
  // pause controls. Never resume audio or open the microphone for a clip.
  async playCall(url:URL,cancel:AbortSignal) {
   const ctx=this.context
-  if(!ctx||!this.canDecode||cancel.aborted)return false
-  if(this.prepared?.href!==url.href)this.discardCall()
-  const prepared=this.prepared
-  this.prepared=undefined
+  const prepared=this.prepared.get(url.href)
+  this.prepared.delete(url.href)
+  this.discardCall()
+  if(!ctx||!this.canDecode||cancel.aborted){
+   prepared?.controller.abort()
+   return false
+  }
   try{
    const signal=AbortSignal.any([cancel,AbortSignal.timeout(2400)])
    const stopped=new Promise<undefined>(resolve=>signal.addEventListener('abort',()=>{
     prepared?.controller.abort()
     resolve(undefined)
    },{once:true}))
-   const data=await Promise.race([prepared?.bytes??callBytes(url,signal),stopped])
-   if(signal.aborted||!data)return false
    // Decoding itself is not cancelable. Bound the wait and discard any
    // audio that arrives after a retune, a hold or a change to mute.
-   const audio=await Promise.race([ctx.decodeAudioData(data),stopped])
+   const decoded=prepared?.decoded??(prepared?.bytes??callBytes(url,signal)).then(data=>{
+    if(data&&!signal.aborted)return ctx.decodeAudioData(data)
+   })
+   const audio=await Promise.race([decoded,stopped])
    if(signal.aborted||!this.outputReady||!audio?.duration)return false
    return this.schedule(ctx,audio)
   }catch{return false}

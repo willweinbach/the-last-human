@@ -140,7 +140,7 @@ export class Sound {
         this.cues=new Cues(mix,this.s.seed)
         this.cues.hardware.install(this.actors)
         mix.configure(this.opts,this.paused)
-        this.ready=mix.load()
+        this.ready=Promise.all([mix.load(),this.emergency.announcement]).then(()=>{})
       }
       if(this.context&&!this.paused&&this.context.state!=='running')
         void this.context.resume().catch(()=>{})

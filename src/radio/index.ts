@@ -272,10 +272,12 @@ export class Radio {
  deferEditor(key:string){
   this.publish({notice:'Voice unavailable. '+key+' · Type a reply.'})
  }
- prepareGreeting(id:Agent,line:string) {
+ prepareGreeting(id:Agent,line:string,alternate?:string) {
   if(!this.live||!this.active||!this.sound)return
   const url=recordedCall(id,line)
-  if(url)this.headset.prepareCall(url)
+  if(!url)return
+  this.headset.prepareCall(url,alternate?recordedCall(id,alternate):undefined)
+  return this.headset.readyCall(url)
  }
  setOnline(flag:boolean) {
   if(this.disposed)return

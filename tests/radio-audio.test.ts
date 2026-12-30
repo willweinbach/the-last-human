@@ -610,6 +610,36 @@ test('the first call shares one download with loading and decodes only at the cu
  assert.equal(starts.length,1)
 })
 
+for(const skip of [true,false])test('the film readies both takes without playback and reuses the chosen decode, skip='+skip,async t=>{
+ const {clock,h,starts}=playbackClock(t)
+ assert(await h.enable())
+ const short=new URL('after.mp3',import.meta.url),full=new URL('first.mp3',import.meta.url)
+ const requests:RequestInit[]=[]
+ t.mock.method(globalThis,'fetch',async(url:URL,init:RequestInit)=>{
+  requests.push(init)
+  return new Response(new Uint8Array([url===short?1:2]))
+ })
+ const decoded:number[]=[]
+ t.mock.method(clock,'decodeAudioData',async(data:ArrayBuffer)=>{
+  decoded.push(new Uint8Array(data)[0])
+  return {duration:3.4}
+ })
+ h.prepareCall(short,full)
+ await h.readyCall(short)
+ assert.deepEqual(decoded,[1])
+ if(skip){
+  h.prepareCall(full)
+  assert(requests[0].signal?.aborted)
+  await h.readyCall(full)
+ }
+ assert.equal(starts.length,0)
+ assert(await h.playCall(skip?full:short,new AbortController().signal))
+ assert.equal(starts.length,1)
+ assert.deepEqual(requests.map(r=>r.priority),['high','low'])
+ assert.deepEqual(decoded,skip?[1,2]:[1])
+ assert(requests[skip?0:1].signal?.aborted)
+})
+
 for(const action of ['interrupt','retune','dispose'])test('an unfinished opening download cannot play after '+action,async t=>{
  const {h,starts}=playbackClock(t)
  assert(await h.enable())

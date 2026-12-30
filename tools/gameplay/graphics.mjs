@@ -15,6 +15,7 @@ assert.deepEqual(await radio.json(),{online:false},'Use --offline')
 const browser = await (engine==='webkit' ? webkit.launch() : chromium.launch({channel:'chromium'}))
 
 async function scenario(mode) {
+  const software=mode==='software'||mode==='direct'
   const context = await browser.newContext(devices[engine==='webkit' ? 'iPhone 13' : 'Pixel 7'])
   const page = await context.newPage()
   const errors = []
@@ -25,8 +26,17 @@ async function scenario(mode) {
     ...window.stats,renderer:document.querySelector('#view').dataset.renderer,
     checkpoint:!!sessionStorage['kestrel.shift.v1'],entry:!!sessionStorage['kestrel.intro.v1']
   }))
-  let hold = mode==='reload',release
+  let hold = mode==='reload'||mode==='handoff',release
   const resumeTransfer = new Promise(resolve=>{release=resolve})
+  let voiceReady
+  const voiceGate = new Promise(resolve=>{voiceReady=resolve})
+  const takes=[]
+  if (mode==='handoff') await context.route(/\/assets\/ada-(first|after)-1-[^/]+\.mp3$/,async route=>{
+    const line=route.request().url().includes('ada-first-')?'skip':'watched'
+    takes.push(line)
+    if(line==='skip')await voiceGate
+    await route.continue().catch(()=>{})
+  })
   let downloads = 0
   await context.route('**/assets/phone-*.bin',async route=>{
     downloads++
@@ -34,7 +44,7 @@ async function scenario(mode) {
     await route.continue().catch(()=>{}) // The interrupted document has closed.
   })
   await page.addInitScript(mode=>{
-    const stats = window.stats = {gl:0,frames:0,mic:0,devices:0,bufferBytes:0}
+    const stats = window.stats = {gl:0,frames:0,mic:0,devices:0,bufferBytes:0,workers:0,posted:0}
     const get = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function(type,...args) {
       if (type.includes('webgl')) stats.gl++
@@ -44,7 +54,29 @@ async function scenario(mode) {
       stats.mic++
       throw Error('Unrequested microphone')
     }
-    if (mode==='software') Object.defineProperty(navigator,'gpu',{value:undefined})
+    if (mode==='software'||mode==='direct') {
+      Object.defineProperty(navigator,'gpu',{value:undefined})
+      const put=CanvasRenderingContext2D.prototype.putImageData
+      CanvasRenderingContext2D.prototype.putImageData=function(...args){
+        if(this.canvas.id==='view') stats.frames++
+        return put.apply(this,args)
+      }
+      const WorkerClass=window.Worker
+      window.Worker=class extends WorkerClass {
+        constructor(url,options) {
+          const drawing=options?.name==='Kestrel picture'
+          if (drawing && mode==='direct') throw new Error('Module worker blocked')
+          super(url,options)
+          if (!drawing) return
+          stats.workers++
+          const send=this.postMessage.bind(this)
+          this.postMessage=(value,...args)=>{
+            if (value.data && ++stats.posted===1) window.releasePicture=()=>send(value,...args)
+            else send(value,...args)
+          }
+        }
+      }
+    }
     if (!window.GPUAdapter) return
     const request = GPUAdapter.prototype.requestDevice
     GPUAdapter.prototype.requestDevice = async function(...args) {
@@ -67,9 +99,29 @@ async function scenario(mode) {
   },mode)
   try {
     await page.goto(new URL('/?seed=4831',origin).href,{waitUntil:'domcontentloaded'})
+    const transfer = mode==='handoff' ? page.waitForRequest('**/assets/phone-*.bin') : undefined
     await tap('[data-go="start"]')
+    if (transfer) {
+      await transfer
+      assert.equal(await page.locator('body').getAttribute('data-stage'),'opening')
+      await page.setViewportSize({width:844,height:390})
+    }
     await tap('[data-go="skip-film"]')
-    if (hold) {
+    if (mode==='handoff') {
+      const waiting=async()=>{
+        assert.equal(await page.locator('body').getAttribute('data-stage'),'wait')
+        const {entry,checkpoint,mic}=await snapshot()
+        assert(entry && !checkpoint && !mic)
+        assert(await page.locator('#hud').isHidden())
+      }
+      await waiting()
+      hold=false
+      release()
+      await page.waitForFunction(()=>document.querySelector('#entry-progress').value>=.97,null,{timeout:60_000})
+      assert.deepEqual([...takes].sort(),['skip','watched'])
+      await waiting()
+      voiceReady()
+    } else if (hold) {
       await page.locator('body[data-stage="wait"]').waitFor({state:'attached'})
       assert((await snapshot()).entry)
       await page.reload({waitUntil:'domcontentloaded'})
@@ -81,12 +133,35 @@ async function scenario(mode) {
       release()
       await tap(retry)
     }
+    if (mode==='software') {
+      await page.waitForFunction(()=>window.releasePicture!==undefined)
+      assert.equal(await page.locator('body').getAttribute('data-stage'),'wait')
+      assert.equal((await snapshot()).frames,0)
+      await page.setViewportSize({width:820,height:390})
+      await page.evaluate(()=>window.releasePicture())
+    }
     await play()
     const first = await snapshot()
     assert(downloads>0)
-    assert.equal(first.renderer,mode==='software'?'software':'webgpu')
-    assert.equal(first.devices,mode==='software'?0:mode==='shader'?2:1)
+    assert.equal(first.renderer,software?'software':'webgpu')
+    assert.equal(first.devices,software?0:mode==='shader'?2:1)
+    if (software) {
+      assert(first.frames>0)
+      assert.equal(first.workers,mode==='software'?1:0)
+      if (mode==='software') {
+        assert(first.posted>=2)
+        assert(await page.locator('#view').evaluate(canvas=>canvas.width>canvas.height))
+      }
+      await page.waitForFunction(n=>window.stats.frames>n+1,first.frames)
+    }
     assert(first.checkpoint && !first.entry)
+    if (mode==='shader') assert.equal(downloads,1,'reuse the scene across camera retries')
+    if (mode==='handoff') {
+      assert.equal(downloads,1)
+      assert(first.frames>0)
+      assert(await page.locator('#view').evaluate(canvas=>canvas.width>canvas.height&&!canvas.inert))
+      assert.equal(takes.length,2)
+    }
     if (mode==='reload') {
       assert(first.frames>0 && first.bufferBytes>0 && first.bufferBytes<192*1024*1024)
       await page.evaluate(()=>window.testDevice.destroy())
@@ -105,11 +180,12 @@ async function scenario(mode) {
     assert.deepEqual(errors,[])
     console.log('PASS',engine,mode,end.renderer,end.devices,'devices')
   } finally {
+    voiceReady()
     release()
     await context.close()
   }
 }
 
 try {
-  for (const mode of ['reload','shader','software']) await scenario(mode)
+  for (const mode of ['handoff','reload','shader','software','direct']) await scenario(mode)
 } finally { await browser.close() }

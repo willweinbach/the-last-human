@@ -19,7 +19,10 @@ type Panel={
 }
 type Group={data:Batch;box:Box3;parts:Float64Array;panels:Panel[];pose:Matrix4;visible:boolean;packed?:Packed}
 const kinds={surface:0,glass:1,decal:2,void:3}
-const splitAt=704*3 // keep smaller batches whole
+// WebGPU submits fewer, longer runs. Software pays per triangle instead,
+// so a tighter partition trades a little setup for less per-frame work.
+const deviceRuns={splitAt:704*3,grain:32*3,maxRun:48,overhead:800}
+const softwareRuns={splitAt:96*3,grain:8*3,maxRun:16,overhead:50}
 const pieceStride=8 // padded min XYZ, max XYZ, first index, index count
 const whole=new Float64Array(0)
 const pad=.0025 // includes the 2 mm floor joint correction in site.vert
@@ -63,12 +66,12 @@ function scanPanels({indices:ix,vertices:u,level}:Mesh,p:Float32Array,b:Batch){
 }
 // Retain original winding, ordering and material alignment. No second GPU
 // index buffer is needed and neighbouring visible pieces can be rejoined.
-function split({indices:ix,level}:Mesh,p:Float32Array,b:Batch){
+function split({indices:ix,level}:Mesh,p:Float32Array,b:Batch,policy:typeof deviceRuns){
  // Find compact contiguous runs once at load. Fixed-size cuts often
  // straddle a whole aisle when adjacent props are far apart. Score a
  // run by its span and surface area times its index count, with a fixed
  // cost to discourage many tiny runs. This score never rejects geometry.
- const grain=32*3,maxRun=48,n=Math.ceil(b.count/grain)
+ const {grain,maxRun,overhead}=policy,n=Math.ceil(b.count/grain)
  const stride=level.stride>>2,end=b.first+b.count
  const bounds=new Float64Array(n*6),best=new Float64Array(n+1),next=new Uint32Array(n)
  for(let i=n-1;i>=0;i--){
@@ -90,7 +93,7 @@ function split({indices:ix,level}:Mesh,p:Float32Array,b:Batch){
    x=Math.min(x,bounds[k]);y=Math.min(y,bounds[k+1]);z=Math.min(z,bounds[k+2])
    X=Math.max(X,bounds[k+3]);Y=Math.max(Y,bounds[k+4]);Z=Math.max(Z,bounds[k+5])
    const a=X-x,c=Y-y,d=Z-z,count=Math.min(end-first,(j+1-i)*grain)
-   const cost=800+best[j+1]+(a+c+d+.15*(a*c+a*d+c*d))*count
+   const cost=overhead+best[j+1]+(a+c+d+.15*(a*c+a*d+c*d))*count
    if(j===i||cost<low){low=cost;next[i]=j+1}
   }
   best[i]=low
@@ -200,20 +203,22 @@ export type VisibilityPlan={batches:Partition[];pages?:Pages}
 
 // Only numeric data crosses the worker boundary. The matrix, live bounds,
 // visibility state and WebGL objects stay with the camera.
-function partition(b:Mesh):Partition[]{
+function partition(b:Mesh,software=false):Partition[]{
+ const policy=software?softwareRuns:deviceRuns
  const p=new Float32Array(b.vertices.buffer,b.vertices.byteOffset,b.vertices.byteLength>>2)
  return b.level.batches.map(data=>{
   const opaque=data.mode==='surface'&&data.actor===undefined
-  const parts=opaque&&data.count>splitAt?split(b,p,data):whole
+  const parts=opaque&&data.count>policy.splitAt?split(b,p,data,policy):whole
   const panels=opaque?scanPanels(b,p,data):[]
   return {data,parts,panels}
  })
 }
 
-export function planVisibility(b:Mesh,rebase=true):VisibilityPlan{
- const batches=partition(b)
+export type Renderer='paged'|'webgpu'|'software'
+export function planVisibility(b:Mesh,renderer:Renderer='paged'):VisibilityPlan{
+ const batches=partition(b,renderer==='software')
  // packRuns sorts by the original index offset before choosing each base.
- return {batches,pages:rebase?packRuns(b,[batches]):undefined}
+ return {batches,pages:renderer==='paged'?packRuns(b,[batches]):undefined}
 }
 
 export function visibilityTransfers(plan:VisibilityPlan){
@@ -233,6 +238,7 @@ export class Visibility {
  private gl?:GL
  private emit?:(first:number,count:number)=>void
  private multi:WEBGL_multi_draw|null
+ private gapLimit:number
  private groups:Group[][]=[[],[],[],[]]
  private blockers=new Blockers()
  private counts:Int32Array
@@ -263,11 +269,15 @@ export class Visibility {
  triangles=0
  submissions=0
  get hasRecorded(){return this.recFlushes>0}
- constructor(gl:GL|undefined,b:Mesh){
+ constructor(gl:GL|undefined,b:Mesh,renderer:Renderer=gl?'paged':'webgpu'){
   this.gl=gl
   this.multi=gl?.getExtension('WEBGL_multi_draw')??null
+  // A CPU span has no driver submission cost. Keep every culled range
+  // out of it, even if it sits between two adjacent visible runs.
+  const software=renderer==='software'
+  this.gapLimit=software?0:(this.multi?480:960)*3
   let total=0
-  for(const {data,parts,panels,packed} of b.visibilityPlan?.batches??partition(b)){
+  for(const {data,parts,panels,packed} of b.visibilityPlan?.batches??partition(b,software)){
    const kind=kinds[data.mode]
    const box=new Box3(new Vector3(...data.bounds[0]),new Vector3(...data.bounds[1])).expandByScalar(pad)
    this.groups[kind].push({data,box,panels,parts,packed,pose:this.identity,visible:false})
@@ -322,7 +332,7 @@ export class Visibility {
   // commands. Restore only original triangles, in order, never across a
   // batch boundary. Single draws favour longer runs than multi-draw.
   const gap=first-this.end
-  if(this.ranges&&this.channel===channel&&(gap===0||(this.end>=batchStart&&gap>0&&gap<=(this.multi?480:960)*3))){
+  if(this.ranges&&this.channel===channel&&(gap===0||(this.end>=batchStart&&gap>0&&gap<=this.gapLimit))){
    this.counts[this.ranges-1]+=gap+count
    const add=(gap+count)/3
    this.triangles+=add;this.flushTris+=add

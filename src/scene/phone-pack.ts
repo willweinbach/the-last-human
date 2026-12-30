@@ -5,6 +5,14 @@ export const phoneDetail = 96
 export const phoneMagic = 0x31484c54 // TLH1
 export type PhoneFiles = Map<string, Blob>
 
+// Start this request on Begin Shift, in parallel with loading the renderer
+// and negotiating a device. A Blob can cross the worker boundary directly.
+export async function fetchPhone(url: string, signal?: AbortSignal) {
+  const response = await fetch(url, {signal})
+  if (!response.ok) throw Error('Facility unavailable (' + response.status + ')')
+  return response.blob()
+}
+
 export async function readPhonePack(blob: Blob): Promise<PhoneFiles> {
   const header = new DataView(await blob.slice(0, 8).arrayBuffer())
   if (header.byteLength !== 8 || header.getUint32(0, true) !== phoneMagic)

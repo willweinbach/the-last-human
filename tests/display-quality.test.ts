@@ -46,6 +46,15 @@ test('the three manual choices persist and pin the render setting', () => {
   }
 })
 
+test('regular browser ticks cannot hide slow WebGPU submissions from automatic sizing', () => {
+  const timing = new PictureTiming()
+  for (let i = 0; i < 420; i++) timing.sample(1 / 60, true, i % 2 === 0)
+  assert(!timing.reduced)
+  timing.reset()
+  for (let i = 0; i < 420; i++) timing.sample(1 / 60, true, i % 4 === 0)
+  assert(timing.reduced)
+})
+
 test('only sustained eligible slow frames can make one automatic reduction per shift', () => {
   const clock = new PictureTiming(), p = restorePreferences({}, false, false)
   const frame = SLOW_FRAME_SECONDS * 1.5

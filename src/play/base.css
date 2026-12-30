@@ -74,6 +74,8 @@ progress::-moz-progress-bar{background:var(--signal)}
 .loading-screen{
   width:min(100%,29rem);display:grid;justify-items:center;gap:1.1rem;text-align:center;
 }
+#entry-progress{width:min(11rem,65vw)}
+.loading-screen:has(#recovery:not([hidden])) #entry-progress{display:none}
 /* Avoid a single-frame flash of the logo between the film and the hall. */
 #wait.handover:not(:has(#recovery:not([hidden]))) .loading-screen{
   animation:wait-for-picture .28s step-end;

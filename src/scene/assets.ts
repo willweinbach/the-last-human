@@ -8,7 +8,7 @@ import {registry,type Catalog,type DecodeGate} from './paging.ts'
 import {finishIndex} from '../../shared/finish.ts'
 import {lightPackage} from '../../shared/fixture-depth.ts'
 import {readScene,unpackBody} from './stream.ts'
-import {phoneAsset,readPhonePack,type PhoneFiles} from './phone-pack.ts'
+import {fetchPhone,phoneAsset,readPhonePack,type PhoneFiles} from './phone-pack.ts'
 import {type LevelIndex,STRIDE,WINDOW} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
 import {scans,sheets,type Sheet} from '../../shared/library.ts'
@@ -60,12 +60,12 @@ export function entryImages(index:unknown):EntryImages|undefined{
  }catch{return}
  return {stage:entry.stage,used,inventory:index}
 }
-export async function building(report?:(fraction:number)=>void,early?:(images:EntryImages)=>void,phoneURL?:string):Promise<Bundle>{
+export async function building(report?:(fraction:number)=>void,early?:(images:EntryImages)=>void,archive?:string|Blob):Promise<Bundle>{
  const controller=new AbortController()
  const {signal}=controller
  // Never fall through to the desktop allocation after a phone download
  // or decoder error. Retry uses exactly the same bounded input.
- const phone=phoneURL?await readPhonePack(await (await fetchLocal(phoneURL,signal)).blob()):undefined
+ const phone=archive?await readPhonePack(typeof archive==='string'?await fetchPhone(archive,signal):archive):undefined
  const source=async(path:string)=>phone?new Response(phoneAsset(phone,path)):fetchLocal(path,signal)
  const [{level,vertices,indices},extra,index]=await Promise.all([
   source('/site/kestrel.lh').then(r=>readScene(r,report)),

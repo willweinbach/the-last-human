@@ -32,10 +32,11 @@ export class PictureTiming {
   private frames = 0
   private slow = 0
   private elapsed = 0
+  private waiting = 0
   reduced = false
 
   reset() {
-    this.elapsed = this.frames = this.slow = 0
+    this.elapsed = this.frames = this.slow = this.waiting = 0
   }
 
   sizing(p: Preferences, overridden: boolean): Sizing {
@@ -43,7 +44,7 @@ export class PictureTiming {
     return this.reduced ? 'reduced' : 'native'
   }
 
-  sample(delta: number, allowed: boolean) {
+  sample(delta: number, allowed: boolean, drawing = true) {
     if (this.reduced) return false
     if (!allowed || !(delta > 0 && delta <= STALL_SECONDS)) {
       this.reset()
@@ -51,8 +52,13 @@ export class PictureTiming {
     }
     this.elapsed += delta
     if (this.elapsed <= WARMUP_SECONDS) return false
+    // The browser can deliver a steady 60 Hz tick while the device is
+    // still drawing the previous two frames. Count actual submissions.
+    this.waiting += delta
+    if (!drawing) return false
     this.frames++
-    if (delta > SLOW_FRAME_SECONDS) this.slow++
+    if (this.waiting > SLOW_FRAME_SECONDS) this.slow++
+    this.waiting = 0
     if (this.elapsed < WARMUP_SECONDS + SAMPLE_SECONDS || this.frames < MINIMUM_FRAMES) return false
     this.reduced = this.slow / this.frames >= SLOW_PROPORTION
     this.reset()

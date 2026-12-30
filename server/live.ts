@@ -690,7 +690,9 @@ export class Live implements Performance {
  say(line:string,current?:Scene) {
   if(this.requested||this.take||this.closing)return
   this.requested=diction(clean(line,500).replace(/[<>]/g,''))
-  if(this.capturing&&current){
+  // A silent speaker can have connected before the vote or apology.
+  // Direct the performance from the state that authorized this line.
+  if(current){
    const performance=direction(current)
    if(performance!==this.initialDirection)this.revisedDirection=performance
   }

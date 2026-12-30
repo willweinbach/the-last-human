@@ -272,6 +272,30 @@ test('an overlong statement rejects the clipped phrase without reporting a budge
  assert.equal(result.output,'')
 })
 
+test('a prepared speaker gets no microphone or dialogue and uses the final direction',async t=>{
+ const s=newIncident(41)
+ playTurn(s,'ada','Can we talk about blueberry muffins?','voice')
+ const {live,next,send,result}=await studio(t,scene(s,'ada'),false)
+ const start=await next()
+ assert.equal(start.type,'session.start')
+ assert.equal(start.session.store,false)
+ assert.equal(start.session.audio.output.voice,'gleam')
+ assert(!JSON.stringify(start).includes('blueberry'))
+ send('session.started')
+ send('session.output_transcript.delta','A guess.')
+ send('session.output_audio.delta',Buffer.alloc(4800,19).toString('base64'))
+ s.safety=true
+ live.say('The cover is open.',scene(s,'ada'))
+ const wake=await next(),note=await next(),script=await next()
+ assert.equal(wake.type,'session.input_audio.append')
+ assert.deepEqual(Buffer.from(wake.audio,'base64'),Buffer.alloc(500*48))
+ assert.equal(note.type,'session.instructions.append')
+ assert.match(note.content,/safety cover/)
+ assert.equal(script.type,'session.commentary.append')
+ assert.match(script.content,/<say>The cover is open\.<\/say>/)
+ assert.deepEqual(result,{input:'',output:'',audio:0})
+})
+
 test('a typed turn sends one silent wake-up and only the first authorized script',async t=>{
  const {live,next,send,finished,result}=await studio(t,scene(newIncident(27),'atlas'),false)
  live.say('05:30 until the link.')

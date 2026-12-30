@@ -54,8 +54,11 @@ export function liveServer({origin,secret,model,lines,clock=Date.now}){
         active.add(grant.id)
         const limit=grant.kind==='voice'&&!grant.bytes?hostedStreamMs:hostedTurnMs(grant.bytes)
         const timer=setTimeout(()=>ws.terminate(),limit)
-        ws.once('close',()=>{clearTimeout(timer);active.delete(grant.id)})
-        bridge(ws,model,undefined,{...grant,authored})
+        ws.once('close',()=>clearTimeout(timer))
+        // The next hold can start as soon as the client hears "done".
+        // Bridge cleanup runs once, including on disconnect. A late close
+        // acknowledgement must not clear a newer turn's slot.
+        bridge(ws,model,undefined,{...grant,authored,release:()=>active.delete(grant.id)})
       })
     }catch{socket.destroy()}
   })

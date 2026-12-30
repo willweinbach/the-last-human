@@ -9,7 +9,8 @@ import {readLine} from './reading.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {LIMIT} from '../shared/story/protocol.ts'
 import {directRequest,onInstruments} from './direct.ts'
-import {claimsDecision,claimsMapPin,consistentReply,keepLocal,unchangedPin} from '../shared/radio/turn.ts'
+import {claimsDecision,claimsMapPin,consistentReply,keepLocal,playTurn,readBack,unchangedPin} from '../shared/radio/turn.ts'
+import {persuaded} from '../shared/story/debate.ts'
 import {speechKey} from './diction.ts'
 import {localReading,sharedFiles} from '../shared/story/interpret.ts'
 import {clueFollowup,hintFor} from '../shared/story/markers.ts'
@@ -128,12 +129,55 @@ export function interpretationWindow(view:Scene,line:string,elapsedMs=0){
 
 // Each website ticket admits one streaming hold, one signed recording
 // or one audible text/cue exchange, all on a single character's channel.
-type HostedTurn={kind:Start['type'];actor:Agent;bytes:number;authored:(line:string)=>boolean}
+type HostedTurn={kind:Start['type'];actor:Agent;bytes:number;authored:(line:string)=>boolean;release?:()=>void}
+
+// A released turn may still be waiting for a correction when the first
+// actor starts guessing. Estimate only whether a clean speaker will be
+// useful. Neither this disposable state nor its answer leaves this function.
+function likelyReading(v:Scene,line:string) {
+ const s=preview(structuredClone(v)),m=s.people[v.id]
+ if(readBack(s,v.id,line))return true
+ const ready=persuaded(m)
+ const answer=playTurn(s,v.id,line,'voice')
+ return !!answer.scripted||ready!==persuaded(m)
+}
+
+// Overlap only connection setup with the correction window. This speaker
+// has no microphone, conversation history or line to say. Keep all its
+// events isolated until committed() and the hosted script check succeed.
+function prepareSpeaker(model:Backend,v:Scene) {
+ let actor:Performance|undefined,active:LiveHooks|undefined
+ let identity:[string,string]|undefined,discarded=false
+ function close(){
+  if(discarded)return
+  discarded=true
+  actor?.close()
+ }
+ actor=model.live(v,false,{
+  started:(model,voice)=>{
+   if(active)active.started?.(model,voice)
+   else identity=[model,voice]
+  },
+  input:close,final:close,
+  output:(...args)=>active?active.output(...args):close(),
+  audio:chunk=>active?active.audio(chunk):close(),
+  end:()=>active?active.end():close(),
+  fail:why=>active?active.fail(why):close()
+ })
+ if(discarded)actor.close()
+ return {close,use(h:LiveHooks){
+  if(discarded)return
+  active=h
+  if(identity)h.started?.(...identity)
+  return actor
+ }}
+}
+
 export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?:HostedTurn) {
  let session:Start|undefined
  let live:Performance|undefined
  let opening:SpeechStart|undefined
- let lease:(()=>void)|undefined
+ let lease=grant?.release
  let phase:'init'|'capturing'|'released'|'reading'|'awaiting'|'playing'|'closed'='init'
  let reading:Result|undefined
  let heard=''
@@ -145,6 +189,30 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  // short lead here until the game knows whether this is conversation,
  // an exact instrument reading or a decision. Never play two answers.
  let early:(ServerMessage|Buffer)[]=[]
+ let partial='',estimated=false,prepareTimer:ReturnType<typeof setTimeout>|undefined
+ let prepared:ReturnType<typeof prepareSpeaker>|undefined
+ function discardSpeaker(){
+  clearTimeout(prepareTimer)
+  prepared?.close()
+  prepared=undefined
+ }
+ function considerSpeaker(){
+  if(estimated||!partial||!early.length||phase!=='released'||!duplex||
+     grant?.kind!=='voice'||grant.bytes||!session)return
+  const v=session.scene
+  // Wait for a pause in transcript deltas. Make at most one prediction
+  // per turn and retire an idle connection if approval never arrives.
+  clearTimeout(prepareTimer)
+  prepareTimer=setTimeout(()=>{
+   estimated=true
+   if(phase!=='released')return
+   try {
+    if(!likelyReading(v,partial))return
+    prepared=prepareSpeaker(model,v)
+    prepareTimer=setTimeout(discardSpeaker,4000)
+   } catch { /* Optional setup must never interrupt the active actor. */ }
+  },100)
+ }
  let checking=false,approved='',replacement='',played=false,protectDecision=false
  let reusing=false,sentBytes=0,checkedBytes=0
  let interval:{at?:number;end?:number;scriptMatched?:boolean}={}
@@ -162,6 +230,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
   if(closed())return
   phase='closed'
   clearTimeout(deadline)
+  discardSpeaker()
   controller.abort()
   live?.close()
   live=undefined
@@ -252,7 +321,11 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  }
  function publish(packet:ServerMessage|Buffer){
   if(replacement)return
-  if(pending()){early.push(packet);return}
+  if(pending()){
+   early.push(packet)
+   if(early.length===1)considerSpeaker()
+   return
+  }
   if(guarded()){
    if(Buffer.isBuffer(packet))checkedAudio(packet)
    else {early.push(packet);releaseChecked()}
@@ -323,13 +396,20 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
     }
     send({type:'live',model,voice})
    },
-   input:line=>{if(open())send({type:'input',words:line})},
+   input:line=>{
+    if(!open())return
+    send({type:'input',words:line})
+    partial=line
+    considerSpeaker()
+   },
    final:line=>{
     if(!open()||phase!=='released')return
     if(!duplex){void classify(line);return}
     // This is a side channel for the simulation. Live may be speaking
     // already. Never route microphone audio through the text interpreter.
     heard=line
+    if(!prepared)clearTimeout(prepareTimer)
+    partial=''
     phase='playing'
     if(line)send({type:'result',words:line})
    },
@@ -486,6 +566,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    if(grant&&raw.announce)check(grant.authored(response))
    confirmed=true
    if(!raw.announce){
+    discardSpeaker()
     conversation=preview(v)
     protectDecision=!!(v.withdrawn.length||v.digit!==null||v.offers.length||v.dawn||v.company)
    }
@@ -501,7 +582,10 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
      // authorized reading on a fresh non-capturing speaker.
      attempt++
      live?.close()
-     live=undefined
+     clearTimeout(prepareTimer)
+     live=prepared?.use(hooks())
+     prepared=undefined
+     if(closed()){live?.close();return}
      early=[]
      spoken=''
      streamed=0

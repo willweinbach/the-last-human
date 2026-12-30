@@ -134,6 +134,137 @@ test('released recordings allow a mobile upload, and only a completely unprocess
  }
 })
 
+// Drive release, the correction interval, the second handshake and the
+// browser's approval separately. No provider, clock sleeps or device input.
+function pendingReading(t,line='Will you vote no?'){
+ t.mock.timers.enable({apis:['setTimeout']})
+ const tick=ms=>t.mock.timers.tick(ms)
+ const s=newIncident(41),v=scene(s,'ada'),events=[],actors=[],said=[]
+ const ws=Object.assign(new EventEmitter(),{
+  readyState:Socket.OPEN,bufferedAmount:0,close(){},terminate(){},
+  send(data){events.push(Buffer.isBuffer(data)?data:JSON.parse(data))}
+ })
+ let primary,approved,closed=false
+ const stop=bridge(ws,{
+  voice(_v,h){
+   primary=h
+   return {append(){},release(){},close(){closed=true}}
+  },
+  live(view,capture,h){
+   assert.equal(view.id,'ada')
+   assert.equal(capture,false)
+   const actor={h,closed:false}
+   actors.push(actor)
+   return {close(){actor.closed=true},say(words,after){
+    assert.equal(closed,true)
+    assert.equal(after.turns,1)
+    said.push(words)
+   }}
+  }
+ },undefined,{kind:'voice',actor:'ada',bytes:0,authored:line=>line===approved})
+ t.after(stop)
+ const send=data=>ws.emit('message',Buffer.from(JSON.stringify(data)),false)
+ send({type:'voice',scene:v,audible:true,duplex:true})
+ ws.emit('message',Buffer.from(sound(200)),true)
+ primary.input(line)
+ const release=()=>send({type:'release',scene:v})
+ const guess=()=>{primary.output('A guess.');primary.audio(Buffer.from(sound(10)))}
+ const confirm=(final=line,announce=true,authorize=true)=>{
+  primary.final(final)
+  const response=playTurn(s,'ada',final,'voice').response
+  if(authorize)approved=response
+  send({type:'confirm',scene:scene(s,'ada'),announce})
+  return response
+ }
+ return {tick,release,guess,confirm,stop,actors,said,events,primary,s}
+}
+
+test('a stale guess overlaps silent setup with corrections, then speaks only the confirmed reading',t=>{
+ const {tick,release,guess,confirm,actors,events,said,primary,s}=pendingReading(t)
+ tick(300)
+ assert.equal(actors.length,0)
+ release()
+ tick(200)
+ assert.equal(actors.length,0,'a reusable actor needs no spare')
+ guess()
+ tick(120)
+ assert.equal(actors.length,1)
+ const {h}=actors[0]
+ tick(600)
+ h.started('gpt-live-1.2',people.ada.voice)
+ primary.input('Will you vote no? Actually, how much time do I have?')
+ guess()
+ tick(1050)
+ assert.equal(actors.length,1)
+ assert.equal(s.people.ada.turns,0)
+ assert.deepEqual(said,[])
+ assert.deepEqual(events.map(e=>e.type),['input','stream','input'])
+ const line=confirm('Will you vote no? Actually, how much time do I have?')
+ assert.deepEqual(said,[line])
+ assert.equal(s.people.ada.turns,1)
+ primary.fail('unavailable')
+ h.output(line)
+ h.audio(Buffer.from(sound(60)))
+ h.end()
+ assert.equal(actors[0].closed,true)
+ assert.deepEqual(events.slice(3).map(e=>e.type??e.length),['result','live','output',60*48,'done'])
+ assert.equal(events.find(e=>e.type==='output').words,line)
+})
+
+for(const action of ['cancel','timeout','reversal','invalid','wrong voice','setup failed','still connecting','chat']){
+ test('silent speaker setup handles '+action,t=>{
+  const talk='What do you want for yourself?'
+  const {tick,release,guess,confirm,stop,actors,said,primary,events}=pendingReading(t,action==='chat'?talk:undefined)
+  release()
+  guess()
+  tick(400)
+  if(action==='chat'){
+   assert.equal(actors.length,0)
+   confirm(talk,false)
+   primary.end()
+   assert.equal(events.at(-1).type,'done')
+   return
+  }
+  assert.equal(actors.length,1)
+  const {h}=actors[0]
+  if(action==='cancel')stop()
+  if(action==='timeout')tick(4000)
+  if(action==='reversal'){
+   primary.input(talk)
+   confirm(talk,false)
+   primary.end()
+   assert.equal(events.at(-1).type,'done')
+  }
+  if(action==='invalid'){
+   confirm(undefined,true,false)
+   assert.equal(events.at(-1).reason,'invalid')
+  }
+  if(action==='wrong voice'){
+   h.started('gpt-live-1.2',people.eve.voice)
+   confirm()
+   assert.equal(events.at(-1).reason,'unavailable')
+  }
+  if(action==='setup failed'||action==='still connecting'){
+   if(action==='setup failed')h.fail('unavailable')
+   const line=confirm()
+   assert.deepEqual(said,[line])
+   assert.equal(actors.length,action==='setup failed'?2:1)
+   const playing=actors.at(-1).h
+   playing.started('gpt-live-1.2',people.ada.voice)
+   playing.output(line)
+   playing.audio(Buffer.from(sound(50)))
+   playing.end()
+   assert.equal(events.at(-1).type,'done')
+  }else assert.deepEqual(said,[])
+  assert(actors.every(a=>a.closed))
+  const count=events.length
+  h.output('Late guess.')
+  h.fail('unavailable')
+  tick(5000)
+  assert.equal(events.length,count)
+ })
+}
+
 async function until(check){
  const deadline=Date.now()+2200
  while(!check()){
@@ -639,6 +770,39 @@ test('website tickets require a live same-origin session, a bounded hold and one
  a.advance(15001)
  assert.match((await once(a.open(later.ticket),'error'))[0].message,/403/)
  assert.equal(a.starts.length,0)
+})
+
+test('a finished turn releases its slot before the close handshake without unlocking the next turn', {timeout:4000},async t=>{
+ const a=await setup(t)
+ await capability(false)
+ const grant=async()=> (await (await a.grant({kind:'cue',actor:'ada',bytes:0})).json()).ticket
+ const rejected=async ticket=>assert.match((await once(a.open(ticket),'error'))[0].message,/403/)
+ const first=await grant(),second=await grant(),third=await grant()
+ const previous=a.open(first)
+ await once(previous,'open')
+ await rejected(second)
+ const s=newIncident(41),events=[],closing=Promise.withResolvers()
+ radioBeat(s,'ada',spoken)
+ const cue=JSON.stringify({type:'cue',audible:true,scene:scene(s,'ada'),duplex:true,words:spoken})
+ previous.on('message',(buf,binary)=>{if(!binary)events.push(JSON.parse(buf).type)})
+ // Delay just the close acknowledgement, as a slow client or proxy can.
+ const acknowledge=previous.close.bind(previous)
+ previous.close=()=>closing.resolve()
+ previous.send(cue)
+ await closing.promise
+ assert.equal(events.at(-1),'done')
+ await rejected(first)
+ const current=a.open(second)
+ await once(current,'open')
+ assert.equal(previous.readyState,Socket.OPEN)
+ acknowledge()
+ await once(previous,'close')
+ await rejected(third)
+ current.send(cue)
+ await once(current,'close')
+ await rejected(second)
+ assert.equal(a.starts.length,2)
+ assert.equal(a.freeCalls(),0)
 })
 
 test('released web speech uses the selected voice and waits for confirmation on the same socket', {timeout:6000},async t=>{

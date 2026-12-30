@@ -1,6 +1,6 @@
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {on,once} from 'node:events'
+import {EventEmitter,on,once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
 import WebSocket,{WebSocketServer} from 'ws'
 import {Live} from '../server/live.ts'
@@ -355,6 +355,105 @@ test('untimed corrections to a late first clause stay in a released three-second
   send('session.input_transcript.delta',' Wait, don’t.')
   assert.equal(await heard,'Withdraw. Wait, don’t.',gap+' ms correction')
  }))
+})
+
+// Drive the real input scheduler without relying on wall time or a live
+// microphone. Stop at the exact packet where the outgoing hold ends.
+function releasedHold(t:TestContext,ms:number) {
+ let now=10_000,flushed=false
+ t.mock.method(performance,'now',()=>now)
+ t.mock.timers.enable({apis:['setTimeout']})
+ const tick=(time:number)=>{now+=time;t.mock.timers.tick(time)}
+ const socket=new EventEmitter() as WebSocket
+ Object.defineProperty(socket,'readyState',{value:WebSocket.OPEN})
+ socket.close=socket.terminate=()=>{}
+ socket.send=(raw:unknown)=>{
+  const event=JSON.parse(String(raw))
+  if(event.type==='session.input_audio.append'&&Buffer.from(event.audio,'base64').length===800*48)flushed=true
+ }
+ const finals:string[]=[]
+ const live=new Live(socket,scene(newIncident(41),'ada'),true,{
+  input(){},output(){},audio(){},end(){},final:line=>finals.push(line),fail:reason=>assert.fail(reason)
+ },true)
+ t.after(()=>live.close())
+ const receive=(type:string,delta?:string,end_ms?:number)=>socket.emit('message',Buffer.from(JSON.stringify({type,delta,end_ms})))
+ for(let i=0;i<ms;i+=40)live.append(Buffer.alloc(Math.min(40,ms-i)*48,19))
+ live.release()
+ socket.emit('open')
+ receive('session.started')
+ while(!flushed&&now<10_000+ms)tick(10)
+ assert(flushed)
+ return {finals,tick,send:(text:string,end?:number)=>receive('session.input_transcript.delta',text,end)}
+}
+
+for(const ms of [700,1500,3000])test('a fully timed '+ms+' ms question settles without waiting out the input queue',t=>{
+ const {finals,tick,send}=releasedHold(t,ms)
+ tick(150)
+ send('Who are you?',ms-40)
+ tick(124)
+ assert.deepEqual(finals,[])
+ tick(1)
+ assert.deepEqual(finals,['Who are you?'])
+ tick(8000)
+ assert.equal(finals.length,1)
+})
+
+test('a correction restarts the quiet period even after timing covers the final sample',t=>{
+ const {finals,tick,send}=releasedHold(t,1500)
+ tick(1700)
+ send('Where is June?',1500)
+ tick(100)
+ send(' Sorry, the recorder?',1500)
+ tick(124)
+ assert.deepEqual(finals,[])
+ tick(1)
+ assert.deepEqual(finals,['Where is June? Sorry, the recorder?'])
+})
+
+test('a fully timed vote can still be reversed before a long released hold settles',t=>{
+ const {finals,tick,send}=releasedHold(t,3000)
+ tick(150)
+ send('Withdraw.',3000)
+ tick(900)
+ assert.deepEqual(finals,[])
+ send(' Wait, don’t.',3000)
+ tick(2400)
+ assert.deepEqual(finals,['Withdraw. Wait, don’t.'])
+})
+
+test('a newer untimed fragment cancels an earlier end timestamp',t=>{
+ const {finals,tick,send}=releasedHold(t,3000)
+ tick(150)
+ send('I want to see the file.',3000)
+ tick(100)
+ send(' Wait.')
+ tick(900)
+ assert.deepEqual(finals,[])
+ send(' Without the names.',3000)
+ tick(125)
+ assert.deepEqual(finals,['I want to see the file. Wait. Without the names.'])
+})
+
+test('punctuation and a real end timestamp are both required for a quick answer',t=>{
+ const {finals,tick,send}=releasedHold(t,1500)
+ tick(150)
+ send('Where can I find',1500)
+ tick(500)
+ assert.deepEqual(finals,[])
+ send(' the recorder?',1500)
+ tick(125)
+ assert.deepEqual(finals,['Where can I find the recorder?'])
+})
+
+for(const end of [undefined,0,2820,7000])test('a questionable transcript end '+end+' cannot skip the rest of the sentence',t=>{
+ const {finals,tick,send}=releasedHold(t,3000)
+ tick(150)
+ send('Publish the proof.',end)
+ tick(900)
+ assert.deepEqual(finals,[])
+ send(' Without names.',3000)
+ tick(2400)
+ assert.deepEqual(finals,['Publish the proof. Without names.'])
 })
 
 test('released speech plays through the upstream input clock in order, then sends silence',{timeout:6000},async t=>{

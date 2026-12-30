@@ -12,6 +12,8 @@ export async function capability(connect:boolean,signal?:AbortSignal) {
   method:'GET',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',priority:'high',headers,
   signal:signal?AbortSignal.any([signal,AbortSignal.timeout(3200)]):AbortSignal.timeout(3200)
  })
+ // A gateway can return a bare 429 before the radio sends its JSON.
+ if(response.status===429)return {online:false as const,retry:retryDelay(response)||60000,limited:true}
  if(!response.ok||!response.headers.get('content-type')?.startsWith('application/json'))return
  const data=await response.json()
  if(data?.online===true)return {online:true as const,token:data.token as string|undefined,hosted:data.transport==='speech-v1',live:data.live==='gpt-live-1.2'}

@@ -1,6 +1,6 @@
 import WebSocket from 'ws'
 import {people} from '../shared/site.ts'
-import {clean} from '../shared/story/interpret.ts'
+import {clean,voteIntent} from '../shared/story/interpret.ts'
 import {hz,maxLine,maxPcmBytes,type Fault} from '../shared/radio/wire.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {actor,direction,liveConversation} from './cast.ts'
@@ -59,13 +59,16 @@ const startRecoveryMs=2300
 const acceptRecoveryMs=3200
 const firstWordsMs=5200
 const transcriptLimitMs=firstWordsMs+1300
+const sentenceEnd=/[.!?][”"']?\s*$/
+const sentenceQuietMs=125
+const correctionQuietMs=1050
 function settleDelay(heard:string,elapsed:number,sinceDelta:number,trailing:number,untranscribedMs=0) {
  if(!hasWords(heard))return firstWordsMs-elapsed
- const punctuation=/[.!?][”"']?\s*$/.test(heard)
+ const punctuation=sentenceEnd.test(heard)
  // A complete-looking phrase can still be followed by a correction. If
  // speech continued after the last transcript, allow that tail to arrive.
  const tail=untranscribedMs>200?Math.min(1800,850+untranscribedMs):0
- return Math.max(Math.max(180,tail,(punctuation?650:940)-trailing)-elapsed,(punctuation?125:300)-sinceDelta)
+ return Math.max(Math.max(180,tail,(punctuation?650:940)-trailing)-elapsed,(punctuation?sentenceQuietMs:300)-sinceDelta)
 }
 export function settled(heard:string,elapsed:number,sinceDelta:number,trailing:number,untranscribedMs=0) {
  return settleDelay(heard,elapsed,sinceDelta,trailing,untranscribedMs)<=0
@@ -337,6 +340,7 @@ export class LiveReply {
 export class Live implements Performance {
  private ws:WebSocket
  private hooks:LiveHooks
+ private readonly id:Scene['id']
  private ready=false
  private closing=false
  private queue:Buffer[]=[]
@@ -350,6 +354,7 @@ export class Live implements Performance {
  private lastHeard=0
  private receivedThrough=0
  private timedInput=false
+ private coversEnd=false
  private take?:Take
  private reply?:LiveReply
  private speakerEnded=false
@@ -372,6 +377,7 @@ export class Live implements Performance {
  }
  constructor(ws:WebSocket,v:Scene,capturing:boolean,hooks:LiveHooks,duplex:boolean|string=false,read?:Transcribe) {
   this.hooks=hooks
+  this.id=v.id
   this.capturing=capturing
   if(capturing&&read)this.backup={read,audio:[]}
   this.initialDirection=direction(v)
@@ -428,7 +434,12 @@ export class Live implements Performance {
    // A delta covers only the audio up to its timestamp. An entire
    // released recording can already be in flight when its first word lands.
    const end=frame.end_ms
+   this.coversEnd=false
    if(typeof end==='number'&&Number.isFinite(end)&&end>=0){
+    // Only the latest delta, after sending the entire recording, can
+    // account for its end. The final voiced packet spans up to 40 ms.
+    this.coversEnd=!!this.checkSpeech&&this.lastVoiced>0&&!!frame.delta.trim()&&
+     end>0&&end<=this.inputMs&&this.lastVoiced-end<=40
     this.receivedThrough=Math.max(this.timedInput?this.receivedThrough:0,Math.min(this.inputMs,end))
     this.timedInput=true
    }else{
@@ -530,7 +541,15 @@ export class Live implements Performance {
    // elapsed. Unless its timestamp accounts for the tail, give a longer
    // utterance time for a reversal measured from that clause itself.
    const uncertain=line&&this.lastVoiced>1200&&(!this.timedInput||missing>200)
-   const delay=Math.max(settleDelay(line,elapsed,sinceDelta,trailing,missing),uncertain?1050-sinceDelta:0)
+   let delay=Math.max(settleDelay(line,elapsed,sinceDelta,trailing,missing),uncertain?correctionQuietMs-sinceDelta:0)
+   // sentThrough can be in the future. Once the provider has already
+   // transcribed the end, wait for quiet since the latest words instead.
+   // Keep room to reverse a ballot instruction even with a full timestamp.
+   if(this.coversEnd&&sentenceEnd.test(line)&&delay>0){
+    const vote=voteIntent(this.id,line)
+    const quiet=vote==='withdraw'||vote==='refuse'?correctionQuietMs:sentenceQuietMs
+    delay=Math.min(delay,quiet-sinceDelta)
+   }
    if(local||delay<=0){
     this.finished=true
     this.recovered=!!local

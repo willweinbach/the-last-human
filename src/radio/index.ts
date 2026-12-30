@@ -185,6 +185,15 @@ export class Radio {
  async enable() {
   if(!this.active||!this.live)return
   const token=++this.probe
+  // Resuming the shift or toggling the radio cannot shorten or extend
+  // an outstanding Retry-After. The next automatic probe uses its deadline.
+  if(this.limitedUntil>performance.now()){
+   this.checking=false
+   this.retryAt=this.limitedUntil
+   if(!this.state.retryVoice)this.publish({online:false,retryVoice:true,notice:notices.limit})
+   if(this.sound)await this.headset.enable()
+   return
+  }
   this.checking=true
   const audio=this.sound?this.headset.enable():Promise.resolve(true)
   // During initial asset loading a timed-out capability check can leave

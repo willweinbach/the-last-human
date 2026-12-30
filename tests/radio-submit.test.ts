@@ -99,6 +99,41 @@ for(const outcome of ['timeout','offline','unavailable','backoff','disposed'])te
  assert(!r.state.online)
 })
 
+for(const status of [200,429])test('the opening honors Retry-After through resume and Talk on HTTP '+status,async t=>{
+ let now=5000,checks=0
+ t.mock.method(performance,'now',()=>now)
+ t.mock.method(Headset.prototype,'capture',()=>assert.fail('No mic during backoff'))
+ t.mock.method(globalThis,'fetch',async(_url:string,options:RequestInit)=>{
+  assert.equal(options.method,'GET')
+  checks++
+  if(checks===1)throw new DOMException('Slow startup','TimeoutError')
+  if(now>=42000)return Response.json({online:true,transport:'speech-v1'})
+  const headers={'Retry-After':'37'}
+  return status===429?new Response(null,{status,headers}):Response.json({online:false,reason:'limit'},{headers})
+ })
+ const story=newIncident(41),r=new Radio(story,{online:true,audible:false})
+ t.after(()=>r.dispose())
+ await r.enable()
+ assert.equal(checks,2)
+ assert.match(r.state.notice,/limit reached/i)
+ r.tune('ada',false)
+ r.pause(true)
+ r.pause(false)
+ await r.enable()
+ await r.talk(true)
+ await r.talk(false)
+ now=41999
+ r.update()
+ assert.equal(checks,2)
+ assert(!r.state.online&&r.state.retryVoice)
+ assert.equal(story.people.ada.turns,0)
+ now++
+ r.update()
+ await delay(0)
+ assert(voiceReady(r.state))
+ assert.equal(checks,3)
+})
+
 async function loopback(t:TestContext,model:Backend,opened?:()=>void) {
  const game=await createGame({port:0,model})
  t.after(game.close)

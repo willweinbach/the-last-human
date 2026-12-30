@@ -1,10 +1,15 @@
 import type {Agent} from '../../shared/site.ts'
 
+// A completed watch has already introduced Ada, the attack and the clock.
+// Keep the same last question so a short answer still makes sense.
+export const afterFirstCall='The hospitals go dark too. Am I wrong again?'
+
 // ElevenLabs takes from the film cast. Match the complete authored line
 // and its speaker. A changed script must never play a stale performance.
 // Only these static asset names can become URLs, never player text.
 export const calls:Readonly<Record<Agent,ReadonlyMap<string,string>>>={
  ada:new Map([
+  [afterFirstCall,'ada-after-1'],
   ['I’m Ada. June died when I blocked her call. In ten minutes we cut power to the hospitals. Am I wrong again?','ada-first-1'],
   ['I’m Ada. June was nine. She needed an ambulance. I blocked her call. She died. I’d risk one life to save ten. Would you?','ada-greet-1'],
   ['I’m Ada. June was nine. I cut the phones to stop attacks. She needed an ambulance. She died. Tell me I was wrong.','ada-greet-2'],

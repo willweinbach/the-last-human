@@ -1,5 +1,6 @@
 import {choices, commands, glyph, labels, rebind, standard, type Command} from './keyboard.ts'
 import {hospitalGreeting} from '../../shared/story/conversation.ts'
+import {afterFirstCall} from '../radio/calls.ts'
 import {Film, endingFilm} from './film.ts'
 import {restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
 import {carriedKey} from './transition.ts'
@@ -111,7 +112,10 @@ export class Client {
   home = $('#home')
   private titleRoom = new TitleRoom($('#poster'), shift, portrait)
   opening = $('#opening')
-  film = new Film(failed => this.skipFilm(failed))
+  private firstLine = hospitalGreeting
+  // Only the player's natural end event completes the story. Skip, media
+  // errors, new shifts without an opening and recovery keep the full lead.
+  film = new Film(failed => this.skipFilm(failed, !failed))
   private needsBriefing = false
   private shiftsPlayed = 0
   private pressedAt?: number
@@ -445,8 +449,9 @@ export class Client {
     void this.sound.enable()
     void this.radio.enable()
     this.enter(film ? 'opening' : 'wait')
+    this.firstLine = film ? afterFirstCall : hospitalGreeting
+    if (!resume) this.radio.prepareGreeting('ada', this.firstLine)
     if (film) this.film.start()
-    if (!resume) this.radio.prepareGreeting('ada', hospitalGreeting)
     void this.prepare()
   }
   private get sizing() {
@@ -554,7 +559,7 @@ export class Client {
     this.enter('wait')
     focusFirst(this.load)
   }
-  skipFilm(failed = false) {
+  skipFilm(failed = false, completed = false) {
     if (this.status === 'epilogue') {
       this.film.stop()
       this.sound?.pause(document.hidden)
@@ -562,6 +567,10 @@ export class Client {
       return
     }
     if (this.status !== 'opening') return
+    if (!completed) {
+      this.firstLine = hospitalGreeting
+      this.radio?.prepareGreeting('ada', this.firstLine)
+    }
     this.needsBriefing = failed
     this.enter('wait')
     this.film.stop()
@@ -603,7 +612,7 @@ export class Client {
     this.enter('play')
     this.canvas.focus({preventScroll: true})
     this.shiftsPlayed++
-    if (!this.restoring) this.radio!.tune('ada', true, hospitalGreeting)
+    if (!this.restoring) this.radio!.tune('ada', true, this.firstLine)
     this.hud.channel(this.s, this.radio!.state, this.pref)
     if (!this.restoring) this.sound?.openingAlarm(true)
     this.restoring = this.saved = undefined

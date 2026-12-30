@@ -6,13 +6,29 @@ import {execute} from '../shared/story/consoles.ts'
 import {hospitalGreeting,initialLine} from '../shared/story/conversation.ts'
 import {argumentExamples,checkVote,persuaded} from '../shared/story/debate.ts'
 import {playTurn} from '../shared/radio/turn.ts'
+import {afterFirstCall,recordedCall} from '../src/radio/calls.ts'
 
-function begin(seed=41){
+function begin(seed=41,line=hospitalGreeting){
  const s=newIncident(seed)
  tune(s,'ada')
- radioBeat(s,'ada',hospitalGreeting,undefined,'contact')
+ radioBeat(s,'ada',line,undefined,'contact')
  return s
 }
+
+test('after the complete film Ada asks the same playable question without repeating June’s story',()=>{
+ assert.equal(recordedCall('ada',afterFirstCall)?.pathname.split('/').at(-1),'ada-after-1.mp3')
+ assert.notEqual(recordedCall('ada',hospitalGreeting)?.href,recordedCall('ada',afterFirstCall)?.href)
+ assert.equal(recordedCall('atlas',afterFirstCall),undefined)
+ assert(!afterFirstCall.includes('June'))
+ for(const line of ['Yes.','No.','I don’t know.','Can you hear me?','Why?']){
+  const full=begin(),short=begin(41,afterFirstCall)
+  const a=playTurn(full,'ada',line,'voice'),b=playTurn(short,'ada',line,'voice')
+  assert.equal(b.response,a.response,line)
+  assert.deepEqual(b.effects.map(e=>e.signal),a.effects.map(e=>e.signal),line)
+  assert.deepEqual(short.people.ada.debate,full.people.ada.debate)
+  assert.equal(count(short),0)
+ }
+})
 
 test('Ada earns one objection from a real answer, including speech fillers and a connection check',()=>{
  for(const line of ['Yes.', 'You are.', 'Uh, yeah.', 'Yeah, you are.', 'You’re wrong.', 'Yes, you’re wrong.', 'Of course you are.', 'I think so.', 'Um, yes.', 'Yes. People will die.', 'You’re not right.',

@@ -333,6 +333,7 @@ async function reels(game) {
     return route.continue()
   })
   await begin(41)
+  await page.waitForFunction(()=>document.querySelector('#alert')?.textContent.includes('June died when I blocked her call.'))
   assert.deepEqual(attempts,[], 'Ending media should be dormant during the opening')
   const panel = visible('#ending')
   const movie = page.locator('#opening video')
@@ -401,6 +402,9 @@ async function blackout(game) {
   await hall()
   const start = Date.now()
   assert.match(await timer(),/^(10:00|09:5[89])$/)
+  await page.waitForFunction(()=>document.querySelector('#alert')?.textContent.endsWith('The hospitals go dark too. Am I wrong again?'))
+  game.report.afterFilm=await page.locator('#alert').textContent()
+  assert(!game.report.afterFilm.includes('June died'))
   await rendered(await mark('hall'))
   for(const minute of [8,5,2,1,0]) {
     const clock = minute ? '0'+minute+':00' : '00:10'

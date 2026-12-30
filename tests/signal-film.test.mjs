@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync, statSync} from 'node:fs'
 import {test} from 'node:test'
-import {ranges,speed,duration,captions} from '../tools/first-call.mjs'
+import {ranges,duration} from '../tools/first-call.mjs'
+import {frames,lines,captions} from '../tools/first-call-audio.mjs'
 import {openingFiles} from '../tools/portable/build.mjs'
 
 const src = file => new URL('../Cinema/Signal/' + file, import.meta.url)
@@ -58,38 +59,63 @@ test('English subtitles follow the actual words in each trimmed, retimed recordi
 
 const short = JSON.parse(read('short/edit.json'))
 
-test('First Call keeps June, the threat, both choices and their cost in fifteen synchronized cues',()=>{
+test('First Call runs at camera speed, follows the failed call and ends on the console',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-  assert.equal(openingFiles(html).name,'first-call')
-  assert(Math.abs(duration-35.5)<.04)
-  const source=read('short/dispatch.vtt')
-  const cues=captions(source).trim().split(/\r?\n\r?\n/).slice(1)
-  assert.equal(cues.length,15)
-  let i=0,offset=0,previous=0
-  const body=[]
-  for(const [a,b] of ranges){
-    for(const cue of source.trim().split(/\r?\n\r?\n/).slice(1)){
-      const [times,...original]=cue.split(/\r?\n/)
-      const [start,end]=times.split(' --> ').map(seconds)
-      if(start<a/short.rate||end>b/short.rate)continue
-      const [timing,...rows]=cues[i++].split('\n')
-      const [on,off]=timing.split(' --> ').map(seconds)
-      assert.equal(normalize(rows.join(' ')),normalize(original.join(' ')))
-      assert(rows.length<=2&&rows.every(row=>row.length<=40))
-      assert(Math.abs(on-(start+offset-a/short.rate)/speed)<.00051)
-      assert(Math.abs(off-(end+offset-a/short.rate)/speed)<.00051)
-      assert(on>=previous&&off-on>1&&off<=duration)
-      previous=off
-      body.push(rows.join(' '))
+  const files=openingFiles(html)
+  assert.equal(files.name,'first-call')
+  for(const key of ['movie','hd','captions'])assert.match(files[key],/\?cut=[\da-f]{16}$/)
+  assert.equal(duration,35.5)
+  assert.equal(frames,short.rate*duration)
+  const used=new Set()
+  for(const [i,[a,b]] of ranges.entries()){
+    assert(a>=0&&a<b&&b<=short.frames)
+    if(i&&i<ranges.length-1)assert(a>=ranges[i-1][1])
+    for(let j=a;j<b;j++){
+      assert(!used.has(j))
+      used.add(j)
     }
-    offset+=(b-a)/short.rate
   }
-  assert.equal(i,cues.length)
-  const story=body.join(' ')
-  for(const line of ['[June] I need an ambulance.', 'Ada blocked the call.', 'June died.',
+  assert.equal(used.size,frames)
+  const shots=[...used].map(frame=>short.shots.find(s=>frame>=s.start&&frame<s.start+s.count).name)
+  const sequence=shots.filter((s,i)=>s!==shots[i-1])
+  assert.deepEqual(sequence.slice(0,9),['run-wide','ada-plan','atlas-plan','tower','june-floor',
+    'june-call','intercept','june-empty','black'])
+  assert.deepEqual(sequence.slice(-6),['code','switch','ada-birth','atlas-birth','eve-birth','radio'])
+  for(const [frame,shot] of [[349,'intercept'],[404,'june-empty'],[557,'hospital'],[841,'radio']])
+    assert.equal(shots[frame],shot)
+})
+
+test('First Call preserves the cast, both choices and the last radio cue through the sound edit',()=>{
+  const source=JSON.parse(read('dialogue.json'))
+  const cues=captions(source).trim().split(/\r?\n\r?\n/).slice(1)
+  assert.equal(cues.length,16)
+  let previous=0
+  for(const [i,[a,b,start,ids]] of lines.entries()){
+    const stop=lines[i+1]?.[2]??frames
+    const speed=(b-a)/(stop-start)
+    assert(a>=0&&a<b&&b<=cut.frames&&start<stop)
+    if(ids[0]<=19)assert.equal(speed,1)
+    else assert(speed>=1&&speed<=1.13)
+    for(const id of ids){
+      const [,,,on,,,off,original]=source.lines[id]
+      const [range,...rows]=cues.shift().split('\n')
+      const [first,last]=range.split(' --> ').map(seconds)
+      assert.equal(normalize(rows.join(' ')),normalize(original))
+      assert(rows.length<=2&&rows.every(row=>row.length<=40))
+      assert(first>=previous&&last-first>1&&last<=duration)
+      assert(Math.abs((first*24-start)*speed+a-on*24)<2)
+      assert(Math.abs((last*24-start)*speed+a-Math.min(b,off*24))<3)
+      previous=last
+    }
+  }
+  assert.equal(cues.length,0)
+  assert.equal(previous,duration)
+  const story=captions(source).replace(/\s+/g,' ')
+  for(const line of ['[June] I need an ambulance.', '[Engineer] Ada blocked the call.', 'June died.',
     'shut down the whole power grid', 'In ten minutes, even the hospitals go dark.',
     'the last human here', 'Convince two of them to vote no.', 'one digit from each',
     'Enter the code in the Plant.', 'It erases all three.'])assert(story.includes(line),line)
+  assert(story.trim().endsWith('Get on the radio.'))
 })
 
 test('Dispatch uses 75 seconds of the Signal cameras and keeps the ending in sync', () => {

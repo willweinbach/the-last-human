@@ -82,7 +82,7 @@ A local server with a configured account can also use live radio. The server can
 
 ## Move the game to a second computer
 
-The build cuts the 35.5-second opening and two matching encodes from the restored Dispatch HD print. The original prints stay unchanged. The edit and matching captions are in [the cut script](tools/first-call.mjs). After rebuilding, run the following command with a new filename each time.
+The build makes two 35.5-second versions of First Call from the restored Dispatch HD print and the four Signal sound stems. The [picture edit](tools/first-call.mjs) keeps the original 24 fps. The [mix and captions](tools/first-call-audio.mjs) follow the voices independently of the camera cuts. The original prints and sound files stay unchanged. After rebuilding, run the following command with a new filename each time.
 
 ```sh
 sh tools/portable/archive.sh "The Last Human.zip"

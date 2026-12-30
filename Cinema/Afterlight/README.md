@@ -6,7 +6,7 @@ Three films for *The Last Human*, each 30 seconds at 24 fps. The [edit list](cut
 
 For the game, follow the [installation guide](../../README.md). A shift opens with **First Call**. At the end, let the last radio transmission play through. Selecting **View Report** early goes directly to the report, where **Watch Ending** replays the earned film. The clock runs only during the shift.
 
-The local screening folder is `Cinema/work/afterlight/Films`. Open **Watch.html** beside **First Call.mp4**, **Daybreak.mp4** and **Blackout.mp4**. Keys 1, 2 and 3 select a reel. Switching between endings preserves the time. Space controls playback, the arrow keys step through frames and CC toggles the English captions. The movie files also carry an optional English track for independent playback.
+The local screening folder is `Cinema/work/afterlight/Films`. Open **Watch.html** beside **First Call.mp4**, **Daybreak.mp4** and **Blackout.mp4**. Keys 1, 2 and 3 select a reel. Switching between endings preserves the time. Press Space to play or pause, F for full screen and C for English captions. Left and right step by one frame. Hold Shift with either arrow to jump between shots. The movie files also carry an optional English track for independent playback.
 
 | Reel | When it plays | Story |
 | --- | --- | --- |

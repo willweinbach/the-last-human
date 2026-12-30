@@ -7,7 +7,8 @@
 <title>The Last Human · Screening Room</title>
 <style>
 *{box-sizing:border-box}html{background:#0d0e10;color:#ededed;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
-body{margin:0}main{width:min(94%,1640px,calc((100svh - 214px - clamp(37px,5.1vw,75px))*2.2222));min-width:min(715px,96%);margin:auto}
+body{margin:0;min-height:100svh;display:flex;flex-direction:column}
+main{width:min(94%,1640px,calc((100svh - 214px - clamp(37px,5.1vw,75px))*2.2222));min-width:min(715px,96%);margin:auto}
 button,a,input{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button,a{border:0;background:none;padding:0;cursor:pointer;text-decoration:none}button:hover,a:hover{color:#fff}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #ffa45e;outline-offset:4px}
@@ -53,10 +54,14 @@ input{cursor:ew-resize;accent-color:#ff254d;display:block}
 footer{height:45px;color:#919297;font-size:12px;letter-spacing:.006em;gap:9px}
 footer b{color:#e3e3e4;font:540 14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:0}
 footer #shot{display:flex;gap:11px;align-items:baseline}#caption{white-space:nowrap}
-#viewer:fullscreen{display:flex;flex-direction:column;justify-content:center;width:100%;height:100%;box-shadow:none}
-#viewer:fullscreen #stage{height:calc(100% - 57px);width:100%}
-#viewer:fullscreen #stage video{object-fit:contain}
-#viewer:fullscreen #ccText{bottom:8.5%;font-size:clamp(18px,1.8vw,38px)}
+#viewer:fullscreen{display:grid;grid-template-columns:100%;grid-template-rows:100%;place-items:center;width:100%;height:100%;box-shadow:none;--rail:54px}
+#viewer:fullscreen #stage{width:min(100vw,222.2222vh);height:min(100vh,45vw)}
+#viewer:fullscreen :is(#transport,#scrub){position:absolute;inset:auto 0 0;transition:opacity .23s}
+#viewer:fullscreen #transport{background:#080809eb;height:var(--rail)}
+#viewer:fullscreen #scrub{bottom:var(--rail)}
+#viewer:fullscreen #ccText{bottom:max(6%,calc(var(--rail) + 19px - (100vh - 45vw)/2));font-size:clamp(14px,1.8vw,38px)}
+#viewer:fullscreen[data-idle]{cursor:none}
+#viewer:fullscreen[data-idle] :is(#transport,#scrub){opacity:0;pointer-events:none}
 #err{position:absolute;z-index:5;background:#171718ed;padding:16px 22px;max-width:85%;line-height:1.5}
 [hidden]{display:none!important}
 @media(max-width:1020px){#spec,#caption{display:none}main{width:min(96%,calc((100svh - 197px - clamp(37px,5.1vw,75px))*2.2222))}header{height:66px}}
@@ -68,7 +73,16 @@ h1{flex-basis:100%;justify-content:center;font-size:13px}h1 svg{width:24px}nav{g
 #transport{padding:0 9px;height:48px;gap:4px}#transport .left{gap:4px}#tools{min-width:auto}
 #time{font-size:10px;margin-left:4px}#total,#save,#volume,nav span{display:none!important}#ccText{font-size:13px;bottom:8.35%;line-height:1.4}
 #big svg{padding:12px}#chapters{margin:14px 9px 0;gap:2px;height:36px}footer{padding:0 10px;font-size:11px}
-footer b{font-size:13px}}
+footer b{font-size:13px}
+#transport button,#transport a{min-width:clamp(31px,9vw,42px);min-height:42px}
+#chapters{height:45px}}
+@media(orientation:landscape) and (max-height:500px){
+main{min-width:0;width:min(100%,calc((100svh - 91px)*2.2222))}
+h1,#spec,#chapters,footer{display:none}
+header{justify-content:center;height:43px;padding:0 8px}
+nav button{padding:9px 0}
+#transport{height:45px;padding:0 9px}
+#viewer:fullscreen{--rail:45px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -110,7 +124,7 @@ footer b{font-size:13px}}
 <script>
 const films=/*PROGRAM*/[]
 const get=s=>document.querySelector(s)
-const v=get('#movie'), navigation=get('nav'), thumbs=get('#chapters')
+const viewer=get('#viewer'), v=get('#movie'), navigation=get('nav'), thumbs=get('#chapters')
 const seek=get('#seek'), number=get('#time span'), caption=get('#ccText'), play=get('#toggle')
 const pad=n=>String(n).padStart(2,'0')
 const timecode=f=>'00:'+pad(Math.floor(f/24))+':'+pad(f%24)
@@ -136,7 +150,18 @@ function refresh(){
  caption.hidden=!words
  if(words&&caption.firstElementChild.textContent!==words[2])caption.firstElementChild.textContent=words[2]
 }
+let awakeUntil=0
+function reveal(){
+ awakeUntil=performance.now()+2200
+ viewer.removeAttribute('data-idle')
+}
+for(const name of ['pointermove','pointerdown','focusin','keydown'])viewer.addEventListener(name,reveal)
+document.addEventListener('fullscreenchange',()=>{
+ reveal()
+ get('#full').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Fullscreen')
+})
 function transport(){
+ reveal()
  const halted=v.paused||v.ended
  const action=halted?(v.ended?'Replay':'Play'):'Pause'
  play.setAttribute('aria-label',action)
@@ -148,6 +173,8 @@ function transport(){
 function tick(){
  redraw=0
  if(v.paused)return
+ if(document.fullscreenElement===viewer&&performance.now()>awakeUntil&&!viewer.hasAttribute('data-idle'))
+  viewer.setAttribute('data-idle','')
  refresh()
  redraw=requestAnimationFrame(tick)
 }
@@ -226,11 +253,12 @@ v.onvolumechange=()=>{
  get('#mute').setAttribute('aria-label',muted?'Unmute':'Mute')
  get('#waves').setAttribute('d',muted?'M16 9l6 6m-6 0 6-6':'M15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12')
 }
-get('#full').onclick=()=>{
- const player=get('#viewer')
- if(document.fullscreenElement)document.exitFullscreen()
- else if(player.requestFullscreen)player.requestFullscreen()
- else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()
+get('#full').onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen()
+  else if(viewer.requestFullscreen)await viewer.requestFullscreen()
+  else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()
+ }catch{reveal()}
 }
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return

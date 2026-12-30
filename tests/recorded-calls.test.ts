@@ -156,6 +156,48 @@ test('a canceled download cannot speak over the new channel or retry its ticket'
  assert.equal(radio.state.from,'eve')
 })
 
+for(const action of ['talk','type','retune'])test('a missing greeting stays interruptible while the hosted ticket is pending · '+action,async t=>{
+ const story=newIncident(41)
+ const radio=new Radio(story,{online:true,localText:true})
+ t.after(()=>radio.dispose())
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.getter(Headset.prototype,'canDecode',()=>true)
+ const capture=t.mock.method(Headset.prototype,'capture',async()=>({stop(){},async release(){}}))
+ const clips=t.mock.method(Headset.prototype,'playCall',async(url:URL)=>url.pathname.includes('atlas-'))
+ const ticket=deferred<Response>(),posts:RequestInit[]=[]
+ t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{
+  if(init.method==='GET')return Response.json({online:true,transport:'speech-v1',live:'gpt-live-1.2'})
+  posts.push(init)
+  return ticket.promise
+ })
+ await radio.enable()
+ radio.tune('ada',true,hospitalGreeting)
+ await tick()
+ assert.equal(posts.length,1)
+ assert.equal(JSON.parse(String(posts[0].body)).kind,'cue')
+ assert.equal(capture.mock.callCount(),0)
+ radio.tune('ada')
+ assert.equal(posts[0].signal?.aborted,false)
+ if(action==='talk'){
+  await radio.talk(true)
+  assert(radio.state.listening)
+  await radio.talk(false,true)
+ }else if(action==='type'){
+  assert(radio.send('Yes.'))
+  assert.equal(story.people.ada.turns,1)
+ }else radio.tune('atlas')
+ assert.equal(posts[0].signal?.aborted,true)
+ ticket.resolve(new Response(null,{status:429}))
+ await tick()
+ assert.equal(posts.length,1)
+ assert.equal(capture.mock.callCount(),action==='talk'?1:0)
+ assert(radio.state.online)
+ assert.equal(story.people.ada.history.filter(h=>h.body===hospitalGreeting).length,1)
+ assert.equal(clips.mock.callCount(),action==='retune'?2:1)
+ if(action==='retune')assert.equal(radio.state.from,'atlas')
+})
+
 test('a missing clip tries the approved recording once and finishes with the exact caption if absent',async t=>{
  const {radio}=setup(t)
  const requests:string[]=[]

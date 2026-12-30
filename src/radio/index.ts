@@ -164,6 +164,12 @@ export class Radio {
   const t=this.current
   return Boolean(t?.answer&&(t.link||t.recording)&&t.audible&&this.sound)
  }
+ private get canInterruptPlayback(){
+  const t=this.current
+  // A scripted line is already in the log. If its recording fails, the
+  // player can still cut in while the hosted backup waits for a ticket.
+  return !this.delivering||!!t?.stream||(t?.kind==='cue'&&t.link instanceof HostedLink)
+ }
  // A pause may preserve a line already committed to the radio log. After
  // isolation, only the deciding line may finish and no new input can start.
  private get receiving(){
@@ -313,7 +319,7 @@ export class Radio {
    this.changed()
    return
   }
-  if(!keepReply&&this.s.active!==id&&(!this.delivering||this.current?.stream))this.interrupt()
+  if(!keepReply&&this.s.active!==id&&this.canInterruptPlayback)this.interrupt()
   tune(this.s,id)
   if(id&&greet&&!this.greeted.has(id)&&!this.s.people[id].history.some(h=>h.speaker==='you')&&
      !this.s.log.some(e=>e.from===id&&e.signal==='contact')){
@@ -770,7 +776,7 @@ export class Radio {
  send(line:string,restore?:(id:Agent,words:string)=>void) {
   const id=this.s.active
   const words=clean(line,maxLine)
-  if(!this.active||this.settling||this.submitted||!id||!words||this.delivering&&!this.current?.stream)return false
+  if(!this.active||this.settling||this.submitted||!id||!words||!this.canInterruptPlayback)return false
   if(line.length>maxLine){this.publish({notice:notices.length});return false}
   if(this.current?.kind==='text'&&!this.current.received)return false
   const t=this.begin('text',id,words)
@@ -828,7 +834,7 @@ export class Radio {
    return
   }
   const id=this.s.active
-  if(!this.active||this.settling||!id||this.current?.held||this.delivering&&!this.current?.stream)return
+  if(!this.active||this.settling||!id||this.current?.held||!this.canInterruptPlayback)return
   if(!this.live){
    this.publish({notice:'Voice is offline. Type to talk to the robots.'})
    this.options.onTextInput?.(id)

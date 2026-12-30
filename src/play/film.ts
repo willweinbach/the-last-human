@@ -67,14 +67,11 @@ export class Film {
     for (const event of ['pointermove', 'pointerdown', 'focusin'])
       this.root.addEventListener(event, () => this.reveal())
     this.media.addEventListener('timeupdate', () => {
+      if (!this.active) return
       if (this.media.currentTime >= 1) this.pastOpening = true
       if (!this.waiting && !this.media.paused && performance.now() > this.revealUntil)
         this.root.classList.add('idle')
-      const length = this.media.duration
-      if (Number.isFinite(length) && length > 0) {
-        text(this.time, displayTime(length - this.media.currentTime))
-        this.progress.value = this.media.currentTime / length
-      }
+      this.updateProgress()
     })
     this.media.addEventListener('pause', () => this.transport())
     this.media.addEventListener('play', () => this.transport())
@@ -184,6 +181,17 @@ export class Film {
     this.help.classList.toggle('waiting', this.waiting || subtitles)
     show(this.help)
     text($('span', this.help), subtitles ? 'Loading subtitles…' : this.waiting ? 'Loading film…' : 'Subtitles unavailable.')
+  }
+  // Native timeupdate events can be a quarter of a second apart. Use the
+  // same display clock as the game to draw the thin line between events.
+  // Reading the media clock also keeps pauses, buffering and retries exact.
+  updateProgress() {
+    if (!this.active) return
+    const {duration, currentTime} = this.media
+    if (!Number.isFinite(duration) || duration <= 0) return
+    const fraction = currentTime / duration
+    if (this.progress.value !== fraction) this.progress.value = fraction
+    text(this.time, displayTime(duration - currentTime))
   }
   position() {
     const {videoWidth, videoHeight} = this.media

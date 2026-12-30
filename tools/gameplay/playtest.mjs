@@ -168,6 +168,8 @@ function operator(page, report) {
       report.endingPlayback=await observeMovie(movie)
       assert.equal(report.endingPlayback.path,info.file)
       assert.equal(report.endingPlayback.duration,30)
+      report.playbackByEnding ??= {}
+      report.playbackByEnding[expected]=report.endingPlayback
     }else await press('Escape')
     await panel.waitFor({timeout:50000})
     assert.equal(await visible('[data-film-notice]').count(),0)
@@ -424,6 +426,7 @@ async function blackout(game) {
   assert.match(await timer(),/^(10:00|09:5[89])$/)
   await mark('replay')
   await twoNos(game)
+  assert.deepEqual(Object.keys(game.report.playbackByEnding), ['blackout','daybreak'])
   await visible('.shift-comparison summary').click()
   const differences = await visible('.shift-comparison table').innerText()
   assert.match(differences,/lights out/i)

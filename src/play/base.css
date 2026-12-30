@@ -232,7 +232,8 @@ button.begin::before{content:'';width:.47rem;height:.47rem;border-radius:50%;bac
 #position{position:absolute;bottom:0;pointer-events:none}
 .transport,#position{transition:opacity .22s}
 #opening.idle:not(.paused):not(:has(:focus-visible)){cursor:none}
-#opening.idle:not(.paused):not(:has(:focus-visible)) :is(.transport,#position,.film-help){opacity:0;pointer-events:none}
+#opening.idle:not(.paused):not(:has(:focus-visible)) :is(.transport,.film-help){opacity:0;pointer-events:none}
+#opening.idle:not(.paused):not(:has(:focus-visible)) #position{height:1px;opacity:.26}
 .film-help{
   position:absolute;left:50%;translate:-50% 0;bottom:max(env(safe-area-inset-bottom),.5rem);
   width:max-content;max-width:92%;display:flex;align-items:center;justify-content:center;gap:.8rem;

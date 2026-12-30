@@ -81,6 +81,28 @@ test('the two ways to keep the grid online share a future, and a release goes da
   assert.equal(endingFilm('released'), 'blackout')
 })
 
+test('the playhead follows the media clock between timeupdate events and ignores a stopped reel', t => {
+  const {film, media} = player(t)
+  for (const id of ['first-call', 'daybreak', 'blackout'] as const) {
+    film.start(id)
+    Object.assign(media, {duration: 30, currentTime: 7.5})
+    film.updateProgress()
+    assert.equal(film.progress.value, .25)
+    media.currentTime += 1 / 24
+    film.updateProgress()
+    assert.equal(film.progress.value, media.currentTime / 30)
+    Object.assign(media, {duration: NaN, currentTime: 0})
+    film.updateProgress()
+    assert.equal(film.progress.value, (7.5 + 1 / 24) / 30)
+    film.stop()
+    Object.assign(media, {duration: 30, currentTime: 12})
+    media.dispatchEvent(new Event('timeupdate'))
+    film.updateProgress()
+    assert.equal(film.progress.value, 0)
+    assert.equal(film.time.textContent, '')
+  }
+})
+
 test('changing the film changes picture and captions together and ignores stale errors', t => {
   const {film, media, events, control, controlSource, cc} = player(t)
   const previous: Array<{source: EventTarget; track: EventTarget}> = []

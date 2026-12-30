@@ -1585,6 +1585,7 @@ export class Client {
       this.titleRoom.frame(now, !!this.menu, this.pref.reduced)
       return
     }
+    if (this.status === 'opening' || this.status === 'epilogue') this.film.updateProgress()
     if (this.menu || !this.camera || !this.radio || !this.sound || (!active && this.status === 'play')) return
     if (this.status === 'opening') {
       const video = this.film.media

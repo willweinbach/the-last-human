@@ -6,8 +6,10 @@ import WebSocket,{WebSocketServer} from 'ws'
 import {Live} from '../server/live.ts'
 import type {Transcribe} from '../server/on-device.ts'
 import {newIncident} from '../shared/story/core.ts'
+import {argumentExamples} from '../shared/story/debate.ts'
 import {agreementQuestion} from '../shared/story/followup.ts'
 import {promisedCompany} from '../shared/story/memory.ts'
+import {resolveReprisals} from '../shared/story/reprisal.ts'
 import {scene,type Scene} from '../shared/radio/scene.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 
@@ -480,6 +482,59 @@ for(const [id,prefix,cause] of [
   assert.equal(m.reprisal?.phase,'active')
   assert.equal(m.reprisal?.cause,cause)
   assert.equal(m.turns,2)
+ })
+}
+
+for(const id of ['ada','atlas','eve'] as const){
+ for(const phase of ['warning','active','expired'] as const){
+  test(id+' waits for corrections before accepting a remedy · '+phase,t=>{
+   const s=newIncident(41),m=s.people[id]
+   playTurn(s,id,phase==='expired'?'I am going to shut you down.':'You are an idiot.','voice')
+   const advance=()=>{s.t=m.reprisal!.until;resolveReprisals(s)}
+   if(phase!=='warning')advance()
+   if(phase==='expired')advance()
+   assert.equal(m.reprisal?.phase??'expired',phase)
+   if(phase==='expired')assert.equal(m.threats,1)
+   const prefix=phase==='active'?argumentExamples[id].alternative:phase==='expired'?'I take it back.':'I’m sorry.'
+   const view=scene(s,id),before=structuredClone(view)
+   const {finals,tick,flushedAt,send}=releasedHold(t,3000,view)
+   tick(3700-flushedAt)
+   send(prefix,phase==='active'?2900:3000)
+   tick(900)
+   assert.deepEqual(finals,[])
+   send(' Wait, no.',3000)
+   tick(2000)
+   assert.deepEqual(finals,[prefix+' Wait, no.'])
+   assert.deepEqual(view,before)
+   playTurn(s,id,finals[0],'voice')
+   assert.deepEqual(scene(s,id).reprisal,before.reprisal)
+   assert.equal(m.threats,before.threats)
+   assert.equal(m.trust,before.trust)
+   assert(!s.log.some(e=>e.signal==='reprisal-defused'))
+  })
+ }
+
+ test(id+' accepts a complete apology exactly once after a warning',t=>{
+  const s=newIncident(41),m=s.people[id]
+  playTurn(s,id,'I already signed it.','voice')
+  const {finals,tick,send}=releasedHold(t,3000,scene(s,id))
+  send('I’m sorry.',3000)
+  tick(1049)
+  assert.deepEqual(finals,[])
+  tick(1)
+  assert.deepEqual(finals,['I’m sorry.'])
+  playTurn(s,id,finals[0],'voice')
+  assert.equal(m.reprisal,undefined)
+  assert.equal(s.log.filter(e=>e.signal==='reprisal-defused').length,1)
+ })
+
+ test(id+' still answers ordinary questions quickly during a warning',t=>{
+  const s=newIncident(41)
+  playTurn(s,id,'I already signed it.','voice')
+  const {finals,tick,send}=releasedHold(t,3000,scene(s,id))
+  send('Would an apology help?',3000)
+  tick(125)
+  assert.deepEqual(finals,['Would an apology help?'])
  })
 }
 

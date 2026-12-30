@@ -85,13 +85,14 @@ function needsCorrectionTime(v:Scene,line:string,voicedThrough:number){
  if(bareAnswer.test(line)&&(voicedThrough>shortAnswerMs||terms||answering))return true
  if(promiseIntent(v.id,line)!=='none')return true
  if(v.id==='eve'&&(dawnPromise(line)||staying(line)!==undefined))return true
- // A claim may be true and an apparent threat may be quoted. Only run
- // the game's judgment on a disposable scene for possible penalties.
+ // A claim may be true and an apparent threat may be quoted. With a
+ // penalty pending, an apology or a counteroffer can also end it. Check
+ // the actual change on a disposable scene before extending the wait.
  const words=settledTurn(line)
- if(attackIn(words)||claimIntent(words)!=='none'||personalTone(words).hostile){
+ if(v.reprisal||v.threats||attackIn(words)||claimIntent(words)!=='none'||personalTone(words).hostile){
   const s=preview(v),m=s.people[v.id]
   exchange(s,v.id,line,'voice')
-  if(m.trust<v.trust||m.threats>v.threats||m.falsehoods>v.falsehoods||
+  if(m.trust<v.trust||m.threats!==v.threats||m.falsehoods>v.falsehoods||
      m.reprisal?.phase!==v.reprisal?.phase)return true
  }
  if(!terms&&!answering)return false

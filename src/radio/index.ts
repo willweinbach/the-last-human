@@ -819,8 +819,8 @@ export class Radio {
    if(!t?.held||t.kind!=='voice')return
    t.held=false
    t.sentAt=performance.now()
-   // A device loss or a canceled touch is never consent to send the
-   // unfinished line. An old input event must not cut off a newer reply.
+   // Canceling stops a live stream without committing its transcript.
+   // An old input event must not cut off a newer reply.
    if(cancelled||!t.mic){
     this.interrupt()
     if(!cancelled&&!this.waitingForMicrophone)this.publish({notice:shortHold})
@@ -893,17 +893,23 @@ export class Radio {
      this.publish({inputUnavailable:true,notice:'Microphone unavailable. Text channel open.'})
      this.options.onTextInput?.(id)
     }
-   },this.hosted?undefined:()=>{
-    // Local only. Overlap the loopback handshake with device startup
-    // when permission was already granted. No provider session or audio
-    // starts until capture resolves on the same held turn.
+   },this.hosted&&(!this.liveModel||!this.play)?undefined:()=>{
+    // Overlap the radio handshake with device startup when permission was
+    // already granted. No provider session or audio starts until capture
+    // resolves and real speech arrives on the same held turn.
     if(t!==this.current||!t.held||t.link||!this.active)return
-    const early=new Link(event=>{
+    const sink=(event:HostedEvent|ArrayBuffer)=>{
      if(t.link!==early)return
      if(t.mic)this.receive(t,event)
      else {early.close();t.link=undefined}
-    })
+    }
+    const early=this.hosted?new HostedLink(sink,delay=>{
+     if(this.current!==t)return
+     this.limitedUntil=this.retryAt=performance.now()+delay
+     this.publish({online:false,retryVoice:true})
+    },this.liveModel):new Link(sink)
     t.link=early
+    if(this.hosted)early.send({type:'voice',scene:this.scene(id),audible:this.play,duplex:true})
    },this.options.confirmHold)
    if(!this.active||t!==this.current||!t.held){capture.stop();return}
    t.mic=capture

@@ -126,10 +126,10 @@ export function interpretationWindow(view:Scene,line:string,elapsedMs=0){
  return remaining
 }
 
-// A website ticket admits exactly one complete released hold or one
-// audible text/cue exchange. The loopback protocol remains streaming.
-type ReleasedTurn={kind:Start['type'];actor:Agent;bytes:number;authored:(line:string)=>boolean}
-export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?:ReleasedTurn) {
+// Each website ticket admits one streaming hold, one signed recording
+// or one audible text/cue exchange, all on a single character's channel.
+type HostedTurn={kind:Start['type'];actor:Agent;bytes:number;authored:(line:string)=>boolean}
+export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?:HostedTurn) {
  let session:Start|undefined
  let live:Performance|undefined
  let opening:SpeechStart|undefined
@@ -146,6 +146,8 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  // an exact instrument reading or a decision. Never play two answers.
  let early:(ServerMessage|Buffer)[]=[]
  let checking=false,approved='',replacement='',played=false,protectDecision=false
+ let reusing=false,sentBytes=0,checkedBytes=0
+ let interval:{at?:number;end?:number;scriptMatched?:boolean}={}
  let conversation:ReturnType<typeof preview>|undefined
  let reply:{scene:Scene;line:string;chunks:Buffer[];bytes:number}|undefined
  const controller=new AbortController()
@@ -153,7 +155,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  function send(msg:ServerMessage|Buffer) {
   if(ws.readyState!==WebSocket.OPEN||closed())return
   if(ws.bufferedAmount>maxReplyBytes+64*1024){cleanup();ws.terminate();return}
-  if(Buffer.isBuffer(msg))played=true
+  if(Buffer.isBuffer(msg)){played=true;sentBytes+=msg.length}
   ws.send(Buffer.isBuffer(msg)?msg:JSON.stringify(msg))
  }
  function cleanup() {
@@ -170,9 +172,9 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  }
  function finish(reason?:Fault) {
   if(closed())return
-  // ws dispatches this frame only after the entire upload arrives. Once
-  // refused, cleanup closes this turn synchronously, even on a late frame.
-  if(grant&&phase==='capturing'&&reason==='unavailable'&&!bytes&&!live){
+  // A refusal is retryable only before an upstream voice session exists.
+  // Cleanup closes this turn synchronously, even on a late frame.
+  if(grant&&phase==='capturing'&&reason==='unavailable'&&(!grant.bytes||!bytes)&&!live){
    send({type:'error',reason,unprocessed:true})
   }else send(reason?{type:'error',reason}:{type:'done'})
   cleanup()
@@ -185,10 +187,15 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
   deadline=setTimeout(()=>finish('unavailable'),ms)
  }
  function retry(reason:Fault) {
-  if(grant||reason!=='unavailable'||!reply||attempt!==0||streamed){finish(reason);return}
+  if(reason!=='unavailable'||!reply||attempt!==0||played||streamed&&!reusing){finish(reason);return}
+  if(grant&&!(session?.type==='voice'&&confirmed&&duplex)){finish(reason);return}
   attempt++
   reply.chunks=[]
-  reply.bytes=0
+  reply.bytes=streamed=checkedBytes=0
+  reusing=false
+  early=[]
+  spoken=''
+  speakerEnded=false
   live?.close()
   try {
    // Regenerate only the approved line. The player's turn is already settled.
@@ -212,17 +219,46 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  function pending(){
   return session?.type==='voice'&&duplex&&(!confirmed||checking)
  }
- // PCM can run ahead of the transcript, even after a harmless opening
- // sentence. Once a vote, digit or promise is on record, check the whole
- // improvised take before releasing any of it. Scripted readings and
- // ordinary first conversations still start as soon as they are ready.
+ // A single audio packet can span a verified sentence and the start
+ // of an invented vote. Release only its verified prefix, regardless
+ // of whether the caption or audio arrived first. Untimed takes wait.
+ function guarded(){return reusing||conversation&&protectDecision}
+ function checkedAudio(packet:Buffer){
+  const count=Math.min(packet.length,Math.max(0,checkedBytes-sentBytes))
+  if(count)send(packet.subarray(0,count))
+  if(count<packet.length)early.push(packet.subarray(count))
+ }
+ function releaseChecked(){
+  if(replacement||pending()||!guarded())return
+  // Free replies must pass checkClaim through sentence punctuation.
+  // When a script reuses the mic session, Take has matched the script
+  // up to the current word. Wait for a full match before including
+  // that word, since the display can expand an incomplete contraction.
+  if(!reusing&&!/[.!?…]$/.test(spoken.trimEnd()))return
+  const through=reusing&&!interval.scriptMatched?interval.at:interval.end??interval.at
+  if(through===undefined||!Number.isFinite(through)||through<=55||through>maxReplyBytes*500/hz)return
+  // Leave the 55 ms trimLead allowance at the boundary. Remaining
+  // samples follow with the next verified interval or the final take.
+  const limit=Math.floor((through-55)*hz/1000)*2
+  if(limit<=checkedBytes)return
+  checkedBytes=limit
+  const queue=early
+  early=[]
+  for(const packet of queue)Buffer.isBuffer(packet)?checkedAudio(packet):send(packet)
+ }
  function openingPhrase(){
-  return conversation&&(protectDecision||!/[.!?…]$/.test(spoken.trimEnd())&&
+  return conversation&&(!/[.!?…]$/.test(spoken.trimEnd())&&
    (!played&&spoken.trim().split(/\s+/).length<3||/\b(?:i|my|i['’]m|i['’]ll|v|vo|vot|voti|votin)$/i.test(spoken)))
  }
  function publish(packet:ServerMessage|Buffer){
   if(replacement)return
-  if(pending()||openingPhrase()){early.push(packet);return}
+  if(pending()){early.push(packet);return}
+  if(guarded()){
+   if(Buffer.isBuffer(packet))checkedAudio(packet)
+   else {early.push(packet);releaseChecked()}
+   return
+  }
+  if(openingPhrase()){early.push(packet);return}
   if(early.length)releaseEarly()
   send(packet)
  }
@@ -297,9 +333,10 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
     phase='playing'
     if(line)send({type:'result',words:line})
    },
-   output:(line,atMs,endMs)=>{
+   output:(line,atMs,endMs,scriptMatched)=>{
     if(!open())return
     spoken=lead+line
+    interval={at:atMs,end:endMs,scriptMatched}
     checkClaim()
     publish({type:'output',words:spoken,atMs:atMs===undefined?undefined:offset+atMs,
      endMs:endMs===undefined?undefined:offset+endMs})
@@ -371,6 +408,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
   session=parseStart(frame)
   if(grant){
    check(session.duplex&&session.audible&&session.type===grant.kind&&session.scene.id===grant.actor)
+   if(session.type==='voice'&&!grant.bytes)check(!session.encoding)
    if(session.type==='cue')check(grant.authored(session.words))
   }
   else{
@@ -383,7 +421,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    duplex=!!(model.voice&&session.duplex)
    phase='capturing'
    started=performance.now()
-   limit(grant?uploadWindowMs(grant.bytes):(holdSeconds+3)*1000)
+   limit(grant?.bytes?uploadWindowMs(grant.bytes):(holdSeconds+3)*1000)
    opening=new SpeechStart()
   } else if(session.type==='cue'){
    duplex=!!(session.duplex&&model.voice)
@@ -408,7 +446,7 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    bytes+=data.length
    packets++
    const duration=bytes/(hz*2)
-   check(duration<=holdSeconds+.3 && (grant?bytes<=grant.bytes:duration<=3+(performance.now()-started)/1000) && packets<1800)
+   check(duration<=(grant?holdSeconds:holdSeconds+.3) && (grant?(!grant.bytes||bytes<=grant.bytes):duration<=3+(performance.now()-started)/1000) && packets<1800)
    const mic=opening!
    if(live)live.append(mic.prepare(data))
    else{
@@ -433,8 +471,9 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
    session.scene=v
    phase='released'
    released=performance.now()
-   // A released website recording still has to play through the model.
-   const queuedMs=grant?Math.ceil(bytes*500/hz):0
+   // A released batch recording still has to play through the model.
+   // Streaming voice already arrived in real time during the hold.
+   const queuedMs=grant?.bytes?Math.ceil(bytes*500/hz):0
    limit(duplex?26000+queuedMs:9400)
    if(duplex)send({type:'stream'})
    live.release()
@@ -456,18 +495,25 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
     if(response.endsWith(' '+note))hint=note
    }
    if(grant&&raw.announce&&session.type==='voice'){
-    // A conversational speaker can have an improvised reply queued when
-    // the game commits a vote. Retire that take before anyone hears it.
-    // Give only the authorized reading to a fresh, non-capturing actor
-    // on the existing website connection. No second input or decision.
-    attempt++
-    live?.close()
-    live=undefined
-    early=[]
-    spoken=''
-    streamed=0
-    speakerEnded=false
-    perform(v,response)
+    if(early.length>0||streamed>0||speakerEnded||!live?.confirm){
+     // A conversational speaker already started an improvised reply.
+     // Retire that take before anyone hears it and perform only the
+     // authorized reading on a fresh non-capturing speaker.
+     attempt++
+     live?.close()
+     live=undefined
+     early=[]
+     spoken=''
+     streamed=0
+     speakerEnded=false
+     perform(v,response)
+    }else{
+     // No speculative reply started: reuse the already-open OpenAI session
+     // for the authorized reading to skip a second connection handshake.
+     reply={scene:v,line:response,chunks:[],bytes:0}
+     reusing=true
+     live.confirm(response,true)
+    }
    }else if(session.type==='text'){
     // Account for the actual console state before voicing a number,
     // route or change. Free conversation needs only one Live invocation.
@@ -479,7 +525,8 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
     checking=raw.announce&&(early.length>0||streamed>0||speakerEnded)
     if(checking)send({type:'verified',reason:'early',cut:false})
     checkClaim()
-    if(!checking&&!openingPhrase())releaseEarly()
+    if(guarded())releaseChecked()
+    else if(!checking&&!openingPhrase())releaseEarly()
     if(speakerEnded)endStream()
     else live?.confirm?.(response,raw.announce)
    }
@@ -495,17 +542,21 @@ export function bridge(ws:WebSocket,model:Backend,budget:Budget|undefined,grant?
  ws.on('message',(data,binary)=>{
   try {
    if(grant){
-    if(binary){
-     // No connection to OpenAI until the entire released clip is here.
-     check(session?.type==='voice'&&phase==='capturing'&&Buffer.isBuffer(data))
-     const frame=session.encoding?unpackVoice(data,grant.bytes):data
-     check(frame&&frame.byteLength===grant.bytes)
-     const pcm=Buffer.isBuffer(frame)?frame:Buffer.from(frame)
-     for(let i=0;i<pcm.length&&!closed();i+=1920)receive(pcm.subarray(i,i+1920),true)
-     if(!closed())receive(Buffer.from(JSON.stringify({type:'release',scene:session.scene})),false)
-     return
+    if(grant.bytes>0){
+     if(binary){
+      // Legacy batch upload: no connection to OpenAI until the entire clip is here.
+      check(session?.type==='voice'&&phase==='capturing'&&Buffer.isBuffer(data))
+      const frame=session.encoding?unpackVoice(data,grant.bytes):data
+      check(frame&&frame.byteLength===grant.bytes)
+      const pcm=Buffer.isBuffer(frame)?frame:Buffer.from(frame)
+      for(let i=0;i<pcm.length&&!closed();i+=1920)receive(pcm.subarray(i,i+1920),true)
+      if(!closed())receive(Buffer.from(JSON.stringify({type:'release',scene:session.scene})),false)
+      return
+     }
+     check(phase!=='capturing' && Buffer.isBuffer(data) && data.length<=48*1024)
+    }else{
+     check(Buffer.isBuffer(data)&&(binary?data.length<=hz/2:data.length<=48*1024))
     }
-    check(phase!=='capturing' && Buffer.isBuffer(data) && data.length<=48*1024)
    }
    receive(data,binary)
   }

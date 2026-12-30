@@ -830,7 +830,7 @@ test('pending radio words outlive Talk while the visible phase reports call stat
     level: 0
   }
   assert.equal(phase(state), 'Listening')
-  assert.equal(pendingInput(state), '')
+  assert.equal(pendingInput(state), state.input)
   state.phase = 'thinking'
   state.listening = false
   state.busy = true

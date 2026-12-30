@@ -145,7 +145,10 @@ export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=
         // in-flight turn and refresh its cookie before signing the grant.
         if(s.until-now<maxAge)s.until=now+ttl
         const grant={ticket:issueTurn(secret,ip,s,turn,now)}
-        if(turn.kind==='voice')grant.encoding='delta16-v1'
+        if(turn.kind==='voice'){
+          if(turn.bytes)grant.encoding='delta16-v1'
+          else grant.stream=true
+        }
         return Response.json(grant,{headers:headers(s,ip,now)})
       }
       if(mic){

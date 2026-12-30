@@ -195,11 +195,11 @@ for(const action of ['talk','cancel','type','retune'])test('a missing greeting s
   return {stop(){},async release(){}}
  })
  const clips=t.mock.method(Headset.prototype,'playCall',async(url:URL)=>url.pathname.includes('atlas-'))
- const ticket=deferred<Response>(),posts:RequestInit[]=[]
+ const ticket=deferred<Response>(),voiceTicket=deferred<Response>(),posts:RequestInit[]=[]
  t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{
   if(init.method==='GET')return Response.json({online:true,transport:'speech-v1',live:'gpt-live-1.2'})
   posts.push(init)
-  return ticket.promise
+  return posts.length===1?ticket.promise:voiceTicket.promise
  })
  await radio.enable()
  radio.tune('ada',true,hospitalGreeting)
@@ -220,7 +220,7 @@ for(const action of ['talk','cancel','type','retune'])test('a missing greeting s
  assert.equal(posts[0].signal?.aborted,true)
  ticket.resolve(new Response(null,{status:429}))
  await tick()
- assert.equal(posts.length,1)
+ assert.equal(posts.length,speaking?2:1)
  assert.equal(capture.mock.callCount(),speaking?1:0)
  assert(radio.state.online)
  assert.equal(story.people.ada.history.filter(h=>h.body===hospitalGreeting).length,1)
@@ -228,17 +228,24 @@ for(const action of ['talk','cancel','type','retune'])test('a missing greeting s
  if(action==='retune')assert.equal(radio.state.from,'atlas')
  if(speaking){
   // Ignore the canceled greeting's refusal, but honor the same refusal
-  // on the new voice grant. Only a released hold can request that grant.
+  // on the new streaming voice grant once released (or abort on cancel).
   assert(radio.state.listening)
-  await radio.talk(false,action==='cancel')
-  await tick()
-  assert.equal(posts.length,action==='cancel'?1:2)
   if(action==='talk'){
-   assert.deepEqual(JSON.parse(String(posts[1].body)),{actor:'ada',kind:'voice',bytes:9600})
+   voiceTicket.resolve(new Response(null,{status:429}))
+   await radio.talk(false,false)
+   await tick()
+   assert.equal(posts.length,2)
+   assert.deepEqual(JSON.parse(String(posts[1].body)),{actor:'ada',kind:'voice',bytes:0})
    assert(!radio.state.online&&radio.state.retryVoice)
    await radio.talk(true)
    assert.equal(capture.mock.callCount(),1)
-  }else assert(radio.state.online)
+  }else{
+   await radio.talk(false,true)
+   voiceTicket.resolve(new Response(null,{status:429}))
+   await tick()
+   assert.equal(posts[1].signal?.aborted,true)
+   assert(radio.state.online)
+  }
  }
 })
 

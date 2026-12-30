@@ -23,12 +23,13 @@ export function session(secret,headers,ip,now){
 }
 
 // No conversation or provider credential in a ticket. Scope it to the
-// updated HttpOnly session, address, robot, kind and exact released length.
+// updated HttpOnly session, address, robot, kind and either streaming
+// voice (bytes = 0) or an exact released recording length.
 export function turnRequest(body){
   if(!body||Object.keys(body).length!==3)return false
   const {actor,kind,bytes}=body
   return ['ada','atlas','eve'].includes(actor)&&Number.isInteger(bytes)&&
-    (kind==='voice'?bytes>=4800&&bytes<=24*48000&&!(bytes%2):['text','cue'].includes(kind)&&bytes===0)
+    (kind==='voice'?bytes===0||bytes>=4800&&bytes<=24*48000&&!(bytes%2):['text','cue'].includes(kind)&&bytes===0)
 }
 
 export function issueTurn(secret,ip,s,turn,now){

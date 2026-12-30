@@ -19,7 +19,7 @@ export type LiveHooks = {
  started?:(model:string,voice:string)=>void
  input:(line:string)=>void
  final:(line:string)=>void
- output:(line:string,atMs?:number,endMs?:number)=>void
+ output:(line:string,atMs?:number,endMs?:number,scriptMatched?:boolean)=>void
  audio:(chunk:Buffer)=>void
  fail:(why:Fault)=>void
  end:()=>void
@@ -45,11 +45,11 @@ class CaptionClock {
  private origin?:number
  private hooks:LiveHooks
  constructor(hooks:LiveHooks){this.hooks=hooks}
- emit(line:string,start?:number,end?:number){
+ emit(line:string,start?:number,end?:number,scriptMatched?:boolean){
   if(start===undefined||!Number.isFinite(start)||start<0){this.hooks.output(line);return}
   this.origin??=start
   const at=Math.max(0,start-this.origin)
-  this.hooks.output(line,at,end!==undefined&&Number.isFinite(end)&&end>start?end-this.origin:undefined)
+  this.hooks.output(line,at,end!==undefined&&Number.isFinite(end)&&end>start?end-this.origin:undefined,scriptMatched)
  }
 }
 // Retain a short lead-in, not a half second of network silence.
@@ -260,7 +260,7 @@ export class Take {
   const end=this.confirmed===this.target.length?this.script.length:this.words.find(w=>w.spoken>=this.confirmed)?.end
   if(this.confirmed>0&&end&&end>this.shown){
    this.shown=end
-   this.captions.emit(clean(this.script.slice(0,end),500),start,endMs)
+   this.captions.emit(clean(this.script.slice(0,end),500),start,endMs,this.confirmed===this.target.length)
   }
   this.drain()
  }

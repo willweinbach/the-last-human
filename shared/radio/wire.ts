@@ -11,7 +11,7 @@ export const holdSeconds = 24
 export const maxLine = 500
 export const maxMessage = 48 * 1024
 
-// A released website hold is one binary frame. Allow four seconds for
+// Legacy batch holds use one binary frame. Allow four seconds for
 // startup plus the full signed PCM size at 768 kbit/s, even when packed.
 // Never extend a deadline on traffic.
 export function uploadWindowMs(bytes:number) {
@@ -21,6 +21,8 @@ export function uploadWindowMs(bytes:number) {
 export function hostedTurnMs(bytes:number) {
  return 34000+uploadWindowMs(bytes)+Math.ceil(bytes*500/hz)
 }
+
+export const hostedStreamMs = 34000 + holdSeconds * 1000
 
 // One connection carries one hold-to-talk, typed exchange or in-world call.
 // Closing it invalidates both the model request and all queued audio.
@@ -68,10 +70,13 @@ export function voiceReady(r: RadioState) {
   return r.online && !r.inputUnavailable
 }
 
-/** Use the operator’s latest transcription until the speaker takes over.
+/** Use the operator’s latest transcription while speaking and until the speaker takes over.
  * The actor’s approved answer in history is not a playback transcript. */
 export function pendingInput(r: Partial<RadioState>) {
-  return r.busy && !r.listening && !r.speaking && !r.output && (r.phase === 'thinking' || r.phase === 'delivered')
+  return !r.speaking && !r.output && (
+    r.listening && r.phase === 'listening' ||
+    r.busy && (r.phase === 'thinking' || r.phase === 'delivered')
+  )
     ? r.input ?? ''
     : ''
 }

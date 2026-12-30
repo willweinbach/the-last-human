@@ -25,8 +25,9 @@ function remember(key:string,pcm:ArrayBuffer){
  }
 }
 
-// One push to talk, not an open stream. The only audio upload follows a
-// completed release. Fallback playback takes only authored line IDs.
+// Stream held voice in real time while Talk is held, overlapping setup and
+// transcription with speech. Keep the original PCM locally until release so
+// an unprocessed socket failure can still fall back cleanly to backup speech.
 export class HostedLink {
  private abort=new AbortController()
  private parts:ArrayBuffer[]=[]
@@ -37,6 +38,9 @@ export class HostedLink {
  private useLive:boolean
  private turn?:LiveTurn
  private confirmed?:{actor:Agent;line:string}
+ private mode:'idle'|'opening'|'stream'|'batch'|'backup'|'limit'='idle'
+ private releaseScene?:Start['scene']
+ private rawPcm?:ArrayBuffer
  get streaming(){return !!this.turn}
  private sink:(event:HostedEvent|ArrayBuffer)=>void
  private limited:(delay:number)=>void
@@ -47,6 +51,12 @@ export class HostedLink {
  }
  private emit(event:HostedEvent|ArrayBuffer){if(!this.closed)this.sink(event)}
  private fail(reason:Fault){this.emit({type:'error',reason})}
+ private sendPcm(turn:LiveTurn,buf:ArrayBuffer){
+  if(buf.byteLength<=1920){turn.send(buf);return}
+  const view=new Uint8Array(buf)
+  for(let i=0;i<view.byteLength&&this.turn===turn;i+=1920)
+   turn.send(view.slice(i,Math.min(i+1920,view.byteLength)).buffer)
+ }
  private async post(body:string|ArrayBuffer,live=false){
   const deadline=AbortSignal.any([this.abort.signal,AbortSignal.timeout(12000)])
   // WebKit applies the document's no-referrer policy to the Origin
@@ -72,14 +82,19 @@ export class HostedLink {
   if(response.status===429&&!this.closed)this.limited(retryDelay(response)||60000)
   return response
  }
- private async open(start:Start,pcm?:ArrayBuffer){
-  const fallback=(reason:Fault,submitted=false,played=false)=>{
+ private makeFallback(start:Start,pcm?:ArrayBuffer){
+  return (reason:Fault,submitted=false,played=false)=>{
    if(this.closed)return
    this.turn=undefined
+   if(start.type==='voice'&&!this.released){
+    this.mode=reason==='limit'?'limit':'backup'
+    return
+   }
    // A committed turn is never replayed. If the actor failed before
    // audio, the approved game line can still use its local recording.
    if(played){this.fail('unavailable');return}
    const confirmed=this.confirmed
+   const raw=pcm??this.rawPcm
    if(confirmed){
     this.emit({type:'fallback',stage:'playback'})
     void this.perform(confirmed.actor,confirmed.line)
@@ -88,24 +103,52 @@ export class HostedLink {
     this.emit({type:'fallback',stage:'playback'})
     void this.perform(start.scene.id,start.words)
    }else if(start.type==='text')this.result(start.words)
-   else if(!submitted&&pcm&&reason!=='limit'){
+   else if(!submitted&&raw&&reason!=='limit'){
     this.emit({type:'fallback',stage:'recognition'})
-    void this.recognize(pcm)
+    void this.recognize(raw)
    }
    else this.fail(reason)
   }
+ }
+ private useBatch(){
+  // Old servers only accept a signed, complete recording. A cancelled
+  // hold never reaches this path's upload, even if headers arrived late.
+  this.mode='batch'
+  if(this.releaseScene&&this.rawPcm)
+   void this.open({type:'voice',scene:this.releaseScene,audible:true,duplex:true},this.rawPcm)
+ }
+ private async open(start:Start,pcm?:ArrayBuffer){
+  const holding=start.type==='voice'&&!pcm
+  // Stay in opening until the entire grant is decoded. Key-up may happen
+  // between the response headers and body, or before the socket is ready.
+  if(holding)this.mode='opening'
+  const fallback=this.makeFallback(start,pcm)
   try{
    const response=await this.post(JSON.stringify({actor:start.scene.id,kind:start.type,bytes:pcm?.byteLength??0}),true)
+   if(this.closed)return
    if(response.status===429){fallback('limit');return}
+   if(holding&&response.status===400){this.useBatch();return}
    if(!response.ok){fallback('offline');return}
-   const {ticket,encoding}=await response.json()
+   const {ticket,encoding,stream}=await response.json()
    if(this.closed)return
    if(typeof ticket!=='string'||!/^[-.\w]{60,200}$/.test(ticket)){fallback('offline');return}
-   // Keep the original frame for an explicit, unprocessed refusal.
-   // Older deployments and noisy holds use the existing PCM transport.
+   if(holding&&stream!==true){this.useBatch();return}
    const packed=pcm&&encoding==='delta16-v1'?packVoice(pcm):undefined
    const request:Start=packed&&start.type==='voice'?{...start,encoding:'delta16-v1'}:start
-   this.turn=new LiveTurn(ticket,request,packed??pcm,event=>this.emit(event),fallback)
+   const turn=this.turn=new LiveTurn(ticket,request,packed??pcm,event=>{
+    if(!(event instanceof ArrayBuffer)&&event.type==='result')this.rawPcm=undefined
+    this.emit(event)
+   },fallback)
+   if(holding){
+    this.mode='stream'
+    if(this.releaseScene&&this.rawPcm){
+     this.sendPcm(turn,this.rawPcm)
+     if(this.turn===turn)turn.send({type:'release',scene:this.releaseScene})
+    }else for(const part of this.parts){
+     if(this.turn!==turn)break
+     this.sendPcm(turn,part)
+    }
+   }
   }catch{fallback('offline')}
  }
  private async perform(actor:Agent,line:string){
@@ -140,13 +183,26 @@ export class HostedLink {
  private release(scene:Start['scene']){
   if(this.released)return
   this.released=true
-  if(this.bytes<hz*.2){this.fail('silent');return}
+  this.releaseScene=scene
+  if(this.bytes<hz*.2){
+   this.fail('silent')
+   this.close()
+   return
+  }
   const buffer=new Uint8Array(this.bytes)
   let at=0
   for(const packet of this.parts){buffer.set(new Uint8Array(packet),at);at+=packet.byteLength}
   this.parts=[]
-  if(this.useLive&&this.audible)void this.open({type:'voice',scene,audible:true,duplex:true},buffer.buffer)
-  else void this.recognize(buffer.buffer)
+  this.rawPcm=buffer.buffer
+  if(this.turn){
+   this.turn.send({type:'release',scene})
+   return
+  }
+  if(this.mode==='opening')return
+  if(this.mode==='limit'){this.fail('limit');return}
+  if(this.mode==='batch'){this.useBatch();return}
+  if(this.mode==='backup')this.emit({type:'fallback',stage:'recognition'})
+  void this.recognize(this.rawPcm)
  }
  private async recognize(pcm:ArrayBuffer){
   try{
@@ -170,8 +226,9 @@ export class HostedLink {
   if(msg instanceof ArrayBuffer){
    if(this.released||!msg.byteLength||msg.byteLength%2)return
    this.bytes+=msg.byteLength
-   if(this.bytes>holdSeconds*hz*2){this.fail('length');return}
+   if(this.bytes>holdSeconds*hz*2){this.fail('length');this.close();return}
    this.parts.push(msg)
+   if(this.turn)this.sendPcm(this.turn,msg)
    return
   }
   if('audible' in msg)this.audible=msg.audible
@@ -180,7 +237,9 @@ export class HostedLink {
    return
   }
   switch(msg.type){
-   case 'voice':return
+   case 'voice':
+    if(this.useLive&&this.audible&&!this.released&&this.mode==='idle')void this.open(msg)
+    return
    case 'release':this.release(msg.scene);return
    case 'text':queueMicrotask(()=>this.result(msg.words));return
    case 'cue':
@@ -203,7 +262,10 @@ export class HostedLink {
  close(){
   this.closed=true
   this.turn?.close()
+  this.turn=undefined
   this.confirmed=undefined
+  this.releaseScene=undefined
+  this.rawPcm=undefined
   this.parts=[]
   this.abort.abort()
  }

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>The Last Human · Screening Room</title>
+<style>
+*{box-sizing:border-box}html{background:#0d0e10;color:#ededed;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+body{margin:0}main{width:min(94%,1640px,calc((100svh - 214px - clamp(37px,5.1vw,75px))*2.2222));min-width:min(715px,96%);margin:auto}
+button,a,input{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,a{border:0;background:none;padding:0;cursor:pointer;text-decoration:none}button:hover,a:hover{color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #ffa45e;outline-offset:4px}
+header,nav,.left,#transport,fieldset,footer{display:flex;align-items:center}
+header,footer{justify-content:space-between}header{height:81px;gap:18px}
+h1{font-size:14px;letter-spacing:.07em;display:flex;align-items:center;gap:14px;font-weight:750;white-space:nowrap}
+h1 svg{width:29px;height:25px}nav{gap:26px}
+nav button{position:relative;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:560;letter-spacing:.005em;padding:12px 0;color:#9c9c9f}
+nav button[aria-pressed=true]{color:#fff}
+nav button[aria-pressed=true]:after{content:"";background:#ff3154;height:2px;position:absolute;bottom:0;left:0;right:0}
+nav span,footer,time,#spec{font:11px 'SFMono-Regular',Consolas,monospace;letter-spacing:.045em}
+nav span{font-size:10px;opacity:.57}#spec{color:#999ba1}
+#viewer{position:relative;background:#000;box-shadow:0 15px 50px #0003}
+#stage{position:relative;aspect-ratio:20/9;display:grid;place-items:center;overflow:hidden;isolation:isolate}
+#stage video{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+#stage video::cue{opacity:0}
+#ccText{position:absolute;z-index:2;bottom:5.1%;line-height:1.35;text-align:center;width:90%;font-size:clamp(15px,1.5vw,25px);font-weight:560;white-space:pre-wrap;pointer-events:none}
+#ccText span{background:#050607cf;padding:3px 10px;-webkit-box-decoration-break:clone;box-decoration-break:clone;text-shadow:0 1px 3px #000}
+#big{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;color:white}
+#big svg{width:clamp(46px,5.5vw,82px);height:auto;border-radius:50%;border:1px solid #ffffff8c;background:#0a0a0c71;backdrop-filter:blur(9px);padding:18px;transition:background .18s}
+#big:hover svg{background:#000a}
+#big[data-hide] svg{visibility:hidden}
+#transport{height:54px;padding:0 17px;gap:15px;justify-content:space-between;color:#d4d4d5}
+#transport button,#transport a{display:grid;place-items:center;min-width:28px;min-height:36px}
+#transport svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#transport .solid{fill:currentColor;stroke:none}
+#cc svg{width:22px}#cc[aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:4px}
+#cc{font-size:13px;font-weight:680;letter-spacing:.05em;color:#9b9b9d}#transport .left{gap:7px}
+#time{white-space:nowrap;color:#83848a;font-size:12px;margin-left:7px;font-variant-numeric:tabular-nums}#time span{color:#f3f3f3}
+#tools{min-width:135px;justify-content:flex-end}
+#scrub{position:relative;height:3px;z-index:4;background:#3c3c40}
+#fill{background:#ff254d;height:3px;pointer-events:none;position:relative}
+#fill:after{content:"";position:absolute;width:9px;height:9px;right:-4px;top:-3px;background:#ff254d;border-radius:50%}
+input{cursor:ew-resize;accent-color:#ff254d;display:block}
+#seek{margin:0;position:absolute;inset:-10px 0;width:100%;height:24px;opacity:0}
+#scrub:focus-within{box-shadow:0 0 0 1px #fff}
+#volume{width:62px;height:12px;accent-color:#dedede;margin:0}
+#chapters{display:flex;height:clamp(37px,5.1vw,75px);gap:3px;margin:19px 0 0}
+#chapters button{min-width:0;position:relative;overflow:hidden;background:#000}
+#chapters img{display:block;width:100%;height:100%;object-fit:cover;opacity:.58;transition:opacity .12s}
+#chapters button[aria-current=true] img,#chapters button:hover img{opacity:1}
+#chapters button[aria-current=true]:after{position:absolute;inset:0;box-shadow:inset 0 -3px #ff3154;content:""}
+footer{height:45px;color:#919297;font-size:12px;letter-spacing:.006em;gap:9px}
+footer b{color:#e3e3e4;font:540 14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:0}
+footer #shot{display:flex;gap:11px;align-items:baseline}#caption{white-space:nowrap}
+#viewer:fullscreen{display:flex;flex-direction:column;justify-content:center;width:100%;height:100%;box-shadow:none}
+#viewer:fullscreen #stage{height:calc(100% - 57px);width:100%}
+#viewer:fullscreen #stage video{object-fit:contain}
+#viewer:fullscreen #ccText{bottom:8.5%;font-size:clamp(18px,1.8vw,38px)}
+#err{position:absolute;z-index:5;background:#171718ed;padding:16px 22px;max-width:85%;line-height:1.5}
+[hidden]{display:none!important}
+@media(max-width:1020px){#spec,#caption{display:none}main{width:min(96%,calc((100svh - 197px - clamp(37px,5.1vw,75px))*2.2222))}header{height:66px}}
+@media(max-height:780px) and (min-width:701px){
+header{height:61px}footer{height:39px}#chapters{height:clamp(37px,7vh,54px);margin-top:13px}
+#transport{height:47px}main{width:min(96%,calc((100svh - 169px - clamp(37px,7vh,54px))*2.2222))}}
+@media(max-width:700px){main{width:100%;min-width:0}header{justify-content:center;height:auto;flex-wrap:wrap;gap:0;padding:10px 12px 14px}
+h1{flex-basis:100%;justify-content:center;font-size:13px}h1 svg{width:24px}nav{gap:18px}nav button{font-size:13px}
+#transport{padding:0 9px;height:48px;gap:4px}#transport .left{gap:4px}#tools{min-width:auto}
+#time{font-size:10px;margin-left:4px}#total,#save,#volume,nav span{display:none!important}#ccText{font-size:13px;bottom:8.35%;line-height:1.4}
+#big svg{padding:12px}#chapters{margin:14px 9px 0;gap:2px;height:36px}footer{padding:0 10px;font-size:11px}
+footer b{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><svg viewBox="0 0 93 79" aria-hidden="true"><path fill="#efeff0" d="M0 0h21v47L0 33zm28 0h21v58L28 44zm28 0h21v69L56 55z"/><path fill="#ff153b" d="M84 0h9v79h-9z"/></svg>THE LAST HUMAN</h1>
+<nav aria-label="Choose a film"></nav>
+<span id="spec">2560 × 1350 &nbsp;·&nbsp; 24 FPS</span>
+</header>
+<section id="viewer" aria-label="Screening room">
+<div id="stage">
+<video id="movie" playsinline preload="metadata"></video>
+<button id="big" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button>
+<div id="ccText" hidden><span></span></div>
+<div id="err" hidden role="alert">Keep this player in the Films folder with all three MP4 files. You can also open each movie directly.</div>
+</div>
+<div id="scrub"><div id="fill"></div><input type="range" id="seek" aria-label="Film position" min="0" max="719" value="0"></div>
+<div id="transport">
+<div class="left">
+<button id="toggle" title="Play or pause (Space)" aria-label="Play">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M5 3v18l15-9z"/></svg></button>
+<button id="back" title="Previous shot (Shift ←)" aria-label="Previous shot"><svg viewBox="0 0 24 24"><path class="solid" d="M4 4h2v16H4zm15 1v14L8 12z"/></svg></button>
+<button id="forward" title="Next shot (Shift →)" aria-label="Next shot"><svg viewBox="0 0 24 24"><path class="solid" d="M18 4h2v16h-2zM5 5v14l11-7z"/></svg></button>
+<time id="time"><span>00:00:00</span><span id="total" style="color:#83848a"> / 00:30:00</span></time>
+</div>
+<div class="left" id="tools">
+<button id="mute" title="Mute (M)" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></button>
+<input id="volume" type="range" min="0" max="100" value="100" aria-label="Volume">
+<button id="cc" title="English captions (C)" aria-label="English captions" aria-pressed="false">CC</button>
+<a id="save" aria-label="Save this movie" title="Save this movie" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></a>
+<button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5M3 15v5h6m6 0h6v-5"/></svg></button>
+</div>
+</div>
+</section>
+<div id="chapters" role="group" aria-label="Jump to shot"></div>
+<footer><span id="shot"></span><span id="caption"></span></footer>
+</main>
+<script>
+const films=/*PROGRAM*/[]
+const get=s=>document.querySelector(s)
+const v=get('#movie'), navigation=get('nav'), thumbs=get('#chapters')
+const seek=get('#seek'), number=get('#time span'), caption=get('#ccText'), play=get('#toggle')
+const pad=n=>String(n).padStart(2,'0')
+const timecode=f=>'00:'+pad(Math.floor(f/24))+':'+pad(f%24)
+let current=0, shot=-1, ticket=0, redraw=0, ready=false, cc=false
+function refresh(){
+ const film=films[current], seconds=ready?v.currentTime:0
+ const f=Math.max(0,Math.min(720,Math.floor(seconds*24+.0001)))
+ const active=film.shots.findLastIndex(s=>f>=s.start)
+ if (active!==shot){
+   shot=active
+   const label=film.shots[active]
+   for(const [i,b] of Array.from(thumbs.children).entries())b.setAttribute('aria-current',String(i===shot))
+   get('#shot').textContent=pad(shot+1)+' / '+pad(film.shots.length)
+   const b=document.createElement('b')
+   b.textContent=label.name
+   get('#shot').append(b)
+ }
+ number.textContent=timecode(f)
+ seek.value=String(Math.min(719,f))
+ seek.setAttribute('aria-valuetext',timecode(f))
+ get('#fill').style.width=(f/7.2)+'%'
+ const words=cc&&film.cues.find(([a,z])=>seconds>=a&&seconds<z)
+ caption.hidden=!words
+ if(words&&caption.firstElementChild.textContent!==words[2])caption.firstElementChild.textContent=words[2]
+}
+function transport(){
+ const halted=v.paused||v.ended
+ const action=halted?(v.ended?'Replay':'Play'):'Pause'
+ play.setAttribute('aria-label',action)
+ get('#big').setAttribute('aria-label',action)
+ get('#big').toggleAttribute('data-hide',!halted||(!v.ended&&v.currentTime>0))
+ play.querySelector('path').setAttribute('d',halted?'M5 3v18l15-9z':'M5 4h5v16H5zm9 0h5v16h-5z')
+ refresh()
+}
+function tick(){
+ redraw=0
+ if(v.paused)return
+ refresh()
+ redraw=requestAnimationFrame(tick)
+}
+function jump(f){
+ if(!ready)return
+ v.currentTime=Math.min(719,Math.max(0,f))/24+.0003
+ transport()
+}
+async function run(){
+ try{await v.play()}catch(e){if(e.name!=='AbortError')transport()}
+}
+const toggle=()=>v.paused?run():v.pause()
+function select(index){
+ if(index===current&&v.getAttribute('src')&&!v.error){jump(0);return}
+ const match=index>0&&current>0&&!v.ended
+ const at=match?v.currentTime:0
+ const rolling=!v.paused&&!v.ended
+ const film=films[index], stamp=++ticket
+ v.pause()
+ ready=false
+ current=index
+ shot=-1
+ get('#err').hidden=true
+ for(const [i,b] of Array.from(navigation.children).entries())b.setAttribute('aria-pressed',String(i===index))
+ thumbs.replaceChildren(...film.shots.map((s,i)=>{
+  const b=document.createElement('button'),img=document.createElement('img')
+  b.title=timecode(s.start)+'   '+s.name
+  b.setAttribute('aria-label','Shot '+(i+1)+', '+s.name)
+  b.style.flex=String(s.count)
+  img.src=s.picture
+  img.alt=''
+  b.append(img)
+  b.onclick=()=>jump(s.start)
+  return b
+ }))
+ get('#caption').textContent=index?'Switch endings at the same timecode  ·  2 / 3':'Step one frame  ·  ← / →'
+ get('#save').href=film.path
+ v.poster=film.poster
+ v.onloadedmetadata=()=>{
+   if(ticket!==stamp)return
+   ready=true
+   for(const t of v.textTracks)t.mode='disabled'
+   if(at>0)v.currentTime=at
+   transport()
+ }
+ v.src=film.path
+ v.load()
+ document.title=film.title+' · The Last Human'
+ if(rolling)run()
+ transport()
+}
+for(const [i,film] of films.entries()){
+ const b=document.createElement('button')
+ b.innerHTML='<span>'+pad(i+1)+'</span>'
+ b.append(film.title)
+ b.onclick=()=>select(i)
+ navigation.append(b)
+}
+v.onerror=()=>{get('#err').hidden=false}
+v.onplay=()=>{transport();if(!redraw)redraw=requestAnimationFrame(tick)}
+for(const event of ['pause','ended','seeked','loadeddata'])v.addEventListener(event,transport)
+play.onclick=get('#big').onclick=toggle
+get('#stage').ondblclick=()=>get('#full').click()
+seek.oninput=()=>jump(Number(seek.value))
+get('#forward').onclick=()=>jump(films[current].shots[shot+1]?.start??719)
+get('#back').onclick=()=>{
+ const shots=films[current].shots
+ jump(shots[Math.max(0,shot-(v.currentTime*24<shots[shot].start+13?1:0))].start)
+}
+get('#cc').onclick=()=>{cc=!cc;get('#cc').setAttribute('aria-pressed',String(cc));refresh()}
+get('#mute').onclick=()=>{v.muted=!v.muted;if(!v.muted&&v.volume===0)v.volume=.8}
+get('#volume').oninput=()=>{v.volume=Number(get('#volume').value)/100;v.muted=!v.volume}
+v.onvolumechange=()=>{
+ const muted=v.muted||!v.volume
+ get('#volume').value=muted?0:Math.round(v.volume*100)
+ get('#mute').setAttribute('aria-label',muted?'Unmute':'Mute')
+ get('#waves').setAttribute('d',muted?'M16 9l6 6m-6 0 6-6':'M15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12')
+}
+get('#full').onclick=()=>{
+ const player=get('#viewer')
+ if(document.fullscreenElement)document.exitFullscreen()
+ else if(player.requestFullscreen)player.requestFullscreen()
+ else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()
+}
+window.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ const k=e.key.toLowerCase()
+ if(e.target.matches('input')&&['arrowleft','arrowright'].includes(k))return
+ if(k===' '||k==='k')toggle()
+ else if(['1','2','3'].includes(k))select(Number(k)-1)
+ else if(k==='c'||k==='m'||k==='f')get(({c:'#cc',m:'#mute',f:'#full'})[k]).click()
+ else if(k==='arrowleft'||k==='arrowright'){
+  if(e.shiftKey)get(k==='arrowright'?'#forward':'#back').click()
+  else{v.pause();jump(Math.floor(v.currentTime*24+.0001)+(k==='arrowright'?1:-1))}
+ }else return
+ e.preventDefault()
+})
+if(films.length)select(0)
+</script>
+</body>
+</html>

@@ -23,6 +23,6 @@ for(let i=0;i<pcm.length;i+=step){
 const ref=[...energy].sort((a,b)=>a-b)[Math.floor(energy.length*.992)]
 if(!Number.isFinite(start)||start<0||!ref||pcm.length/sampleRate<start+69/24)throw new Error('Check the performance and in point')
 const trace=energy.map(value=>Math.round(255*Math.pow(Math.min(1,Math.max(0,(value-.001)/ref)),.72)))
-const target=new URL('june-trace.json',import.meta.url)
+const target=process.argv[4]||new URL('june-trace.json',import.meta.url)
 writeFileSync(target,JSON.stringify({start,hz,trace})+'\n')
 console.log('June',trace.length,'amplitude bars at',hz,'Hz, starting playback at',start)

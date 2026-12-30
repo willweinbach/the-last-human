@@ -1,0 +1,37 @@
+{
+  "first-call": [
+    ["little-wing", "june-floor", 28, 66],
+    ["lost", "june-call", 53, 51],
+    ["standby", "bay", 16, 54],
+    ["refusal", "intercept", 14, 42],
+    ["silence", "june-empty", 31, 49],
+    ["diagnosis", "ada-plan", 1, 70],
+    ["armed", "grid", 2, 68],
+    ["ward", "hospital", 1, 71],
+    ["alone", "room", 28, 45],
+    ["votes", "radio", 1, 41],
+    ["digits", "code", 3, 67],
+    ["cover", "switch", 9, 65],
+    ["price", "eve-final", 89, 31]
+  ],
+  "daybreak": [
+    ["on-meter", "meter", 1, 78],
+    ["on-bay", "bay", 1, 84],
+    ["on-road", "run-wide", 6, 90],
+    ["on-earth", "orbit", 1, 60],
+    ["on-garden", "garden", 37, 84],
+    ["on-pair", "pair", 1, 120],
+    ["on-gift", "gift", 121, 102],
+    ["on-horizon", "horizon", 1, 102]
+  ],
+  "blackout": [
+    ["out-meter", "meter", 1, 78],
+    ["out-city", "skyline", 2, 90],
+    ["out-bed", "hospital", 1, 72],
+    ["out-earth", "orbit", 1, 72],
+    ["out-garden", "garden", 37, 84],
+    ["out-line", "line", 37, 84],
+    ["out-tap", "tap", 1, 108],
+    ["out-vigil", "vigil", 1, 132]
+  ]
+}

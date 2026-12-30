@@ -4,7 +4,7 @@
  * Run once from any working directory with node displays.mjs.
  */
 import {GlobalFonts, createCanvas} from '@napi-rs/canvas'
-import june from './june-trace.json' with {type:'json'}
+import original from './june-trace.json' with {type:'json'}
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import sharp from 'sharp'
 import {fileURLToPath} from 'node:url'
@@ -12,7 +12,11 @@ import {dirname, resolve} from 'node:path'
 sharp.concurrency(1)
 const base=dirname(fileURLToPath(import.meta.url))
 const menu=process.argv[2]==='--shift'
-const out=resolve(base,'../../../work/signal',menu?'shift/art':'intercept/art-machined')
+// The new short plays a saved recording. Keep the historical Signal art
+// and its original waveform reproducible when called without arguments.
+const replay=process.argv[2]==='--replay'
+const june=replay?JSON.parse(readFileSync(process.argv[3],'utf8')):original
+const out=replay?resolve(process.argv[4]):resolve(base,'../../../work/signal',menu?'shift/art':'intercept/art-machined')
 mkdirSync(out,{recursive:true})
 const path=resolve(base,'../../../../node_modules/@fontsource')
 for (const [id,face,weight] of [['mono','ibm-plex-mono',500],['nums','ibm-plex-mono',600],['body','chakra-petch',600],['block','barlow-condensed',600]]){
@@ -89,8 +93,14 @@ async function monitor(n){
  line(596,95,48,'/   EMERGENCY DISPATCH',folio)
  line(2296,94,48,clock,ice,'mono','right')
  line(92,425,221,'CALL 041',ice,'body')
- circle(1931,346,25,n%20<13?'#ff3645':'#90222c')
- line(2296,380,94,'REC',ice,'nums','right')
+ if(replay){
+  c.fillStyle=cyan
+  c.beginPath();c.moveTo(1764,290);c.lineTo(1839,337);c.lineTo(1764,384);c.fill()
+  line(2296,378,94,'REPLAY',cyan,'nums','right')
+ }else{
+  circle(1931,346,25,n%20<13?'#ff3645':'#90222c')
+  line(2296,380,94,'REC',ice,'nums','right')
+ }
  const waveY=676
  for(let y=496;y<=856;y+=90)rect(107,y,2186,2,'#193240')
  for(let x=107;x<=2293;x+=73)rect(x,496,2,362,'#18313e')
@@ -114,7 +124,12 @@ async function monitor(n){
  const beam=c.createLinearGradient(head-230,0,head,0)
  beam.addColorStop(0,'#48859100');beam.addColorStop(1,'#74e0fc25')
  rect(head-230,waveY-180,230,360,beam)
- if(!blocked){
+ if(!blocked&&replay){
+  // The archive survived. The ambulance never got the call. Keep
+  // the recording credit separate from the route status.
+  line(107,1091,175,'ROUTING',amber,'body')
+  for(let j=0;j<3;j++)circle(980+j*79,1069,19,(Math.floor(t*8)%3===j)?amber:'#704729')
+ }else if(!blocked){
   line(107,1076,132,'INCOMING CALL',amber,'body')
   for(let j=0;j<3;j++)circle(1260+j*61,1052,13,(Math.floor(t*6)%3===j)?amber:'#784628')
   line(2295,1070,62,'LINE 07',folio,'mono','right')
@@ -134,7 +149,7 @@ async function monitor(n){
  rect(107,1194,2189,2,'#314452')
  line(107,1277,51,'AMBULANCE','#aed2df')
  line(489,1277,51,blocked?'NOT SENT':'STANDBY',blocked?'#ff6972':ice,'nums')
- line(2296,1277,44,'VOICE ARCHIVE    00:'+fmt(Math.floor(archive/100))+'.'+fmt(archive%100),cyan,'mono','right')
+ line(2296,1277,44,(replay?'RECORDED BY EVE':'VOICE ARCHIVE')+'    00:'+fmt(Math.floor(archive/100))+'.'+fmt(archive%100),cyan,'mono','right')
  return save('intercept-'+String(n).padStart(4,'0'))
 }
 async function field(){
@@ -216,7 +231,9 @@ async function paper(){
  for(let j=0;j<110;j++)rect(87+j*5,1545,1+rnd()*4,63,ink)
  return save('form')
 }
-if(menu){
+if(replay){
+ for(let i=1;i<=70;i++)await monitor(i)
+}else if(menu){
  await desk();await paper();await standby();await desk(1)
  for(let i=1;i<=192;i++)await desk(i,true)
 }else{

@@ -7,7 +7,7 @@ import {LEVEL_VERSION,STRIDE,type LevelIndex} from '../shared/level.ts'
 import {sheetID} from '../shared/surface-id.ts'
 import {sheets} from '../shared/library.ts'
 import {plates} from '../shared/plates.ts'
-import type {Bundle} from '../src/scene/assets.ts'
+import {surfaceTransfers,type Bundle} from '../src/scene/assets.ts'
 
 const manifest='0123456789abcdef'
 async function scene(){
@@ -203,4 +203,16 @@ test('overlap is reserved for visible direct entry with sufficient hardware and 
  assert(!startEarly(true,false,device({connection:{saveData:true}})))
  for(const effectiveType of ['slow-2g','2g','3g'])
   assert(!startEarly(true,false,device({connection:{effectiveType}})))
+})
+
+test('only capable early loads overlap a second batch of compressed images',()=>{
+ const normal={used:new Set<number>()}
+ const early={...normal,fullRate:Promise.resolve()}
+ for(const tier of ['standard','high'] as const){
+  assert.equal(surfaceTransfers(tier,early,6),24)
+  assert.equal(surfaceTransfers(tier,early,4),12)
+  assert.equal(surfaceTransfers(tier,early,NaN),12)
+  assert.equal(surfaceTransfers(tier,normal,16),12)
+ }
+ assert.equal(surfaceTransfers('compact',early,10),12)
 })

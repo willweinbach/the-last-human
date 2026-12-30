@@ -11,7 +11,8 @@ import {fileURLToPath} from 'node:url'
 import {dirname, resolve} from 'node:path'
 sharp.concurrency(1)
 const base=dirname(fileURLToPath(import.meta.url))
-const out=resolve(base,'../../../work/signal/intercept/art-machined')
+const menu=process.argv[2]==='--shift'
+const out=resolve(base,'../../../work/signal',menu?'shift/art':'intercept/art-machined')
 mkdirSync(out,{recursive:true})
 const path=resolve(base,'../../../../node_modules/@fontsource')
 for (const [id,face,weight] of [['mono','ibm-plex-mono',500],['nums','ibm-plex-mono',600],['body','chakra-petch',600],['block','barlow-condensed',600]]){
@@ -161,7 +162,7 @@ async function field(){
  rect(61,683,1159,3,'#235462')
  return save('field')
 }
-async function desk(frame=0){
+async function desk(frame=0,loop=false){
  const {rect,line,c,wordmark,save}=graphic(1200,675)
  rect(0,0,1200,675,'#091825')
  rect(0,0,1200,85,'#122f3a')
@@ -172,12 +173,15 @@ async function desk(frame=0){
   rect(54,y+58,1095,2,'#27404c')
   line(60,y+16,43,'0'+(n+1),folio)
   for(let i=0;i<126;i++){
-   const h=frame&&n===3?1.4:2+wav[(i+73*n+frame*2)%1024]*77
+   // The menu completes exactly one sweep every eight seconds. Each
+   // channel has its own signal and the operator's line stays quiet.
+   const sample=loop?192*n+(i+frame-1)%192:(i+73*n+frame*2)%1024
+   const h=frame&&n===3?1.4:2+wav[sample]*77
    rect(195+i*6,y-h,4,2*h,n===3?amber:cyan)
   }
   line(1146,y+16,34,['ADA','ATLAS','EVE',frame?'YOU':'HQ'][n],ice,'mono','right')
  }
- return save(frame?'night-'+String(frame).padStart(4,'0'):'desk')
+ return save(frame?(loop?'shift-':'night-')+String(frame).padStart(4,'0'):'desk')
 }
 async function standby(){
  const {rect,line,wordmark,save}=graphic(1200,675)
@@ -212,7 +216,12 @@ async function paper(){
  for(let j=0;j<110;j++)rect(87+j*5,1545,1+rnd()*4,63,ink)
  return save('form')
 }
-await field();await desk();await paper();await standby()
-for(let i=1;i<=100;i++)await desk(i)
-const frames=process.argv.slice(2).map(Number)
-for(const n of (frames.length?frames:Array.from({length:70},(_,i)=>i+1)))await monitor(n)
+if(menu){
+ await desk();await paper();await standby();await desk(1)
+ for(let i=1;i<=192;i++)await desk(i,true)
+}else{
+ await field();await desk();await paper();await standby()
+ for(let i=1;i<=100;i++)await desk(i)
+ const frames=process.argv.slice(2).map(Number)
+ for(const n of (frames.length?frames:Array.from({length:70},(_,i)=>i+1)))await monitor(n)
+}

@@ -30,6 +30,13 @@ async function digest(file){
   return hash.digest('hex')
 }
 
+// Follow only browser bundle references. Title loops are imported by the
+// client so they can be skipped entirely on a data-saving connection.
+export function shellAssets(contents){
+  const assets=/\/(assets\/(?:[\w-]+\.(?:js|css|woff2|svg|bin|webp|mp3)|shift(?:-portrait)?-[\w-]{8}\.mp4))\b/g
+  return Array.from(contents.matchAll(assets),m=>m[1])
+}
+
 // Select the cut the game actually requests. Both editions can coexist in dist.
 // Keep the URL versions for HTTP checks, but copy only the named files.
 export function openingFiles(html){
@@ -195,8 +202,7 @@ export async function assemble(destination,preview=false){
     const shell=new Set(['index.html'])
     for(const file of shell){
       built(file)
-      if(/\.(?:js|css|html)$/.test(file))for(const m of text('dist/'+file).matchAll(/\/(assets\/[\w-]+\.(?:js|css|woff2|svg|bin|webp|mp3))\b/g))
-        shell.add(m[1])
+      if(/\.(?:js|css|html)$/.test(file))for(const name of shellAssets(text('dist/'+file)))shell.add(name)
     }
     assert([...shell].some(file=>file.endsWith('.js'))&&[...shell].some(file=>file.endsWith('.css')),'Missing browser bundle')
     const film='film/'+openingFiles(text(join(stage,'dist/index.html'))).name

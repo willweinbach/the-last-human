@@ -1147,7 +1147,7 @@ def architecture():
         x=3.174*i
         area('Storm glow',(x,3.706,2.517),(x+.34,1.384,.76),'6baeed',66.0,2.43,1.876)
 
-def room():
+def room_set():
     weather=storm()
     architecture()
     for x in (-3.151,3.151):
@@ -1162,6 +1162,10 @@ def room():
     area('Radio body fill',(-1.256,-.76,1.62),(.242,-.203,.83),'6ebaff',2.184,.49,.146)
     area('Amber edge',(.89,-.14,1.173),(.137,-.16,.839),'ffab57',1.087,.082,.163)
     sweep=area('Parking lot sodium',(.713,3.611,1.53),(.227,-.112,.823),'ffac61',8.174,.446,.284)
+    return weather,live,motion,sweep
+
+def room():
+    weather,live,motion,sweep=room_set()
     def animate(n,t):
         q=.636*t+.364*eased(t)
         weather(n,t)

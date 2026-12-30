@@ -3,7 +3,9 @@ import {hospitalGreeting} from '../../shared/story/conversation.ts'
 import {Film} from './film.ts'
 import {restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
 import {carriedKey} from './transition.ts'
-import {AdaOrbit} from './ada-orbit.ts'
+import {TitleRoom} from './title-room.ts'
+import shift from './shift.mp4?url'
+import portrait from './shift-portrait.mp4?url'
 import type {Camera} from '../scene/camera.ts'
 import {firstFrame, readyForRehearsal} from '../scene/first-frame.ts'
 import {agents, agentName, rooms, people, isAgent, stations, type Agent, type StationID} from '../../shared/site.ts'
@@ -106,7 +108,7 @@ export class Client {
     else if (!pressed) this.controls.release('globe', cancelled)
   })
   home = $('#home')
-  private orbit = new AdaOrbit()
+  private titleRoom = new TitleRoom($('#poster'), shift, portrait)
   opening = $('#opening')
   film = new Film(failed => this.skipFilm(failed))
   private needsBriefing = false
@@ -333,7 +335,7 @@ export class Client {
     return this.status === 'play' && !this.menu && !this.panel && !this.radio?.settling
   }
   enter(stage: Stage) {
-    if (this.status === 'home' && stage !== 'home') this.orbit.stop()
+    if (this.status === 'home' && stage !== 'home') this.titleRoom.stop()
     this.status = stage
     if (stage === 'home') this.mainMenu()
     if (stage === 'outro' || stage === 'ending') this.discard()
@@ -1541,7 +1543,7 @@ export class Client {
     const startYaw = this.w?.yaw
     this.controls.poll(dt)
     if (this.status === 'home') {
-      this.orbit.frame(now, !!this.menu, this.pref.reduced)
+      this.titleRoom.frame(now, !!this.menu, this.pref.reduced)
       return
     }
     if (this.menu || !this.camera || !this.radio || !this.sound || (!active && this.status === 'play')) return

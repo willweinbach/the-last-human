@@ -7,7 +7,16 @@ import {join} from 'node:path'
 import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {assemble,checkSurfaces,finalFilm,matchArtwork,openingFiles,sceneFiles,portableModules} from '../tools/portable/build.mjs'
+import {assemble,checkSurfaces,finalFilm,matchArtwork,openingFiles,sceneFiles,portableModules,shellAssets} from '../tools/portable/build.mjs'
+
+test('the portable menu follows both cameras, excluding unrelated footage',()=>{
+  const references=[
+    'assets/index-98fd7654.js','assets/shift-abc_DEF5.webp','assets/shift-portrait-1a2b3c4d.webp',
+    'assets/shift-1920cx-0.mp4','assets/shift-portrait-AB1_5398.mp4'
+  ]
+  const scripts=[...references,'assets/unused-film-01234567.mp4','assets/shift-draft.mp4','assets/../shift-01234567.mp4']
+  assert.deepEqual(shellAssets(JSON.stringify(scripts.map(f=>'/'+f))),references)
+})
 
 function scratch(t){
   // On macOS /var is an alias for /private/var. Check the physical file path.

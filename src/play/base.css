@@ -33,7 +33,7 @@ button,.segments,.station-tools,.view-object,#prompt,#hud-radio,.settings select
   box-shadow:0 2px 10px #07090d25;
 }
 :is(.station-tools,.view-object,#prompt,#hud-radio,.hud-controls,.pause-nav,.transport .segments,
-    .transport>button,#home button,#view-report){backdrop-filter:blur(12px)}
+    .transport>button,#home .segments,#view-report){backdrop-filter:blur(12px)}
 button{
   display:inline-flex;align-items:center;justify-content:center;position:relative;
   min-height:44px;gap:.6rem;padding:.5rem .95rem;font:500 1rem/1.2 var(--sans);
@@ -87,38 +87,75 @@ progress::-moz-progress-bar{background:var(--signal)}
 video{width:100%;height:100%;object-fit:contain}
 video::cue{font-family:var(--mono);color:white;background:#06080bdd}
 #ending{isolation:isolate;background:#07080f url('/interface/plate.webp') center/100% 100%}
-#home{isolation:isolate;background:#000}
-/* Frame the head in a square. On tall screens reveal more cable below it. */
-#poster{
-  --size:min(94dvh,114vw);
-  position:absolute;left:50%;translate:-50% 0;bottom:0;
-  width:var(--size);height:calc(50% + .47 * var(--size));
-  pointer-events:none;z-index:-1;
+#home{isolation:isolate;background:#03060a}
+#poster,#poster :is(img,video),#poster::after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#poster{z-index:-1}
+#poster :is(img,video){display:block;object-fit:cover;object-position:73% 34%}
+#poster video{opacity:0}
+#poster .running{opacity:1;transition:opacity .25s ease-out}
+#poster::after{
+  content:'';
+  background:radial-gradient(ellipse 27% 31% at 21% var(--shade-center,47%),#010408e0 12%,#01040861 69%,transparent),
+    linear-gradient(90deg,#010408e0,#01050aa6 24%,#02060945 42%,transparent 62%),
+    radial-gradient(ellipse at 67% 51%,transparent 45%,#01020655 91%,#010308ac);
 }
-#ada-orbit{position:absolute;left:50%;bottom:0;translate:-50% 0;width:100vw;height:100dvh}
-.ada-still{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
-#ada-orbit:not([hidden]) + .ada-still{display:none}
-#home:has(#ada-orbit[hidden])::after{
-  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:url('./static.svg');opacity:.19;
+.home-tools{
+  --mark:min(11.6vw,24dvh);
+  position:absolute;left:max(env(safe-area-inset-left),6.6vw);top:50%;transform:translateY(-50%);
+  display:grid;justify-items:center;gap:clamp(1.6rem,5.1dvh,3.8rem);
 }
-.home-tools .loading-logo{
-  --inset:clamp(12px,2vw,24px);
-  position:absolute;top:max(env(safe-area-inset-top),var(--inset));left:max(env(safe-area-inset-left),var(--inset));
-  font-size:clamp(26px,3.15vw,35px);gap:.09em;
+.home-tools .loading-logo{width:max-content;gap:.095em;font-size:var(--mark);line-height:1}
+.home-tools .loading-logo-prefix{
+  font-size:max(.65rem,.18em);letter-spacing:.42em;text-indent:.42em;
+  display:flex;align-items:center;gap:.62em;
 }
-.home-tools .loading-logo-prefix{font-size:max(7.5px,.25em)}
-.home-tools .loading-logo-name{font-size:1em}
-button.home-settings{
-  position:absolute;top:max(env(safe-area-inset-top),5dvh - .8rem);right:var(--right);
-  padding:0;width:46px;height:46px;
+.home-tools .loading-logo-prefix::before,.home-tools .loading-logo-prefix::after{
+  content:'';width:1.6em;height:max(1px,.046em);background:linear-gradient(90deg,#ff234500,var(--signal));
 }
-.home-settings svg{width:1.35rem;max-width:26px;aspect-ratio:1}
-#home .launch{position:absolute;right:var(--right);bottom:var(--bottom);display:grid;grid-template-columns:auto auto;justify-items:end;align-items:center;column-gap:.55rem}
-.saved-case{grid-column:1/-1;color:#f1f4f6;text-shadow:0 1px 5px #000;font-size:clamp(14px,1.06vw,18px);font-variant-numeric:tabular-nums;padding:0 .15em .65em}
-button.fresh{grid-column:1;grid-row:2}
-#home .launch:has(.fresh:not([hidden])) .begin{grid-column:2;grid-row:2}
-button.begin::before{content:'';width:.48rem;height:.48rem;border-radius:50%;background:var(--signal);box-shadow:0 0 .65rem #ff2143b3}
+.home-tools .loading-logo-prefix::after{transform:scaleX(-1)}
+.home-tools .loading-logo-name{
+  font-size:1em;letter-spacing:.012em;text-indent:.012em;
+  background:linear-gradient(165deg,#fbfcff 36%,#cdd7e3);
+  color:transparent;background-clip:text;-webkit-background-clip:text;
+}
+#home .launch{display:grid;justify-items:center;gap:.65rem}
+#home .segments{box-shadow:0 .3rem 1.6rem #03040938;white-space:nowrap}
+#home .segments button{min-height:max(44px,2.8rem)}
+button.home-settings{padding:0;min-width:max(46px,3rem)}
+.home-settings svg{width:1.28rem;aspect-ratio:1}
+button.begin{padding-inline:1.25rem}
+button.begin::before{content:'';width:.47rem;height:.47rem;border-radius:50%;background:var(--signal);box-shadow:0 0 .65rem #ff2143ac}
+.saved-case{color:#f1f4f6;text-shadow:0 1px 5px #000;font-size:clamp(14px,1.06vw,18px);font-variant-numeric:tabular-nums}
+@media (max-aspect-ratio:9/10){
+  #poster :is(img,video){object-position:50% 49%}
+  #poster::after{background:linear-gradient(#010407db,#04080b82 17%,transparent 37% 69%,#02040888 86%,#010407ed)}
+  .home-tools{
+    --mark:min(25vw,13.8dvh);
+    inset:max(env(safe-area-inset-top),7dvh) var(--right) max(env(safe-area-inset-bottom),7dvh) var(--left);
+    transform:none;align-content:space-between;
+  }
+}
+@media (min-aspect-ratio:3/4) and (max-aspect-ratio:9/10){
+  .home-tools{--mark:11dvh;top:max(env(safe-area-inset-top),4dvh);bottom:max(env(safe-area-inset-bottom),4dvh)}
+}
+@media (min-aspect-ratio:9/10) and (max-aspect-ratio:6/5){
+  .home-tools{left:max(env(safe-area-inset-left),4.2vw)}
+}
+@media (aspect-ratio > 9/10) and (max-width:700px){
+  #home:has(.fresh:not([hidden])) #poster{--shade-center:25%}
+  .home-tools:has(.fresh:not([hidden])){top:33%;gap:1rem;justify-items:start}
+  #home .launch:has(.fresh:not([hidden])){justify-items:start}
+  .saved-case{padding-inline:.3em}
+}
+@media (max-width:620px),(max-height:480px){
+  #home .segments button{padding-inline:.8rem}
+  #home .segments .home-settings{padding:0}
+}
+@media (max-width:350px){
+  #home .segments button{font-size:.95rem;padding-inline:.64rem}
+}
+@media (prefers-reduced-motion:reduce){#poster video{display:none}}
+@media (forced-colors:active){.home-tools .loading-logo-name{color:CanvasText;background:none}}
 /* Cut the same two strips out of both title layers, then offset them in opposite directions. */
 .title-glitch{
   position:relative;

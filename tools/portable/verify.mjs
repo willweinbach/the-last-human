@@ -5,7 +5,7 @@ import {spawn,spawnSync} from 'node:child_process'
 import {existsSync,lstatSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {join,sep} from 'node:path'
 import {parseArgs} from 'node:util'
-import {checkSurfaces,finalFilm,matchArtwork,openingFiles,sceneFiles} from './build.mjs'
+import {checkSurfaces,finalFilm,matchArtwork,openingFiles,sceneFiles,shellAssets} from './build.mjs'
 
 const {values,positionals}=parseArgs({allowPositionals:true,options:{preview:{type:'boolean'},all:{type:'boolean'}}})
 assert.equal(positionals.length,1)
@@ -52,13 +52,22 @@ try{
   }
   const html=await (await get('')).text()
   assert.match(html,/<title>The Last Human<\/title>/)
-  const modules=[...html.matchAll(/(?:src|href)="\/(assets\/[\w.-]+)"/g)].map(m=>m[1])
+  const modules=shellAssets(html)
   assert(modules.length>=2)
   const film=openingFiles(html)
   const test=[film.captions,'site/kestrel.lh','site/corners.lh','surfaces/manifest.json',...modules]
   for(const name of test)await get(name,{method:'HEAD'})
   const movies=[film.movie]
   if(!preview||existsSync(join(dist,film.hd.split('?')[0])))movies.push(film.hd)
+  if(modules.some(name=>name.startsWith('assets/shift-'))){
+    const clips=modules.filter(f=>f.endsWith('.js')).flatMap(f=>shellAssets(readFileSync(join(dist,f),'utf8')))
+      .filter(f=>f.endsWith('.mp4'))
+    const cameras=['assets/shift','assets/shift-portrait']
+    const names=files=>[...new Set(files)].map(f=>f.replace(/-[\w-]{8}\.(webp|mp4)$/,'')).sort()
+    assert.deepEqual(names(modules.filter(f=>f.startsWith('assets/shift-'))),cameras)
+    assert.deepEqual(names(clips),cameras)
+    movies.push(...new Set(clips))
+  }
   for(const movie of movies){
     const clip=await get(movie,{headers:{range:'bytes=0-15'}},206)
     const size=lstatSync(join(dist,movie.split('?')[0])).size

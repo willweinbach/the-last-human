@@ -142,6 +142,13 @@ export async function bitmap(path:string,size?:number){
  return decode(await (await fetchLocal(path)).blob(),size)
 }
 
+// The early inventory path has already checked visibility, memory and data
+// saver in startEarly. A second batch of small compressed images can travel
+// while the first is decoding. Leave compact, retry and slow devices alone.
+export function surfaceTransfers(q:Quality,source:ImageSources,cores:number){
+ return q!=='compact'&&source.fullRate&&cores>=6?24:12
+}
+
 // Let the next transfers proceed while six images are decoding. Only
 // compressed Blobs wait for a slot. Keep the limit shared by the large
 // lightmaps, the material arrays, and any proxy fallback.
@@ -405,7 +412,7 @@ export async function prepare(gl:GL,q:Quality,b:ImageSources,on:Progress,native=
    done++;on(.16+.71*done/n,'Loading physical surfaces')
   }
  }
- const work=Array.from({length:12},run)
+ const work=Array.from({length:surfaceTransfers(q,b,navigator.hardwareConcurrency)},run)
  try{
   prime?.(catalog,job=>queue.admit(job))
   await Promise.all(work)

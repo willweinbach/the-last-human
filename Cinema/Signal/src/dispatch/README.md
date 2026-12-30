@@ -48,3 +48,21 @@ blender -b --factory-startup -t 2 --python-exit-code 1 \
 `june-trace.json` stores the volume envelope of the local performance at 96 measurements per second. Every frame moves the monitor four bars. The screen starts 2.22 seconds into the recording. The handheld device shows the entire take. The original audio is unnecessary for a visual rebuild.
 
 If the performance changes, run `node Cinema/Signal/src/dispatch/sync.mjs` to measure `Cinema/Signal/audio/june.mp3` again. Alternatively pass the path to a replacement take followed by its start time in seconds. Then rebuild `intercept` and `proof`.
+
+## Main menu
+
+The game ships the finished stills and silent loops. Each uses the Operations set from `room_set()`. The portrait camera steps back to show the keys below the monitor. The desktop lens shifts to leave the left side clear for the title. The VU meters, waveform, reflected light and camera all return to their starting position at frame 192. Encode frames 0 through 191 once each.
+
+Use Node, Blender with Cycles, FFmpeg with libx264, ffprobe and cwebp from the repository root. The menu has a separate texture directory. Use a fresh render directory for a new shot because the renderer resumes from existing frames. These commands replace only the menu assets under `src/play` after rendering.
+
+```sh
+src=Cinema/Signal/src/dispatch
+node "$src/displays.mjs" --shift
+roll=$(mktemp -d Cinema/work/signal/shift/roll.XXXXXX)
+blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 1 -P "$src/shift.py" -- --gpu --out "$roll/wide" --width 1920 --samples 22
+blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 1 -P "$src/shift.py" -- --gpu --out "$roll/tall" --width 1080 --vertical --samples 22
+node "$src/encode-shift.mjs" "$roll/wide" wide
+node "$src/encode-shift.mjs" "$roll/tall" portrait
+```
+
+For a framing check, use a different output directory and add `--preview --frames 0 48 96 144 192`. Drop `--gpu` for CPU rendering.

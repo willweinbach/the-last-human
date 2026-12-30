@@ -16,25 +16,29 @@
     <canvas id="view" aria-label="Kestrel 07. First-person view." tabindex="-1" hidden></canvas>
     <section id="home" aria-label="Main menu">
       <div id="poster" aria-hidden="true">
-        <canvas id="ada-orbit" hidden></canvas>
-        <img class="ada-still" src="/src/play/ada-still.webp" fetchpriority="high" alt="">
-      </div>
-      <div class="launch">
-        <span class="saved-case" id="saved-case" hidden></span>
-        <button class="primary begin" data-go="start" aria-describedby="saved-case">Begin Shift</button>
-        <button class="fresh" data-go="fresh" hidden>New Shift</button>
+        <picture>
+          <source media="(max-aspect-ratio: 9/10)" srcset="/src/play/shift-portrait.webp">
+          <img src="/src/play/shift.webp" fetchpriority="high" alt="">
+        </picture>
       </div>
       <div class="home-tools">
         <h1 class="loading-logo" aria-label="The Last Human">
           <span class="loading-logo-prefix">The Last</span>
           <span class="loading-logo-name">Human</span>
         </h1>
-        <button class="home-settings" data-go="settings" aria-label="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10.35 1.8h3.3l.51 2.34a8.15 8.15 0 0 1 1.87.78l2.02-1.3 2.33 2.33-1.3 2.02a8.15 8.15 0 0 1 .78 1.87l2.34.51v3.3l-2.34.51a8.15 8.15 0 0 1-.78 1.87l1.3 2.02-2.33 2.33-2.02-1.3a8.15 8.15 0 0 1-1.87.78l-.51 2.34h-3.3l-.51-2.34a8.15 8.15 0 0 1-1.87-.78l-2.02 1.3-2.33-2.33 1.3-2.02a8.15 8.15 0 0 1-.78-1.87l-2.34-.51v-3.3l2.34-.51a8.15 8.15 0 0 1 .78-1.87l-1.3-2.02 2.33-2.33 2.02 1.3a8.15 8.15 0 0 1 1.87-.78Z"/>
-            <circle cx="12" cy="12" r="3.3"/>
-          </svg>
-        </button>
+        <div class="launch">
+          <span class="saved-case" id="saved-case" hidden></span>
+          <div class="segments">
+            <button class="begin" data-go="start" aria-describedby="saved-case">Begin Shift</button>
+            <button class="fresh" data-go="fresh" hidden>New Shift</button>
+            <button class="home-settings" data-go="settings" aria-label="Settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.35 1.8h3.3l.51 2.34a8.15 8.15 0 0 1 1.87.78l2.02-1.3 2.33 2.33-1.3 2.02a8.15 8.15 0 0 1 .78 1.87l2.34.51v3.3l-2.34.51a8.15 8.15 0 0 1-.78 1.87l1.3 2.02-2.33 2.33-2.02-1.3a8.15 8.15 0 0 1-1.87.78l-.51 2.34h-3.3l-.51-2.34a8.15 8.15 0 0 1-1.87-.78l-2.02 1.3-2.33-2.33 1.3-2.02a8.15 8.15 0 0 1-.78-1.87l-2.34-.51v-3.3l2.34-.51a8.15 8.15 0 0 1 .78-1.87l-1.3-2.02 2.33-2.33 2.02 1.3a8.15 8.15 0 0 1 1.87-.78Z"/>
+                <circle cx="12" cy="12" r="3.3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
     <section id="opening" aria-label="Opening film" hidden>

@@ -523,3 +523,80 @@ test('speech activation keeps a soft onset and discards only sustained leading s
  assert.equal(result.at(-1),syllable)
  assert(result.length>=8&&result.length<=10)
 })
+
+function playbackClock(t:TestContext) {
+ let now=0,attempts=0
+ const starts:number[]=[]
+ const wires={connect(){return wires},disconnect(){},frequency:{value:0},Q:{value:0},
+  gain:{value:1,setTargetAtTime(){},cancelScheduledValues(){}}}
+ const clock={
+  state:'running',currentTime:0,destination:{},sampleRate:48000,
+  decodeAudioData:async()=>({duration:7.44}),
+  createBiquadFilter:()=>wires,createGain:()=>wires,createAnalyser:()=>wires,
+  createBuffer:(_:number,n:number,rate:number)=>({duration:n/rate,getChannelData:()=>new Float32Array(n)}),
+  createBufferSource:()=>({connect(){},disconnect(){},start(at:number){starts.push(at)},stop(){}}),
+  async resume(){attempts++},async close(){clock.state='closed'}
+ }
+ fake(t,globalThis,'AudioContext',class {constructor(){return clock}})
+ t.mock.method(performance,'now',()=>now)
+ const h=new Headset()
+ t.after(()=>h.dispose())
+ return {clock,h,starts,attempts:()=>attempts,at:(ms:number)=>{now=ms}}
+}
+
+for(const loss of ['suspended','interrupted'])test('a brief '+loss+' output keeps the playhead and the next packet exactly once',async t=>{
+ const {clock,h,starts,at,attempts}=playbackClock(t)
+ assert(await h.enable())
+ assert(h.playback(new ArrayBuffer(48000)))
+ clock.currentTime=.25
+ const heard=h.playedMs
+ clock.state=loss
+ assert(!h.ready,'the microphone must still require a running context')
+ assert(h.playing)
+ at(300)
+ assert(h.playback(new ArrayBuffer(4800)))
+ assert.equal(h.playedMs!.toFixed(4),heard!.toFixed(4))
+ assert(h.playing)
+ assert.equal(attempts(),1)
+ clock.state='running'
+ assert(h.playing)
+ assert.equal(starts.length,2)
+ assert.equal(starts[1],starts[0]+1)
+ h.silence()
+ assert(!h.playing)
+})
+
+test('a blocked or closed output does not accept late packets or auto-resume forever',async t=>{
+ const {clock,h,at,attempts}=playbackClock(t)
+ clock.state='suspended'
+ assert(!await h.enable())
+ assert(!h.playback(new ArrayBuffer(1920)))
+ assert.equal(attempts(),1)
+ clock.state='running'
+ assert(await h.enable())
+ assert(h.playback(new ArrayBuffer(1920)))
+ clock.state='interrupted'
+ assert(h.playing)
+ at(1500)
+ assert(!h.playing)
+ assert(!h.playback(new ArrayBuffer(1920)))
+ assert.equal(attempts(),2)
+ clock.state='closed'
+ assert(!h.playing)
+ assert.equal(attempts(),2)
+})
+
+test('short live packets tolerate uneven delivery while complete clips start promptly',async t=>{
+ const {clock,h,starts}=playbackClock(t)
+ assert(await h.enable())
+ for(const ms of [0,39,137,139,170,221,255,296]){
+  clock.currentTime=ms/1000
+  assert(h.playback(new ArrayBuffer(1920)))
+ }
+ assert(starts[0]<=.07)
+ for(let i=1;i<starts.length;i++)assert(Math.abs(starts[i]-starts[i-1]-.04)<.00001,'gap at packet '+i)
+ h.silence()
+ clock.currentTime=1
+ assert(h.playback(new ArrayBuffer(96000)))
+ assert(starts.at(-1)!-clock.currentTime<.02)
+})

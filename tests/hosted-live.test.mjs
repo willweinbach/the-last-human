@@ -283,7 +283,7 @@ test('a late explicit refusal leaves enough time for one backed-up recognition, 
  assert.equal(a.starts.length,0)
 })
 
-for(const fault of ['before output','after words','after sound','stalled sound'])test('hosted actor failure '+fault+' preserves the committed reply and captions',async t=>{
+for(const fault of ['before output','after words','after sound','stalled sound','silent completion','caption without audio'])test('hosted actor failure '+fault+' preserves the committed reply and captions',async t=>{
  const a=await setup(t)
  let actor,now=100
  t.mock.method(performance,'now',()=>now)
@@ -303,7 +303,7 @@ for(const fault of ['before output','after words','after sound','stalled sound']
  await until(()=>actor)
  const m=s.people.ada,reply=m.lastSaid
  assert(reply&&reply!=='I remember the')
- if(fault!=='before output'){
+ if(fault!=='before output'&&fault!=='silent completion'){
   actor.output('I remember the',0,100)
   await until(()=>m.lastSaid==='I remember the')
  }
@@ -315,7 +315,8 @@ for(const fault of ['before output','after words','after sound','stalled sound']
   r.update()
   now+=2501
   r.update()
- }else actor.fail('unavailable')
+ }else if(fault==='silent completion'||fault==='caption without audio')actor.end()
+ else actor.fail('unavailable')
  await until(()=>!r.state.busy&&!r.state.streaming&&!r.state.speaking)
  assert.equal(m.turns,1)
  assert.equal(m.lastSaid,reply)

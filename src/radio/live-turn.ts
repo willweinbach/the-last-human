@@ -7,6 +7,7 @@ export class LiveTurn {
  private submitted=false
  private closed=false
  private gotSound=false
+ private confirmed=false
  private timer:ReturnType<typeof setTimeout>
  constructor(ticket:string,start:Start,pcm:ArrayBuffer|undefined,
    sink:(event:ServerMessage|ArrayBuffer)=>void,
@@ -55,13 +56,21 @@ export class LiveTurn {
     return
    }
    acknowledged=true
-   if(msg.type==='done')this.close()
+   if(msg.type==='done'){
+    // A provider can end cleanly after text alone. Only an approved
+    // line can use the recorded backup. Never retry the player's turn
+    // or repeat even the start of a reply they have already heard.
+    if(!this.gotSound&&(this.confirmed||start.type==='cue')){fail('unavailable');return}
+    this.close()
+   }
    sink(msg)
   }
   socket.onerror=socket.onclose=()=>fail('offline')
  }
  confirm(msg:Extract<ClientMessage,{type:'confirm'}>){
-  if(!this.closed&&this.ws.readyState===WebSocket.OPEN)this.ws.send(JSON.stringify(msg))
+  if(this.closed||this.ws.readyState!==WebSocket.OPEN)return
+  this.confirmed=msg.scene.history.at(-1)?.speaker===msg.scene.id
+  this.ws.send(JSON.stringify(msg))
  }
  close(){
   if(this.closed)return

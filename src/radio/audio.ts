@@ -46,6 +46,8 @@ export class Headset {
  private frozen=false
  private holding=false
  private transition=0
+ private unlocked=false
+ private wakeUntil=0
  holdLine(hidden:boolean){
   const ctx=this.context
   if(!ctx||this.disposed||ctx.state==='closed'||this.holding===hidden)return
@@ -65,7 +67,27 @@ export class Headset {
   })
  }
  get ready(){
-  return !this.disposed&&(this.context?.state==='running'||this.frozen&&this.context?.state==='suspended')
+  if(this.disposed)return false
+  if(this.context?.state==='running'){
+   this.unlocked=true
+   this.wakeUntil=0
+   return true
+  }
+  return this.frozen&&this.context?.state==='suspended'
+ }
+ // A device route change can suspend the audio clock for a few frames.
+ // Keep scheduling on that frozen clock once it has actually played. A
+ // blocked first start, microphone capture and an explicit pause never
+ // use this grace period. A dead device still falls back to the caption.
+ get outputReady(){
+  if(this.ready)return true
+  if(!this.unlocked||this.disposed||this.holding||!this.context||this.context.state==='closed')return false
+  const now=performance.now()
+  if(!this.wakeUntil){
+   this.wakeUntil=now+1200
+   this.recoverOutput()
+  }
+  return now<this.wakeUntil
  }
  recoverOutput(){
   const ctx=this.context
@@ -73,8 +95,8 @@ export class Headset {
    void ctx.resume().catch(()=>{})
  }
  get waitingForInput(){return this.requesting}
- get playing(){return this.queue.size>0&&this.ready}
- get canDecode(){return this.ready&&typeof this.context?.decodeAudioData==='function'}
+ get playing(){return this.queue.size>0&&this.outputReady}
+ get canDecode(){return this.outputReady&&typeof this.context?.decodeAudioData==='function'}
  // Recorded calls and live speech share the playhead, meter, volume and
  // pause controls. Never resume audio or open the microphone for a clip.
  async playCall(url:URL,cancel:AbortSignal) {
@@ -90,7 +112,7 @@ export class Headset {
    // audio that arrives after a retune, a hold or a change to mute.
    const stopped=new Promise<undefined>(resolve=>signal.addEventListener('abort',()=>resolve(undefined),{once:true}))
    const audio=await Promise.race([ctx.decodeAudioData(data),stopped])
-   if(signal.aborted||!this.ready||!audio?.duration)return false
+   if(signal.aborted||!this.outputReady||!audio?.duration)return false
    return this.schedule(ctx,audio)
   }catch{return false}
  }
@@ -115,7 +137,7 @@ export class Headset {
  }
  playback(bytes:ArrayBuffer) {
   const ctx=this.context
-  if(!ctx||!this.ready||!bytes.byteLength||bytes.byteLength%2)return false
+  if(!ctx||!this.outputReady||!bytes.byteLength||bytes.byteLength%2)return false
   const samples=new Int16Array(bytes)
   const audio=ctx.createBuffer(1,samples.length,hz)
   const channel=audio.getChannelData(0)
@@ -142,7 +164,10 @@ export class Headset {
    this.queue.delete(source)
    source.disconnect()
   }
-  const start=this.until>ctx.currentTime?this.until:ctx.currentTime+.028
+  // A complete line can start immediately. Give small streaming packets
+  // a short cushion against uneven arrivals, once per run, never per packet.
+  const lead=audio.duration<.15 ? .064 : .012
+  const start=this.until>ctx.currentTime?this.until:ctx.currentTime+lead
   this.until=start+audio.duration
   this.scheduled+=audio.duration
   source.start(start)

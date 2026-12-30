@@ -189,6 +189,25 @@ test('an offline service keeps the recorded cue, typed interruption and history 
  assert.deepEqual(requests,['GET'])
 })
 
+test('a lost output device leaves a recorded call readable even with the service offline',async t=>{
+ let ready=true
+ const {radio}=setup(t,()=>ready)
+ t.mock.method(globalThis,'fetch',async()=>Response.json({online:false}))
+ const starts=t.mock.method(Headset.prototype,'playCall',async()=>true)
+ await radio.enable()
+ radio.tune('ada',true,hospitalGreeting)
+ await tick()
+ assert(radio.state.speaking)
+ ready=false
+ radio.update()
+ assert(radio.state.written&&!radio.state.speaking)
+ assert.equal(radio.state.output,hospitalGreeting)
+ assert.match(radio.state.notice,/playback unavailable/i)
+ ready=true
+ radio.update()
+ assert.equal(starts.mock.callCount(),1)
+})
+
 test('interrupting a clip during browser decoding prevents a late start',async t=>{
  const ctx=Object.getOwnPropertyDescriptor(globalThis,'AudioContext')
  const decoding=deferred<AudioBuffer>()

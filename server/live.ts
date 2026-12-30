@@ -394,6 +394,7 @@ export class Live implements Performance {
  private sentThrough=0
  private inputTimer?:ReturnType<typeof setTimeout>
  private lastVoiced=0
+ private originalVoiced=0
  private lastHeard=0
  private receivedThrough=0
  private timedInput=false
@@ -499,7 +500,7 @@ export class Live implements Performance {
    // Only a fully timed sentence can use the fast path. Invalidate both
    // decisions on every revision, including an untimed fragment.
    this.timedSentence=coversEnd&&sentenceEnd.test(line)
-   this.correctionNeeded=this.timedSentence?needsCorrectionTime(this.view,line,this.lastVoiced):undefined
+   this.correctionNeeded=this.timedSentence?needsCorrectionTime(this.view,line,this.originalVoiced):undefined
    if(line)this.hooks.input(line)
    this.checkSpeech?.()
   } else if(frame.type==='session.output_transcript.delta'&&(this.take||this.reply)){
@@ -541,7 +542,7 @@ export class Live implements Performance {
   this.backup?.audio.push(chunk)
   this.inputMs+=chunk.length/bytesPerMs
   if(peak(chunk)>=200){
-   this.lastVoiced=this.inputMs
+   this.originalVoiced=this.lastVoiced=this.inputMs
    if(this.reply?.active)this.reply.interrupt()
   }
   this.queue.push(chunk)
@@ -550,7 +551,36 @@ export class Live implements Performance {
  release() {
   if(this.released||this.closing)return
   this.released=true
+  // Only the hosted, already released recording is here in full before
+  // the provider starts. Never edit an in-flight stream or the backup.
+  if(!this.ready&&this.lastVoiced)this.shortenPauses()
   if(this.ready&&!this.queue.length)this.flush()
+ }
+ private shortenPauses(){
+  // Website frames are 40 ms. Only whole frames below the quiet speech
+  // threshold qualify. Retain 120 ms at the edges and 160 ms on each
+  // side of a long pause. Preserve breaths, soft words and the last packet.
+  const parts=this.queue,frame=40*bytesPerMs
+  const quiet=(b:Buffer)=>b.length===frame&&peak(b)<=8
+  const kept:Buffer[]=[]
+  for(let i=0;i<parts.length;){
+   if(!quiet(parts[i])){kept.push(parts[i++]);continue}
+   const start=i
+   while(i<parts.length&&quiet(parts[i]))i++
+   const left=start===0?0:i===parts.length?3:4
+   const right=i===parts.length?0:start===0?3:4
+   if(i-start<left+right+4)kept.push(...parts.slice(start,i))
+   else kept.push(...parts.slice(start,start+left),...parts.slice(i-right,i))
+  }
+  if(kept.length===parts.length)return
+  this.queue=kept
+  // Match deltas against the shortened provider clock. The original
+  // speech duration still determines how long a correction might take.
+  this.inputMs=this.lastVoiced=0
+  for(const part of kept){
+   this.inputMs+=part.length/bytesPerMs
+   if(peak(part)>=200)this.lastVoiced=this.inputMs
+  }
  }
  private dropBackup(){
   this.backup?.job?.abort()
@@ -589,14 +619,14 @@ export class Live implements Performance {
    // A late first clause can land after the release timer has already
    // elapsed. Unless its timestamp accounts for the tail, give a longer
    // utterance time for a reversal measured from that clause itself.
-   const uncertain=line&&this.lastVoiced>shortAnswerMs&&(!this.timedInput||missing>200)
+   const uncertain=line&&this.originalVoiced>shortAnswerMs&&(!this.timedInput||missing>200)
    // sentThrough can be in the future. Once the provider has already
    // transcribed the end, wait for quiet since the latest words instead.
    let delay=this.timedSentence?sentenceQuietMs-sinceDelta:settleDelay(line,elapsed,sinceDelta,trailing,missing)
    // A late fragment can outlast the audio clock without qualifying for
    // the fast path. Check it only when it would otherwise be committed.
    if(!uncertain&&line&&delay<=0&&sinceDelta<correctionQuietMs)
-    this.correctionNeeded??=needsCorrectionTime(this.view,line,this.lastVoiced)
+    this.correctionNeeded??=needsCorrectionTime(this.view,line,this.originalVoiced)
    if(uncertain||this.correctionNeeded)delay=Math.max(delay,correctionQuietMs-sinceDelta)
    if(local||delay<=0){
     this.finished=true

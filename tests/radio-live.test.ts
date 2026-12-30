@@ -363,17 +363,22 @@ test('untimed corrections to a late first clause stay in a released three-second
 
 // Drive the real input scheduler without relying on wall time or a live
 // microphone. Stop at the exact packet where the outgoing hold ends.
-function releasedHold(t:TestContext,ms:number,view=scene(newIncident(41),'ada')) {
+function releasedHold(t:TestContext,ms:number,view=scene(newIncident(41),'ada'),recording?:Buffer) {
  let now=10_000,flushed=false
  t.mock.method(performance,'now',()=>now)
  t.mock.timers.enable({apis:['setTimeout']})
  const tick=(time:number)=>{now+=time;t.mock.timers.tick(time)}
  const socket=new EventEmitter() as WebSocket
+ const audio:Buffer[]=[]
  Object.defineProperty(socket,'readyState',{value:WebSocket.OPEN})
  socket.close=socket.terminate=()=>{}
  socket.send=(raw:unknown)=>{
   const event=JSON.parse(String(raw))
-  if(event.type==='session.input_audio.append'&&Buffer.from(event.audio,'base64').length===800*48)flushed=true
+  if(event.type==='session.input_audio.append'){
+   const chunk=Buffer.from(event.audio,'base64')
+   if(chunk.length===800*48)flushed=true
+   else audio.push(chunk)
+  }
  }
  const finals:string[]=[]
  const live=new Live(socket,view,true,{
@@ -381,14 +386,41 @@ function releasedHold(t:TestContext,ms:number,view=scene(newIncident(41),'ada'))
  },true)
  t.after(()=>live.close())
  const receive=(type:string,delta?:string,end_ms?:number)=>socket.emit('message',Buffer.from(JSON.stringify({type,delta,end_ms})))
- for(let i=0;i<ms;i+=40)live.append(Buffer.alloc(Math.min(40,ms-i)*48,19))
+ for(let i=0;i<ms;i+=40)live.append(recording?.subarray(i*48,(i+40)*48)??Buffer.alloc(Math.min(40,ms-i)*48,19))
  live.release()
  socket.emit('open')
  receive('session.started')
  while(!flushed&&now<10_000+ms)tick(10)
  assert(flushed)
- return {finals,tick,flushedAt:now-10_000,send:(text:string,end?:number)=>receive('session.input_transcript.delta',text,end)}
+ return {finals,tick,audio,flushedAt:now-10_000,send:(text:string,end?:number)=>receive('session.input_transcript.delta',text,end)}
 }
+
+test('a complete hold skips dead air, keeps soft sounds and waits for a last-word reversal',t=>{
+ const a=Buffer.alloc(320*48,19),b=Buffer.alloc(160*48,23)
+ const soft=Buffer.alloc(40*48)
+ soft.writeInt16LE(-12,74)
+ const gap=(ms:number)=>Buffer.alloc(ms*48)
+ const raw=Buffer.concat([a,gap(2400),soft,gap(1200),b,gap(1200)])
+ const {audio,send,tick,finals,flushedAt}=releasedHold(t,raw.length/48,undefined,raw)
+ assert(Buffer.concat(audio).equals(Buffer.concat([a,gap(320),soft,gap(320),b,gap(120)])))
+ assert.equal(flushedAt,0)
+ send('Yes.',1160)
+ tick(900)
+ assert.deepEqual(finals,[])
+ send(' Wait, no.',1160)
+ tick(1100)
+ assert.deepEqual(finals,['Yes. Wait, no.'])
+})
+
+test('trim only near-silent runs at the edges of a released recording, never a brief pause or partial final word',t=>{
+ const word=Buffer.alloc(600*48,15),tail=Buffer.alloc(323*48,17)
+ const quiet=Buffer.alloc(640*48)
+ for(let i=0;i<quiet.length;i+=2)quiet.writeInt16LE(i%4?6:-6,i)
+ const body=Buffer.concat([word,quiet.subarray(0,200*48),tail])
+ const raw=Buffer.concat([quiet,body])
+ const {audio}=releasedHold(t,raw.length/48,undefined,raw)
+ assert(Buffer.concat(audio).equals(Buffer.concat([quiet.subarray(-120*48),body])))
+})
 
 for(const ms of [700,1500,3000])test('a fully timed '+ms+' ms question settles without waiting out the input queue',t=>{
  const {finals,tick,send}=releasedHold(t,ms)

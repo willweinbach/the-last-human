@@ -171,8 +171,8 @@ export class Radio {
    (this.s.ending==='isolated'&&this.current?.deciding===true)))
  }
  private get sound(){return this.audible&&this.volume>0}
- private get playbackLost(){return this.sound&&this.state.online&&!this.headset.ready}
- private get play(){return this.receiving&&this.sound&&this.headset.ready}
+ private playbackLost(t:Turn){return this.sound&&(this.state.online||t.recording)&&!this.headset.outputReady}
+ private get play(){return this.receiving&&this.sound&&this.headset.outputReady}
  recoverOutput(){
   if(this.active&&this.sound)this.headset.recoverOutput()
  }
@@ -713,7 +713,7 @@ export class Radio {
   // answer committed by the game belongs in the character's memory.
   // If the audio context stopped, hold the notice long enough to direct
   // the player to the recorded reply in Radio.
-  const lost=!!t.answer&&this.playbackLost
+  const lost=!!t.answer&&this.playbackLost(t)
   this.captionUntil=t.answer?(this.paused?this.pausedAt:performance.now())+(t.audio&&t.done&&!lost?1900:captionLength(t.answer)):0
   this.publish({written:!!t.answer&&(!t.audio||lost||!!t.printed||!t.done),streaming:false,streamingAt:undefined,streamingIndex:undefined,busy:false,listening:false,speaking:false,level:0,input:'',output:t.answer,from:t.id,
    phase:this.state.online?'idle':'offline',...(lost?{notice:playbackNotice}:{})})
@@ -1035,7 +1035,7 @@ export class Radio {
   const turn=this.current
   if(turn?.stream)this.syncWords(turn)
   if(turn)this.checkSilence(turn,now)
-  if(turn&&(turn.done&&!this.headset.playing||turn.answer&&(turn.link||turn.recording)&&this.playbackLost))this.finish(turn)
+  if(turn&&(turn.done&&!this.headset.playing||turn.answer&&(turn.link||turn.recording)&&this.playbackLost(turn)))this.finish(turn)
   if(this.state.speaking&&now-this.lastLevel>=30) {
    this.lastLevel=now
    const power=Math.max(this.headset.signal,this.state.level*.68)

@@ -26,7 +26,7 @@ Keep the entire `Cinema/work/afterlight/Studio` directory together. In Blender 5
 | 5 | Graded ProRes picture, trimmed to the individual cuts |
 | 1–4 | Synchronized 48 kHz stereo stems for speech, effects, ambience and score |
 
-For a camera change, open the corresponding file in **Cameras**. Each movie strip records its camera file, set and source range in Custom Properties. Look through the scene camera and use Rendered shading or F12 to see lighting and depth of field. Scene frame numbers are local to the take. Sequences for the two live displays are in **Displays**. Other textures are packed.
+For a camera change, open the corresponding file in **Cameras**. Each movie strip records its camera file, set and source range in Custom Properties. Look through the scene camera and use Rendered shading or F12 to see lighting and depth of field. Scene frame numbers are local to the take. The camera files have their textures packed.
 
 The timeline plays a finished print. To change a shot, render its 3D scene, grade the replacement and swap the strip in the edit. Camera renders go to **Exports** so they cannot overwrite the current master. Keep the Standard view transform on the graded timeline. The scene cameras use AgX.
 
@@ -61,21 +61,21 @@ SRC="$PWD/$R/Originals" blender -b --factory-startup --disable-autoexec \
   --proofs --width 1280 --samples 12 --out "$R/study"
 ```
 
-### Sound and display continuity
+Use the same command with `scene.py` and one of the opening camera names for a close study of the bedroom, station, Ada, hospital or city.
 
-[Performances](audio/performances.json) lists the recording sessions. The timed transcripts above contain the final dialogue. The engineer's instructions use the mission pickup. The sound mix preserves the room, the call and the console as separate spaces. It writes four 24-bit stems and a synchronized stereo master per reel. Keep the Sound metadata beside each original WAV file.
+### Sound and picture continuity
 
-The restored monitor already contains June's new recording. If the performance changes, edit [recording.py](recording.py) and [mix.py](mix.py) together. Rebuild the witness bank and its in-game waveform, then regenerate the 70 display frames. Review the line, the pause before the second “please” and the call failure together.
+[Performances](audio/performances.json) lists the voice sessions. The timed transcripts above contain the actual edits. First Call opens on the unhurried original performance. The failed connection takes up the last second of a single shot. The engineer confronts Ada directly. The guide and radio handle the instructions after the cut to play.
+
+The in-game evidence player has a fixed slot. [recording.py](recording.py) adapts the same take for the evidence bank. Keep its words identical to the unabridged call. If the performance changes, rebuild the evidence and dialogue tracks, check the waveform and align the disconnect tone to the change on the phone at frame 161.
 
 ```sh
 python "$C/recording.py"
 python tools/audio/press.py --witness
 python "$C/mix.py"
-node "$C/replay.mjs" "$R/Originals"
-python "$C/bundle.py" sources --stages "$R/Originals"
 ```
 
-The source packer takes the new monitor from `replay` when present. Restore the resulting archive in a fresh production tree before exposing the revised roll. The original sets stay intact. For the current signed-off dialogue skip these replacement steps.
+The mix produces four 24-bit stems and a synchronized stereo print per reel. The ending films carry their own scores. Keep the Sound metadata beside each original WAV file.
 
 ### Finishing and verification
 

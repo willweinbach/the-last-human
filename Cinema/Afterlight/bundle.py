@@ -45,18 +45,6 @@ def sources(stages):
     for stage in sorted(originals):
         name=stage+'-'+plans[stage]['stage']+'.blend'
         include[LAB/'Originals'/stage/name]=stages/stage/name
-    # Two cameras have an external sequence. The intercept monitor must
-    # carry June's new take. Everything else is packed into the stage.
-    for stage,folder,prefix in [('room','Images-v002','night'),('intercept','Images-v004','intercept')]:
-        directory=stages/stage/folder
-        if stage=='intercept' and (ROOT/'replay'/stage/folder).is_dir():
-            directory=ROOT/'replay'/stage/folder
-        images=sorted(directory.glob(prefix+'-????.png'))
-        needed=max(first+count-1 for film in FILMS.values() for _,key,first,count in film if key==stage)
-        assert len(images)>=needed
-        for idx,image in enumerate(images,1):
-            assert image.name==f'{prefix}-{idx:04}.png'
-            include[LAB/'Originals'/stage/folder/image.name]=image
     for row in (HERE/'assets.sha256').read_text().splitlines():
         checksum,name=row.split()
         path=ROOT/'assets'/name

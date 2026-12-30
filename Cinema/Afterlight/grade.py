@@ -22,6 +22,7 @@ cv.setNumThreads(2)
 # acutance, edge attenuation, grain. The last two scenes share skin tones.
 STOCKS={
     'room': (1.035,.092,.935,.004,.42,.011,.49,.205,.118,2.74),
+    'ward': (1.048,.121,.901,-.005,.47,.006,.64,.164,.132,2.7),
     'rain': (1.060,.066,.923,-.015,.48,.010,.92,.215,.106,2.56),
     'work': (1.023,.091,.942,-.009,.57,.012,.625,.226,.088,2.57),
     'faces':(1.046,.046,.865,-.010,.43,.011,.54,.176,.109,2.83),
@@ -34,11 +35,12 @@ STOCKS={
 # Same digital negative stock on either side of an insert.
 LOOK={}
 for grade,shots in [
-    ('room','little-wing lost silence'),
-    ('rain','standby ward on-bay on-road'),
-    ('work','votes digits cover armed refusal on-meter out-meter'),
-    ('faces','diagnosis price'),
-    ('shade','alone out-city out-bed'),
+    ('room','upstairs waiting'),
+    ('rain','two-blocks on-bay on-road'),
+    ('work','on-meter out-meter'),
+    ('faces','heard'),
+    ('ward','breath'),
+    ('shade','ten-minutes out-city out-bed'),
     ('sky','on-earth out-earth'),
     ('dawn','on-garden on-pair on-gift on-horizon'),
     ('dust','out-garden out-line out-tap'),
@@ -56,12 +58,18 @@ def smooth(f):
 
 def stock(shot,at,pos):
     look=list(STOCKS[LOOK[shot]])
-    if shot=='silence':
+    if shot=='upstairs':
+        look[2]=.862
+        look[6]=.766
+        look[7]=.147
+    if shot=='waiting':
         look[3]-=.044*smooth(pos)
         look[2]-=.163*smooth(pos)
-    if shot=='refusal':
-        look[0]=.989
-        look[6]=.285
+    if shot=='heard':
+        look[0]=1.09
+        look[2]=.829
+        look[7]=.116
+        look[6]=.85
     if shot=='on-road':
         look[0]=1.012
         look[3]=.006
@@ -76,7 +84,7 @@ def stock(shot,at,pos):
     if shot=='out-vigil':
         look[3]-=.052*smooth((pos-.49)/.44)
         look[2]-=.198*smooth((pos-.53)/.47)
-    ramp=(.134+.866*smooth(at/6))*smooth((719-at)/(7 if shot=='price' else 14))
+    ramp=smooth(at/15 if shot=='upstairs' else (at+1)/7)*smooth((719-at)/(19 if shot=='ten-minutes' else 14))
     return np.array([*look,ramp],dtype='f')
 
 
@@ -112,7 +120,7 @@ def scatter(camera,shot):
     scatter+=spread*np.array([.036,.069,.147],'f')
     lobe=blur(energy[::2,::2].copy(),13.1)
     scatter+=cv.resize(lobe,(w//4,h//4),interpolation=cv.INTER_LINEAR)*.101
-    if shot in ('on-road','on-bay','out-city','ward','alone','diagnosis','on-horizon'):
+    if shot in ('on-road','on-bay','out-city','ten-minutes','two-blocks','heard','on-horizon'):
         scatter+=blur(energy,27.6,.055)*.156
     return cv.resize(scatter,(w,h),interpolation=cv.INTER_LINEAR)
 

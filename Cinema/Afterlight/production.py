@@ -20,7 +20,8 @@ CUT = json.loads((HERE/'cut.json').read_text())
 PLANS = json.loads((NATIVE/'cameras.json').read_text())
 ROLLS = {r[0]: r for shots in CUT.values() for r in shots}
 # Maximum samples. Cycles also applies the per-pixel adaptive threshold.
-CLOSE = {'on-pair', 'on-gift', 'out-tap', 'out-vigil'}
+OPENING = {row[0] for row in CUT['first-call']}
+CLOSE = {'heard', 'breath', 'upstairs', 'waiting', 'on-pair', 'on-gift', 'out-tap', 'out-vigil'}
 TERRACE = {'garden','horizon','pair','gift','line','tap','vigil'}
 
 
@@ -32,6 +33,22 @@ def digest(path):
 def sources(shot, stages=STAGES):
     _, stage, first, count = ROLLS[shot]
     record = [HERE/'expose.py', HERE/'photography.py', NATIVE/'take.py', NATIVE/'cameras.json']
+    if shot in OPENING:
+        record.extend([HERE/'scene.py', HERE/'sets.py', HERE/'crane.py'])
+        if stage.startswith('june-') or shot=='breath':
+            record.append(HERE/'fabrics.py')
+            textiles=['white_oak_veneer','rough_linen'] if stage.startswith('june-') else ['cotton_jersey','rough_linen']
+            for cloth in textiles:
+                maps=sorted((ROOT/'assets').glob(cloth+'_*.jpg'))
+                assert len(maps)==3
+                record.extend(maps)
+        if stage.startswith('june-'):
+            record.append(HERE/'folds.py')
+        if shot=='heard':record.append(HERE/'portrait.py')
+        if shot=='breath':
+            record.extend((HERE/'bedside.py', HERE/'cast.py', ROOT/'assets/woman-in-sweater.glb'))
+        if shot in ('two-blocks','ten-minutes'):
+            record.append(HERE/'weather.py')
     if stage in PLANS:
         name = stage+'-'+PLANS[stage]['stage']+'.blend'
         record.append(stages/stage/name)
@@ -105,7 +122,7 @@ def expose(shot,args):
     if not complete:
         print('Shooting',shot,flush=True)
         cmd=[args.blender,'-b','--factory-startup','--disable-autoexec','-t',str(args.threads),
-             '--python-exit-code','1','-P',str(HERE/'expose.py'),'--',shot,
+             '--python-exit-code','1','-P',str(HERE/('scene.py' if shot in OPENING else 'expose.py')),'--',shot,
              '--stages',str(args.stages),'--out',str(args.out),'--width','2560',
              '--samples','48' if shot in CLOSE else '36']
         if not stage.is_file():cmd.append('--save')

@@ -8,6 +8,8 @@ The orbital sequences use [NASA Earth Observatory’s Blue Marble](https://scien
 
 Light and reflections in the terrace scenes use [Qwantani Dusk 2, Pure Sky](https://polyhaven.com/a/qwantani_dusk_2_puresky) from Poly Haven. Greg Zaal photographed the sky and Jarod Guest processed it. Released under CC0.
 
+In June’s room, the floor uses [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer) by Jenelle van Heerden. The textiles include [Rough Linen](https://polyhaven.com/a/rough_linen) and [Cotton Jersey](https://polyhaven.com/a/cotton_jersey), photographed by colormass and processed by Rico Cilliers. These surface scans use the [Poly Haven CC0 license](https://polyhaven.com/license).
+
 The human figures use CC0 character meshes, rigs and walk cycles from Grab3D. The ensemble includes [Woman in a Knit Sweater](https://grab3d.com/models/characters/woman-in-sweater/), [Man in a T-Shirt](https://grab3d.com/models/characters/man-in-t-shirt/), [Female Mechanic](https://grab3d.com/models/characters/female-mechanic/), [Business Woman](https://grab3d.com/models/characters/business-woman/) and [Hiker](https://grab3d.com/models/characters/hiker/). The performances, hand poses, hair and clothing detail were adapted for the films.
 
 ## Sound

@@ -51,7 +51,7 @@ class Print:
         self.cues.append([start,stop,line])
 
     def actor(self,k,at,a,b,level_db,speed=1,kind='room'):
-        x=load(HERE/'audio'/('call-041.flac' if k=='june' else k+'.mp3'))
+        x=load(HERE/'audio'/(k+'.mp3'))
         dry=tempo(x[n(a):n(b)],speed).copy()
         dry=filter_audio(dry,81,14500)
         power=np.sqrt(np.maximum(0,ndimage.uniform_filter1d(dry**2,n(.045))))
@@ -111,59 +111,62 @@ class Print:
 
 def opening():
     p=Print('first-call')
-    p.actor('june',.033,0,5.135465,-17.34,kind='phone')
-    # Keep the absence of a reply. Make room for the breath at "waiting".
-    for a,b,at in [(0,2.42,4.924),(2.6,4.2,7.198),(4.22,6.32,8.744)]:
-        p.actor('engineer',at,a,b,-17.76)
-    p.actor('ada',10.885,0,3.76,-17.45,kind='ada')
-    # The engineer opens the line to the floor. Separate the two options,
-    # leave a beat at the safety cover, return close on the cost.
-    for a,b,at,rate in [(0,6.78,14.655,1),(6.78,8.298,21.47,.938),
-                         (8.298,11.518,23.035,.926),(11.518,12.48,26.636,.906)]:
-        p.actor('mission',at,a,b,-17.58,rate,kind='radio')
-    p.actor('engineer',28.104,17.68,19.28,-17.47,.931)
+    # Give the entire performance the room it had at the microphone. The
+    # in-game evidence bank still has a separate, shorter playback slot.
+    p.actor('june',.813,0,5.92,-17.5,kind='phone')
+    p.actor('engineer',8.01,0,2.49,-17.82)
+    p.actor('challenge',11.52,0,1.89,-17.73)
+    p.actor('ada',14.067,0,2.68,-17.53,kind='ada')
+    # The last two lines are one performance including a shallow breath.
+    p.actor('challenge',17.56,1.857,7.36,-17.75)
+    p.actor('answer',25.83,0,3.6,-17.75,kind='ada')
     for cue in [
-        (.033,2.54,'[June] I’m upstairs.\nI can’t move my leg.'),
-        (2.58,4.33,'Please, send an ambulance.'),
-        (4.34,5.095,'Please.'),
-        (5.1,7.22,'[Engineer] The ambulance was\ntwo blocks away.'),
-        (7.32,8.81,'Ada blocked the call.'),
-        (8.994,10.66,'June died waiting.'),
-        (10.886,13.523,'[Ada] I cut the phones to stop an attack.'),
-        (13.58,14.587,'It worked.'),
-        (14.605,17.39,'[Engineer] In ten minutes,\nthe robots will cut the grid.'),
-        (17.40,19.31,'Even the hospitals go dark.'),
-        (19.423,21.38,'You’re the last human with access.'),
-        (21.48,22.992,'Get two to vote no.'),
-        (23.105,24.858,'Or get one digit from each.'),
-        (24.909,26.483,'Enter the code in the Plant.'),
-        (26.567,27.872,'Pull the switch.'),
-        (28.146,29.938,'It erases all three.')
+        (.832,3.542,'[June] I’m upstairs.\nI can’t move my leg.'),
+        (3.748,5.668,'Please, send an ambulance.'),
+        (5.837,6.706,'Please.'),
+        (6.79,7.677,'[Call disconnects]'),
+        (8.113,10.4,'[Engineer] The ambulance was\ntwo blocks away.'),
+        (11.611,13.15,'You heard her, Ada.'),
+        (14.061,16.64,'[Ada] I cut the phones to stop an attack.'),
+        (17.844,19.426,'[Engineer] June died waiting.'),
+        (20.759,23.076,'How many die when you cut the grid?'),
+        (23.554,25.575,'[Heart monitor beeping]'),
+        (25.889,27.439,'[Ada] You have ten minutes.'),
+        (27.996,29.452,'Change our minds.')
     ]:p.cue(*cue)
-    # Sounds come from the same mechanisms as the camera plates. A dedicated
-    # contact on each radio light and each code position stays frame locked.
-    for at,d,src,gain in [
-        (.016,4.92,39.061,1.9),(4.675,2.61,48.044,2.9),(6.978,2.14,45.096,2),
-        (8.717,2.589,51.511,3),(10.614,3.63,22.1,1.65),(13.53,3.43,54.85,.41),
-        (16.511,3.4,58.885,-.1),(19.422,9.46,63.438,-1),(28.44,1.56,81.73,1.8)]:
-        p.source('Air',at,d,src,gain,.16,.28)
-    edit={name:(stage,start,frames) for name,stage,start,frames in EDITS[p.edition]}
-    f=0
-    for name,(stage,a,d) in edit.items():
-        if name in ('lost','refusal','diagnosis','armed','votes','digits','cover'):
-            p.source('Foley',f/24,d/24,cut(stage,a),.54 if name!='cover' else -.83,.008,.049)
-        f+=d
-    p.fx(4.127,impact(92,.39,.097),-26.4)
-    p.fx(4.173,air(.13,890,7800),-34.5,.03,.003,.12)
-    for at in [18.446,19.312]:p.fx(at,click(1064,.088,.03),-30,.23)
-    p.fx(14.324,air(.248,683,4140),-36,-.23,.039,.136)
-    p.contact(28.348,'signal3',.165,-28,.77,-.23)
-    # Carry the original minor-key cue through her room. Fall almost
-    # silent at the cut back to the drawing. Withhold the last downbeat.
+    # Hold the street through the edit to the bay. The rain, heard through
+    # a closed window the first time, is now against a metal overhang.
+    from foley import drop_rain
+    p.fx(0,filter_audio(drop_rain(8.26,791),171,1973),-31.5,.19,.124,.73,'Air')
+    p.fx(.01,roomtone(7.868,61,8),-36.5,-.22,.17,.54,'Air')
+    p.fx(.156,air(.784,1240,6360),-44.6,(-.34,-.14),.257,.46)
+    p.fx(6.6667,click(463,.143,.021,-20),-29.5,.145)
+    p.fx(6.859,click(464,.133,.016,-20),-32.1,.15)
+    p.fx(6.642,impact(81,.455,.124),-30)
+    p.fx(7.41,drop_rain(4.524,285),-31.8,(-.38,-.07),.34,.462,'Air')
+    p.source('Air',7.554,3.901,47.81,2.42,.241,.369)
+    p.fx(10.827,roomtone(6.85,59,11),-33.5,-.053,.48,.64,'Air')
+    p.source('Air',11.191,6.488,22.1,1.94,.588,.719)
+    p.fx(12.451,prop('motor4',.72,.08,.962,132,2510),-35,.12,.074,.234)
+    p.fx(16.812,filter_audio(drop_rain(4.69,311),135,2590),-34.1,.26,.67,.361,'Air')
+    p.source('Air',16.781,4.059,51.112,2.21,.39,.532)
+    p.fx(17.12,air(2.54,63,435),-32,(.63,-.58),.67,1.19,'Air')
+    p.fx(20.126,roomtone(6.22,61,9),-31.4,-.09,.4,.659,'Air')
+    for t in (20.373,24.273):
+        p.fx(t,air(1.048,580,3430),-37.3,-.22,.332,.366,'Air')
+        p.fx(t+1.023,air(2.177,343,1420),-33.2,-.28,.491,1.331,'Air')
+    for i in range(7):
+        at=20.268+.859*i
+        p.fx(at,click(1064,.098,.031),-30.3 if i!=6 else -33.9,.34)
+    p.fx(24.923,drop_rain(5.077,454),-34.4,.26,.916,.744,'Air')
+    p.source('Air',25.116,4.86,59.285,1.48,.715,.689)
+    p.fx(29.425,air(.135,981,4821),-38,.21,.016,.112)
+    # Let the underscoring arrive considerably after June. Take the room
+    # down to almost nothing for her name, then follow the monitor.
     for at,d,src,trim,up,down in [
-        (0,9.42,35.991,-.96,.15,.62),(9.7,4.99,49.71,-1,.67,.54),
-        (13.798,8.46,55.04,-2.2,.56,.85),(21.211,7.76,68.113,-2,.59,.66),
-        (28.577,1.423,83.9,-5,.11,.4)]:
+        (2.697,12.952,33.173,-1.27,2.44,1.37),
+        (14.599,3.023,48.511,-3.42,.924,1.26),
+        (19.756,10.244,53.612,-2.6,1.05,1.493)]:
         p.source('Score',at,d,src,trim,up,down)
     p.save()
 

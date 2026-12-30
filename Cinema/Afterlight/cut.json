@@ -1,18 +1,11 @@
 {
   "first-call": [
-    ["little-wing", "june-floor", 28, 66],
-    ["lost", "june-call", 53, 51],
-    ["standby", "bay", 16, 54],
-    ["refusal", "intercept", 14, 42],
-    ["silence", "june-empty", 31, 49],
-    ["diagnosis", "ada-plan", 1, 70],
-    ["armed", "grid", 2, 68],
-    ["ward", "hospital", 1, 71],
-    ["alone", "room", 28, 45],
-    ["votes", "radio", 1, 41],
-    ["digits", "code", 3, 67],
-    ["cover", "switch", 9, 65],
-    ["price", "eve-final", 89, 31]
+    ["upstairs", "june-call", 1, 184],
+    ["two-blocks", "bay", 1, 90],
+    ["heard", "ada-plan", 1, 137],
+    ["waiting", "june-empty", 10, 85],
+    ["breath", "hospital", 1, 117],
+    ["ten-minutes", "skyline", 1, 107]
   ],
   "daybreak": [
     ["on-meter", "meter", 1, 78],

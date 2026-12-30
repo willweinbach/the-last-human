@@ -4,5 +4,6 @@
   "engineer": "[somber] The ambulance was two blocks away. Ada blocked the call. [lower] June died waiting. [pause] [urgent] In ten minutes, all three robots cut the grid. Even the hospitals go dark. You're the last human here. Get two to vote no. Or get one digit from each. Enter the code in the Plant. Pull the switch. [softly] It erases all three.",
   "caller": "[panicked, short of breath] My wife just collapsed. I can't wake her up. [pause] Hello? [voice cracks] Is anybody there?",
   "dispatcher": "[steady, reassuring] I've got your address. The ambulance is on its way. [softly] I'm right here with you.",
-  "mission": "[low, tense, confiding] In ten minutes, the robots will cut the grid. Even the hospitals go dark. You're the last human with access. [quiet urgency] Get two to vote no. Or get one digit from each. Enter the code in the Plant. [quietly] Pull the switch."
+  "challenge": "[quiet, personal, struggling to stay composed] You heard her, Ada. [pause] June died waiting. [long pause] [low, holding back anger] How many die when you cut the grid?",
+  "answer": "[quiet, matter-of-fact] You have ten minutes. [pause] [voice drops, almost a plea] Change our minds."
 }

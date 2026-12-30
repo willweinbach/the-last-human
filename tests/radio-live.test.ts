@@ -6,6 +6,8 @@ import WebSocket,{WebSocketServer} from 'ws'
 import {Live} from '../server/live.ts'
 import type {Transcribe} from '../server/on-device.ts'
 import {newIncident} from '../shared/story/core.ts'
+import {agreementQuestion} from '../shared/story/followup.ts'
+import {promisedCompany} from '../shared/story/memory.ts'
 import {scene,type Scene} from '../shared/radio/scene.ts'
 import {playTurn} from '../shared/radio/turn.ts'
 
@@ -359,7 +361,7 @@ test('untimed corrections to a late first clause stay in a released three-second
 
 // Drive the real input scheduler without relying on wall time or a live
 // microphone. Stop at the exact packet where the outgoing hold ends.
-function releasedHold(t:TestContext,ms:number) {
+function releasedHold(t:TestContext,ms:number,view=scene(newIncident(41),'ada')) {
  let now=10_000,flushed=false
  t.mock.method(performance,'now',()=>now)
  t.mock.timers.enable({apis:['setTimeout']})
@@ -372,7 +374,7 @@ function releasedHold(t:TestContext,ms:number) {
   if(event.type==='session.input_audio.append'&&Buffer.from(event.audio,'base64').length===800*48)flushed=true
  }
  const finals:string[]=[]
- const live=new Live(socket,scene(newIncident(41),'ada'),true,{
+ const live=new Live(socket,view,true,{
   input(){},output(){},audio(){},end(){},final:line=>finals.push(line),fail:reason=>assert.fail(reason)
  },true)
  t.after(()=>live.close())
@@ -383,7 +385,7 @@ function releasedHold(t:TestContext,ms:number) {
  receive('session.started')
  while(!flushed&&now<10_000+ms)tick(10)
  assert(flushed)
- return {finals,tick,send:(text:string,end?:number)=>receive('session.input_transcript.delta',text,end)}
+ return {finals,tick,flushedAt:now-10_000,send:(text:string,end?:number)=>receive('session.input_transcript.delta',text,end)}
 }
 
 for(const ms of [700,1500,3000])test('a fully timed '+ms+' ms question settles without waiting out the input queue',t=>{
@@ -419,6 +421,106 @@ test('a fully timed vote can still be reversed before a long released hold settl
  send(' Wait, don’t.',3000)
  tick(2400)
  assert.deepEqual(finals,['Withdraw. Wait, don’t.'])
+})
+
+for(const arrival of [1700,3200])for(const gap of [200,300,400,900]){
+ test('a timed promise at '+arrival+' ms allows a reversal '+gap+' ms later',t=>{
+  const s=newIncident(41),m=s.people.ada
+  const {finals,tick,flushedAt,send}=releasedHold(t,3000,scene(s,'ada'))
+  tick(arrival-flushedAt)
+  send('I promise to testify.',3000)
+  tick(gap)
+  send(' Wait, no, I won’t.',3000)
+  tick(3000)
+  assert.deepEqual(finals,['I promise to testify. Wait, no, I won’t.'])
+  playTurn(s,'ada',finals[0],'voice')
+  assert.equal(m.turns,1)
+  assert.deepEqual(m.offers,[])
+ })
+}
+
+for(const [id,prefix,change] of [
+ ['atlas','I will sign it.',' I mean, I won’t.'],
+ ['eve','I’ll keep you awake.',' Scratch that.'],
+ ['eve','I’ll stand up for you at dawn.',' Wait, no.'],
+ ['eve','I’ll stay with you.',' Wait, no.'],
+ ['ada','Yes.',' Wait, no.'],
+ ['ada','No.',' Actually, yes.'],
+ ['atlas','I won’t sign it.',' I mean, I will.'],
+ ['ada','I take it back.',' Wait, no.'],
+] as const)test('a fully timed answer can change in the same breath · '+prefix,t=>{
+ const s=newIncident(41),m=s.people[id]
+ const pending=id!=='eve'&&prefix!=='I will sign it.'
+ if(pending){
+  playTurn(s,id,'I promise to testify.','voice')
+  m.history.push({speaker:id,body:agreementQuestion(m,'testify'),at:0,via:'voice'})
+ }
+ const {finals,tick,flushedAt,send}=releasedHold(t,3000,scene(s,id))
+ tick(3200-flushedAt)
+ send(prefix,3000)
+ tick(300)
+ send(change,3000)
+ tick(3000)
+ assert.deepEqual(finals,[prefix+change])
+ playTurn(s,id,finals[0],'voice')
+ assert.deepEqual(m.offers.map(o=>o.status),pending?['open']:[])
+ assert.equal(m.dawn,undefined)
+ assert.equal(promisedCompany(m),undefined)
+})
+
+for(const line of ['I promise to testify.','Yes.','No.','Please do.','I won’t sign it.']){
+ test('a timed commitment waits for corrections then settles once · '+line,t=>{
+  const s=newIncident(41),m=s.people.ada
+  if(line!=='I promise to testify.'){
+   playTurn(s,'ada','I promise to testify.','voice')
+   m.history.push({speaker:'ada',body:agreementQuestion(m,'testify'),at:0,via:'voice'})
+  }
+  const {finals,tick,flushedAt,send}=releasedHold(t,3000,scene(s,'ada'))
+  tick(3200-flushedAt)
+  send(line,3000)
+  tick(1049)
+  assert.deepEqual(finals,[])
+  tick(1)
+  tick(8000)
+  assert.deepEqual(finals,[line])
+  playTurn(s,'ada',line,'voice')
+  assert.deepEqual(m.offers.map(o=>o.status),[line==='I promise to testify.'||line==='No.'?'open':'released'])
+ })
+}
+
+for(const line of ['Who are you?','What if I promise to testify?','Did I say “I will sign it”?']){
+ test('a complete conversational answer remains fast with an open promise · '+line,t=>{
+  const s=newIncident(41)
+  playTurn(s,'ada','I promise to testify.','voice')
+  const {finals,tick,send}=releasedHold(t,1500,scene(s,'ada'))
+  tick(150)
+  send(line,1500)
+  tick(125)
+  assert.deepEqual(finals,[line])
+ })
+}
+
+test('a short unprompted yes is still fast when it cannot settle a deal',t=>{
+ const {finals,tick,flushedAt,send}=releasedHold(t,700)
+ tick(1500-flushedAt)
+ send('Yes.',700)
+ tick(125)
+ assert.deepEqual(finals,['Yes.'])
+})
+
+test('even a short yes can be reversed when answering a promise question',t=>{
+ const s=newIncident(41),m=s.people.ada
+ playTurn(s,'ada','I promise to testify.','voice')
+ m.history.push({speaker:'ada',body:agreementQuestion(m,'testify'),at:0,via:'voice'})
+ const {finals,tick,flushedAt,send}=releasedHold(t,700,scene(s,'ada'))
+ tick(1500-flushedAt)
+ send('Yes.',700)
+ tick(300)
+ send(' Wait, no.',700)
+ tick(2000)
+ assert.deepEqual(finals,['Yes. Wait, no.'])
+ playTurn(s,'ada',finals[0],'voice')
+ assert.equal(m.offers[0].status,'open')
 })
 
 test('a newer untimed fragment cancels an earlier end timestamp',t=>{

@@ -9,6 +9,7 @@ import {remember} from '../shared/story/conversation.ts'
 import {notes} from '../shared/room-notes.ts'
 import {agents,locations} from '../shared/site.ts'
 import {parseReading} from '../shared/story/interpret.ts'
+import {selfCorrected} from '../shared/story/repairs.ts'
 import {shiftRecord} from '../src/play/comparison.ts'
 
 const plans={
@@ -40,6 +41,29 @@ test('an honest withdrawal costs trust on each channel and cannot supply a new v
    say('Then vote no.')
    assert.equal(m.stance,'connect',tag)
   }
+})
+
+test('correcting a withdrawal in the same turn preserves the original deal',()=>{
+ for(const id of agents)for(const via of ['voice','text'] as const){
+  const s=newIncident(41);tune(s,id)
+  playTurn(s,id,plans[id][0],via)
+  for(const statement of ['I take it back.',plans[id][1]])for(const change of [
+   ' Wait, no.', ' Wait, don’t.', ' Hold it.', ' I mean, I will.', ' I was kidding.'
+  ]){
+   const q=structuredClone(s),m=q.people[id]
+   const turn=playTurn(q,id,statement+change,via)
+   assert(!turn.effects.some(e=>e.signal==='released'),statement+change)
+   assert.deepEqual(m.offers,s.people[id].offers)
+   assert.equal(m.dawn,s.people[id].dawn)
+   assert.equal(m.history.at(-2)?.body,statement+change)
+  }
+ }
+})
+
+test('a speaker can retract a joke without treating a question or quotation as a reversal',()=>{
+ assert(selfCorrected('I’ll stand up for you. I was kidding.'))
+ for(const line of ['I’ll stand up for you. I’m not joking.','I’ll sign it. Are you kidding?','I’ll sign it. She said “I was kidding.”'])
+  assert(!selfCorrected(line),line)
 })
 
 test('another subject, a quote or a real apology does not cancel a promise',()=>{

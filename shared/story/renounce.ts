@@ -3,7 +3,7 @@ import {changeVote,event,release,retirePlan} from './core.ts'
 import {accepts} from './judgment.ts'
 import {promiseSubjects} from './memory.ts'
 import {dawnPromise} from './dawn.ts'
-import {withoutQuotes} from './repairs.ts'
+import {settledTurn,withoutQuotes} from './repairs.ts'
 import {clamp} from '../site.ts'
 import {takenBack} from './takeback.ts'
 import {takeBackQuestion} from './followup.ts'
@@ -80,9 +80,13 @@ export function checkReleasedVote(s:Story,m:Memory){
  return ''
 }
 
-export function renounce(s:Story,m:Memory,line:string){
+// Read a possible withdrawal without releasing anything. The radio also
+// uses this to leave room for the operator to correct the last clause.
+export function withdrawal(m:Memory,line:string){
  const pledged=m.offers.filter(v=>v.status==='open')
- if(s.ending||!m.dawn&&!pledged.length)return
+ if(!m.dawn&&!pledged.length)return
+ line=settledTurn(line,'withdrawal')
+ if(!line)return
  // More than one sentence, or a reason with it, is the usual way. If it
  // isn't clear which of several promises is meant, ask instead.
  const targets=[...(m.dawn?['dawn' as const]:[]),...pledged.map(o=>o.target)]
@@ -97,8 +101,13 @@ export function renounce(s:Story,m:Memory,line:string){
  const taken=confirm?{target:question,sure:true}:note?
   {target:targets.at(-1)!,sure:note==='withdraw'&&targets.length===1}:takenBack(line,targets)
  if(taken&&!taken.sure)return taken.target==='dawn'?dawnCheck:takeBackQuestion(m,taken.target)
- const choice=neat(m,line)??(taken&&{dawn:taken.target==='dawn',open:pledged.find(o=>o.target===taken.target)})
- if(!choice)return
+ return neat(m,line)??(taken&&{dawn:taken.target==='dawn',open:pledged.find(o=>o.target===taken.target)})
+}
+
+export function renounce(s:Story,m:Memory,line:string){
+ if(s.ending)return
+ const choice=withdrawal(m,line)
+ if(!choice||typeof choice==='string')return choice
  const {dawn,open}=choice
  const voted=m.stance==='withdraw'
  let reply:string

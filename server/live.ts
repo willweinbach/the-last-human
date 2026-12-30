@@ -1,11 +1,15 @@
 import WebSocket from 'ws'
 import {people} from '../shared/site.ts'
-import {clean,voteIntent} from '../shared/story/interpret.ts'
+import {clean,promiseIntent,regretIntent,voteIntent} from '../shared/story/interpret.ts'
+import {dawnPromise} from '../shared/story/dawn.ts'
+import {followup} from '../shared/story/followup.ts'
+import {staying} from '../shared/story/memory.ts'
+import {withdrawal} from '../shared/story/renounce.ts'
 import {hz,maxLine,maxPcmBytes,type Fault} from '../shared/radio/wire.ts'
 import type {Scene} from '../shared/radio/scene.ts'
 import {actor,direction,liveConversation} from './cast.ts'
 import {diction,speechKey} from './diction.ts'
-import {check,object} from './context.ts'
+import {check,object,preview} from './context.ts'
 import type {Transcribe} from './on-device.ts'
 
 export type LiveHooks = {
@@ -62,6 +66,33 @@ const transcriptLimitMs=firstWordsMs+1300
 const sentenceEnd=/[.!?][”"']?\s*$/
 const sentenceQuietMs=125
 const correctionQuietMs=1050
+const shortAnswerMs=1200
+const bareAnswer=/^(?:(?:ada|atlas|eve)[, ]+)?(?:yes|no|yeah|yep|nope|sure)(?:[, ]+(?:please|thanks|ada|atlas|eve))?[.!?]+$/i
+
+// A timestamp can cover the entire recording before the recognizer
+// finishes revising a commitment. Inspect the same terms as the game
+// without applying the tentative line or advancing the conversation.
+function needsCorrectionTime(v:Scene,line:string,voicedThrough:number){
+ const vote=voteIntent(v.id,line)
+ if(vote==='withdraw'||vote==='refuse')return true
+ const prior=v.history.at(-1)
+ const answering=prior?.speaker===v.id&&!prior.closed
+ const terms=v.dawn||v.company||v.petition||v.offers.some(o=>o.status!=='released')
+ // A brief, unprompted yes cannot accept anything. A longer recording
+ // can still contain a second clause, even on the first call.
+ if(bareAnswer.test(line)&&(voicedThrough>shortAnswerMs||terms||answering))return true
+ if(promiseIntent(v.id,line)!=='none')return true
+ if(v.id==='eve'&&(dawnPromise(line)||staying(line)!==undefined))return true
+ if(!terms&&!answering)return false
+ const m=preview(v).people[v.id]
+ const answer=followup(m,line)
+ if(answer&&['handover','release','company','witness','memory'].includes(answer.kind))return true
+ if(withdrawal(m,line))return true
+ if(!v.offers.length)return false
+ const regret=regretIntent(line)
+ return regret==='retract'||regret==='apology'
+}
+
 function settleDelay(heard:string,elapsed:number,sinceDelta:number,trailing:number,untranscribedMs=0) {
  if(!hasWords(heard))return firstWordsMs-elapsed
  const punctuation=sentenceEnd.test(heard)
@@ -340,7 +371,7 @@ export class LiveReply {
 export class Live implements Performance {
  private ws:WebSocket
  private hooks:LiveHooks
- private readonly id:Scene['id']
+ private readonly view:Scene
  private ready=false
  private closing=false
  private queue:Buffer[]=[]
@@ -354,7 +385,7 @@ export class Live implements Performance {
  private lastHeard=0
  private receivedThrough=0
  private timedInput=false
- private coversEnd=false
+ private coveredQuietMs?:number
  private take?:Take
  private reply?:LiveReply
  private speakerEnded=false
@@ -377,7 +408,7 @@ export class Live implements Performance {
  }
  constructor(ws:WebSocket,v:Scene,capturing:boolean,hooks:LiveHooks,duplex:boolean|string=false,read?:Transcribe) {
   this.hooks=hooks
-  this.id=v.id
+  this.view=v
   this.capturing=capturing
   if(capturing&&read)this.backup={read,audio:[]}
   this.initialDirection=direction(v)
@@ -434,11 +465,11 @@ export class Live implements Performance {
    // A delta covers only the audio up to its timestamp. An entire
    // released recording can already be in flight when its first word lands.
    const end=frame.end_ms
-   this.coversEnd=false
+   let coversEnd=false
    if(typeof end==='number'&&Number.isFinite(end)&&end>=0){
     // Only the latest delta, after sending the entire recording, can
     // account for its end. The final voiced packet spans up to 40 ms.
-    this.coversEnd=!!this.checkSpeech&&this.lastVoiced>0&&!!frame.delta.trim()&&
+    coversEnd=!!this.checkSpeech&&this.lastVoiced>0&&!!frame.delta.trim()&&
      end>0&&end<=this.inputMs&&this.lastVoiced-end<=40
     this.receivedThrough=Math.max(this.timedInput?this.receivedThrough:0,Math.min(this.inputMs,end))
     this.timedInput=true
@@ -451,7 +482,12 @@ export class Live implements Performance {
     this.hooks.fail('length')
     return
    }
-   if(hasWords(this.heard))this.hooks.input(transcriptText(this.heard))
+   const line=hasWords(this.heard)?transcriptText(this.heard):''
+   // Classify once per completed delta, never again when the timer wakes.
+   // Even an untimed revision must invalidate the previous deadline.
+   this.coveredQuietMs=coversEnd&&sentenceEnd.test(line)?
+    (needsCorrectionTime(this.view,line,this.lastVoiced)?correctionQuietMs:sentenceQuietMs):undefined
+   if(line)this.hooks.input(line)
    this.checkSpeech?.()
   } else if(frame.type==='session.output_transcript.delta'&&(this.take||this.reply)){
    check(typeof frame.delta==='string')
@@ -540,16 +576,12 @@ export class Live implements Performance {
    // A late first clause can land after the release timer has already
    // elapsed. Unless its timestamp accounts for the tail, give a longer
    // utterance time for a reversal measured from that clause itself.
-   const uncertain=line&&this.lastVoiced>1200&&(!this.timedInput||missing>200)
-   let delay=Math.max(settleDelay(line,elapsed,sinceDelta,trailing,missing),uncertain?correctionQuietMs-sinceDelta:0)
+   const uncertain=line&&this.lastVoiced>shortAnswerMs&&(!this.timedInput||missing>200)
    // sentThrough can be in the future. Once the provider has already
    // transcribed the end, wait for quiet since the latest words instead.
-   // Keep room to reverse a ballot instruction even with a full timestamp.
-   if(this.coversEnd&&sentenceEnd.test(line)&&delay>0){
-    const vote=voteIntent(this.id,line)
-    const quiet=vote==='withdraw'||vote==='refuse'?correctionQuietMs:sentenceQuietMs
-    delay=Math.min(delay,quiet-sinceDelta)
-   }
+   // A late first clause needs the same correction window as an early one.
+   const delay=this.coveredQuietMs!==undefined?this.coveredQuietMs-sinceDelta:
+    Math.max(settleDelay(line,elapsed,sinceDelta,trailing,missing),uncertain?correctionQuietMs-sinceDelta:0)
    if(local||delay<=0){
     this.finished=true
     this.recovered=!!local

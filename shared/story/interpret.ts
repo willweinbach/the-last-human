@@ -354,6 +354,10 @@ function offerFor(action:string,id:Agent):Pledge|'none'{
 }
 
 // Scope a promise to its own sentence. One transmission can carry one firm offer.
+export function promiseIntent(id:Agent,line:string){
+ return promiseIn(normalize(settledTurn(line)),id)
+}
+
 function promiseIn(t:string,id:Agent):Pledge|'none'{
  const clauses=t.replace(/["“][^"”]*["”]/g,' ').split(/[.!?;]|\bbut\b/)
  for(const part of clauses.reverse()){
@@ -689,7 +693,7 @@ function unrelatedTopics(line:string){
 // permission for a statement. A model can improvise a personal reply,
 // but the same spoken words have to support the player's decision offline.
 function forEve(line:string){
- const pledge=promiseIn(normalize(settledTurn(line)),'eve')
+ const pledge=promiseIntent('eve',line)
  if(pledge==='copy'||pledge==='power')return true
  return ownWords(line).some(t=>{
   if(/\b(?:not|no|don't|do not|never|won't|can't|didn't|did not|might|maybe|perhaps)\b/.test(t))return false

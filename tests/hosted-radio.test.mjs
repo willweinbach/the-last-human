@@ -64,19 +64,26 @@ test('radio binds its short-lived cookie to the official site and address, with 
  }
 })
 
-test('an immediate word gets the same decoder lead as a short pause without extending capture',()=>{
- const voice=wave()
- const before=Buffer.from(voice)
- const padded=samples(Buffer.concat([Buffer.alloc(80*48),voice]))
- assert.equal(padded.length,(400+80)*16)
- for(const gap of [0,10,30,50,70]){
-  const result=samples(Buffer.concat([Buffer.alloc(gap*48),voice]))
-  assert.equal(result.length,padded.length)
-  assert.deepEqual(result,padded)
- }
- assert.deepEqual(voice,before)
- assert.deepEqual(samples(Buffer.concat([Buffer.alloc(500*48),voice])),
-   samples(Buffer.concat([Buffer.alloc(250*48),voice])))
+for(const [ms,lead] of [[310,120],[400,120],[500,120],[510,80],[650,80],[1200,80]]){
+ test(`an immediate ${ms} ms reply gets ${lead} ms of decoder lead without extending capture`,()=>{
+  const voice=wave(ms)
+  const before=Buffer.from(voice)
+  const after=gap=>samples(Buffer.concat([Buffer.alloc(gap*48),voice]))
+  const padded=after(lead)
+  assert.equal(padded.length,(ms+lead)*16)
+  for(let gap=0;gap<lead;gap+=10)assert.deepEqual(after(gap),padded)
+  assert.deepEqual(voice,before)
+  assert.deepEqual(after(500),after(250))
+ })
+}
+
+test('a one-word reply keeps its own lead after a pause and the original trailing samples',()=>{
+ const packet=Buffer.concat([Buffer.alloc(50*48),wave(310),Buffer.alloc(430*48)])
+ const before=Buffer.from(packet)
+ const short=samples(packet)
+ assert.equal(short.length,(120+310+250)*16)
+ assert.deepEqual(short,samples(Buffer.concat([Buffer.alloc(70*48),packet])))
+ assert.deepEqual(packet,before)
 })
 
 // Exercise the real windowing and HTTP path without downloading the native model.
@@ -268,7 +275,7 @@ test('no arbitrary text synthesis, voices, malformed audio or unbounded requests
  assert.deepEqual(calls,[])
  const audio=wave()
  assert.deepEqual(await (await request(audio)).json(),{words:'041'})
- assert.equal(calls[0],(400+80)*16)
+ assert.equal(calls[0],(400+120)*16)
  const response=await request(say)
  assert.equal(response.headers.get('content-type'),'application/octet-stream')
  assert.equal((await response.arrayBuffer()).byteLength,5000)

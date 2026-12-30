@@ -92,8 +92,10 @@ export function samples(pcm){
     end=i+frame
   }
   spans.push([start,Math.min(count,end+context)])
-  // Preserve at least 80 ms of lead even for an immediate first word.
-  let offset=Math.max(0,8*frame-speech[0])/3*2
+  // Very short replies need a little more context at the first consonant.
+  // Add zeros after release only when the recording lacks that lead.
+  const lead=speech.at(-1)-speech[0]<50*frame?12:8
+  let offset=Math.max(0,lead*frame-speech[0])/3*2
   const length=spans.reduce((sum,[a,b])=>sum+Math.floor((b-a)/3)*2,offset)
   const out=new Float32Array(length)
   // Normalize each phrase across a long break independently. A quiet

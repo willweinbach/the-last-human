@@ -5,7 +5,7 @@ from math import pi, sin, cos, exp
 from random import Random
 from mathutils import Vector as V, Matrix
 import bpy
-from photography import key, light, camera, practical
+from photography import key, light, camera, practical, smooth
 from sets import mesh, mat, obj
 
 
@@ -120,7 +120,11 @@ def rain(s,name,retime):
         cam=camera(s,[(0,first,(19,39.11,31.61),aim),(110,end,(20.104,39.114,41.28),aim)],2.052,44)
         drizzle(s,V(first).lerp(V(end),.5),aim,.427,.571,False)
         s.view_settings.exposure+=.297
-        cam.data.animation_data_clear()
-        for f,d in [(1,166),(42,165),(51,54),(58,4.2),(66,1.354),(73,.716),(82,.472),(91,.429),(112,.428)]:
-            key(cam.data.dof,'focus_distance',f,d)
+        # The lens shares a layered Action with its dolly. Key the full
+        # pull, including the two original dolly keys at 0 and 110. A
+        # late return to the old infinity mark would cut through the fade.
+        # Rack in dioptres so the circles of confusion grow evenly.
+        for f in range(113):
+            t=smooth((f-44)/42)
+            key(cam.data.dof,'focus_distance',f,1/((1-t)/166+t/.428))
     s.render.motion_blur_shutter=.394

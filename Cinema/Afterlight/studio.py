@@ -64,6 +64,25 @@ def camera_file(shot):
     return STUDIO/'Cameras'/(shot+'.blend')
 
 
+def window_focus(s, shot):
+    """Check the opposite focus pulls through the two rain-covered windows."""
+    dioptres = []
+    for frame in range(s.frame_start, s.frame_end+1):
+        s.frame_set(frame)
+        optics = s.camera.data.dof
+        assert optics.use_dof and optics.focus_distance > 0
+        dioptres.append(1 / optics.focus_distance)
+    # An old infinity key in the shared dolly Action can survive a lens
+    # change. It will be invisible in the first and middle stills.
+    steps = [b-a for a, b in zip(dioptres, dioptres[1:])]
+    assert max(map(abs, steps)) < .1, 'Focus jump in ' + shot
+    if shot == 'ten-minutes':
+        assert max(dioptres[:44]) < .01 and min(steps) >= -1e-5
+        assert all(.425 < 1/d < .431 for d in dioptres[-22:]), 'Hold on the rain through the fade'
+    else:
+        assert dioptres[0] > 1 and all(8.6 < 1/d < 9 for d in dioptres[28:])
+
+
 def camera(shot):
     _, stage, first, length = ROLLS[shot]
     target = camera_file(shot)
@@ -153,6 +172,8 @@ def camera(shot):
     for t in (first, first + length - 1):
         s.frame_set(t)
         assert s.camera and s.camera.data.lens > 0
+    if shot in ('two-blocks', 'ten-minutes'):
+        window_focus(s, shot)
     print('Verified camera', shot, first, length, flush=True)
 
 

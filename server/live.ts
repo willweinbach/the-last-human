@@ -396,7 +396,8 @@ export class Live implements Performance {
  private lastHeard=0
  private receivedThrough=0
  private timedInput=false
- private coveredQuietMs?:number
+ private timedSentence=false
+ private correctionNeeded?:boolean
  private take?:Take
  private reply?:LiveReply
  private speakerEnded=false
@@ -494,10 +495,10 @@ export class Live implements Performance {
     return
    }
    const line=hasWords(this.heard)?transcriptText(this.heard):''
-   // Classify once per completed delta, never again when the timer wakes.
-   // Even an untimed revision must invalidate the previous deadline.
-   this.coveredQuietMs=coversEnd&&sentenceEnd.test(line)?
-    (needsCorrectionTime(this.view,line,this.lastVoiced)?correctionQuietMs:sentenceQuietMs):undefined
+   // Only a fully timed sentence can use the fast path. Invalidate both
+   // decisions on every revision, including an untimed fragment.
+   this.timedSentence=coversEnd&&sentenceEnd.test(line)
+   this.correctionNeeded=this.timedSentence?needsCorrectionTime(this.view,line,this.lastVoiced):undefined
    if(line)this.hooks.input(line)
    this.checkSpeech?.()
   } else if(frame.type==='session.output_transcript.delta'&&(this.take||this.reply)){
@@ -590,9 +591,12 @@ export class Live implements Performance {
    const uncertain=line&&this.lastVoiced>shortAnswerMs&&(!this.timedInput||missing>200)
    // sentThrough can be in the future. Once the provider has already
    // transcribed the end, wait for quiet since the latest words instead.
-   // A late first clause needs the same correction window as an early one.
-   const delay=this.coveredQuietMs!==undefined?this.coveredQuietMs-sinceDelta:
-    Math.max(settleDelay(line,elapsed,sinceDelta,trailing,missing),uncertain?correctionQuietMs-sinceDelta:0)
+   let delay=this.timedSentence?sentenceQuietMs-sinceDelta:settleDelay(line,elapsed,sinceDelta,trailing,missing)
+   // A late fragment can outlast the audio clock without qualifying for
+   // the fast path. Check it only when it would otherwise be committed.
+   if(!uncertain&&line&&delay<=0&&sinceDelta<correctionQuietMs)
+    this.correctionNeeded??=needsCorrectionTime(this.view,line,this.lastVoiced)
+   if(uncertain||this.correctionNeeded)delay=Math.max(delay,correctionQuietMs-sinceDelta)
    if(local||delay<=0){
     this.finished=true
     this.recovered=!!local

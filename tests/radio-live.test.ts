@@ -483,6 +483,45 @@ for(const [id,prefix,cause] of [
  })
 }
 
+for(const [prefix,end,gap] of [
+ ['I already signed it.',2959,300],
+ ['I am going to shut you down.',2800,900],
+ ['You are an idiot.',3001,400],
+ ['I already signed it',3000,400],
+ ['I promise to testify.',2900,300],
+ ['Withdraw.',2900,300],
+] as const)test('a late decision stays reversible with end '+end+' · '+prefix,t=>{
+ const s=newIncident(41),m=s.people.ada
+ const {finals,tick,flushedAt,send}=releasedHold(t,3000,scene(s,'ada'))
+ tick(3700-flushedAt)
+ send(prefix,end)
+ tick(gap)
+ assert.deepEqual(finals,[])
+ send(' Wait, no.',3000)
+ tick(2000)
+ assert.deepEqual(finals,[prefix+' Wait, no.'])
+ playTurn(s,'ada',finals[0],'voice')
+ assert.equal(m.reprisal,undefined)
+ assert.equal(m.petition,false)
+ assert.deepEqual(m.offers,[])
+})
+
+for(const [line,wait] of [
+ ['Where is June?',125],
+ ['Where is June',300],
+ ['I already signed it.',1050],
+] as const)test('a late fragment without full timing settles once after '+wait+' ms',t=>{
+ const {finals,tick,flushedAt,send}=releasedHold(t,3000)
+ tick(3700-flushedAt)
+ send(line,2900)
+ tick(wait-1)
+ assert.deepEqual(finals,[])
+ tick(1)
+ assert.deepEqual(finals,[line])
+ tick(3000)
+ assert.equal(finals.length,1)
+})
+
 test('a corrected repeat offense neither escalates nor resets the original warning',t=>{
  const s=newIncident(41),m=s.people.atlas
  playTurn(s,'atlas','You are an idiot.','voice')

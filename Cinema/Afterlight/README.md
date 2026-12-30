@@ -18,6 +18,15 @@ The switch erases all three original agents. The civic agents in the later scene
 
 ## Editing in Blender
 
+To open the finished timelines on a second Mac, use a checkout with access to the private [game-04 release](https://github.com/willweinbach/the-last-human/releases/tag/game-04). Run the following from the repository root. This optional download is independent of the game and the source sets. It leaves an existing Studio folder untouched.
+
+```sh
+./tools/restore-media.sh --edits
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P Cinema/Afterlight/studio.py -- --verify
+```
+
+The second command checks the three edits and 22 cameras with Blender 5.3.1 and ffprobe. You can also copy the entire Studio folder directly between Macs.
+
 Keep the entire `Cinema/work/afterlight/Studio` directory together. In Blender 5.3, open **First Call.blend**, **Daybreak.blend** or **Blackout.blend**. Each file opens a 720-frame Video Sequencer timeline. Markers locate the cuts. The Text Editor has a shot list and the timeline has six channels.
 
 | Channels | Contents |
@@ -61,13 +70,13 @@ SRC="$PWD/$R/Originals" blender -b --factory-startup --disable-autoexec \
   --proofs --width 1280 --samples 12 --out "$R/study"
 ```
 
-When a GPU stalls on a single frame, stop the affected render before resuming. For example, frame 2 of the vigil was finished on the CPU with the original 48 samples. The adjacent frames were rendered on both devices to check the transition. These commands reproduce that recovery with the source and frame checks in place. Leave completed frames together with their checksums.
+When a GPU stalls on a single frame, stop the affected render before resuming. Frames 2 and 76 of the vigil were finished on the CPU with the original 48 samples. The adjacent frames were rendered on both devices to check each transition. These commands reproduce that recovery with the source and frame checks in place. Leave completed frames together with their checksums.
 
 ```sh
 python "$C/production.py" prepare --shots out-vigil
 SRC="$PWD/$R/Originals" blender -b --factory-startup --disable-autoexec \
   --python-exit-code 1 -P "$C/future.py" -- out-vigil --cpu \
-  --stages "$PWD/$R/Originals" --out "$PWD/$R/negative" --width 2560 --samples 48 --frames 2
+  --stages "$PWD/$R/Originals" --out "$PWD/$R/negative" --width 2560 --samples 48 --frames 2 76
 python "$C/production.py" shoot --shots out-vigil
 ```
 
@@ -104,6 +113,8 @@ Conform checks every source frame, applies the shot grade, diffusion, highlight 
 The optional `--archive` writes a portable screening folder to `Packages/afterlight-screening.zip`. Unzip it before viewing.
 
 The studio builder reopens all scenes and timelines. It refuses to replace an existing edit. Supply `--out` to make a fresh copy or `--film daybreak` to build one title.
+
+After verification, `python "$C/bundle.py" edits` packages only the approved cameras, edits, ProRes picture, timed captions, print records and stems. Four archives keep the large Daybreak garden scenes in their own download. Validate each with `afterlight-edits.sha256` before restoring.
 
 ### Game media
 

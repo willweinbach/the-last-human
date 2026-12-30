@@ -10,6 +10,7 @@ from contextlib import chdir
 from functools import lru_cache
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -52,9 +53,28 @@ def checked(path):
     return p
 
 
+def redirect(item, field, value):
+    """Replace a path including the previous value's unused trailing bytes.
+
+    Blender serializes the entire fixed-size buffer. A short RNA assignment
+    alone can leave part of the original path after the first null byte.
+    """
+    previous = getattr(item, field)
+    blank = b' ' * max(256, len(os.fsencode(previous)))
+    setattr(item, field, blank if isinstance(previous, bytes) else blank.decode())
+    setattr(item, field, value)
+
+
 def save(dst):
     if dst.exists():
         raise FileExistsError('Choose another --out to keep the existing edit at ' + str(dst))
+    # Factory Shading layouts can retain the artist's home directory even
+    # when every asset is packed. Start each file browser beside the edit.
+    for screen in b.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'FILE_BROWSER' and space.params:
+                    redirect(space.params, 'directory', b'//')
     dst.parent.mkdir(parents=True, exist_ok=True)
     assert 'FINISHED' in b.ops.wm.save_as_mainfile(
         filepath=str(dst), compress=True, relative_remap=False)
@@ -106,7 +126,7 @@ def camera(shot):
         s = b.context.scene
         assert s['Camera roll'] == shot and s['Afterlight source'] == stage
         s.name = 'Afterlight  /  ' + shot
-        s.render.filepath = '//../Exports/' + shot + '/'
+        redirect(s.render, 'filepath', '//../Exports/' + shot + '/')
         s.frame_set(first)
         # Preserve the wet prints on the dispatch monitors. These always
         # need the entire image sequence, including the first file.
@@ -122,7 +142,7 @@ def camera(shot):
             assert len(sequence) >= first + length - 1
             for file in sequence:
                 copy(file, STUDIO/'Displays'/stage/file.name)
-            im.filepath = '//../Displays/' + stage + '/' + src.name
+            redirect(im, 'filepath', '//../Displays/' + stage + '/' + src.name)
             s['Display length'] = len(sequence)
         for items in (b.data.images, b.data.fonts, b.data.sounds):
             for item in items:
@@ -134,12 +154,9 @@ def camera(shot):
                         extension = {'JPEG':'jpg', 'PNG':'png', 'WEBP':'webp'}[item.file_format]
                         filename = b.path.clean_name(item.name) + '.' + extension
                     dest = '//Packed/' + filename
-                    if hasattr(item, 'filepath_raw'):
-                        item.filepath_raw = dest
-                    else:
-                        item.filepath = dest
+                    redirect(item, 'filepath_raw' if hasattr(item, 'filepath_raw') else 'filepath', dest)
                     for part in getattr(item, 'packed_files', []):
-                        part.filepath = dest
+                        redirect(part, 'filepath', dest)
         # The city receivers are local copies of the head assembly. Their
         # append hints still point to the originating artist's .blend.
         # Clear only the reuse hints. All geometry and rigs stay local.
@@ -149,10 +166,10 @@ def camera(shot):
                 continue
             for item in getattr(b.data, prop.identifier):
                 if item.library_weak_reference:
-                    item.library_weak_reference.filepath = ''
+                    redirect(item.library_weak_reference, 'filepath', '')
         for txt in b.data.texts:
             if txt.filepath:
-                txt.filepath = ''
+                redirect(txt, 'filepath', '')
         for area in b.context.screen.areas:
             if area.type == 'VIEW_3D':
                 viewport = area.spaces.active
@@ -211,7 +228,12 @@ def prepare(film):
     edit = STUDIO/(title+'.blend')
     mov = STUDIO/'Picture'/(title+'.mov')
     music = [STUDIO/'Sound'/film/(name+'.flac') for name in STEMS]
-    record = json.loads((WORK/'Films'/(film+'.json')).read_text())
+    # An editor who restored only the timelines has the print records in
+    # Picture. On the grading machine also compare with the original export.
+    report = WORK/'Films'/(film+'.json')
+    if args.verify and not report.is_file():
+        report = STUDIO/'Picture'/(film+'.json')
+    record = json.loads(report.read_text())
     assert record['edition'] == film and record['frames'] == FRAMES and record['fps'] == FPS
     if not args.verify:
         copy(WORK/'Films'/mov.name, mov)
@@ -243,11 +265,6 @@ def fit():
                     b.ops.sequencer.view_all()
                 if view.view_type == 'PREVIEW' and b.ops.sequencer.view_all_preview.poll():
                     b.ops.sequencer.view_all_preview()
-    for screen in b.data.screens:
-        for area in screen.areas:
-            for pane in area.spaces:
-                if pane.type == 'FILE_BROWSER' and pane.params:
-                    pane.params.directory = b'//'
 
 
 def make_timeline(film, title, edit, mov, music, identity):

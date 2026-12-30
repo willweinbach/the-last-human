@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:---studio}
-case "$mode" in --studio|--game|--afterlight) ;; *) echo 'Use --game, --studio or --afterlight' >&2; exit 2 ;; esac
+case "$mode" in --studio|--game|--afterlight|--edits) ;; *) echo 'Use --game, --studio, --afterlight or --edits' >&2; exit 2 ;; esac
 mkdir -p .local
 stage=$(mktemp -d "$PWD/.local/restore.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
@@ -17,7 +17,9 @@ if [[ $mode == --afterlight ]]; then
   folders=()
   files=()
 fi
-if [[ $mode != --game ]]; then
+if [[ $mode == --edits ]]; then
+  folders=(Cinema/work/afterlight/Studio)
+elif [[ $mode != --game ]]; then
   folders+=(Cinema/work/afterlight/Originals Cinema/work/afterlight/assets)
 fi
 if [[ $mode == --studio ]]; then
@@ -31,17 +33,23 @@ for dest in "${folders[@]}"; do
   fi
 done
 fetch_asset() {
-  local tag="$1" asset="$2"
+  local tag="$1" asset="$2" list="${3:-$1}"
   if [[ ! -f "$cache/$asset" ]]; then
     gh release download "$tag" --repo willweinbach/the-last-human --pattern "$asset" --dir "$cache"
   fi
-  awk -v f="$asset" '$2==f{print}' "tools/$tag.sha256" | (cd "$cache" && shasum -a 256 -c -)
+  awk -v f="$asset" '$2==f{print; n++} END{exit n!=1}' "tools/$list.sha256" | (cd "$cache" && shasum -a 256 -c -)
 }
-if [[ $mode != --game ]]; then
+if [[ $mode == --edits ]]; then
+  for reel in first-call daybreak terrace blackout; do
+    archive="edit-$reel.tar"
+    fetch_asset game-04 "$archive" afterlight-edits
+    tar -xf "$cache/$archive" -C "$stage/tree" Cinema/work/afterlight/Studio
+  done
+elif [[ $mode != --game ]]; then
   fetch_asset game-04 afterlight-stages.tar
   tar -xf "$cache/afterlight-stages.tar" -C "$stage/tree"
 fi
-if [[ $mode != --afterlight ]]; then
+if [[ $mode == --game || $mode == --studio ]]; then
   for asset in "${files[@]}"; do
     fetch_asset studio-01 "$asset"
   done

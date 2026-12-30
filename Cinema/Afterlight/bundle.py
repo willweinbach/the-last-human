@@ -1,4 +1,4 @@
-"""Create the two private release assets from an explicit inventory.
+"""Create private release assets from explicit inventories.
 No downloads, publication, Blender backup files, or machine paths.
 """
 import argparse
@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import re
 import tarfile
-from delivery import runtime
+from delivery import TITLES, runtime
 
 HERE=Path(__file__).resolve().parent
 GAME=HERE.parents[1]
@@ -27,7 +27,7 @@ def pack(name,files):
     temp=PACKAGE/(name+'.part')
     with tarfile.open(temp,'w',format=tarfile.USTAR_FORMAT) as archive:
         for rel,path in sorted(files.items()):
-            assert re.fullmatch(r'[A-Za-z0-9_./-]+',str(rel))
+            assert re.fullmatch(r'[ A-Za-z0-9_./-]+',str(rel))
             assert '..' not in rel.parts and not rel.is_absolute()
             assert path.is_file() and not path.is_symlink(),path
             info=tarfile.TarInfo(str(rel))
@@ -36,7 +36,9 @@ def pack(name,files):
     assert temp.stat().st_size<2**31
     dst=PACKAGE/name
     temp.replace(dst)
-    print(name,len(files),dst.stat().st_size,sha(dst),flush=True)
+    checksum=sha(dst)
+    print(name,len(files),dst.stat().st_size,checksum,flush=True)
+    return checksum
 
 
 def sources(stages):
@@ -52,6 +54,36 @@ def sources(stages):
         assert sha(path)==checksum
         include[LAB/'assets'/name]=path
     pack('afterlight-stages.tar',include)
+
+
+def edits(source):
+    """Split by reel, keeping the four large garden cameras together.
+
+    Only the release edits go into these archives. Never traverse the
+    artist's directory or include Blender backups, proxies or test exports.
+    """
+    studio=LAB/'Studio'
+    garden={}
+    receipts=[]
+    for film,shots in FILMS.items():
+        title=TITLES[film]
+        include={}
+        for name in [title+'.blend', 'Picture/'+title+'.mov',
+                     'Picture/'+film+'.json', 'Picture/'+film+'.vtt']:
+            include[studio/name]=source/name
+        for stem in ('Speech','Foley','Air','Score'):
+            rel=studio/'Sound'/film/(stem+'.flac')
+            include[rel]=source/rel.relative_to(studio)
+        for shot,*_ in shots:
+            group=garden if shot in ('on-garden','on-pair','on-gift','on-horizon') else include
+            rel=studio/'Cameras'/(shot+'.blend')
+            group[rel]=source/rel.relative_to(studio)
+        name='edit-'+film+'.tar'
+        receipts.append(pack(name,include)+'  '+name+'\n')
+    assert len(garden)==4
+    name='edit-terrace.tar'
+    receipts.append(pack(name,garden)+'  '+name+'\n')
+    (PACKAGE/'afterlight-edits.sha256').write_text(''.join(receipts))
 
 
 def game():
@@ -84,8 +116,10 @@ def game():
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('package',choices=['sources','game'])
+    parser.add_argument('package',choices=['sources','game','edits'])
     parser.add_argument('--stages',type=Path,default=Path(os.getenv('SRC',ROOT/'Originals')))
+    parser.add_argument('--studio',type=Path,default=ROOT/'Studio')
     args=parser.parse_args()
     if args.package=='sources':sources(args.stages)
+    elif args.package=='edits':edits(args.studio.resolve())
     else:game()

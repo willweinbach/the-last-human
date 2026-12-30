@@ -88,3 +88,35 @@ test('a local link is never overwritten, even if the target file is missing',t=>
   assert.match(result.stderr,/Not a regular file/)
   assert(!existsSync(join(dir,'public/film/first-call.mp4')))
 })
+
+test('editor restore verifies every archive and leaves the game and existing artists’ files alone',t=>{
+  const {dir,write,read}=fixture(t)
+  cpSync(new URL('../tools/restore-media.sh',import.meta.url),join(dir,'tools/restore-media.sh'))
+  const studio='Cinema/work/afterlight/Studio'
+  const reels=['first-call','daybreak','terrace','blackout']
+  const checks=[]
+  for(const reel of reels){
+    const asset='edit-'+reel+'.tar'
+    const path=studio+'/Cameras/'+reel+' take.blend'
+    write('stage/'+path,reel)
+    execFileSync('tar',['-cf',join(dir,asset),path],{cwd:join(dir,'stage')})
+    checks.push(hash(readFileSync(join(dir,asset)))+'  '+asset)
+  }
+  write('tools/afterlight-edits.sha256',checks.join('\n')+'\n')
+  const unpack=()=>spawnSync('bash',['tools/restore-media.sh','--edits'],{
+    cwd:dir,env:{...process.env,STUDIO_CACHE:dir},encoding:'utf8'
+  })
+  const last='edit-blackout.tar',bytes=readFileSync(join(dir,last))
+  write(last,'incomplete')
+  assert.notEqual(unpack().status,0)
+  assert(!existsSync(join(dir,studio)))
+  write(last,bytes)
+  const ready=unpack()
+  assert.equal(ready.status,0,ready.stderr)
+  for(const reel of reels)assert.equal(read(studio+'/Cameras/'+reel+' take.blend'),reel)
+  assert(!existsSync(join(dir,'public/film/first-call.mp4')))
+  const changed=studio+'/Cameras/first-call take.blend'
+  write(changed,'new lighting')
+  assert.notEqual(unpack().status,0)
+  assert.equal(read(changed),'new lighting')
+})

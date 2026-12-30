@@ -13,7 +13,8 @@ import pyloudnorm
 import soundfile as sf
 
 from production import CUT, HERE, ROOT, digest
-from screening import TITLES, seconds
+from delivery import files
+from screening import seconds
 
 FPS, RATE, COUNT = 24, 48000, 720
 FF = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-threads', '3', '-i']
@@ -117,7 +118,8 @@ def review(film, folder):
         assert digest(HERE/name) == sha
     speech = levels(film)
     reference = None
-    for name in (TITLES[film]+'.mov', TITLES[film]+'.mp4', film+'.mp4', film+'-hd.mp4'):
+    names = files(film)
+    for name in (names.master, names.screen, names.game, names.hd):
         path = folder/name
         packets(path, starts, COUNT)
         agreement, peak = sound(path, speech)
@@ -129,7 +131,7 @@ def review(film, folder):
         print(f'{name:22}  audio correlation {agreement:.5f}  peak {peak:.2f} dBFS'
               f'   frame error {diff.mean():.3f}  max {diff.max():.3f}', flush=True)
         assert diff.mean() < 2.0 and diff.max() < 6, (path.name, diff.argmax())
-    subs = subprocess.check_output([*FF, folder/(TITLES[film]+'.mp4'), '-map', '0:s:0',
+    subs = subprocess.check_output([*FF, folder/names.screen, '-map', '0:s:0',
                                     '-f', 'webvtt', '-']).decode()
     timed = subtitles((HERE/(film+'.vtt')).read_text())
     assert timed == subtitles(subs) == subtitles((folder/(film+'.vtt')).read_text())

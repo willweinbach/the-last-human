@@ -4,13 +4,13 @@ Keep proof renders and partial files outside the publish directory.
 import argparse, json, subprocess, shutil, tempfile, time
 from pathlib import Path
 from production import check as check_roll
+from delivery import TITLES, files
 from grade import HERE,ROOT,ROLLS,digest,frames,negative,develop
 
 FPS=24
 COLOR=['-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv']
 FFMPEG=['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-xerror','-y']
-WEB=[('',1920,1012,16,8310),('-hd',1280,676,18,3696)]
-TITLES={'first-call':'First Call','daybreak':'Daybreak','blackout':'Blackout'}
+
 
 
 def probe(path):
@@ -90,6 +90,7 @@ def compress(film,source,dst,width,height,quality,ceiling,count,subs=False):
 
 def conform(film,folder,raw):
     folder.mkdir(parents=True,exist_ok=True)
+    names=files(film)
     sequence=list(frames(film))
     assert len(sequence)==720 and sequence[-1][2]==719
     cameras={}
@@ -109,22 +110,22 @@ def conform(film,folder,raw):
     source=ROOT/'mix'/film/'print.wav'
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         dest=Path(tmp)
-        title=TITLES[film]
-        mov=dest/(title+'.mov')
-        screen=dest/(title+'.mp4')
+        mov=dest/names.master
+        screen=dest/names.screen
         check={mov.name:master(film,mov,raw,width,height,sequence)}
         check[screen.name]=compress(film,mov,screen,width,height,12,35800,720,True)
-        for ext,w,h,q,cap in WEB:
-            web=dest/(film+ext+'.mp4')
-            check[web.name]=compress(film,mov,web,w,h,q,cap,720)
-        subtitles=dest/(film+'.vtt')
+        check[names.game]=compress(film,mov,dest/names.game,1920,1012,16,8310,720)
+        check[names.hd]=compress(film,mov,dest/names.hd,1280,676,18,3696,720)
+        subtitles=dest/names.vtt
         shutil.copyfile(HERE/subtitles.name,subtitles)
         check[subtitles.name]=digest(subtitles)
         report=dict(edition=film,fps=FPS,frames=720,width=width,height=height,cuts=cuts(film),
                     cameras=cameras,stereo=digest(source),prints=check,
-                    finishing={p:digest(HERE/p) for p in ['print.cpp','grade.py','conform.py','cut.json']})
-        proof=dest/(film+'.json')
+                    finishing={p:digest(HERE/p) for p in ['print.cpp','grade.py','conform.py','delivery.py','cut.json']})
+        proof=dest/names.report
         proof.write_text(json.dumps(report,indent=2)+'\n')
+        for name,expected in check.items():
+            if digest(dest/name)!=expected: raise ValueError('Export changed: '+name)
         for name in [*check,proof.name]: (dest/name).replace(folder/name)
     print('Complete',film,flush=True)
 

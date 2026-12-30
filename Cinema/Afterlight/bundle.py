@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import tarfile
+from delivery import runtime
 
 HERE=Path(__file__).resolve().parent
 GAME=HERE.parents[1]
@@ -62,12 +63,11 @@ def game():
         assert report['stereo']==sha(ROOT/'mix'/film/'print.wav')
         for name,expected in report['finishing'].items():
             assert sha(HERE/name)==expected,'Source changed: '+name
-        for ext in ['.mp4','-hd.mp4','.vtt']:
-            file=film+ext
+        for public,file in runtime(film).items():
             path=ROOT/'Films'/file
             assert sha(path)==report['prints'][file]
-            if ext=='.vtt':assert sha(HERE/file)==report['prints'][file]
-            include[Path('public/film')/file]=path
+            if file.endswith('.vtt'):assert sha(HERE/file)==report['prints'][file]
+            include[Path('public/film')/public]=path
     pack('runtime-04.tar',include)
     stamps={str(path):sha(source) for path,source in include.items()}
     for file in ['runtime-04.tar','afterlight-stages.tar']:

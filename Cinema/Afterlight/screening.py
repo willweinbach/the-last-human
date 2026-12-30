@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 import subprocess
 import zipfile
+from delivery import TITLES
 from production import HERE, ROOT, CUT, digest
 
-TITLES = {'first-call':'First Call', 'daybreak':'Daybreak', 'blackout':'Blackout'}
 LABELS = json.loads((HERE/'chapters.json').read_text())
 COVERS = [29, 485, 661]
 

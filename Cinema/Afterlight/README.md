@@ -82,6 +82,7 @@ The mix produces four 24-bit stems and a synchronized stereo print per reel. The
 ### Finishing and verification
 
 ```sh
+python "$C/test_delivery.py"
 python "$C/conform.py" first-call daybreak blackout
 python "$C/qc.py" first-call daybreak blackout
 python "$C/screening.py" --archive
@@ -89,7 +90,7 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$C/stud
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$C/studio.py" -- --verify
 ```
 
-Conform checks every source frame, applies the shot grade, diffusion, highlight roll-off, grain, lens treatment and two time cards, then renders a 2560 × 1350 ProRes 422 HQ master with 24-bit stereo. The picture area is 2560 × 1152. The local MP4 uses the same canvas. The two BT.709 game copies are 1920 × 1012 and 1280 × 676, with sibling WebVTT files. The per-film JSON holds source and print checksums. The independent check decodes all copies, tests timestamps, cut points, subtitle timing, stem reconstruction and audio sync, and reports the largest frame change within each shot.
+Conform checks every source frame, applies the shot grade, diffusion, highlight roll-off, grain, lens treatment and two time cards, then renders a 2560 × 1350 ProRes 422 HQ master with 24-bit stereo. The picture area is 2560 × 1152. The local MP4 uses the same canvas. The two BT.709 game copies are 1920 × 1012 (`-game.mp4`) and 1280 × 676 (`-hd.mp4`), with sibling WebVTT files. The release archive drops the `-game` suffix. This separates screening copies and game copies even on case-insensitive volumes. The per-film JSON holds source and print checksums. The independent check decodes all copies, tests timestamps, cut points, subtitle timing, stem reconstruction and audio sync, and reports the largest frame change within each shot.
 
 The optional `--archive` writes a portable screening folder to `Packages/afterlight-screening.zip`. Unzip it before viewing.
 

@@ -1,12 +1,17 @@
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto'
 
 export const ttl=15*60_000,cookie='__Host-kestrel',liveModel='gpt-live-1.2'
+const originalSite='https://the-last-human-sage.vercel.app'
+export const gameOrigins=Object.freeze([originalSite,'https://stoptheblackout.com'])
 export const maxAge=15_000
 export const mac=(secret,text)=>createHmac('sha256',secret).update(text).digest('base64url')
 const valid=(sig,expected)=>sig.length===expected.length&&timingSafeEqual(Buffer.from(sig),Buffer.from(expected))
-export function address(secret,headers){
+export function address(secret,headers,origin){
   const value=headers.get('x-vercel-forwarded-for')||headers.get('x-forwarded-for')||'unknown'
-  return mac(secret,value.split(',')[0].trim())
+  const ip=value.split(',')[0].trim()
+  // Preserve active shifts on the original site. Bind each other site's
+  // sessions and grants to its validated origin as well as the address.
+  return mac(secret,origin===originalSite?ip:origin+' '+ip)
 }
 
 export function session(secret,headers,ip,now){
@@ -33,7 +38,7 @@ export function issueTurn(secret,ip,s,turn,now){
 
 export function readTurn(secret,headers,ticket,now){
   if(!secret||secret.length<40||typeof ticket!=='string'||!/^\d{13}\.[a-f0-9]{24}\.\w{3,5}\.\w{3,5}\.\d{1,7}\.[\w-]{43}$/.test(ticket))return
-  const ip=address(secret,headers),s=session(secret,headers,ip,now)
+  const ip=address(secret,headers,headers.get('origin')),s=session(secret,headers,ip,now)
   if(!s)return
   const [until,nonce,actor,kind,size,sig]=ticket.split('.')
   if(+until<=now||+until>now+maxAge||+until>s.until)return

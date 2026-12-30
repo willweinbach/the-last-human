@@ -1,5 +1,7 @@
 # The hosted radio
 
+The game runs at `https://stoptheblackout.com` and its original Vercel production address. The `www` address redirects to the apex. Only the two game origins in `hosting/access.mjs` can issue radio sessions and accept upgrades. Each site has its own host-only cookie and signed tickets. Keep the HTTP and WebSocket routes on the same deployment.
+
 The public game connects Ada (Gleam), Atlas (Meridian) and Eve (Halo) to GPT-Live-1.2. A same-origin request to `/api/radio` starts a signed, host-only, HTTP-only session. A released hold, audible typed turn or scripted line obtains a short-lived ticket. The browser opens `/api/live` on the same site. The server selects the model and voice and keeps the OpenAI credential private. Only the separate development server uses loopback.
 
 Scripted radio calls have a separate voice track. The opening, channel introductions, quiet calls, reminders and timed warnings use ElevenLabs takes from the film’s cast (Maven for Ada, Sam for Atlas and Boo for Eve). The client matches the exact speaker and script, then fetches that single MP3 from the game. No player input, dialogue history or credentials go to ElevenLabs. A missing clip or a case-specific line follows the existing live radio path. The game can still display captions when neither audio path is available.

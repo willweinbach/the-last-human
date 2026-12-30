@@ -19,6 +19,7 @@ export function liveBackend(key){
 }
 
 export function liveServer({origin,secret,model,lines,clock=Date.now}){
+  const sites=new Set(Array.isArray(origin)?origin:[origin])
   const wss=new WebSocketServer({noServer:true,clientTracking:false,perMessageDeflate:false,
     maxPayload:24*48000,handleProtocols:set=>set.has(protocol)&&protocol})
   const seen=new Map(),active=new Set()
@@ -32,9 +33,9 @@ export function liveServer({origin,secret,model,lines,clock=Date.now}){
     socket.on('error',()=>socket.destroy())
     const refuse=()=>socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
     try{
-      const h=new Headers(req.headers)
-      if(!model||req.method!=='GET'||req.url!=='/api/live'||h.get('origin')!==origin||
-        h.get('host')!==new URL(origin).host||h.has('sec-fetch-site')&&h.get('sec-fetch-site')!=='same-origin')return refuse()
+      const h=new Headers(req.headers),site=h.get('origin')
+      if(!model||req.method!=='GET'||req.url!=='/api/live'||!sites.has(site)||
+        h.get('host')!==new URL(site).host||h.has('sec-fetch-site')&&h.get('sec-fetch-site')!=='same-origin')return refuse()
       const offered=h.get('sec-websocket-protocol')?.split(/,\s*/)
       if(offered?.length!==2||offered[0]!==protocol)return refuse()
       const now=clock(),grant=readTurn(secret,h,offered[1],now)

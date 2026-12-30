@@ -26,6 +26,7 @@ async function bounded(req,cap){
 // Session renewal protects credentials without metering play. Reject
 // bursts of automated requests independently of total turns or audio.
 export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=6000,jobMs=10500,defer,live=false}){
+  const sites=new Set(Array.isArray(origin)?origin:[origin])
   const windows=new Map()
   let running=0,warming=false
   // A single native recognizer and synthesizer may be shared by fluid
@@ -87,7 +88,7 @@ export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=
   }
   return async req=>{
     const now=clock(),url=new URL(req.url),h=req.headers
-    if(url.origin!==origin||url.search||h.get('origin')&&h.get('origin')!==origin||
+    if(!sites.has(url.origin)||url.search||h.has('origin')&&h.get('origin')!==url.origin||
       h.has('sec-fetch-site')&&!['same-origin','none'].includes(h.get('sec-fetch-site')))return refuse()
     const probe=req.method==='GET'
     if(!probe&&req.method!=='POST')return fault(405,'invalid')
@@ -96,8 +97,8 @@ export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=
     if(probe&&!live&&stalled.has('listen'))return Response.json({online:false},{headers:cooldown(10000)})
     const capability={online:true,transport:'speech-v1'}
     if(probe&&!h.has('x-kestrel-radio'))return Response.json(capability,{headers:base})
-    if(h.get('x-kestrel-radio')!=='kestrel.radio.1'||!probe&&h.get('origin')!==origin)return refuse()
-    const ip=address(secret,h)
+    if(h.get('x-kestrel-radio')!=='kestrel.radio.1'||!probe&&h.get('origin')!==url.origin)return refuse()
+    const ip=address(secret,h,url.origin)
     let s=session(secret,h,ip,now)
     const retry=s?blocked(s.id,20,now):blocked('issue'+ip,256,now)
     if(retry)return probe?Response.json({online:false,reason:'limit'},{headers:cooldown(retry)}):limit(retry)

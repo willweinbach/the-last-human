@@ -6,6 +6,7 @@ import {randomBytes} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
 import Socket from 'ws'
 import {liveServer} from '../hosting/socket.mjs'
+import {gameOrigins} from '../hosting/access.mjs'
 import {bridge} from '../server/bridge.ts'
 import {service} from '../hosting/service.mjs'
 import {catalogue} from '../tools/hosted-speech.mjs'
@@ -28,13 +29,13 @@ import {capability} from '../src/radio/network.ts'
 const origin='https://game.example',ip='192.0.2.111'
 const sound=ms=>Int16Array.from({length:24*ms},(_,i)=>Math.round(4700*Math.sin(i*.09))).buffer
 const spoken='I remember the call.'
-async function setup(t,early=false,Client){
+async function setup(t,early=false,Client,sites=origin){
  const secret=randomBytes(48).toString('hex')
  let now=Date.now(),cookie='',calls=0
  const starts=[],requests=[],closed=[],lines=new Set([spoken])
  const clock=()=>now
  const engine={ready:true,listen:async()=>{calls++;return 'Yes.'},sentence:()=>spoken,prepared:()=>Buffer.from(sound(300))}
- const serviceRequest=service({origin,secret,live:true,engine,clock})
+ const serviceRequest=service({origin:sites,secret,live:true,engine,clock})
  const model={
   voice(v,h){
    const instance={id:v.id,input:0}
@@ -59,7 +60,7 @@ async function setup(t,early=false,Client){
    return {close(){closed.push(v.id)}}
   }
  }
- const srv=liveServer({origin,secret,model,clock,lines})
+ const srv=liveServer({origin:sites,secret,model,clock,lines})
  srv.listen(0,'127.0.0.1')
  await once(srv,'listening')
  const url='ws://127.0.0.1:'+srv.address().port+'/api/live'
@@ -472,6 +473,51 @@ test('hosted corrections use the production speech catalogue',async t=>{
    assert.deepEqual(s.log.filter(e=>e.signal==='clue-pin').map(e=>e.target),[clue])
   })
  }
+})
+
+test('only the game origins can start radio sessions, even on the same deployment',async t=>{
+ assert.deepEqual([...gameOrigins].sort(),['https://stoptheblackout.com','https://the-last-human-sage.vercel.app'])
+ const a=await setup(t,false,undefined,gameOrigins)
+ const probe=(site,headers)=>a.serviceRequest(new Request(site+'/api/radio',{headers:{'x-kestrel-radio':protocol,...headers}}))
+ for(const site of ['https://www.stoptheblackout.com','http://stoptheblackout.com','https://stoptheblackout.com:8080',
+  'https://stoptheblackout.com.example','https://preview.vercel.app']){
+  assert.equal((await probe(site,{origin:site})).status,403)
+ }
+ for(const site of gameOrigins){
+  for(const origin of [gameOrigins.find(x=>x!==site),'null','']){
+   const reply=await probe(site,{origin})
+   assert.equal(reply.status,403)
+   assert.equal(reply.headers.has('set-cookie'),false)
+  }
+ }
+})
+
+for(const site of gameOrigins)test('HTTP and live grants stay on '+site,async t=>{
+ const a=await setup(t,false,undefined,gameOrigins)
+ const other=gameOrigins.find(x=>x!==site)
+ const headers={'x-kestrel-radio':protocol,'sec-fetch-site':'same-origin','x-vercel-forwarded-for':ip}
+ const probe=await a.serviceRequest(new Request(site+'/api/radio',{headers}))
+ assert.equal((await probe.json()).live,'gpt-live-1.2')
+ const set=probe.headers.get('set-cookie')
+ assert.doesNotMatch(set,/domain=/i)
+ const cookie=set.split(';')[0]
+ const grant=(url,origin)=>a.serviceRequest(new Request(url+'/api/radio',{method:'POST',
+  headers:{...headers,origin,cookie,'content-type':'application/json','x-kestrel-live':'1'},
+  body:JSON.stringify({actor:'ada',kind:'voice',bytes:24000})}))
+ assert.equal((await grant(other,site)).status,403)
+ assert.equal((await grant(site,other)).status,403)
+ assert.equal((await grant(other,other)).status,401)
+ const {ticket}=await (await grant(site,site)).json()
+ assert.ok(ticket)
+ for(const [origin,host] of [[other,site],[site,other],[other,other]]){
+  const ws=a.open(ticket,{origin,host:new URL(host).host,cookie})
+  assert.match((await once(ws,'error'))[0].message,/403/)
+ }
+ const ws=a.open(ticket,{origin:site,host:new URL(site).host,cookie})
+ await once(ws,'open')
+ ws.close()
+ await once(ws,'close')
+ assert.equal(a.starts.length,0)
 })
 
 test('website tickets require a live same-origin session, a bounded hold and one actor',async t=>{

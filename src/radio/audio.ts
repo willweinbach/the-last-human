@@ -1,4 +1,4 @@
-import {clamp,type Agent} from '../../shared/site.ts'
+import {clamp} from '../../shared/site.ts'
 import {hz} from '../../shared/radio/wire.ts'
 
 export interface Capture {
@@ -25,7 +25,6 @@ export class Headset {
  private requesting=false
  private unconfirmed=0
  private approvedWith?:PermissionState|'unknown'
- private localVoices=new Map<Agent,SpeechSynthesisVoice>()
 
  async enable() {
   if(this.disposed)return false
@@ -51,7 +50,6 @@ export class Headset {
   const ctx=this.context
   if(!ctx||this.disposed||ctx.state==='closed'||this.holding===hidden)return
   this.holding=hidden
-  if(this.utterance){if(hidden)window.speechSynthesis.pause();else window.speechSynthesis.resume()}
   const ticket=++this.transition
   // The game can advance while resume() is still resolving. Keep the
   // suspended playhead valid through that first frame, including a quick
@@ -75,38 +73,26 @@ export class Headset {
    void ctx.resume().catch(()=>{})
  }
  get waitingForInput(){return this.requesting}
- private utterance?:SpeechSynthesisUtterance
- private expiry?:ReturnType<typeof setTimeout>
- get playing(){return (this.queue.size>0||!!this.utterance)&&this.ready}
- // A personal name or an unscripted combination may not have a recording.
- // Only a device-local voice may read such a reply.
- device(id:Agent,line:string){
+ get playing(){return this.queue.size>0&&this.ready}
+ get canDecode(){return this.ready&&typeof this.context?.decodeAudioData==='function'}
+ // Recorded calls and live speech share the playhead, meter, volume and
+ // pause controls. Never resume audio or open the microphone for a clip.
+ async playCall(url:URL,cancel:AbortSignal) {
+  const ctx=this.context
+  if(!ctx||!this.canDecode||cancel.aborted)return false
   try{
-   const synth=window.speechSynthesis
-   const voices=synth.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang))
-   const names={
-    ada:['Samantha','Serena','Ava','Zoe','Microsoft Zira','Karen'],
-    atlas:['Daniel','Alex','Tom','Aaron','Oliver','Microsoft David'],
-    eve:['Karen','Moira','Tessa','Allison','Fiona','Microsoft Hazel','Samantha']
-   }[id]
-   const voice=this.localVoices.get(id)??names.map(name=>voices.find(v=>v.name===name||v.name.startsWith(name+' '))).find(v=>v&&!Array.from(this.localVoices.values()).includes(v))
-   if(!voice||synth.speaking||synth.pending||this.holding)return false
-   this.localVoices.set(id,voice)
-   const utterance=new SpeechSynthesisUtterance(line)
-   utterance.voice=voice
-   utterance.pitch={ada:1,atlas:.78,eve:1.16}[id]
-   utterance.volume=this.volume
-   const done=()=>{
-    if(this.utterance!==utterance)return
-    this.utterance=undefined
-    clearTimeout(this.expiry)
-   }
-   utterance.onend=utterance.onerror=done
-   this.utterance=utterance
-   this.expiry=setTimeout(()=>{done();synth.cancel()},22000)
-   synth.speak(utterance)
-   return true
-  }catch{this.utterance=undefined;clearTimeout(this.expiry);return false}
+   const signal=AbortSignal.any([cancel,AbortSignal.timeout(2400)])
+   const response=await fetch(url,{mode:'same-origin',credentials:'omit',redirect:'error',signal})
+   if(!response.ok||signal.aborted)return false
+   const data=await response.arrayBuffer()
+   if(signal.aborted)return false
+   // Decoding itself is not cancelable. Bound the wait and discard any
+   // audio that arrives after a retune, a hold or a change to mute.
+   const stopped=new Promise<undefined>(resolve=>signal.addEventListener('abort',()=>resolve(undefined),{once:true}))
+   const audio=await Promise.race([ctx.decodeAudioData(data),stopped])
+   if(signal.aborted||!this.ready||!audio?.duration)return false
+   return this.schedule(ctx,audio)
+  }catch{return false}
  }
  private scheduled=0
  get playedMs(){
@@ -134,6 +120,9 @@ export class Headset {
   const audio=ctx.createBuffer(1,samples.length,hz)
   const channel=audio.getChannelData(0)
   for(let i=0;i<samples.length;i++)channel[i]=samples[i]/32768
+  return this.schedule(ctx,audio)
+ }
+ private schedule(ctx:AudioContext,audio:AudioBuffer) {
   if(!this.bus) {
    const high=ctx.createBiquadFilter()
    high.type='highpass'
@@ -160,11 +149,6 @@ export class Headset {
   return true
  }
  silence() {
-  if(this.utterance){
-   this.utterance=undefined
-   clearTimeout(this.expiry)
-   window.speechSynthesis.cancel()
-  }
   const ctx=this.context, bus=this.bus, meter=this.meter
   if(bus&&ctx) {
    const at=ctx.currentTime

@@ -168,7 +168,7 @@ for(const outcome of ['refused','ambiguous','disconnected','accepted'])test('hos
    playTurn(s,'ada',e.words,'voice')
    link.send({type:'confirm',scene:scene(s,'ada'),announce:false})
   }
- },()=>assert.fail(),()=>assert.fail(),true)
+ },()=>assert.fail(),true)
  t.after(()=>link.close())
  const pcm=syllables(1000)
  link.send({type:'voice',scene:scene(s,'ada'),audible:true,duplex:true})
@@ -202,7 +202,7 @@ test('a server without packing support still receives exactly one original frame
   return Response.json({ticket})
  })
  const s=newIncident(7),pcm=syllables(700)
- const link=new HostedLink(()=>assert.fail(),()=>assert.fail(),()=>assert.fail(),true)
+ const link=new HostedLink(()=>assert.fail(),()=>assert.fail(),true)
  t.after(()=>link.close())
  link.send({type:'voice',scene:scene(s,'ada'),audible:true,duplex:true})
  link.send(pcm)
@@ -517,7 +517,7 @@ test('released web speech uses the selected voice and waits for confirmation on 
    }
    if(e.type==='done')done.resolve()
    if(e.type==='error')done.reject(Error(e.reason))
-  },()=>assert.fail('No device speech'),()=>assert.fail('Unexpected limit'),true)
+  },()=>assert.fail('Unexpected limit'),true)
   const count=a.requests.length
   link.send({type:'voice',audible:true,scene:scene(s,actor),duplex:true})
   link.send(sound(4100))
@@ -562,7 +562,7 @@ test('only approved cues start Live, and typed dialogue is confirmed once', {tim
   }
   if(e.type==='done')done.resolve()
   if(e.type==='error')done.reject(Error(e.reason))
- },()=>assert.fail(),()=>assert.fail(),true)
+ },()=>assert.fail(),true)
  link.send({type:'text',audible:true,scene:scene(s,'atlas'),duplex:true,words:'Who are you?'})
  await done.promise
  assert.deepEqual(a.starts.at(-1),{id:'atlas',line:'Who are you?'})
@@ -573,7 +573,7 @@ test('only approved cues start Live, and typed dialogue is confirmed once', {tim
 test('a dropped hold opens no Live session and repeated grants are throttled',async t=>{
  const a=await setup(t)
  await capability(false)
- const link=new HostedLink(()=>assert.fail(),()=>assert.fail(),()=>assert.fail(),true)
+ const link=new HostedLink(()=>assert.fail(),()=>assert.fail(),true)
  link.send({type:'voice',scene:scene(newIncident(1),'eve'),audible:true,duplex:true})
  link.send(sound(1000))
  link.close()
@@ -611,7 +611,7 @@ test('replays and long shifts keep using Live past the old duration and turn lim
    playTurn(s,'ada',e.words,'voice')
    link.send({type:'confirm',scene:scene(s,'ada'),announce:false})
   }
- },()=>assert.fail(),()=>assert.fail(),true)
+ },()=>assert.fail(),true)
  const s=newIncident(42)
  link.send({type:'voice',scene:scene(s,'ada'),audible:true,duplex:true})
  link.send(sound(750))
@@ -690,7 +690,7 @@ for(const timing of ['none','before','after'])test('hosted decisions retire gues
   }
   if(e.type==='done')done.resolve()
   if(e.type==='error')done.reject(Error(e.reason))
- },()=>assert.fail('Unexpected fallback'),()=>assert.fail(),true)
+ },()=>assert.fail(),true)
  link.send({type:'voice',scene:scene(s,'ada'),audible:true,duplex:true})
  link.send(sound(560))
  link.send({type:'release',scene:scene(s,'ada')})

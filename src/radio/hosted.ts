@@ -9,7 +9,7 @@ import type {Agent} from '../../shared/site.ts'
 export type HostedEvent=ServerMessage|{type:'fallback';stage:'recognition'|'playback'}
 
 // Share approved character audio across replays in this page only. Input,
-// typed text, transcripts and device narration never enter this cache.
+// typed text and transcripts never enter this cache.
 const recordings=new Map<string,ArrayBuffer>()
 let stored=0
 const budget=8*1024*1024
@@ -39,12 +39,10 @@ export class HostedLink {
  private confirmed?:{actor:Agent;line:string}
  get streaming(){return !!this.turn}
  private sink:(event:HostedEvent|ArrayBuffer)=>void
- private device:()=>void
  private limited:(delay:number)=>void
- constructor(sink:(event:HostedEvent|ArrayBuffer)=>void,device:()=>void,limited:(delay:number)=>void=()=>{},live=false){
+ constructor(sink:(event:HostedEvent|ArrayBuffer)=>void,limited:(delay:number)=>void=()=>{},live=false){
   this.useLive=live
   this.sink=sink
-  this.device=device
   this.limited=limited
  }
  private emit(event:HostedEvent|ArrayBuffer){if(!this.closed)this.sink(event)}
@@ -136,7 +134,7 @@ export class HostedLink {
     }
    }
   }catch{/* The decision was already made. Never replay it. */}
-  if(!this.closed)this.device()
+  // The complete, approved caption remains available without OS narration.
   this.emit({type:'done'})
  }
  private release(scene:Start['scene']){

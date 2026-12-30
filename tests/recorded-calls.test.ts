@@ -1,0 +1,214 @@
+import {test,type TestContext} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
+import {setImmediate as tick} from 'node:timers/promises'
+import {agents} from '../shared/site.ts'
+import {newIncident,tune} from '../shared/story/core.ts'
+import {advance} from '../shared/story/clock.ts'
+import {hospitalGreeting,initialLine} from '../shared/story/conversation.ts'
+import {callQuestion,contactQuestion} from '../shared/story/followup.ts'
+import {Arrival} from '../src/radio/arrival.ts'
+import {Headset} from '../src/radio/audio.ts'
+import {calls,recordedCall} from '../src/radio/calls.ts'
+import {Radio} from '../src/radio/index.ts'
+
+test('only a complete scripted line from the right actor can select a game recording',()=>{
+ const assets=new Set<string>()
+ for(const id of agents){
+  for(const [line,name] of calls[id]){
+   assert.match(name,new RegExp('^'+id+'-[a-z]+-[0-9]+$'))
+   const url=recordedCall(id,line)!
+   assert(url.pathname.endsWith('/calls/'+name+'.mp3'))
+   const bytes=readFileSync(url)
+   assert(bytes.length>4096&&bytes[0]===255&&(bytes[1]&224)===224)
+   assert(!assets.has(name+'.mp3'))
+   assets.add(name+'.mp3')
+  }
+ }
+ assert.deepEqual(new Set(readdirSync('src/radio/calls')),assets)
+ assert(recordedCall('ada',hospitalGreeting))
+ assert.equal(recordedCall('atlas',hospitalGreeting),undefined)
+ assert.equal(recordedCall('ada',hospitalGreeting+' Where is June?'),undefined)
+ assert.equal(recordedCall('eve','../../somebody-else.mp3'),undefined)
+})
+
+test('every opening variant and scheduled call on unattended shifts has a matching take',()=>{
+ assert(recordedCall('ada',callQuestion))
+ for(const id of ['atlas','eve'] as const)assert(recordedCall(id,contactQuestion))
+ const spoken=new Set<string>()
+ for(let seed=0;seed<250;seed++){
+  const s=newIncident(seed)
+  const opening=new Arrival(s)
+  for(const id of agents)assert(recordedCall(id,initialLine(s,id)))
+  assert(recordedCall('ada',opening.greeting('ada')))
+  tune(s,'ada')
+  advance(s,599)
+  for(const e of s.log){
+   if(e.type!=='call')continue
+   assert(e.from&&recordedCall(e.from,e.text),e.from+' '+e.text)
+   spoken.add(e.from)
+  }
+ }
+ assert.deepEqual(spoken,new Set(agents))
+})
+
+function deferred<T>(){
+ let resolve!:(value:T)=>void
+ const promise=new Promise<T>(done=>{resolve=done})
+ return {promise,resolve}
+}
+
+function setup(t:TestContext){
+ const story=newIncident(41)
+ const radio=new Radio(story,{online:true})
+ t.after(()=>radio.dispose())
+ t.mock.method(Headset.prototype,'enable',async()=>true)
+ t.mock.getter(Headset.prototype,'ready',()=>true)
+ t.mock.getter(Headset.prototype,'canDecode',()=>true)
+ t.mock.method(Headset.prototype,'capture',()=>assert.fail('A recording must not open the microphone'))
+ return {story,radio}
+}
+
+test('Ada can speak while live availability is pending without a ticket or a duplicate on recovery',async t=>{
+ const {story,radio}=setup(t)
+ const pending=deferred<Response>()
+ const requests:string[]=[]
+ t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{requests.push(init?.method??'GET');return pending.promise})
+ const played:URL[]=[]
+ t.mock.method(Headset.prototype,'playCall',async(url:URL)=>{played.push(url);return true})
+ t.mock.getter(Headset.prototype,'playing',()=>true)
+ const checking=radio.enable()
+ radio.tune('ada',true,hospitalGreeting)
+ await tick()
+ assert(radio.state.speaking)
+ assert.deepEqual(played,[recordedCall('ada',hospitalGreeting)])
+ assert.equal(radio.state.output,hospitalGreeting)
+ radio.pause(true)
+ pending.resolve(Response.json({online:true,transport:'speech-v1',live:'gpt-live-1.2'}))
+ await checking
+ radio.pause(false)
+ radio.update()
+ assert.equal(played.length,1)
+ assert.deepEqual(requests,['GET'])
+ assert.equal(story.people.ada.history.length,1)
+ assert.equal(radio.state.output,hospitalGreeting)
+})
+
+test('a canceled download cannot speak over the new channel or retry its ticket',async t=>{
+ const {story,radio}=setup(t)
+ const requests:string[]=[]
+ t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{
+  requests.push(init?.method??'GET')
+  return Response.json({online:true,transport:'speech-v1',live:'gpt-live-1.2'})
+ })
+ const pending=deferred<boolean>(),signals:AbortSignal[]=[]
+ t.mock.method(Headset.prototype,'playCall',async(_url:URL,signal:AbortSignal)=>{
+  signals.push(signal)
+  return signals.length===1?pending.promise:true
+ })
+ await radio.enable()
+ radio.tune('ada',true,hospitalGreeting)
+ radio.tune('atlas')
+ pending.resolve(false)
+ await tick()
+ assert.equal(signals.length,2)
+ assert(signals[0].aborted&&!signals[1].aborted)
+ assert.equal(radio.state.from,'atlas')
+ assert.equal(radio.state.output,story.people.atlas.history.at(-1)?.body)
+ assert.equal(story.people.ada.history.length,1)
+ assert.deepEqual(requests,['GET'])
+ radio.setVolume(0)
+ assert(signals[1].aborted)
+ assert(!radio.state.speaking)
+ radio.tune('eve')
+ assert.equal(signals.length,2)
+ assert.equal(radio.state.from,'eve')
+})
+
+test('a missing clip tries the approved recording once and finishes with the exact caption if absent',async t=>{
+ const {radio}=setup(t)
+ const requests:string[]=[]
+ t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{
+  requests.push(init?.method??'GET')
+  return init?.method==='POST'?new Response(null,{status:204}):Response.json({online:true,transport:'speech-v1'})
+ })
+ t.mock.method(Headset.prototype,'playCall',async()=>false)
+ await radio.enable()
+ radio.tune('ada',true,hospitalGreeting)
+ for(let i=0;i<20&&radio.state.busy;i++)await tick()
+ assert.deepEqual(requests,['GET','POST'])
+ assert.equal(radio.state.output,hospitalGreeting)
+ assert(radio.state.written&&!radio.state.busy&&!radio.state.speaking)
+})
+
+test('an offline service keeps the recorded cue, typed interruption and history available',async t=>{
+ const {story,radio}=setup(t)
+ const requests:string[]=[]
+ t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{requests.push(init?.method??'GET');return Response.json({online:false})})
+ const clips=t.mock.method(Headset.prototype,'playCall',async()=>true)
+ await radio.enable()
+ radio.tune('ada',true,hospitalGreeting)
+ await tick()
+ assert.equal(clips.mock.callCount(),1)
+ assert(radio.state.speaking&&!radio.state.online)
+ assert(radio.send('Yes.'))
+ assert.equal(story.people.ada.history[0].body,hospitalGreeting)
+ assert.equal(story.people.ada.history[1].body,'Yes.')
+ assert.equal(story.people.ada.turns,1)
+ assert.deepEqual(requests,['GET'])
+})
+
+test('interrupting a clip during browser decoding prevents a late start',async t=>{
+ const ctx=Object.getOwnPropertyDescriptor(globalThis,'AudioContext')
+ const decoding=deferred<AudioBuffer>()
+ const began=deferred<void>()
+ let starts=0
+ Object.defineProperty(globalThis,'AudioContext',{configurable:true,value:class {
+  state='running'
+  async close(){}
+  decodeAudioData(){began.resolve();return decoding.promise}
+  createBiquadFilter(){starts++;throw Error('Unexpected playback')}
+ }})
+ t.after(()=>{if(ctx)Object.defineProperty(globalThis,'AudioContext',ctx);else Reflect.deleteProperty(globalThis,'AudioContext')})
+ const audio=new Headset()
+ t.after(()=>audio.dispose())
+ assert(await audio.enable())
+ const stop=new AbortController()
+ const requests:RequestInit[]=[]
+ t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{requests.push(init!);return new Response(new ArrayBuffer(512))})
+ const result=audio.playCall(recordedCall('eve',contactQuestion)!,stop.signal)
+ await began.promise
+ stop.abort()
+ assert.equal(await result,false)
+ decoding.resolve({duration:4} as AudioBuffer)
+ await tick()
+ assert.equal(starts,0)
+ assert.equal(requests[0].credentials,'omit')
+ assert.equal(requests[0].mode,'same-origin')
+ assert.equal(requests[0].redirect,'error')
+})
+
+test('a failed take during the initial probe waits for service and never requests that file twice',async t=>{
+ const {radio}=setup(t)
+ const pending=deferred<Response>()
+ const posts:string[]=[]
+ t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{
+  if(init.method==='GET')return pending.promise
+  posts.push(init.method!)
+  return new Response(new ArrayBuffer(9600),{headers:{'content-type':'application/octet-stream'}})
+ })
+ const takes=t.mock.method(Headset.prototype,'playCall',async()=>false)
+ const sound=t.mock.method(Headset.prototype,'playback',()=>true)
+ const checking=radio.enable()
+ radio.tune('ada',true,hospitalGreeting)
+ await tick()
+ assert.equal(takes.mock.callCount(),1)
+ assert.equal(posts.length,0)
+ pending.resolve(Response.json({online:true,transport:'speech-v1'}))
+ await checking
+ for(let i=0;i<20&&!sound.mock.callCount();i++)await tick()
+ assert.equal(takes.mock.callCount(),1)
+ assert.deepEqual(posts,['POST'])
+ assert.equal(sound.mock.callCount(),1)
+ assert.equal(radio.state.output,hospitalGreeting)
+})

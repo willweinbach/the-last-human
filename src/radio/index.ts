@@ -1,4 +1,5 @@
 import {lostTakes} from './lost.ts'
+import {recordedCall} from './calls.ts'
 import {Arrival,type Bed,type OpeningRecord} from './arrival.ts'
 import {secondsUntil} from '../../shared/story/reprisal.ts'
 import {isAgent,type Agent} from '../../shared/site.ts'
@@ -35,6 +36,7 @@ type Turn={
  kind:'voice'|'text'|'cue'
  controller:AbortController
  link?:Link|HostedLink
+ recording?:boolean // undefined before lookup, false after a missed take
  mic?:Capture
  micBytes:number
  micLevel:number
@@ -158,7 +160,10 @@ export class Radio {
  // reads 00:00 and controls stay closed while its final words arrive.
  get settling(){return this.s.t>=LIMIT&&!this.s.ending}
  private retune?:{id?:Agent;greet:boolean;greeting?:string}
- private get delivering(){return Boolean(this.current?.answer&&this.current.link&&this.current.audible&&this.sound)}
+ private get delivering(){
+  const t=this.current
+  return Boolean(t?.answer&&(t.link||t.recording)&&t.audible&&this.sound)
+ }
  // A pause may preserve a line already committed to the radio log. After
  // isolation, only the deciding line may finish and no new input can start.
  private get receiving(){
@@ -196,6 +201,12 @@ export class Radio {
   }
   this.checking=true
   const audio=this.sound?this.headset.enable():Promise.resolve(true)
+  // The cast recordings can start as soon as the audio device is ready,
+  // even when checking the live service is slow or it is unavailable.
+  void audio.then(ready=>{
+   const t=this.current
+   if(ready&&token===this.probe&&this.checking&&t?.kind==='cue'&&!t.recording&&!t.link)this.playCue(t)
+  })
   // During initial asset loading a timed-out capability check can leave
   // the opening call silent until the regular ten-second retry. Retry
   // only that GET, while its question is still readable and interruptible.
@@ -223,7 +234,7 @@ export class Radio {
   this.checking=false
   if(!canPlay && online && this.sound)this.publish({notice:playbackNotice})
   const queued=this.current
-  if(queued?.kind==='cue'&&!queued.link)this.playCue(queued)
+  if(queued?.kind==='cue'&&!queued.link&&!queued.recording)this.playCue(queued)
  }
  private recovered(){
   this.retryAt=Infinity
@@ -340,13 +351,7 @@ export class Radio {
  }
  private connect(t:Turn) {
   const sink=(event:HostedEvent|ArrayBuffer)=>this.receive(t,event)
-  t.link=this.hosted?new HostedLink(sink,()=>{
-   if(this.current!==t||!this.play||!t.audible||!t.answer)return
-   if(this.headset.device(t.id,t.answer)){
-    t.audio=true
-    this.publish({speaking:true,busy:false,phase:'speaking',input:'',output:t.answer})
-   }
-  },delay=>{
+  t.link=this.hosted?new HostedLink(sink,delay=>{
    if(this.current!==t)return
    this.limitedUntil=this.retryAt=performance.now()+delay
    this.publish({online:false,retryVoice:true})
@@ -499,7 +504,7 @@ export class Radio {
      t.recognizingAt=performance.now()
     }else{
      // An unplayed transcript can already have replaced the answer.
-     // Restore the exact line before either recorded or device speech.
+     // Restore the exact line before recorded speech.
      this.recoverLine(t)
      t.answeredAt=performance.now()
      this.publish({streaming:false,streamingAt:undefined,streamingIndex:undefined})
@@ -715,15 +720,45 @@ export class Radio {
   this.airingSince=performance.now()
   this.arrival?.spoken(id,event?.signal)
   t.answer=line
-  if(!this.hosted&&this.play&&this.state.online)this.markStream(t,this.s.people[id].history.findLast(h=>h.speaker===id&&h.body===line))
-  else this.publish({output:line,from:id})
-  // On replay assets can be ready before the local capability check. The
-  // opening remains immediately readable and interruptible while it resolves.
-  if(!this.checking||!this.sound)this.playCue(t)
+  this.playCue(t)
  }
  private playCue(t:Turn) {
+  const url=t.recording===undefined&&this.live&&this.play&&this.headset.canDecode?recordedCall(t.id,t.answer):undefined
+  // A local live actor supplies progressive captions. Do not reveal a
+  // deciding vote before that actor starts speaking.
+  if((url||this.hosted||!this.play||!this.state.online)&&this.state.output!==t.answer)
+   this.publish({output:t.answer,from:t.id})
+  if(url){
+   t.audible=true
+   t.recording=true
+   // A fixed call is interruptible like a streaming greeting. Its full
+   // caption and history came from the story before playback started.
+   t.stream={spoken:'',announcement:true,fullCaption:true,captions:[]}
+   void this.headset.playCall(url,t.controller.signal).then(played=>{
+    if(t!==this.current)return
+    if(!played){
+     t.recording=false
+     t.stream=undefined
+     // Let an outstanding probe finish before choosing the backup.
+     if(!this.checking)this.networkCue(t)
+     return
+    }
+    t.audio=t.done=true
+    this.publish({speaking:true,busy:false,phase:'speaking',input:'',from:t.id})
+   })
+   return
+  }
+  // On replay an opening can precede both the audio context and the
+  // capability response. Whichever completes first will revisit it.
+  if(!this.checking||!this.sound)this.networkCue(t)
+ }
+ private networkCue(t:Turn) {
   if(!this.state.online||!this.play){this.finish(t);return}
   t.audible=true
+  if(!this.hosted){
+   if(this.state.output)this.publish({output:''})
+   this.markStream(t,this.s.people[t.id].history.findLast(h=>h.speaker===t.id&&h.body===t.answer))
+  }
   this.connect(t).send({type:'cue',scene:this.scene(t.id),audible:true,words:t.answer,duplex:true})
  }
  send(line:string,restore?:(id:Agent,words:string)=>void) {
@@ -960,9 +995,6 @@ export class Radio {
   t.deciding=true
   t.audible=this.play
   t.answer=call.text
-  if(this.hosted)this.publish({output:t.answer,from:id})
-  else if(this.play&&this.state.online)this.markStream(t,spoken)
-  else this.publish({output:t.answer,from:id})
   this.playCue(t)
  }
  update() {
@@ -997,7 +1029,7 @@ export class Radio {
   const turn=this.current
   if(turn?.stream)this.syncWords(turn)
   if(turn)this.checkSilence(turn,now)
-  if(turn&&(turn.done&&!this.headset.playing||turn.answer&&turn.link&&this.playbackLost))this.finish(turn)
+  if(turn&&(turn.done&&!this.headset.playing||turn.answer&&(turn.link||turn.recording)&&this.playbackLost))this.finish(turn)
   if(this.state.speaking&&now-this.lastLevel>=30) {
    this.lastLevel=now
    const power=Math.max(this.headset.signal,this.state.level*.68)

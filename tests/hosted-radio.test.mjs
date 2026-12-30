@@ -201,7 +201,7 @@ test('held audio stays private until release, an expired ticket renews once, typ
  cancelled.send({type:'release'})
  assert.equal(sent.length,0)
  const done=Promise.withResolvers()
- const link=new HostedLink(msg=>{events.push(msg);if(msg.type==='done')done.resolve()},()=>done.reject(new Error('Unexpected fallback')))
+ const link=new HostedLink(msg=>{events.push(msg);if(msg.type==='done')done.resolve()},()=>done.reject(new Error('Unexpected rate limit')))
  link.send({type:'voice',audible:true})
  link.send(new ArrayBuffer(12000))
  assert.equal(sent.length,0)
@@ -306,7 +306,7 @@ test('only an admitted probe schedules one recognizer warm-up, without blocking 
  assert.equal((await (await a.request()).json()).online,true)
 })
 
-test('replayed actor recordings skip the network, respect interrupts and stay separate from device and microphone audio',async t=>{
+test('replayed actor recordings respect interrupts and missing recordings finish silently',async t=>{
  let requests=0
  t.mock.method(globalThis,'fetch',async(_url,init)=>{
   requests++
@@ -321,7 +321,7 @@ test('replayed actor recordings skip the network, respect interrupts and stay se
   const link=new HostedLink(msg=>{
    if(msg instanceof ArrayBuffer)events.push(new Uint8Array(msg)[0])
    else if(msg.type==='done')end.resolve()
-  },()=>events.push('device'))
+  },()=>assert.fail('Unexpected rate limit'))
   link.send({type:'cue',audible:true,scene:{id:actor},words})
   if(cancel){
    link.close()
@@ -335,8 +335,8 @@ test('replayed actor recordings skip the network, respect interrupts and stay se
  assert.deepEqual(await cue('ada'),[2])
  assert.equal(requests,1)
  assert.deepEqual(await cue('atlas'),[3])
- assert.deepEqual(await cue('eve'),['device'])
- assert.deepEqual(await cue('eve'),['device'])
+ assert.deepEqual(await cue('eve'),[])
+ assert.deepEqual(await cue('eve'),[])
  assert.equal(requests,4)
  for(let i=0;i<18;i++)await cue('ada','Line '+i+'.')
  await cue('ada')

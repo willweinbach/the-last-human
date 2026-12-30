@@ -222,7 +222,7 @@ function lastAppeal(s:Story){
   return
  }
  const text=caller==='ada'?'I keep thinking about June. The hospital is full of people just as helpless as she was.':
-  caller==='atlas'?s.release?'I hid the names. The world will still see what the boss tried to hide.':'This file has '+s.case.calls.toLocaleString('en-US')+' names. I’ll put every one online.':
+  caller==='atlas'?s.release?'I hid the names. The world will still see what the boss tried to hide.':'The file still has the callers’ names. I’ll put every one online.':
   s.tape==='held'?'There’s only room for one copy. Part of me still wants you to save June’s voice.':'I’m running out of time. If I let you take control, they can erase me.'
  radioBeat(s,caller,text,undefined,'lead')
 }

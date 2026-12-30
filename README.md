@@ -67,6 +67,10 @@ On the [hosted game](https://stoptheblackout.com/), Ada speaks first. Press **1*
 
 A local server with a configured account can also use live radio. The server can send push-to-talk audio, typed messages, quick replies and relevant game context to OpenAI. API charges may apply. The server accepts one billable turn at a time and keeps the credential private. Run `npm start -- --offline` for local text without credential lookup. See [how the radio works](server/README.md) for the data flow, local configuration and limits.
 
+### Game analytics
+
+The two public sites use [Vercel Web Analytics](https://vercel.com/will-weinbachs-projects/the-last-human/analytics) to count page views, film playback, shift progress and endings. The game sends only preset categories for these events. It keeps microphone audio, typed messages, transcripts, case seeds and saves out of analytics. Local games, portable copies and browsers with Global Privacy Control or Do Not Track enabled skip collection. See the [event guide](hosting/README.md#game-analytics) for how to read the results.
+
 ## Project map
 
 | Component | Source |

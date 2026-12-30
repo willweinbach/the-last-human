@@ -34,7 +34,11 @@ async function digest(file){
 // client so they can be skipped entirely on a data-saving connection.
 export function shellAssets(contents){
   const assets=/\/(assets\/(?:[\w-]+\.(?:js|css|woff2|svg|bin|webp|mp3)|shift(?:-portrait)?-[\w-]{8}\.mp4))\b/g
-  return Array.from(contents.matchAll(assets),m=>m[1])
+  // Vite also emits sibling imports for lazy chunks such as the 3D camera
+  // and analytics. Their own absolute references include the two workers.
+  const siblings=/\b(?:from\s*|import\s*(?:\(\s*)?)["'`]\.\/([\w-]+-[\w-]{8}\.js)["'`]/g
+  return [...Array.from(contents.matchAll(assets),m=>m[1]),
+    ...Array.from(contents.matchAll(siblings),m=>'assets/'+m[1])]
 }
 
 // Select the cut the game actually requests. Both editions can coexist in dist.
@@ -173,7 +177,7 @@ const modules={
   'shared/story':'aftermath argument argument-language bargain blackout case-number choice clarification control-question conversation core dawn debate delivery directions disclosure evidence followup ideas incident interpret judgment landmarks listening markers memory order other-votes protocol question-pairs questions quotation renounce repairs reprisal reservations shutdown takeback word-features word-score word-weights',
 }
 export const portableModules=Object.freeze(Object.entries(modules).flatMap(([dir,list])=>list.split(' ').map(id=>dir+'/'+id+'.ts')))
-export const notices=['three','meshoptimizer','ws','vite','rolldown','@fontsource-variable/inter','@fontsource-variable/archivo',
+export const notices=['three','meshoptimizer','ws','vite','rolldown','@vercel/analytics','@fontsource-variable/inter','@fontsource-variable/archivo',
   '@fontsource/anton','@fontsource/barlow-condensed','@fontsource/bebas-neue','@fontsource/chakra-petch','@fontsource/ibm-plex-mono']
 
 export async function assemble(destination,preview=false){

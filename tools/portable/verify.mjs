@@ -56,6 +56,13 @@ try{
   assert.match(html,/<title>The Last Human<\/title>/)
   const modules=shellAssets(html)
   assert(modules.length>=2)
+  const scripts=new Set(modules.filter(name=>name.endsWith('.js')))
+  for(const file of scripts){
+    const source=await (await get(file)).text()
+    for(const asset of shellAssets(source))if(asset.endsWith('.js'))scripts.add(asset)
+  }
+  for(const chunk of ['camera','scene-worker','page-worker'])
+    assert([...scripts].some(s=>s.startsWith('assets/'+chunk+'-')),'Missing game module '+chunk)
   const film=openingFiles(html)
   const outcomes=film.name==='first-call'?endingPrints:[]
   const test=[film.captions,...outcomes.filter(p=>p.endsWith('.vtt')),'site/kestrel.lh','site/corners.lh','surfaces/manifest.json',...modules]

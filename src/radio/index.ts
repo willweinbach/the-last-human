@@ -28,6 +28,7 @@ export type RadioOptions={
  onPermission?:()=>void
  confirmHold?:(signal:AbortSignal)=>Promise<boolean>
  onChange?:()=>void
+ onPlayerTurn?:(id:Agent,input:'voice'|'text')=>void
  opening?:{first:boolean; air:()=>Bed; resume?:OpeningRecord}
 }
 
@@ -396,6 +397,7 @@ export class Radio {
   const ready=persuaded(owner)
   const control=t.stream&&(map||readBack(this.s,t.id,t.words))
   const answer=playTurn(this.s,t.id,t.words,t.kind,result,t.availableAtSend,t.heardThrough)
+  this.options.onPlayerTurn?.(t.id,t.kind)
   t.approved=t.answer=answer.response
   t.answeredAt=performance.now()
   this.arrival?.spoken(t.id)

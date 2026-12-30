@@ -13,6 +13,7 @@ const machines = el('#machines')
 const buttons = Array.from(machines.querySelectorAll<HTMLButtonElement>('button'))
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const audio = createSound(el('#caption'))
+const analytics = import('../analytics.ts').then(m => m.enableAnalytics()).catch(() => undefined)
 
 const votes: Record<Machine, boolean> = { eve: false, atlas: false, ada: false }
 const pointer = { x: 0, y: 0, active: false }
@@ -145,6 +146,7 @@ function setMotion(on: boolean) {
 // and always hands over on a timer, even if no more frames are drawn.
 play.addEventListener('click', (event) => {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (!leaving) void analytics.then(send => send?.('Landing play'))
   if (!stage || !animate || document.hidden) return
   event.preventDefault()
   if (leaving) return

@@ -18,6 +18,21 @@ test('the portable menu follows both cameras, excluding unrelated footage',()=>{
   assert.deepEqual(shellAssets(JSON.stringify(scripts.map(f=>'/'+f))),references)
 })
 
+test('packaging follows hashed sibling modules, including lazy imports, without copying arbitrary JS',()=>{
+  const script=[
+    'import{a}from"./preload-helper-aBC56e_z.js"',
+    "import('./camera-1234abcd.js')",
+    'import(`./analytics-_Fa36adZ.js`)',
+    'import("./../outside-12345678.js")',
+    'import("./draft.js")',
+    'const unrelated="./unreferenced-12345678.js"'
+  ].join('\n')
+  assert.deepEqual(shellAssets(script),['assets/preload-helper-aBC56e_z.js',
+    'assets/camera-1234abcd.js','assets/analytics-_Fa36adZ.js'])
+  assert.deepEqual(shellAssets('new Worker("/assets/scene-worker-abcdef12.js")'),
+    ['assets/scene-worker-abcdef12.js'])
+})
+
 function scratch(t){
   // On macOS /var is an alias for /private/var. Check the physical file path.
   const folder=mkdtempSync(join(realpathSync(tmpdir()),'Kestrel 07 guest '))

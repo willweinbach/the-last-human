@@ -2,6 +2,7 @@ import {choices, commands, glyph, labels, rebind, standard, type Command} from '
 import {hospitalGreeting} from '../../shared/story/conversation.ts'
 import {afterFirstCall} from '../radio/calls.ts'
 import {Film, endingFilm} from './film.ts'
+import {GameAnalytics, type Entry} from './game-analytics.ts'
 import {restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
 import {carriedKey} from './transition.ts'
 import {TitleRoom} from './title-room.ts'
@@ -58,6 +59,9 @@ type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'epilogue' | 'endi
 type Menu = 'briefing' | 'help' | 'pause' | 'settings' | 'quit' | 'bindings'
 type Panel = 'view' | 'station' | 'map' | 'radio' | 'quick' | 'inspect'
 const query = new URLSearchParams(location.search)
+// Keep the optional SDK out of the game's required module graph. A filter
+// can block the entire chunk without holding up the title or the first shift.
+const analytics = import('../analytics.ts').then(m => m.enableAnalytics()).catch(() => undefined)
 let sceneModule: Promise<typeof import('../scene/camera.ts')> | undefined
 const loadScene = () => (sceneModule ??= import('../scene/camera.ts').catch(err => {
   sceneModule = undefined
@@ -89,6 +93,9 @@ function receiverNodes(drawer: HTMLElement) {
 
 export class Client {
   pref = preferences()
+  private readonly metrics = new GameAnalytics((...args) => {
+    void analytics.then(send => send?.(...args))
+  })
   private timing = new PictureTiming()
   private graphicsOverride = false
   seed = caseSeed(query.get('seed')) ?? randomSeed()
@@ -151,6 +158,7 @@ export class Client {
   error = ''
   constructor() {
     this.graphicsOverride = configureGraphics(this.pref, query)
+    this.film.media.addEventListener('playing', () => this.metrics.playing())
     this.controls = new Input(this.pref, {
       free: () => this.free,
       go: act => this.go(act),
@@ -403,11 +411,13 @@ export class Client {
     show(info, !!shift)
   }
   private launch() {
-    if (this.saved) this.start(false, false, this.saved)
-    else this.start(true)
+    if (this.saved) this.start('resume', false, this.saved)
+    else this.start('begin')
   }
-  start(film: boolean, needsBriefing = false, resume?: Resume) {
+  start(entry: Entry | 'retry', needsBriefing = false, resume?: Resume) {
     if (this.loading) return
+    const film = entry === 'begin'
+    if (entry !== 'retry') this.metrics.request(entry)
     this.needsBriefing = needsBriefing
     this.dispose()
     this.savedAt = -Infinity
@@ -436,6 +446,7 @@ export class Client {
         this.controls.forgetPermissionHold()
       },
       confirmHold: signal => this.controls.confirmTalk(signal),
+      onPlayerTurn: (id, input) => this.metrics.contact(id, input),
       onTextInput: id => {
         if (this.status === 'play' && !this.menu && !this.s.ending && this.s.active === id)
           this.voiceFallback()
@@ -451,7 +462,10 @@ export class Client {
     this.enter(film ? 'opening' : 'wait')
     this.firstLine = film ? afterFirstCall : hospitalGreeting
     if (!resume) this.radio.prepareGreeting('ada', this.firstLine)
-    if (film) this.film.start()
+    if (film) {
+      this.metrics.openFilm('first-call', false)
+      this.film.start()
+    }
     void this.prepare()
   }
   private get sizing() {
@@ -548,6 +562,7 @@ export class Client {
     }
   }
   failed(message: string) {
+    if (!this.error) this.metrics.loadFailed(this.recovering)
     this.load.classList.remove('handover')
     this.error = message
     text(this.stage, message)
@@ -560,13 +575,14 @@ export class Client {
     focusFirst(this.load)
   }
   skipFilm(failed = false, completed = false) {
+    if (this.status !== 'opening' && this.status !== 'epilogue') return
+    this.metrics.closeFilm(failed ? 'failed' : completed ? 'completed' : 'skipped', this.film.media.currentTime)
     if (this.status === 'epilogue') {
       this.film.stop()
       this.sound?.pause(document.hidden)
       this.showReport(failed)
       return
     }
-    if (this.status !== 'opening') return
     if (!completed) {
       this.firstLine = hospitalGreeting
       this.radio?.prepareGreeting('ada', this.firstLine)
@@ -610,6 +626,11 @@ export class Client {
     }
     if (!current() || camera.gl.isContextLost()) return
     this.enter('play')
+    this.metrics.ready(
+      agents.some(id => this.s.people[id].turns > 0),
+      this.s.log.some(b => b.type === 'vote'),
+      this.s.log.some(b => b.type === 'evidence' && b.signal === 'picked')
+    )
     this.canvas.focus({preventScroll: true})
     this.shiftsPlayed++
     if (!this.restoring) this.radio!.tune('ada', true, this.firstLine)
@@ -1327,7 +1348,7 @@ export class Client {
         this.launch()
         break
       case 'fresh':
-        this.start(true)
+        this.start('begin')
         break
       case 'playback':
         this.film.toggle()
@@ -1348,7 +1369,7 @@ export class Client {
         if (this.loading) break
         selectPicture(this.pref, 'light')
         if (this.recovering) void this.prepare()
-        else this.start(false, this.needsBriefing, this.restoring)
+        else this.start('retry', this.needsBriefing, this.restoring)
         break
       case 'bind': {
         const id = v as Command
@@ -1383,7 +1404,10 @@ export class Client {
         this.back()
         break
       case 'home':
-        if (this.status === 'play' || this.recovering) this.discard()
+        if (this.status === 'play' || this.recovering) {
+          this.metrics.quit(this.s.t)
+          this.discard()
+        }
         this.dispose()
         this.enter('home')
         focusFirst(this.home)
@@ -1402,10 +1426,10 @@ export class Client {
           query.set('seed', String(this.seed))
           window.history.replaceState(window.history.state, '', '?' + query + location.hash)
         }
-        this.start(false)
+        this.start('new_case')
         break
       case 'replay':
-        this.start(false)
+        this.start('replay')
         break
       case 'close':
         this.open(undefined)
@@ -1549,7 +1573,9 @@ export class Client {
     this.returningToReport = this.status === 'ending'
     this.sound?.pause(true)
     this.enter('epilogue')
-    this.film.start(endingFilm(this.s.ending))
+    const film = endingFilm(this.s.ending)
+    this.metrics.openFilm(film, this.returningToReport)
+    this.film.start(film)
   }
   private showReport(failed = false) {
     this.enter('ending')
@@ -1570,7 +1596,10 @@ export class Client {
     this.previousShift = current.record
     this.ending.scrollTop = 0
     if (watch) this.showEndingFilm()
-    else this.showReport()
+    else {
+      if (this.s.ending) this.metrics.bypass(endingFilm(this.s.ending))
+      this.showReport()
+    }
   }
   tick(now: number) {
     requestAnimationFrame(t => this.tick(t))
@@ -1612,6 +1641,13 @@ export class Client {
         moveRoom(this.s, this.w.room)
       }
       this.radio.update()
+      // The HUD cursor skips restored history. Even if a later promise
+      // changes a vote back, the first vote change was always a no.
+      for (let i = this.hud.pointer; i < this.s.log.length; i++) {
+        const b = this.s.log[i]
+        if (b.type === 'vote' && b.from) this.metrics.vote(b.from)
+        if (b.type === 'evidence' && b.signal === 'picked') this.metrics.discovery()
+      }
       this.hud.events(this.s)
       this.nav.update(this.s, this.pref.autoRoute)
       this.sound.update(this.w, this.radio.state)
@@ -1628,6 +1664,7 @@ export class Client {
       }
       this.sound.ring(arrival?.phone, arrival?.ring ?? 0)
       if (this.s.ending) {
+        this.metrics.end(this.s.ending, this.s.t)
         this.epilogue = lastWords(this.s)
         this.enter('outro')
         show($('#view-report'))

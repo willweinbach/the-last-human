@@ -28,6 +28,22 @@ The site can recognize English with Moonshine Tiny when Live is unavailable befo
 
 The fallback recognizer handles a released hold as one queued request. It checks the room level before and after each short interval in the speech band. This protects a quieter final correction after a long statement and allows for changes in background noise. It keeps a quarter second of context around speech where available. A long break can separate a loud statement from a quiet correction, so the server sets their levels independently. Moonshine Tiny can return no transcript past about 9.2 seconds. For longer speech the server keeps a short pause between phrases, cuts near quiet points, and decodes up to four non-overlapping pieces in order. It sends back one complete transcript. Silence and incomplete recognition both return 422, so players can retry immediately without committing a partial decision. During a server retry delay, recorded calls can still play once the audio device resumes.
 
+## Game analytics
+
+Use the [project dashboard](https://vercel.com/will-weinbachs-projects/the-last-human/analytics) to compare page views and visitors. Open **Events** and select an event to inspect its properties. Use the same date range and host for each comparison.
+
+| Question | What to check |
+| --- | --- |
+| Did people get into the game? | Compare `Shift requested` with `Shift started` for `entry=begin`. The start fires when the hall is playable. `Load failed` includes recoverable graphics interruptions. `Landing play` counts the play link on the separate landing page. |
+| Is the intro working? | Filter film events to `film=first-call`. Check `Film started`, `Film completed`, `Film skipped` by `at` and `Film failed`. A skip can happen before playback begins. |
+| What do players try? | `First conversation` records the first accepted turn's agent and input (voice or text, including quick replies). `First discovery` and `First no vote` count the first pickup and first vote change. Resuming a saved game preserves those milestones. |
+| How did shifts end? | Break down `Shift ended` by `outcome` (daybreak or blackout) or `method` (two_votes, switch or timeout). The event includes a game-time bucket and whether the player spoke or typed. An explicit `Shift quit` is counted separately. Closing a tab can leave a resumable shift. |
+| Did people watch the ending? | Filter film events to `daybreak` or `blackout` and `replay=false` for the first viewing. `Film bypassed` means the player went straight to the report. Rewatching the film counts as a replay and leaves the outcome count unchanged. |
+
+Counts describe actions. A player can start multiple shifts, and `Shift resumed` is separate from a fresh start. A shift can span two reporting windows. Comparisons between milestones are estimates, especially when a blocker prevents collection. There is no historical backfill.
+
+[Collection](../src/analytics.ts) is limited to the production origins and known pages. Only a canonical page path is used, with no query or fragment. [Game events](../src/play/game-analytics.ts) contain fixed labels and flags. Never attach player identifiers, audio, text, save data or raw errors. Browser privacy signals, a blocked script or a blocked module must leave play available. Web Analytics usage counts toward the team's [Vercel plan](https://vercel.com/docs/analytics/limits-and-pricing).
+
 ## Build
 
 Start from the restored game checkout described in the root README. Use Node 26 for the hosting package.

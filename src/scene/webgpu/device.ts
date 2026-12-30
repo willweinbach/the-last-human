@@ -14,23 +14,30 @@ export async function acquire(q: Quality, touch: boolean) {
   // On a hybrid laptop, give the browser a chance to select the discrete
   // adapter. Leave phones on their normal power policy. If a larger device
   // request fails, ask a fresh adapter for the bounded WebGPU edition.
-  const preferFast = !touch && q !== 'compact'
+  let fast = !touch && q !== 'compact'
   let bounded = false
   for (let attempt = 0; attempt < 2; attempt++) {
-    const fast = preferFast && !attempt
     const adapter = await gpu.requestAdapter(fast ? {powerPreference:'high-performance'} : {}).catch(() => null)
-    if (!adapter) {
-      if (fast) continue
+    // Some desktop browsers offer an emulated device even with hardware
+    // acceleration disabled. Running the lighting pipeline there can hit
+    // two first-frame timeouts. Try the other GPU preference first, then
+    // use the dedicated software worker without allocating a GPU scene.
+    if (!adapter || adapter.info?.isFallbackAdapter) {
+      if (!touch && !attempt) {
+        fast = !fast
+        continue
+      }
       return
     }
     const small = bounded || smallScene(q, touch, memory, adapter.limits.maxBufferSize) ||
-      adapter.limits.maxTextureDimension2D < 8192 || !!adapter.info?.isFallbackAdapter
+      adapter.limits.maxTextureDimension2D < 8192
     const device = await adapter.requestDevice({
       label: 'Kestrel',
       requiredLimits: small ? {} : {maxBufferSize: fullLimit}
     }).catch(() => undefined)
     if (device) return {device, small, format: gpu.getPreferredCanvasFormat()}
     bounded = true
+    fast = false
   }
 }
 

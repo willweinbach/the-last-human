@@ -12,7 +12,7 @@ To preview the [landing page](docs/Landing.md) after building, run `npm start --
 
 On the Mac with the built game, double-click [Play.command](Play.command). The launcher opens your default browser and uses a free local port if 4177 is busy. This launcher can use a configured live radio account. To play offline without looking up a key, run `npm start -- --offline` from the game folder and open the address it prints. Leave the Terminal window open as you play. Press Control-C there to stop the server.
 
-Use a browser with WebGPU and hardware acceleration for full lighting and reflections. Phones load a smaller version of the facility. Browsers without a WebGPU adapter use a lower-resolution software renderer. Headphones help you place machinery and separate radio calls from local playback. Sign in to the GitHub CLI for media restoration. Install Node 24 or later. From a fresh checkout, run
+Use a browser with WebGPU and hardware acceleration for full lighting and reflections. Phones load a smaller version of the facility. If the browser offers only an emulated adapter or no adapter, the game uses its lower-resolution software renderer. During a shift, Settings shows the active renderer beside the picture resolution. Headphones help you place machinery and separate radio calls from local playback. Sign in to the GitHub CLI for media restoration. Install Node 24 or later. From a fresh checkout, run
 
 ```sh
 ./tools/restore-media.sh --game
@@ -86,7 +86,7 @@ The two public sites use [Vercel Web Analytics](https://vercel.com/will-weinbach
 
 `npm test` runs the simulation, server, audio, controls and renderer tests without a microphone or a paid model call. `npm run check` also checks types and builds the client. The media restore step puts the prepared geometry, lighting and texture pages in `public`. Rebuilding the art or using Blender is unnecessary to play.
 
-With the built game running offline, use `node tools/gameplay/graphics.mjs http://127.0.0.1:4177 chromium` to check the mobile handoff, a rejected shader, device loss during play and the software fallback. Use `webkit` for the WebKit run. These tests need the selected Playwright browser and a WebGPU adapter. They simulate touch and tab reloads on the host computer.
+With the built game running offline, use `node tools/gameplay/graphics.mjs http://127.0.0.1:4177 chromium` to check the mobile handoff, a rejected shader, device loss during play and the software fallback. Use `webkit` for the WebKit run. The native checks need the selected Playwright browser and hardware WebGPU. Separate cases cover blocked workers and emulated adapters. They simulate touch and tab reloads on the host computer.
 
 ## Move the game to a second computer
 

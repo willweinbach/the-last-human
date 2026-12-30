@@ -15,7 +15,7 @@ assert.deepEqual(await radio.json(),{online:false},'Use --offline')
 const browser = await (engine==='webkit' ? webkit.launch() : chromium.launch({channel:'chromium'}))
 
 async function scenario(mode) {
-  const software=mode==='software'||mode==='direct'
+  const software=mode==='software'||mode==='direct'||mode==='emulated'
   const context = await browser.newContext(devices[engine==='webkit' ? 'iPhone 13' : 'Pixel 7'])
   const page = await context.newPage()
   const errors = []
@@ -54,8 +54,12 @@ async function scenario(mode) {
       stats.mic++
       throw Error('Unrequested microphone')
     }
-    if (mode==='software'||mode==='direct') {
-      Object.defineProperty(navigator,'gpu',{value:undefined})
+    if (mode==='software'||mode==='direct'||mode==='emulated') {
+      const gpu=mode==='emulated'?{requestAdapter:async()=>({
+        info:{isFallbackAdapter:true},
+        requestDevice:async()=>{stats.devices++;throw Error('Emulated device requested')}
+      })}:undefined
+      Object.defineProperty(navigator,'gpu',{value:gpu})
       const put=CanvasRenderingContext2D.prototype.putImageData
       CanvasRenderingContext2D.prototype.putImageData=function(...args){
         if(this.canvas.id==='view') stats.frames++
@@ -71,7 +75,7 @@ async function scenario(mode) {
           stats.workers++
           const send=this.postMessage.bind(this)
           this.postMessage=(value,...args)=>{
-            if (value.data && ++stats.posted===1) window.releasePicture=()=>send(value,...args)
+            if (mode==='software' && value.data && ++stats.posted===1) window.releasePicture=()=>send(value,...args)
             else send(value,...args)
           }
         }
@@ -147,7 +151,8 @@ async function scenario(mode) {
     assert.equal(first.devices,software?0:mode==='shader'?2:1)
     if (software) {
       assert(first.frames>0)
-      assert.equal(first.workers,mode==='software'?1:0)
+      assert.equal(first.workers,mode==='direct'?0:1)
+      assert.equal(downloads,1)
       if (mode==='software') {
         assert(first.posted>=2)
         assert(await page.locator('#view').evaluate(canvas=>canvas.width>canvas.height))
@@ -187,5 +192,5 @@ async function scenario(mode) {
 }
 
 try {
-  for (const mode of ['handoff','reload','shader','software','direct']) await scenario(mode)
+  for (const mode of ['handoff','reload','shader','software','direct','emulated']) await scenario(mode)
 } finally { await browser.close() }

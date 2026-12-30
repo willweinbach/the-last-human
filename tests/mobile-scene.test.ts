@@ -54,6 +54,38 @@ for (const mode of ['desktop','touch','no preference','device rejected','unavail
   })
 }
 
+for (const mode of ['hybrid','emulation only','touch','light']) {
+  test('skip emulated WebGPU without overlooking usable hardware, '+mode,async t=>{
+    const original=Object.getOwnPropertyDescriptor(globalThis,'navigator')
+    t.after(()=>{
+      if (original) Object.defineProperty(globalThis,'navigator',original)
+      else Reflect.deleteProperty(globalThis,'navigator')
+    })
+    const preferences:(string|undefined)[]=[]
+    let allocated=0
+    const gpu={
+      getPreferredCanvasFormat:()=>'bgra8unorm',
+      async requestAdapter(options:GPURequestAdapterOptions) {
+        preferences.push(options.powerPreference)
+        const emulated=preferences.length===1||mode==='emulation only'
+        return {
+          info:{isFallbackAdapter:emulated},
+          limits:{maxBufferSize:fullLimit,maxTextureDimension2D:8192},
+          async requestDevice() {
+            allocated++
+            return {}
+          }
+        }
+      }
+    }
+    Object.defineProperty(globalThis,'navigator',{configurable:true,value:{gpu}})
+    const active=await acquire(mode==='light'?'compact':'high',mode==='touch')
+    assert.deepEqual(preferences,mode==='touch'?[undefined]:mode==='light'?[undefined,'high-performance']:['high-performance',undefined])
+    assert.equal(allocated,mode==='hybrid'||mode==='light'?1:0)
+    assert.equal(active?.small,allocated?mode==='light':undefined)
+  })
+}
+
 test('the interrupted intro marker is local, time-limited and never restores a different incident',t=>{
   const saved=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage')
   t.after(()=>{

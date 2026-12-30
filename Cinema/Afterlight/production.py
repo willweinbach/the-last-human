@@ -27,6 +27,7 @@ TERRACE = {'garden','horizon','pair','gift','line','tap','vigil'}
 
 def program(shot):
     stage = ROLLS[shot][1]
+    if shot=='waiting':return HERE/'nightlight.py'
     if shot in OPENING:return HERE/'scene.py'
     if stage in TERRACE or shot=='out-bed':return HERE/'future.py'
     return HERE/'expose.py'
@@ -55,6 +56,7 @@ def sources(shot, stages=STAGES):
                 record.extend(scans(cloth))
         if stage.startswith('june-'):
             record.append(HERE/'folds.py')
+        if shot=='waiting':record.append(HERE/'nightlight.py')
         if shot=='heard':record.append(HERE/'portrait.py')
         if shot=='breath':
             record.extend((HERE/'bedside.py', HERE/'cast.py', ROOT/'assets/woman-in-sweater.glb'))

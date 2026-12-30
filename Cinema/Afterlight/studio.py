@@ -83,6 +83,20 @@ def window_focus(s, shot):
         assert dioptres[0] > 1 and all(8.6 < 1/d < 9 for d in dioptres[28:])
 
 
+def window_light(s):
+    """A passing car takes a few seconds to leave the bedroom wall."""
+    names = ('Rainy side light', 'Window edge', 'Street reflection', 'Side of the window')
+    curves = {name: [] for name in names}
+    for frame in range(s.frame_start, s.frame_end + 1):
+        s.frame_set(frame)
+        for name, values in curves.items():
+            values.append(s.objects[name].data.energy)
+    for name, values in curves.items():
+        peak = max(values)
+        assert 0 < values[-1] < .3 * peak and values[0] < peak
+        assert max(abs(a-b) for a, b in zip(values, values[1:])) < .04 * peak, name
+
+
 def camera(shot):
     _, stage, first, length = ROLLS[shot]
     target = camera_file(shot)
@@ -174,6 +188,8 @@ def camera(shot):
         assert s.camera and s.camera.data.lens > 0
     if shot in ('two-blocks', 'ten-minutes'):
         window_focus(s, shot)
+    if shot == 'waiting':
+        window_light(s)
     print('Verified camera', shot, first, length, flush=True)
 
 

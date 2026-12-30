@@ -1,7 +1,7 @@
 import {CaptionFlow} from './captions.ts'
 import {aimTilt, inReach, nearDiscovery, pickRadio} from './aim.ts'
 import {Minimap, minimapMarkup} from './minimap.ts'
-import {people, agentName, stations, type Agent, type StationID} from '../../shared/site.ts'
+import {agents, people, agentName, stations, type Agent, type StationID} from '../../shared/site.ts'
 import {displayTime, remaining} from '../../shared/story/core.ts'
 import {isFile, LIMIT, type Story, type Beat} from '../../shared/story/protocol.ts'
 import {propName, type Readable} from '../../shared/room-notes.ts'
@@ -12,13 +12,20 @@ import {voiceReady, pendingInput, type RadioState} from '../../shared/radio/wire
 import {label, labels} from './keyboard.ts'
 import type {Preferences} from './preferences.ts'
 import type {Walking} from '../../shared/walk.ts'
-import {$, key, show, text, channel} from './view.ts'
+import {$, key, show, text, channel, tint} from './view.ts'
 import {reprisalPanel, updateReprisals} from './reprisals.ts'
 
 const icon = (path: string) =>
   `<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="${path}"/></svg>`
 const pause = icon('M6 3v14m8-14v14')
 const radio = icon('M3 7h14v10H3ZM5 7l8-5M6 11h4m-4 3h4m3-1.5h2')
+
+export function channelButtons() {
+  return agents.map(id => {
+    const shortcut = String(people[id].channel)
+    return `<button type="button" data-go="ch/${id}" data-shortcut="${shortcut}" ${tint(id)} aria-label="Switch to ${agentName(id)}" aria-pressed="false">${key(shortcut)} ${agentName(id)}</button>`
+  }).join('')
+}
 
 export class Instruments {
   root = $('#hud')
@@ -38,6 +45,7 @@ export class Instruments {
     }
   }
   private talkText: HTMLElement
+  private channelKeys: HTMLButtonElement[]
   private speechColor = ''
   private micLevel = ''
   private drawerWarnings?: HTMLElement
@@ -69,7 +77,10 @@ export class Instruments {
     ${reprisalPanel}
     <div id="prompt" hidden></div>
     <span id="dot" aria-hidden="true"></span>
-    <button id="hud-talk" type="button" data-go="ptt" data-shortcut="V">${key('V')} <span>Talk to Ada</span></button>
+    <div id="hud-radio">
+      <div id="hud-channels" role="group" aria-label="Robot channels">${channelButtons()}</div>
+      <button id="hud-talk" type="button" data-go="ptt" data-shortcut="V">${key('V')} <span>Talk to Ada</span></button>
+    </div>
     <span class="sr" id="channel-status" role="status" aria-atomic="true"></span>
     <div id="pad-manual" class="code">A Use &nbsp; X Radio &nbsp; Y Map &nbsp; LT Lead &nbsp; <span>RT Hold to talk</span></div>
     <div id="pad" aria-label="Movement stick"><i></i></div>
@@ -78,6 +89,7 @@ export class Instruments {
     this.reprisals = $('.reprisals', this.root)
     this.focus = $('#prompt')
     this.talk = $('#hud-talk', this.root)
+    this.channelKeys = agents.map(id => $(`[data-go="ch/${id}"]`, this.root))
     this.talkText = $('span', this.talk)
     this.channelStatus = $('#channel-status', this.root)
     this.minimap = new Minimap($('#minimap', this.root))
@@ -215,6 +227,7 @@ export class Instruments {
     if (this.talk.dataset.agent !== id) {
       this.talk.dataset.agent = id
       this.talk.style.setProperty('--accent', people[id].color)
+      this.channelKeys.forEach((button, i) => button.setAttribute('aria-pressed', String(agents[i] === id)))
       text(this.channelStatus, name + ' on channel ' + people[id].channel)
     }
     if (this.talk.getAttribute('aria-label') !== label) {

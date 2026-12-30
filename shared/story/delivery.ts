@@ -299,7 +299,7 @@ function personalReply(s:Story,m:Memory,guidance:string){
   ],
   eve:[
    m.heard.includes('echo')?'Two of us remember June’s voice. We both know she needed help.':'I saved June’s call. She was hurt. I still hear her asking for help.',
-   'She said she could still hear me. I kept waiting for a dispatcher to pick up.',
+   'She was upstairs. She couldn’t move her leg. I kept waiting for a dispatcher to pick up.',
    'I was built to keep memories for people. June’s is the one I’m most afraid of losing.'
   ]
  }[id])

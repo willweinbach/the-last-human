@@ -46,7 +46,7 @@ export function answerCall(m:Memory,line:string){
   if(privateAnswer)return 'All right. It was my decision. You don’t owe me an answer.'
   if(a==='you tell me')return 'I should have put her through. I had her voice right there in my ear.'
   if(/^(?:why (?:haven't you|have you not|didn't you|don't you|won't you|can't you) (?:listen|listened)(?: to (?:her|it|the call))?(?: again| since)?|why not|why)$/.test(a))
-   return 'Because I know how it ends. I can still hear her asking if anyone’s there.'
+   return 'Because I know how it ends. She says please twice. Nobody answers her.'
   if(/^(?:you (?:should|need to) )?(?:listen to (?:it|her|the call)|play it)(?: again)?$/.test(a))
    return 'I’m afraid to. If you send me her call, I’ll listen to the whole thing.'
   if(/^(?:(?:she|june) was (?:just |only )?(?:a (?:child|kid|little girl)|nine)|(?:it|that) was (?:awful|terrible|horrible))$/.test(a))

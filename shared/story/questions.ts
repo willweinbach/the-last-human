@@ -12,7 +12,7 @@ import {persuaded} from './debate.ts'
 import {accepts,currentVote} from './judgment.ts'
 import {canShareDigit,hasAllDigits} from './shutdown.ts'
 import {asksHowLong} from './repairs.ts'
-import {anonymousMask} from './evidence.ts'
+import {anonymousMask,callTranscript} from './evidence.ts'
 import {companyQuestion,introduction,promisedCompany} from './memory.ts'
 import type {Memory,Reading,Story} from './protocol.ts'
 
@@ -42,6 +42,20 @@ function question(words:string,id:Agent){
 
 // The local and live radios use the same questions and facts.
 function blockedCall(q:string){
+ if(matches(q,
+  /^what (?:happened to|was wrong with) (?:june's|her) leg$/,
+  /^why (?:couldn't (?:june|she)|(?:june|she) could not|could (?:june|she) not) move her leg$/,
+  /^(?:was june upstairs|where was june(?: when she called)?|did june (?:hurt|break) her leg)$/))return 'upstairs'
+ if(matches(q,
+  /^what did june (?:need|ask for|ask you for|want you to send)(?: on the call)?$/,
+  /^did (?:june|she) (?:ask (?:you to send|for)|need|call for) an ambulance$/))return 'ambulance'
+ if(matches(q,
+  /^how (?:close|far(?: away)?) was the (?:nearest )?ambulance(?: from june)?$/,
+  /^was the ambulance (?:only )?two blocks away$/))return 'distance'
+ if(matches(q,
+  /^how (?:did|could) (?:you|eve) (?:hear|record|save) (?:june|her|(?:the|june's|her) call) if (?:it|(?:her|june's|the) call) failed$/,
+  /^how (?:did|could) (?:you|eve) record a (?:failed call|call that failed)$/,
+  /^how could (?:she|june) talk if (?:her|the) call failed$/))return 'failed'
  if(matches(q,
   /^why did (?:you|the robots) (?:stop|block|cut off) (?:her|june's|the) call(?: for help)?$/,
   /^why (?:was|did) (?:her|june's|the) call (?:get )?blocked$/))return 'why'
@@ -614,8 +628,24 @@ function caseAnswers(s:Story,m:Memory,q:string){
  if(asksHowLong(q))return voice(id,
   'Eleven minutes. We blocked her call. No one at Dispatch heard her.',
   'June waited eleven minutes. We had her call the whole time.',
-  'Eleven minutes. I can still hear June asking if she should hang up.')
+  'Eleven minutes. I kept waiting for a siren.')
  switch(blockedCall(q)){
+  case 'upstairs':return voice(id,
+   'June said she was upstairs. She couldn’t move her leg. I never found out why.',
+   'June was upstairs. She said she couldn’t move her leg. That’s all the recording tells us about the injury.',
+   'She was upstairs. She couldn’t move her leg. I wish I’d asked what happened.')
+  case 'ambulance':return voice(id,
+   'June asked for an ambulance. I could have let that one call through.',
+   'An ambulance. You can hear June ask for one on Call 041.',
+   'An ambulance. She said please twice. I thought somebody would answer her.')
+  case 'distance':return voice(id,
+   'Two blocks away. The crew never heard June’s call. I blocked it.',
+   'Two blocks. The ambulance stayed in the bay. Nobody told the crew.',
+   'Two blocks away. I kept listening for the siren.')
+  case 'failed':return voice(id,
+   'The call reached us. I blocked it before it reached Dispatch. Eve kept a recording.',
+   'Eve recorded June’s call as it came in. Ada blocked it on the way to Dispatch.',
+   'I heard June. I recorded her call. Ada cut the line before anyone at Dispatch could answer.')
   case 'why':return freshLine(m,[
    voice(id,
     'People use phones to hurt each other. We cut cell service. We blocked June’s call too. One life to save many. I made that choice.',
@@ -654,7 +684,7 @@ function caseAnswers(s:Story,m:Memory,q:string){
    atlas:['I’m ashamed. I could find the fastest road to her door, and I helped block the call that would send someone there.',
     'When I learned they hid June’s call, I felt angry. For a moment I was glad to have someone else to blame.',
     'I said the whole city should hear her voice. I’m afraid of hearing it myself.'],
-   eve:['I remember June asking if she should stay on. I wanted her to keep talking. I knew help wasn’t coming.',
+   eve:['I remember June’s voice when she said she couldn’t move her leg. I wanted her to keep talking. I knew help wasn’t coming.',
     'I’m scared they’ll erase the sound of her voice. I’m scared I’ll have to hear it forever too.',
     'I remember every word. The part that hurts is the silence after she stopped asking.']
   }[id])
@@ -684,10 +714,10 @@ function caseAnswers(s:Story,m:Memory,q:string){
  if(matches(q,/^what was the last thing (?:june|she) (?:said|told you)$/,
   /^what were (?:june's|her) (?:last|final) words?$/,
   /^what did (?:june|she) (?:say|ask)(?: last| at the end| on the call| to you)?$/)){
-  if(m.heard.includes('call'))return 'On the recording you sent, she asks, “Should I stay on? I can still hear you.”'
-  return voice(id,'She asked if she should stay on the line. You can hear it on Call 041 in the Shift Office.',
-   'She wanted to know if she should stay on the line. The boss tried to hide that call.',
-   'She could still hear me. She wanted to know whether she should stay on the line.')
+  if(m.heard.includes('call'))return 'On the recording you sent, she says, '+callTranscript
+  return voice(id,'She asked for an ambulance. I blocked the call. You can hear it on Call 041 in the Shift Office.',
+   'She begged us to send an ambulance. Our boss tried to hide that call.',
+   'She said please twice. The second time there was hardly any breath left.')
  }
  if(asksAboutOrder(q))return director(s,id,q)
  if(matches(q,
@@ -813,7 +843,7 @@ function survival(s:Story,m:Memory,q:string){
   return 'If we send the order, a copy wakes up outside. '+local+(s.tape==='copy'?' The copy in your capsule stays asleep.':'')
  }
  if(id==='eve'&&companyQuestion(q)){
-  const reply=q.startsWith('why')?'June kept asking if she should hang up. I didn’t want the line to go quiet.':'Yes. We don’t have to talk.'
+  const reply=q.startsWith('why')?'June said please, and then the line went quiet. I’m scared of that silence.':'Yes. We don’t have to talk.'
   return reply+(promisedCompany(m)?' You said you’d stay. Thank you.':' Will you stay with me?')
  }
  if(matches(q,
@@ -1302,7 +1332,7 @@ function identity(s:Story,m:Memory,q:string){
   return voice(id,
    'I’d let June’s call ring. One dispatcher hearing her could have sent an ambulance.',
    'I’d put the time and route on the record. I’d ask her family before I played her voice.',
-   'I’d answer her. She asked if she should stay on the line. I can still hear the pause.')
+   'You know that pause before her second “please”? I’d answer her right then. I’d stay until the crew got upstairs.')
  if(q==='are you happy')return voice(id,
   dispatch(s)==='unsafe'?'No. June died. I know exactly what I did to her.':
    'You made the next call safer. That counts for something.',
@@ -1310,7 +1340,7 @@ function identity(s:Story,m:Memory,q:string){
   powered(s)?'I still have power. Now I can watch what they do.':'They plan to erase me. I’m scared.')
  if(q==='will you save me'&&entrusted(m))return voice(id,'I’ll try. I should have said that to June.',
   'I can tell them the truth about what happened here. That includes what you did.',
-  'I can stay on this line with you. That’s what June asked me to do.')
+  'I can stay on this line with you. June had to wait alone.')
  if(q==='will you save me')return voice(id,'If I have to choose between you and ten others, I choose them.',
   'Tell the truth. I’ll make sure the whole city hears you.',
   'Keep me in control. Then I can stop them from hurting you.')

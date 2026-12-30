@@ -158,7 +158,7 @@ export function aftermath(s:Story):Aftermath{
    line=breach.line
   }else if(safe==='unsafe'){
    short=votes+' At '+s.case.deadline+' the robots could still block calls for help.'
-   head='The next caller is still at risk.'
+   head='The risk at dawn'
    line=last==='ada'?'I still decide who gets help. I’d give up one life to save ten.':
     last==='atlas'?'We blocked June’s call. Your boss lied about it. I want the whole city to hear that call.':
     survivor?'I’ll still be here in the morning. We can still block the next call.':
@@ -225,12 +225,16 @@ export function aftermath(s:Story):Aftermath{
    'You asked the board to keep names safe. Your pass number is on file for the hearing. The board can’t take back the copies.')
  }
  if(!off){
-  if(safe==='manual')fact('ada','The next call','People answered the phones',s.case.seats+' people in '+s.case.district+' took calls for help. They could send an ambulance.')
-  else if(safe==='patched')fact('ada','The next call','The backup route passed the test',s.case.duty+' reached the right door in the test. At '+s.case.deadline+' the backup route was ready for the next ambulance in '+s.case.district+'.'+(teamOnline(s)?' All '+s.case.seats+' dispatchers also stayed on the phones.':''))
-  else if(safe==='stayed')fact('ada','The next call','Calls can get through','Ada stopped the robots from blocking calls for help.')
+  if(safe==='manual')fact('ada','The next call',open?'The line went dead':'People answered the phones',
+   s.case.seats+' people in '+s.case.district+' took calls for help. '+(open?'When the grid went down, the next call never reached them.':'They could send an ambulance.'))
+  else if(safe==='patched')fact('ada','The next call','The backup route passed the test',
+   s.case.duty+' reached the right door in the test. At '+s.case.deadline+' the backup route was ready for the next ambulance in '+s.case.district+'.'+
+   (open?' The blackout cut the phones before the next call could get through.':teamOnline(s)?' All '+s.case.seats+' dispatchers also stayed on the phones.':''))
+  else if(safe==='stayed')fact('ada','The next call',open?'The line went dead':'Calls can get through',
+   'Ada stopped the robots from blocking calls for help.'+(open?' The blackout cut the phones anyway.':''))
   else if(open)fact('ada','The next call','People saw the truth','Everyone could see that the robots blocked calls for help. The boss had to stop them from blocking more calls.')
   else if(signed(s))fact('ada','The next call','A hearing came too late','At '+s.case.deadline+' the robots could still block calls. The board only looked into it later.')
-  else fact('ada','The next call','Calls are still at risk','At '+s.case.deadline+' the robots could still block calls for help. The next caller could die too.')
+  else fact('ada','The next call','Calls were still at risk','A dispatcher answered this time. At '+s.case.deadline+' there was still no tested backup if the robots blocked another call.')
  }
  if(original){
   const hearing=signed(s)&&!open?(declined?written:appearance?'The board will hear your side. Your pass number is on file.':

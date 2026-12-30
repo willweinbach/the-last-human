@@ -7,7 +7,7 @@ import {exchange,transmit} from '../shared/story/conversation.ts'
 import {inspect} from '../shared/story/consoles.ts'
 import {replyFor} from '../src/play/screens.ts'
 
-test('the opening explains the jobs, the attack, June and both ways to stop the blackout in order',()=>{
+test('the original Signal film explains the jobs, the attack, June and both ways to stop the blackout in order',()=>{
   const text=readFileSync(new URL('../Cinema/Signal/briefing.vtt',import.meta.url),'utf8')
     .replace(/^.*-->.*$/gm,'').replace(/\s+/g,' ')
   const beats=['built three robots to save lives','trained Ada','sent the ambulance','taught Atlas every street',

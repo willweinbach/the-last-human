@@ -35,7 +35,7 @@ export class Playback {
     if(!recording||!caption)return
     const cursor=Math.max(this.cursor,this.spoken),duration=seconds(clip)
     if(cursor>=duration)return caption.length // the four accumulating tones
-    const pickups=recording==='call'?[2.02,3.45]:[1.76]
+    const pickups=recording==='call'?[.94,2.57,4.34]:[1.76]
     let start=0,from=0
     for(const at of pickups){
       const end=caption.slice(from).search(/[?!.] /)

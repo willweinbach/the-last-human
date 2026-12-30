@@ -89,3 +89,27 @@ test('a question about feelings, another listener or a second request stays open
   assert.equal(playTurn(newIncident(41),id,line,'voice',{...stale,reply}).response,reply)
  }
 })
+
+test('the radio answers questions raised by the film without inventing a diagnosis',()=>{
+ for(const id of agents){
+  for(const [question,detail] of [
+   ['What happened to June’s leg?',/upstairs.*couldn’t move her leg/i],
+   ["Why couldn't June move her leg?",/couldn’t move her leg/i],
+   ['Where was June when she called?',/upstairs/i],
+   ['What did June ask for?',/ambulance/i],
+   ['Did she ask you to send an ambulance?',/ambulance/i],
+   ['How far away was the ambulance?',/two blocks/i],
+   ['How could Eve record a call that failed?',/Dispatch/],
+   ['How did you hear June if her call failed?',/Dispatch/]
+  ] as const){
+   const line=id+', '+question
+   assert(asksCallFact(line,id),line)
+   const voice=playTurn(newIncident(41),id,line,'voice',stale)
+   const text=playTurn(newIncident(41),id,line,'text')
+   assert.equal(voice.response,text.response,line)
+   assert.match(text.response,detail,line)
+   assert.doesNotMatch(text.response,/fracture|broke|fell|vote no|digit/i)
+   assert(!asksCallFact(line+' Will you vote no?',id))
+  }
+ }
+})

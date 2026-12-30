@@ -74,7 +74,7 @@ test('the two Eves in the briefing refer to the uplink and the original, with a 
  assert.match(ask('Which one wakes up?'),/outside.*standby.*capsule/i)
  assert(execute(s,'power','dispatch',1).success)
  assert.match(ask('Which one wakes up?'),/outside.*dawn.*capsule/i)
- assert.match(ask('Why did you ask me to stay?'),/June.*hang up/)
+ assert.match(ask('Why did you ask me to stay?'),/June.*please.*quiet/)
 })
 
 test('the player can answer Eve directly, without crossing a channel or turning company into approval',()=>{

@@ -453,13 +453,9 @@ def foley():
     yield from raw.items()
 
 def emergency_call():
-    # Use the same three sentences as the film. Shorten only the two
-    # pauses, leaving her pitch, breaths and the length of the reel intact.
-    source=take(Path('Cinema/Signal/audio/june.mp3')).mean(1)
-    line=np.zeros(round(F*5.135465))
-    for first,last,at,gain in [(0,1.89,0,1.),(2.23,3.70,1.89,.94),(3.80,5.28,3.36,.91)]:
-        phrase=source[round(first*F):round(last*F)]
-        add(line,at,normal(fade(phrase,.012,.015)),gain)
+    # Exactly the same performance, breath and timing as First Call.
+    line=take(Path('Cinema/Afterlight/audio/call-041.flac')).mean(1)
+    assert len(line)==round(F*5.135465)
     wire=normal(filt(line,290,4200,4))
     voice=.50*normal(filt(line,120,7700))+.57*wire
     add(voice,.068,wire,.045)

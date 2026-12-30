@@ -102,7 +102,7 @@ export const calls:Readonly<Record<Agent,ReadonlyMap<string,string>>>={
   ['Are you still there? I keep this channel open. It’s worse when no one answers.','eve-quiet-1'],
   ['I used to count seconds between calls. I’m doing it again.','eve-quiet-2'],
   ['Eve, channel three. June was nine. She needed an ambulance. We blocked her call. She died. Now the hospitals go dark too.','eve-invitation-1'],
-  ['Eve, channel three. The hospitals go dark too. I still hear June asking if she should stay on the line.','eve-invitation-2'],
+  ['Eve, channel three. The hospitals go dark too. I still hear June asking for help.','eve-invitation-2'],
   ['I know what I stand to lose. I want to believe I could survive with the lights on.','eve-invitation-3'],
   ['I heard your offer. I thought my plan would keep me safe. Now I’m less sure.','eve-invitation-4'],
   ['My power is back. I still catch myself counting the seconds until dawn.','eve-invitation-5'],

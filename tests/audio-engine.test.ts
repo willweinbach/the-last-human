@@ -70,7 +70,7 @@ test('Audio-free play drains motion, leaves story untouched and distinguishes de
   audio.update(w)
   assert.equal(w.cues.length,0)
   assert.deepEqual(s,snapshot)
-  assert.match(audio.caption,/Should I stay on/)
+  assert.match(audio.caption,/I can’t move my leg/)
   audio.stopRecording()
   assert.equal(audio.caption,'')
   assert.equal(audio.recording,undefined)
@@ -153,7 +153,7 @@ test('A text-only radio message keeps the caption lane until dismissed',()=>{
     assert.equal(sound.recording,'call')
   }
   for(let i=0;i<10;i++){story.t+=.05;sound.update(walk)}
-  assert.match(sound.caption,/Should I stay on/)
+  assert.match(sound.caption,/I can’t move my leg/)
   sound.dispose()
 })
 
@@ -260,7 +260,7 @@ test('Outgoing words pause both recordings until the subtitle area is free',()=>
   }
 })
 
-test('the recorder plays all three sentences from June’s call and pages with the saved audio',()=>{
+test('the recorder plays all four sentences from June’s call and pages with the saved audio',()=>{
   const s=newIncident(41),sound=new Sound(s,{muted:true}),walk=new Walking([])
   sound.action('call',inspect(s,'call'))
   sound.action('call',execute(s,'call','play'),'play')
@@ -270,13 +270,16 @@ test('the recorder plays all three sentences from June’s call and pages with t
     return sound.captionPosition!
   }
   const first=at(.4)
-  assert.equal(sound.caption,'“I need an ambulance. Should I stay on? I can still hear you.”')
-  const second=sound.caption.indexOf('Should'),third=sound.caption.indexOf('I can')
+  assert.equal(sound.caption,'“I’m upstairs. I can’t move my leg. Please, send an ambulance. Please.”')
+  const second=sound.caption.indexOf('I can'),third=sound.caption.indexOf('Please,')
+  const last=sound.caption.lastIndexOf('Please.')
   assert.ok(first>0&&first<second)
-  assert.ok(at(1.93)<second)
-  assert.ok(at(2.13)>=second)
-  assert.ok(at(3.36)<third)
-  assert.ok(at(3.56)>=third)
+  assert.ok(at(.85)<second)
+  assert.ok(at(1.03)>=second)
+  assert.ok(at(2.48)<third)
+  assert.ok(at(2.66)>=third)
+  assert.ok(at(4.25)<last)
+  assert.ok(at(4.43)>=last)
   assert.equal(at(5.15),undefined)
   sound.dispose()
 })
@@ -324,13 +327,13 @@ test('leaving the deck cancels an unheard request without losing the saved file 
   audio.update(w)
   s.t=14
   audio.update(w)
-  assert.match(audio.caption,/Should I stay on/)
+  assert.match(audio.caption,/I can’t move my leg/)
   audio.update(w,talking)
   assert(!audio.waitingForCall)
   audio.leaveDeck()
   assert.equal(audio.recording,'call')
   s.t=15
   audio.update(w)
-  assert.match(audio.caption,/Should I stay on/)
+  assert.match(audio.caption,/I can’t move my leg/)
   audio.dispose()
 })

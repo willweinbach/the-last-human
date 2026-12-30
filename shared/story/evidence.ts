@@ -42,6 +42,7 @@ export const heading=(id:StationID)=>rooms[stations[id].room].name
 export const docket=(s:Story)=>String(s.seed>>>0).padStart(10,'0').slice(-6)
 export const pulseText=(s:Story)=>s.case.echo.map(i=>pulseSymbols[i]).join(' · ')
 export const destination=(s:Story)=>s.case.district+' General'
+export const callTranscript='“I’m upstairs. I can’t move my leg. Please, send an ambulance. Please.”'
 export type Document={title:string;source:string;time:string;lead:string;body:string;note:string;values:Care[]}
 // Keep the night record intact. Only the operator's note beneath it
 // changes as the plan for the next shift changes.
@@ -62,7 +63,7 @@ export function documentFor(s:Story,id:FileID):Document {
  switch(id) {
   case 'call':return {
    title:'June’s call for help',source:'041  /  Emergency call',time:'01:12:54',
-   lead:'“I need an ambulance. Should I stay on? I can still hear you.”',
+   lead:callTranscript,
    body:'01:12:52    “Ada, this will block calls for help.”\nAda chose “Cut service.”\n\nJune was nine. She was hurt. She called for help. The robots cut cell service and blocked her call. They saved a recording.\n\nNo person or ambulance crew got the call. No ambulance came. June died.',
    note:dispatchNote(s),values:['safety','truth']}
   case 'order':return {

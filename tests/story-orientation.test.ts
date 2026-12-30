@@ -355,14 +355,14 @@ test('the person on a private channel knows the operator, received evidence and 
  inspect(s,'call')
  for(const id of agents){
   assert(!ask(s,id,'Who covered it up?').includes(s.case.manager))
-  assert.doesNotMatch(ask(s,id,'What was the last thing June said?'),/Should I stay on/)
+  assert.doesNotMatch(ask(s,id,'What was the last thing June said?'),/Please, send an ambulance\. Please\./)
  }
  transmit(s,'atlas','order')
  transmit(s,'ada','call')
  assert(ask(s,'atlas','Who signed the order?').includes(s.case.manager))
  assert(!ask(s,'ada','Who signed the order?').includes(s.case.manager))
- assert.match(ask(s,'ada','What was the last thing June said?'),/Should I stay on/)
- assert.doesNotMatch(ask(s,'eve','What was the last thing June said?'),/Should I stay on/)
+ assert.match(ask(s,'ada','What was the last thing June said?'),/Please, send an ambulance\. Please\./)
+ assert.doesNotMatch(ask(s,'eve','What was the last thing June said?'),/Please, send an ambulance\. Please\./)
  exchange(s,'atlas','Can I have your signed statement?')
  assert(s.people.atlas.message)
  assert.match(ask(s,'eve','Can I trust Atlas?'),/can’t hear Atlas/i)

@@ -74,7 +74,7 @@ function invitation(s:Story,m:Memory){
   return {
    ada:'Ada, channel one. The hospitals go dark too. I counted those patients. I’m still afraid I counted wrong.',
    atlas:'Atlas, channel two. The hospitals go dark too. Your boss buried June’s call. He won’t be able to bury this.',
-   eve:'Eve, channel three. The hospitals go dark too. I still hear June asking if she should stay on the line.'
+   eve:'Eve, channel three. The hospitals go dark too. I still hear June asking for help.'
   }[id]
  }
  if(debate&&canShareDigit(m)){

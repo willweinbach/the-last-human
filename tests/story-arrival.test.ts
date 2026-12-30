@@ -42,6 +42,16 @@ test('the memory of June is distinct from receiving her recording',()=>{
  }
 })
 
+test('Ada remembers the last plea in the call she blocked',()=>{
+ const s=newIncident(41)
+ tune(s,'ada')
+ radioBeat(s,'ada',callQuestion,undefined,'heard')
+ for(const now of [s,preview(parseScene(scene(s,'ada')))]){
+  const line=playTurn(now,'ada','Why haven’t you listened to it again?','text')
+  assert.match(line.response,/says please twice.*nobody answers/i)
+ }
+})
+
 test('spontaneous questions are safe to answer with short replies and reported speech',()=>{
  const stale={reading:parseReading({approach:'withdraw',askVote:true,promise:'proof',evidence:['order']}),reply:'I vote no.'}
  for(const id of ['ada','atlas','eve'] as const){

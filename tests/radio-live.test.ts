@@ -439,6 +439,89 @@ for(const arrival of [1700,3200])for(const gap of [200,300,400,900]){
  })
 }
 
+for(const [id,prefix,cause] of [
+ ['eve','I am going to shut you down.','threat'],
+ ['ada','I already signed it.','lie'],
+ ['atlas','You are an idiot.','insult'],
+] as const){
+ for(const arrival of [1700,3200])test('a corrected '+cause+' at '+arrival+' ms carries no penalty',t=>{
+  const s=newIncident(41),m=s.people[id],trust=m.trust
+  const view=scene(s,id),before=structuredClone(view)
+  const {finals,tick,flushedAt,send}=releasedHold(t,3000,view)
+  tick(arrival-flushedAt)
+  send(prefix,3000)
+  tick(300)
+  send(' Wait, no.',3000)
+  tick(124)
+  assert.deepEqual(finals,[])
+  tick(1)
+  assert.deepEqual(finals,[prefix+' Wait, no.'])
+  assert.deepEqual(view,before)
+  playTurn(s,id,finals[0],'voice')
+  assert.equal(m.turns,1)
+  assert.equal(m.trust,trust)
+  assert.equal(m.threats+m.falsehoods,0)
+  assert.equal(m.reprisal,undefined)
+ })
+
+ test('an uncorrected '+cause+' still escalates an existing warning once',t=>{
+  const s=newIncident(41),m=s.people[id]
+  playTurn(s,id,prefix,'voice')
+  assert.equal(m.reprisal?.phase,'warning')
+  const {finals,tick,send}=releasedHold(t,3000,scene(s,id))
+  send(prefix,3000)
+  tick(1049)
+  assert.deepEqual(finals,[])
+  tick(1)
+  assert.deepEqual(finals,[prefix])
+  tick(8000)
+  assert.equal(finals.length,1)
+  playTurn(s,id,finals[0],'voice')
+  assert.equal(m.reprisal?.phase,'active')
+  assert.equal(m.reprisal?.cause,cause)
+  assert.equal(m.turns,2)
+ })
+}
+
+test('a corrected repeat offense neither escalates nor resets the original warning',t=>{
+ const s=newIncident(41),m=s.people.atlas
+ playTurn(s,'atlas','You are an idiot.','voice')
+ const warning=structuredClone(m.reprisal),trust=m.trust
+ const {finals,tick,send}=releasedHold(t,3000,scene(s,'atlas'))
+ send('I already sealed the case.',3000)
+ tick(900)
+ send(' Wait, no.',3000)
+ tick(125)
+ assert.deepEqual(finals,['I already sealed the case. Wait, no.'])
+ playTurn(s,'atlas',finals[0],'voice')
+ assert.deepEqual(m.reprisal,warning)
+ assert.equal(m.falsehoods,0)
+ assert.equal(m.trust,trust)
+})
+
+test('a claim confirmed by the evidence stays fast',t=>{
+ const s=newIncident(41)
+ s.inventory.push('signature')
+ const {finals,tick,send}=releasedHold(t,3000,scene(s,'ada'))
+ send('I already signed it.',3000)
+ tick(125)
+ assert.deepEqual(finals,['I already signed it.'])
+ playTurn(s,'ada',finals[0],'voice')
+ assert.equal(s.people.ada.reprisal,undefined)
+})
+
+test('a corrected criticism keeps trust even without an explicit warning',t=>{
+ const s=newIncident(41),m=s.people.eve,trust=m.trust
+ const {finals,tick,send}=releasedHold(t,3000,scene(s,'eve'))
+ send('Your plan is stupid.',3000)
+ tick(900)
+ send(' Wait, no.',3000)
+ tick(125)
+ assert.deepEqual(finals,['Your plan is stupid. Wait, no.'])
+ playTurn(s,'eve',finals[0],'voice')
+ assert.equal(m.trust,trust)
+})
+
 for(const [id,prefix,change] of [
  ['atlas','I will sign it.',' I mean, I won’t.'],
  ['eve','I’ll keep you awake.',' Scratch that.'],
@@ -488,7 +571,8 @@ for(const line of ['I promise to testify.','Yes.','No.','Please do.','I won’t 
  })
 }
 
-for(const line of ['Who are you?','What if I promise to testify?','Did I say “I will sign it”?']){
+for(const line of ['Who are you?','What if I promise to testify?','Did I say “I will sign it”?',
+ 'Did I already sign it?','Did I say “I am going to shut you down”?']){
  test('a complete conversational answer remains fast with an open promise · '+line,t=>{
   const s=newIncident(41)
   playTurn(s,'ada','I promise to testify.','voice')

@@ -12,6 +12,7 @@ import {catalogue} from '../tools/hosted-speech.mjs'
 import {people,agents} from '../shared/site.ts'
 import {hiddenFiles} from '../shared/discoveries.ts'
 import {newIncident,radioBeat} from '../shared/story/core.ts'
+import {advance} from '../shared/story/clock.ts'
 import {hintFor} from '../shared/story/markers.ts'
 import {scene} from '../shared/radio/scene.ts'
 import {playTurn,unchangedPin} from '../shared/radio/turn.ts'
@@ -338,6 +339,32 @@ test('hosted corrections use the production speech catalogue',async t=>{
   for(const line of [unchangedPin,'Not yet.',...agents.flatMap(id=>hiddenFiles.map(file=>hintFor(id,file)))]){
    for(const part of phrases(line))assert(lines.has(part),part)
   }
+ })
+ await t.test('warnings, countdowns and ways to make amends are speakable for every robot',()=>{
+  for(const id of agents)for(const offered of [false,true]){
+   const s=newIncident(41),m=s.people[id]
+   if(offered)m.debate={alternative:'operator input stays private'}
+   const say=words=>{
+    const {response}=playTurn(s,id,words,'voice')
+    for(const part of phrases(response))assert(lines.has(part),id+' / '+part)
+   }
+   say('You are an idiot.')
+   assert.equal(m.reprisal?.phase,'warning')
+   say('Would an apology help?')
+   advance(s,18)
+   say('How do I stop this?')
+   advance(s,1)
+   assert.equal(m.reprisal?.phase,'active')
+   say('How do I stop this?')
+   say('Would an apology help?')
+   advance(s,29)
+   if(id==='eve')say('How much time did I lose?')
+   say('How do I stop this?')
+   say('I’m sorry.')
+   assert.equal(m.reprisal,undefined)
+  }
+  assert(!lines.has('You are an idiot.'))
+  assert(!lines.has('operator input stays private'))
  })
  const words='Why are you doing this?'
  async function reply(t,kind,id,lead,claim,clue){

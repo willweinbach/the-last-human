@@ -745,6 +745,12 @@ export function groundValues(r:Reading,line:string,id:Agent){
  if(!r.values.length&&r.tone==='compassionate')r.tone='neutral'
 }
 
+export function personalTone(raw:string,t=normalize(raw)){
+ const regard=regardIntent(raw)
+ const hostile=regard==='deny'||/\b(shut up|stupid|idiot|useless|worthless|screw you|liar|pathetic|just a machine|don't care|hate you|shut it|you're a tool|just code|you aren't real|fuck you)\b/.test(t)
+ return {regard,hostile}
+}
+
 /** An offline, bounded interpretation used for no-network play, accessible prompts and outages. */
 export function localReading(s:Story,id:Agent,line:string):Reading{
  if(controlQuestion(line))return {...empty,topic:'help',values:[],evidence:[]}
@@ -800,8 +806,7 @@ export function localReading(s:Story,id:Agent,line:string):Reading{
  a.askVote=vote==='withdraw'
  const greet=q(/^(hi|hello|hey|ok|okay|yo|check|testing|radio check|anyone|can you hear|is (that|this) you|ada|atlas|eve|are you there|good (morning|evening)|come in)\b/)&&t.length<30&&!help&&!personal&&!a.askVote
  const retract=regret==='retract'
- const regard=regardIntent(raw)
- const hostile=regard==='deny'||q(/\b(shut up|stupid|idiot|useless|worthless|screw you|liar|pathetic|just a machine|don't care|hate you|shut it|you're a tool|just code|you aren't real|fuck you)\b/)
+ const {regard,hostile}=personalTone(raw,t)
  if(hostile||threat)a.values=[]
  else if(regard==='care'&&!a.values.includes('solidarity'))a.values.unshift('solidarity')
  a.tone=hostile||threat?'hostile':sorry||q(/\b(i understand|sorry|please|care|listen|afraid|empathy|hear you|feel|with you|you matter|believe you|unfair|i know|your choice|choose|trust you|help you|what do you want|thank|thanks)\b/)?'compassionate':

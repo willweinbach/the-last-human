@@ -14,6 +14,7 @@ import {newIncident,tune,radioBeat} from '../shared/story/core.ts'
 import {markReply,hintFor} from '../shared/story/markers.ts'
 import {playTurn,unchangedPin} from '../shared/radio/turn.ts'
 import {argumentExamples,checkVote} from '../shared/story/debate.ts'
+import {clockRate,reprisalReply,resolveReprisals,warn} from '../shared/story/reprisal.ts'
 
 const models=[
  ['asr','sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27','9ec31b342d8fa3240c3b81b8f82e1cf7e3ac467c93ca5a999b741d5887164f8d','listen',
@@ -33,6 +34,24 @@ function prepareModels(){
   execFileSync('tar',['-xjf',archive,'-C',cache])
   mkdirSync(join(dir,out),{recursive:true})
   for(const file of files)cpSync(join(cache,name,file),join(dir,out,file),{recursive:true})
+ }
+}
+
+// The story assembles these sentences from fragments. Generate just the
+// fixed remedies and integer countdowns, never dialogue from a real shift.
+function addReprisals(actor,add){
+ const s=newIncident(41),m=s.people[actor]
+ add(warn(s,m,'insult'))
+ for(const phase of ['warning','active']){
+  assert.equal(m.reprisal.phase,phase)
+  // After a proposed alternative the robot asks about harm instead.
+  if(phase==='active')m.debate={alternative:argumentExamples[actor].alternative}
+  add(reprisalReply(s,m,'Would an apology help?'))
+  for(;s.t<m.reprisal.until;s.t+=clockRate(s)){
+   add(reprisalReply(s,m,'How do I stop this?'))
+   if(actor==='eve'&&phase==='active')add(reprisalReply(s,m,'How much time did I lose?'))
+  }
+  resolveReprisals(s)
  }
 }
 
@@ -115,6 +134,7 @@ export async function catalogue(){
  // The bridge can correct an invented map pin even when no clue was
  // earned. This line lives outside the story and arrival scripts above.
  add(unchangedPin)
+ for(const actor of agents)addReprisals(actor,add)
  const table={}
  for(const sentence of lines)table[await phraseId(sentence)]=sentence
  return {table,hot}

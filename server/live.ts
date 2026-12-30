@@ -1,6 +1,9 @@
 import WebSocket from 'ws'
 import {people} from '../shared/site.ts'
-import {clean,promiseIntent,regretIntent,voteIntent} from '../shared/story/interpret.ts'
+import {claimIntent,clean,personalTone,promiseIntent,regretIntent,voteIntent} from '../shared/story/interpret.ts'
+import {exchange} from '../shared/story/conversation.ts'
+import {settledTurn} from '../shared/story/repairs.ts'
+import {attackIn} from '../shared/story/reprisal.ts'
 import {dawnPromise} from '../shared/story/dawn.ts'
 import {followup} from '../shared/story/followup.ts'
 import {staying} from '../shared/story/memory.ts'
@@ -70,8 +73,7 @@ const shortAnswerMs=1200
 const bareAnswer=/^(?:(?:ada|atlas|eve)[, ]+)?(?:yes|no|yeah|yep|nope|sure)(?:[, ]+(?:please|thanks|ada|atlas|eve))?[.!?]+$/i
 
 // A timestamp can cover the entire recording before the recognizer
-// finishes revising a commitment. Inspect the same terms as the game
-// without applying the tentative line or advancing the conversation.
+// finishes revising a decision. Never commit a tentative line to the game.
 function needsCorrectionTime(v:Scene,line:string,voicedThrough:number){
  const vote=voteIntent(v.id,line)
  if(vote==='withdraw'||vote==='refuse')return true
@@ -83,6 +85,15 @@ function needsCorrectionTime(v:Scene,line:string,voicedThrough:number){
  if(bareAnswer.test(line)&&(voicedThrough>shortAnswerMs||terms||answering))return true
  if(promiseIntent(v.id,line)!=='none')return true
  if(v.id==='eve'&&(dawnPromise(line)||staying(line)!==undefined))return true
+ // A claim may be true and an apparent threat may be quoted. Only run
+ // the game's judgment on a disposable scene for possible penalties.
+ const words=settledTurn(line)
+ if(attackIn(words)||claimIntent(words)!=='none'||personalTone(words).hostile){
+  const s=preview(v),m=s.people[v.id]
+  exchange(s,v.id,line,'voice')
+  if(m.trust<v.trust||m.threats>v.threats||m.falsehoods>v.falsehoods||
+     m.reprisal?.phase!==v.reprisal?.phase)return true
+ }
  if(!terms&&!answering)return false
  const m=preview(v).people[v.id]
  const answer=followup(m,line)

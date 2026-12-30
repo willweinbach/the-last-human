@@ -25,6 +25,53 @@ export function probeDue(elapsed:number,changed:boolean,last:Float32Array,clip:A
  return false
 }
 
+const clock=()=>performance.now()
+
+/** A signalled fence covers the probe, but the CPU copy on Metal can
+ * still wait behind newer renders. Only after measuring a slow copy,
+ * give an already backlogged GPU one refresh to drain. Keep the probe
+ * and poll it as usual on the next tick. */
+export class ProbeFence{
+ private sync:WebGLSync|null=null
+ private misses=0
+ private deferred=false
+ private slowUntil=-Infinity
+ get pending(){return this.sync!==null}
+ submit(gl:WebGL2RenderingContext){
+  if(this.sync)return
+  this.misses=0
+  this.deferred=false
+  this.sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+ }
+ dispose(gl:WebGL2RenderingContext){
+  if(this.sync)gl.deleteSync(this.sync)
+  this.sync=null
+ }
+ collect(gl:WebGL2RenderingContext,read:WebGLBuffer,bytes:Uint8Array<ArrayBuffer>,now=clock){
+  if(!this.sync)return false
+  const status=gl.clientWaitSync(this.sync,0,0)
+  if(status===gl.TIMEOUT_EXPIRED){this.misses++;return false}
+  this.dispose(gl)
+  if(status===gl.WAIT_FAILED)return false
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,read)
+  const start=now()
+  try{gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,bytes)}
+  finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)}
+  const end=now()
+  // Half a 60 Hz frame lost to one copy. Forget it after a few probes.
+  if(end-start>=8)this.slowUntil=end+680
+  return true
+ }
+ deferDraw(now:number,issued:number,dt:number){
+  if(!this.pending||this.deferred||this.misses<2||now>=this.slowUntil)return false
+  // Two polls can be very close together at high refresh rates. Never
+  // extend a frame that is already slow, or a single still draw.
+  if(now-issued<26||!(dt>0&&dt<.025))return false
+  this.deferred=true
+  return true
+ }
+}
+
 /** Each native page uploads two 672 × 572 RGBA planes. Back-to-back
  * pairs can leave enough work in flight to block input for a refresh
  * on Metal. Keep the highest priority page moving on the next frame.

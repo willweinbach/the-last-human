@@ -321,13 +321,15 @@ export class Camera {
    if(this.guideP[3]>0)p.xyz('uGuideColor',...this.guideC)
   }
  }
- draw(shot:Shot){
+ draw(shot:Shot,freePlay=false){
   this.drawCalls=this.physical=0
   const {gl,camera,rig}=this,{frame,story,time}=shot
   rig.frame(shot)
   const [primary,reflected,a,b,c,d]=this.targets
   gl.activeTexture(gl.TEXTURE0)
   this.pages.frame()
+  // The operator, radio, rig and texture uploads still advance every tick.
+  if(freePlay&&this.pages.deferDraw(this.w,this.h,shot.dt))return
   this.portraits.update(roomAt(frame.x,frame.z)??shot.walking.room,shot.lowMotion)
   this.textures.displays.update(story,time,false,shot.tapeTime,frame)
   camera.position.set(frame.x,frame.y,frame.z)

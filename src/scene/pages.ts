@@ -4,7 +4,7 @@
  * texture never stalls movement and cannot replace a different surface.
  */
 import {PageThread} from './page-thread.ts'
-import {probeDue,UploadWindow} from './page-view.ts'
+import {probeDue,ProbeFence,UploadWindow} from './page-view.ts'
 import type {Matrix4} from 'three'
 import type {Visibility} from './visibility.ts'
 import {Program,Target} from './gpu.ts'
@@ -23,7 +23,8 @@ export class PagePool{
  gl:GL;plan:PagePlan;size:number
  program:Program;index:WebGLTexture;arrays:WebGLTexture[]
  staging:WebGLTexture;copy:WebGLFramebuffer
- demand:Target;read:WebGLBuffer;waiting:WebGLSync|null=null
+ demand:Target;read:WebGLBuffer
+ private probe=new ProbeFence()
  pending=new Set<number>();ready:Load[]=[]
  fault=new Set<number>()
  private retryAt?:Map<number,number>
@@ -87,7 +88,7 @@ export class PagePool{
  }
  feedback(visibility:Visibility,clip:Matrix4,stock:WebGLTexture,w:number,h:number,force=false,leaves=0){
   const {gl,demand,program:p}=this,now=performance.now()
-  if(this.waiting)return
+  if(this.probe.pending)return
   // The same projection matrix can cover a new surface or raster.
   const changed=leaves!==this.leaves||w!==this.pixelWidth||h!==this.pixelHeight
   if(!force&&!probeDue(now-this.observed,changed,this.last,clip.elements))return
@@ -122,19 +123,15 @@ export class PagePool{
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
   gl.readPixels(0,0,demand.w,demand.h,gl.RGBA,gl.UNSIGNED_BYTE,0)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
-  this.waiting=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+  this.probe.submit(gl)
   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT])
  }
+ deferDraw(w:number,h:number,dt:number){
+  return this.probe.pending&&w===this.pixelWidth&&h===this.pixelHeight&&
+   this.probe.deferDraw(performance.now(),this.observed,dt)
+ }
  private collect(){
-  const {gl}=this
-  if(!this.waiting)return
-  const status=gl.clientWaitSync(this.waiting,0,0)
-  if(status===gl.TIMEOUT_EXPIRED)return
-  gl.deleteSync(this.waiting);this.waiting=null
-  if(status===gl.WAIT_FAILED)return
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
-  gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,this.bytes)
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+  if(!this.probe.collect(this.gl,this.read,this.bytes))return
   this.plan.retainTurns=this.thread?.streaming??false
   this.plan.observe(this.bytes)
   // A UHD first view can already need dozens of pages. Fetch those
@@ -299,7 +296,7 @@ export class PagePool{
    this.plan.modified=false
   }
  }
- get busy(){return this.aging||!!this.waiting||this.pending.size>0||this.retryDue(Infinity)}
+ get busy(){return this.aging||this.probe.pending||this.pending.size>0||this.retryDue(Infinity)}
  stats(){
   const {plan}=this
   return {probes:plan.probing,pages:plan.slots.length,drawn:this.rendered,wanted:plan.order.length,
@@ -314,7 +311,7 @@ export class PagePool{
   this.thread?.dispose()
   for(const item of this.ready)close(item)
   this.ready.length=0
-  if(this.waiting)gl.deleteSync(this.waiting)
+  this.probe.dispose(gl)
   gl.deleteBuffer(this.read)
   gl.deleteFramebuffer(this.copy)
   for(const item of [this.index,...this.arrays,this.staging])gl.deleteTexture(item)

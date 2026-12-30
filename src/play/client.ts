@@ -1641,9 +1641,9 @@ export class Client {
       return
     } else return
     this.time += dt
-    this.draw(dt)
+    this.draw(dt, this.free)
   }
-  draw(dt: number) {
+  draw(dt: number, freePlay = false) {
     const r = this.radio!.state,
       low = this.pref.reduced
     const hold = this.controls.holding
@@ -1682,6 +1682,6 @@ export class Client {
       transmitting: r.listening,
       strength: r.level,
       lowMotion: low
-    })
+    }, freePlay)
   }
 }

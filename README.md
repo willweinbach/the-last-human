@@ -27,7 +27,7 @@ For the Blender studio baseline, choose `./tools/restore-media.sh --studio` in p
 
 Open [the local game](http://127.0.0.1:4177/). If that port is busy, use `npm start -- --offline --port 0` and open the address printed in the terminal. Rebuild after changing client code or replacing the film. For development, `npm run dev -- --offline --port 0` serves the source and current artwork.
 
-Choose **Begin shift** in the bottom right to see the opening film. During playback, press **Esc** or select **Skip film** to enter the hall. The ten minutes begin when you enter the hall. Open **Settings** in the top right to adjust graphics, captions, keys and motion. During play, pause to open the **Operator guide** for controls.
+At the Operations desk, choose **Begin Shift** to watch the 35.5-second opening film. Press **Esc** or select **Skip Film** to go straight to the hall. Your ten minutes start when you enter the hall. The gear beside the shift controls opens **Settings** for graphics, captions, keys and motion. During play, pause to open the **Operator Guide**.
 
 Press **P** to pause and study the floor plan. The clock keeps running on the **M** map and while you use the radio. If the page reloads, choose **Resume Shift** in the same tab. The game uses browser session storage for one unfinished shift, including your location, collected evidence, votes and digits. It leaves out your recordings, typed drafts and conversation transcripts. Finishing, confirming **Leave Shift** or starting a new shift clears that checkpoint. Keep the tab open if you plan to come back.
 

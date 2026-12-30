@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {leafPhases,probeDue,UploadWindow} from '../src/scene/page-view.ts'
+import {leafPhases,probeDue,ProbeFence,UploadWindow} from '../src/scene/page-view.ts'
 import {Walking,still} from '../shared/walk.ts'
 import {gates,gateNames,type GateID} from '../shared/site.ts'
 import {newIncident} from '../shared/story/core.ts'
@@ -67,6 +67,95 @@ test('surface or raster changes share the camera throttle and stationary mainten
  assert(probeDue(146,false,fixed,moved))
  assert(!probeDue(1339,false,fixed,fixed))
  assert(probeDue(1340,false,fixed,fixed))
+})
+
+function feedback(){
+ const probe=new ProbeFence(),read={},bytes=new Uint8Array(4)
+ const events:string[]=[]
+ let status=0,sync:object|null=null,bound:object|null=null,available=true,fail=false
+ const gl={
+  SYNC_GPU_COMMANDS_COMPLETE:9,PIXEL_PACK_BUFFER:7,
+  TIMEOUT_EXPIRED:0,WAIT_FAILED:1,CONDITION_SATISFIED:2,ALREADY_SIGNALED:3,
+  fenceSync(kind:number,flags:number){
+   assert.equal(kind,9);assert.equal(flags,0);assert.equal(sync,null)
+   return sync=available?{}:null
+  },
+  clientWaitSync(s:object,flags:number,timeout:number){
+   assert.equal(s,sync);assert.equal(flags,0);assert.equal(timeout,0)
+   return status
+  },
+  deleteSync(s:object){assert.equal(s,sync);sync=null;events.push('delete')},
+  bindBuffer(type:number,b:object|null){
+   assert.equal(type,7);bound=b;events.push(b?'bind':'unbind')
+  },
+  getBufferSubData(type:number,offset:number,to:Uint8Array){
+   assert.equal(bound,read);assert.equal(type,7);assert.equal(offset,0)
+   assert.equal(to,bytes);assert(status>=2)
+   events.push('read')
+   if(fail)throw Error('copy failed')
+   to.set([12,34,56,78])
+  }
+ } as unknown as WebGL2RenderingContext
+ return {
+  probe,events,bytes,
+  submit:(ok=true)=>{available=ok;probe.submit(gl)},
+  collect:(state:number=gl.TIMEOUT_EXPIRED,duration=0,throws=false)=>{
+   status=state;fail=throws
+   const samples=[0,duration]
+   return probe.collect(gl,read,bytes,()=>samples.shift()!)
+  },
+  close:()=>probe.dispose(gl)
+ }
+}
+
+test('a slow probe permits one rest on a later backlog without losing the read or blocking on a fence',()=>{
+ const {submit,collect,probe,events,bytes}=feedback()
+ submit();assert(collect(2,9))
+ assert(!probe.pending)
+ submit();submit()
+ assert(!collect())
+ assert(!probe.deferDraw(162,150,1/90))
+ assert(!collect())
+ assert(!probe.deferDraw(175,150,1/120))
+ assert(probe.deferDraw(182,150,1/60))
+ assert(!collect())
+ assert(!probe.deferDraw(199,150,1/60))
+ assert(probe.pending)
+ assert(collect(3))
+ assert(!probe.pending)
+ assert(!collect())
+ assert.deepEqual(events,Array(2).fill(['delete','bind','read','unbind']).flat())
+ assert.deepEqual([...bytes],[12,34,56,78])
+})
+
+test('a healthy copy, stale pressure, slow display or still never delays the camera',()=>{
+ const {submit,collect,probe}=feedback()
+ submit();assert(collect(3,7.9))
+ submit();collect();collect()
+ assert(!probe.deferDraw(200,150,1/60))
+ assert(collect(2,8))
+ submit();collect();collect()
+ for(const dt of [0,1/40,1/30,.15])assert(!probe.deferDraw(200,150,dt))
+ assert(!probe.deferDraw(704,650,1/60))
+ assert(collect(3))
+})
+
+test('missing, failed and abandoned visibility fences release once without reading stale bytes',()=>{
+ const {submit,collect,probe,close,events}=feedback()
+ submit(false);assert(!probe.pending);assert(!collect())
+ submit();assert(!collect(1));assert(!probe.pending)
+ submit();assert(!collect());close();close()
+ assert(!probe.pending);assert(!collect(3))
+ assert.deepEqual(events,['delete','delete'])
+ submit();assert(collect(2))
+})
+
+test('a failed copy leaves the pixel pack target unbound and the next probe can succeed',()=>{
+ const {submit,collect,probe,events}=feedback()
+ submit();assert.throws(()=>collect(2,8,true),/copy failed/)
+ assert(!probe.pending)
+ assert.deepEqual(events,['delete','bind','read','unbind'])
+ submit();assert(collect(3))
 })
 
 test('a sustained native queue starts with a pair and stays within three pages every two frames',()=>{

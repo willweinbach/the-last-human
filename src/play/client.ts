@@ -491,7 +491,7 @@ export class Client {
       if (!this.camera) {
         const camera = await Camera.ready(this.canvas, this.pref.quality, progress, {
           fourK, sizing: this.sizing, direct: this.status === 'wait' && !this.recovering,
-          overlap: this.status === 'opening' && !this.recovering
+          duringFilm: () => generation === this.generation && this.status === 'opening' && !this.recovering
         })
         if (generation !== this.generation) {
           camera.dispose()

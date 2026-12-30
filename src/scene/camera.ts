@@ -14,6 +14,7 @@ import {finalMinute} from './set.ts'
 import {probes,type Grid} from '../../shared/probe.ts'
 import {basis} from '../../shared/walk.ts'
 import {prepareScene,startEarly} from './open-scene.ts'
+import {prepareUnderFilm,type SceneSetup} from './first-frame.ts'
 import {prepare,required,type Bundle,type Textures,type Quality,type GL,type Progress} from './assets.ts'
 import {Rig,type Shot} from './set.ts'
 export {Rig}
@@ -31,6 +32,7 @@ import shineFS from './light.frag?raw'
 import finishFS from './finish.frag?raw'
 export type {Shot,Quality}
 type Options={fourK?:boolean;sizing?:Sizing;scale?:number;exposure?:number;lux?:number;glow?:number;mirror?:boolean;detail?:number;contact?:boolean;aa?:number;gloss?:number;pages?:boolean}
+type LoadOptions=Options&{direct?:boolean;duringFilm?:()=>boolean}
 const defineShader=(source:string,...defs:string[])=>
  defs.length?source.replace('#version 300 es','#version 300 es\n'+defs.map(d=>'#define '+d).join('\n')):source
 const isIdentityPose=(pose:Matrix4,id:Matrix4)=>{
@@ -42,7 +44,7 @@ const isIdentityPose=(pose:Matrix4,id:Matrix4)=>{
 }
 const vertexMode=()=>typeof location==='undefined'?null:new URLSearchParams(location.search).get('motion17')
 type Mesh=ReturnType<typeof geometry>
-type Staged={geo?:Mesh;check?:ReturnType<typeof faceCheck>;records?:Records}
+type Staged=SceneSetup<Mesh,Records>
 function releaseMesh(gl:GL,mesh:Mesh){
  for(const view of mesh.views)gl.deleteVertexArray(view)
  for(const buffer of mesh.buffers)gl.deleteBuffer(buffer)
@@ -212,7 +214,7 @@ export class Camera {
    this.corner=ext
   }
  }
- static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,{direct=false,overlap=false,...opts}:Options&{direct?:boolean;overlap?:boolean}={},cached?:Bundle){
+ static async ready(canvas:HTMLCanvasElement,q:Quality,on:Progress,{direct=false,duringFilm,...opts}:LoadOptions={},cached?:Bundle){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'})
   if(!gl)throw Error('Enable WebGL 2 to enter the facility.')
   on(.04,'Opening Kestrel')
@@ -220,7 +222,7 @@ export class Camera {
   const staged:Staged={}
   try{
    // Keep the compact retry and touch-first path at their previous peak.
-   const early=q!=='compact'&&startEarly(direct||overlap,document.hidden,navigator)
+   const early=q!=='compact'&&startEarly(direct||!!duringFilm?.(),document.hidden,navigator)
    const [b,tex]=await prepareScene(on,cached,early,(source,controller,report)=>{
     const pulse:Progress=(v,m)=>{
      if(controller.signal.aborted)return
@@ -255,6 +257,10 @@ export class Camera {
     if(vertexMode()!=='0')staged.check=faceCheck(bundle.vertices,bundle.indices)
    })
    on(.93,'Focusing the camera')
+   if(pending&&duringFilm){
+    await prepareUnderFilm(staged,()=>!document.hidden&&duringFilm(),
+     ()=>geometry(gl,b,b.visibilityPlan?.pages),()=>new Records(gl,false,b.level.lamps))
+   }
    const c=new Camera(canvas,gl,q,b,tex,opts,pages,staged)
    const error=gl.getError()
    if(error!==gl.NO_ERROR)throw Error('Graphics initialization failed ('+error+').')

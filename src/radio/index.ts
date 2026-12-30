@@ -122,7 +122,7 @@ export class Radio {
  private airing?:Beat
  private own=new WeakSet<Beat>()
  private greeted=new Set<Agent>()
- private afterAnnouncement?:Agent
+ private pendingGreeting?:{id:Agent;line?:string}
  private suspendedAt=0
  private advancedBy=0
  private parked=new WeakMap<Beat,number>()
@@ -297,14 +297,7 @@ export class Radio {
    return
   }
   this.arrival?.select()
-  // The PA has the floor. Remember only the last deliberate selection.
-  // Wait to compose a greeting until the line actually opens. Tuning
-  // past someone must not create a call or change their conversation.
-  this.afterAnnouncement=undefined
-  if(id&&greet&&this.options.opening?.air().announcing){
-   this.afterAnnouncement=id
-   greet=false
-  }
+  this.pendingGreeting=undefined
   // A number key can pick up an unsolicited transmission while its
   // audio is still connecting, playing or waiting to be read. Keep the
   // same line and subtitle. A deliberate change away still hangs up.
@@ -318,6 +311,14 @@ export class Radio {
   tune(this.s,id)
   if(id&&greet&&!this.greeted.has(id)&&!this.s.people[id].history.some(h=>h.speaker==='you')&&
      !this.s.log.some(e=>e.from===id&&e.signal==='contact')){
+   // Keep the last dial selection separate from incoming calls. Wait
+   // for clear air before writing history or replacing an unanswered lead.
+   const bed=this.options.opening?.air()
+   if(this.delivering||bed?.announcing||bed?.recording||this.arrival&&!this.arrival.quiet){
+    this.pendingGreeting={id,line:greeting}
+    this.changed()
+    return
+   }
    this.greeted.add(id)
    const m=this.s.people[id]
    const returningCall=m.history.some(h=>h.speaker===id&&h.via==='wire')
@@ -332,13 +333,12 @@ export class Radio {
    radioBeat(this.s,id,line,undefined,'contact')
    const beat=this.s.log.at(-1)!
    this.own.add(beat)
-   if(this.delivering||this.arrival&&(!this.arrival.quiet||this.options.opening?.air().recording))this.pending.push(beat)
-   else this.cue(id,line)
+   this.cue(id,line)
   }
   this.changed()
  }
  private begin(kind:Turn['kind'],id:Agent,words='') {
-  if(kind!=='cue')this.afterAnnouncement=undefined
+  if(kind!=='cue')this.pendingGreeting=undefined
   const cut=this.submitted
   const availableAtSend=kind==='text'?this.s.inventory.slice():[]
   this.interrupt()
@@ -1084,16 +1084,16 @@ export class Radio {
    this.cue(e.from,e.text,e)
    return
   }
-  if(intro&&bed){
-   const picked=this.afterAnnouncement
-   if(picked){
-    this.afterAnnouncement=undefined
-    const m=this.s.people[picked]
-    if(this.s.active===picked&&!m.turns&&m.stance==='connect'){
-     this.tune(picked)
-     if(this.current||this.state.output)return
-    }
+  const picked=this.pendingGreeting
+  if(picked){
+   this.pendingGreeting=undefined
+   const m=this.s.people[picked.id]
+   if(this.s.active===picked.id&&!m.turns&&m.stance==='connect'){
+    this.tune(picked.id,true,picked.line)
+    if(this.current||this.state.output)return
    }
+  }
+  if(intro&&bed){
    const call=intro.take(bed)
    if(call){
     radioBeat(this.s,call.id,call.text,undefined,call.signal)

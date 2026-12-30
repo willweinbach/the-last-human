@@ -11,14 +11,14 @@ import {hospitalGreeting} from '../shared/story/conversation.ts'
 import {Radio} from '../src/radio/index.ts'
 import {Sound} from '../src/audio/index.ts'
 
-function driver(t:TestContext){
+function driver(t:TestContext,{alarm=true}={}){
   let now=10
   t.mock.method(performance,'now',()=>now)
   return (seed:number,first=true)=>{
     const s=newIncident(seed),w=new Walking([]),sound=new Sound(s,{muted:true})
     const radio=new Radio(s,{localText:true,audible:false,opening:{first,air:()=>sound.air}})
     radio.tune('ada',false)
-    sound.openingAlarm()
+    if(alarm)sound.openingAlarm()
     const play=()=>sound.action('call',{success:true,message:''},'play')
     const step=(dt=.25)=>{
       now+=1000*dt
@@ -87,6 +87,65 @@ test('a channel selected during the alarm opens once on the last choice, after t
     close()
   }
 })
+test('switching twice during a greeting leaves Talk and the transcript on the final pick',t=>{
+  const run=driver(t,{alarm:false})
+  for(const first of agents)for(const via of agents)for(const last of agents){
+    if(via===last)continue
+    const {s,radio,step,until,close}=run(41)
+    try{
+      radio.tune(first)
+      step(.55)
+      radio.tune(via)
+      step(.15)
+      radio.tune(last)
+      until(3.7)
+      const caller=radio.arrival?.answer
+      assert.equal(caller??s.active,last,[first,via,last].join(' → '))
+      assert.equal(s.active,last)
+      const contacts=()=>s.log.filter(e=>e.signal==='contact').map(e=>e.from)
+      assert.deepEqual(contacts(),first===last?[first]:[first,last])
+      if(via!==first){
+        assert.deepEqual(s.people[via].history,[])
+        assert(!radio.arrival?.checkpoint().introduced.includes(via))
+      }
+      if(caller)radio.tune(caller,false)
+      assert(radio.send('What happened to June?'))
+      assert.equal(s.people[last].turns,1)
+      assert.equal(s.people[via].turns,0)
+      if(via!==first){
+        radio.tune(via)
+        until(6)
+        assert.equal(radio.state.from,via)
+        assert.equal(contacts().filter(id=>id===via).length,1)
+        assert.equal(s.people[via].history.length,1)
+      }
+    }finally{close()}
+  }
+})
+
+test('passing through a channel leaves its genuine incoming question available to answer',t=>{
+  const {s,radio,step,until,close}=driver(t,{alarm:false})(41)
+  t.after(close)
+  radio.tune('ada')
+  step()
+  const question='Can you hear me?'
+  radioBeat(s,'atlas',question,undefined,'lead')
+  step()
+  radio.tune('atlas')
+  step(.15)
+  radio.tune('eve')
+  until(2)
+  assert.equal(s.active,'eve')
+  assert.equal(radio.state.output,question)
+  assert.equal(radio.arrival?.answer,'atlas')
+  radio.tune(radio.arrival?.answer,false)
+  assert(radio.send('Yes.'))
+  until(10)
+  assert.equal(s.people.atlas.turns,1)
+  assert.equal(s.people.atlas.history.filter(h=>h.via==='wire').length,1)
+  assert.deepEqual(s.people.eve.history,[])
+})
+
 test('an early question gets a reply without a delayed greeting',t=>{
   const {s,radio,sound,until,close}=driver(t)(41)
   until(4)

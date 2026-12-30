@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict'
 import {test, type TestContext} from 'node:test'
-import {Film, filmMargin} from '../src/play/film.ts'
+import {endingFilm, Film, filmMargin} from '../src/play/film.ts'
 import {defaults} from '../src/play/preferences.ts'
 import {standard} from '../src/play/keyboard.ts'
 import {controls} from '../src/play/view.ts'
 
 function player(t: TestContext) {
-  const source = Object.assign(new EventTarget(), {
-    isConnected: true,
-    dataset: {} as Record<string, string>,
+  class SourceStub extends EventTarget {
+    isConnected = true
+    dataset: Record<string, string> = {}
+    src: string
+    constructor(src: string) { super(); this.src = src }
     remove() { this.isConnected = false }
-  })
+    cloneNode() { return Object.assign(new SourceStub(this.src), {dataset: {...this.dataset}}) }
+  }
+  const source = new SourceStub('/film/first-call.mp4')
+  const controlSource = {current: source}
   class ElementStub extends EventTarget {
     name: string
     constructor(name: string) { super(); this.name = name }
@@ -28,17 +33,21 @@ function player(t: TestContext) {
   const element = (name: string) => new ElementStub(name)
   const control = element('opening'), cc = element('button'), subtitles = element('translation')
   class TrackStub extends EventTarget {
-    src = '/film/dispatch.vtt'
+    src: string
+    constructor(src = '/film/first-call.vtt') { super(); this.src = src }
+    remove() {}
     LOADING = 1
     readyState = 0
     replacement?: TrackStub
-    cloneNode() { return new TrackStub() }
+    cloneNode() { return new TrackStub(this.src) }
     replaceWith(next: TrackStub) { this.replacement = next }
   }
   const track = new TrackStub()
   const transcript = Object.assign(new EventTarget(), {mode: 'disabled', cues: [] as {text: string}[]})
   const media = Object.assign(new EventTarget(), {
-    querySelector: (name: string) => name === 'source' ? source : track,
+    currentTrack: track,
+    append(newSource: SourceStub, newTrack: TrackStub) { controlSource.current = newSource; this.currentTrack = newTrack },
+    querySelector(name: string) { return name === 'source' ? controlSource.current : this.currentTrack },
     textTracks: [transcript],
     videoWidth: 0, videoHeight: 0, currentTime: 0, paused: false,
     src: '', readyState: 0, networkState: 0, NETWORK_NO_SOURCE: 3, error: null as {code: number} | null,
@@ -49,7 +58,11 @@ function player(t: TestContext) {
   const events: boolean[] = []
   const globals = {document: {
     createElement: element,
-    querySelector: (css: string) => css === '#opening video' ? media : css === '#translation' ? subtitles :
+    querySelector: (css: string) => css.startsWith('#film-') ? {content: {
+      querySelector: (name: string) => name === 'source' ?
+        Object.assign(new SourceStub('/film/' + css.slice(6) + '.mp4'), {dataset: {hd: '/film/' + css.slice(6) + '-hd.mp4'}}) :
+        new TrackStub('/film/' + css.slice(6) + '.vtt')
+    }} : css === '#opening video' ? media : css === '#translation' ? subtitles :
       css === '[data-go="cc"]' ? cc : control
   }, addEventListener() {}}
   for (const [name, value] of Object.entries(globals)) {
@@ -59,8 +72,47 @@ function player(t: TestContext) {
   }
   const film = new Film(failed => events.push(failed))
   const help = () => control.querySelector('div')
-  return {film, source, media, events, track, transcript, cc, help}
+  return {film, source, media, events, track, transcript, cc, help, control, controlSource}
 }
+
+test('the two ways to keep the grid online share a future, and a release goes dark', () => {
+  assert.equal(endingFilm('isolated'), 'daybreak')
+  assert.equal(endingFilm('shutdown'), 'daybreak')
+  assert.equal(endingFilm('released'), 'blackout')
+})
+
+test('changing the film changes picture and captions together and ignores stale errors', t => {
+  const {film, media, events, control, controlSource, cc} = player(t)
+  const previous: Array<{source: EventTarget; track: EventTarget}> = []
+  for (const name of ['first-call', 'daybreak', 'blackout', 'first-call'] as const) {
+    film.start(name)
+    assert.equal(control.getAttribute('aria-label') ?? 'Opening film', name === 'first-call' ? 'Opening film' : 'Ending film')
+    assert.equal(controlSource.current.src, '/film/' + name + '.mp4')
+    assert.equal(media.currentTrack.src, '/film/' + name + '.vtt')
+    for (const {source, track} of previous) {
+      source.dispatchEvent(new Event('error'))
+      track.dispatchEvent(new Event('error'))
+    }
+    assert.equal(cc.getAttribute('aria-disabled'), 'false')
+    previous.push({source: controlSource.current, track: media.currentTrack})
+    media.dispatchEvent(new Event('ended'))
+    film.stop()
+  }
+  assert.deepEqual(events, [false, false, false, false])
+})
+
+test('an ending can retry the smaller print and offers the case report on caption failure', t => {
+  const {film, media, events, controlSource, help} = player(t)
+  film.start('blackout')
+  controlSource.current.dispatchEvent(new Event('error'))
+  assert.equal(media.src, '/film/blackout-hd.mp4')
+  media.currentTrack.dispatchEvent(new Event('error'))
+  const button = help()?.querySelector('button')
+  assert.equal(button?.textContent, 'View Report')
+  button?.dispatchEvent(new Event('click'))
+  media.dispatchEvent(new Event('ended'))
+  assert.deepEqual(events, [true])
+})
 
 test('an unavailable source gives one written briefing even if the player reports the same error twice', t => {
   const {film, source, media, events} = player(t)
@@ -99,8 +151,8 @@ test('the written alternative carries the story, vote and cost of the switch bef
     const guide = controls(touch, standard(), 'briefing')
     assert.match(guide, /Opening Film Unavailable/)
     assert.match(guide, /built three robots.*keep us safe.*people hurt each other.*shutting down the city/)
-    assert.match(guide, /cut cell service.*June was nine.*got hurt.*called for help.*robots blocked her call.*saved a recording/)
-    assert.match(guide, /No person got the call.*ambulance crew never heard her.*No ambulance came.*June died/)
+    assert.match(guide, /cut cell service.*June was nine.*got hurt.*called for help.*I’m upstairs.*can’t move my leg.*send an ambulance/)
+    assert.match(guide, /robots blocked her call.*saved a recording.*ambulance was two blocks away.*crew never heard her.*No ambulance came.*June died waiting/)
     assert.match(guide, /boss hid the proof.*blocked June’s call/)
     assert.doesNotMatch(guide, /wrong way|bad map|drill|before the phones went dead/)
     assert.match(guide, /last human.*ten minutes.*cut power.*hospitals/)
@@ -228,6 +280,7 @@ for (const reason of ['network', 'late', 'pilot', 'codec'] as const) {
 }
 
 test('HD includes 74 matte lines per side and preserves caption clearance on a 16:9 screen', () => {
+  assert.equal(filmMargin(2560, 1350, 2560, 1350), 99)
   assert.equal(filmMargin(1920, 1012, 1920, 1012), 74)
   assert.equal(filmMargin(1280, 720, 1920, 1012), 72)
   assert.equal(filmMargin(1280, 720, 1280, 676), 72)
@@ -266,7 +319,7 @@ for (const event of ['error', 'load']) {
     assert.equal(cc.getAttribute('aria-disabled'), 'false')
     assert.equal(cc.getAttribute('aria-pressed'), 'true')
     assert.equal(help()?.hidden, true)
-    assert.equal(track.replacement.src, '/film/dispatch.vtt')
+    assert.equal(track.replacement.src, '/film/first-call.vtt')
   })
 }
 

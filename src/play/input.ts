@@ -170,7 +170,7 @@ export class Input {
       else if (index >= 12 && index <= 15) focusCycle(recovery, index === 12 || index === 14)
       return
     }
-    if (stage === 'opening') {
+    if (stage === 'opening' || stage === 'epilogue') {
       if (index === 0 || index === 9) this.h.go('playback')
       if (index === 1) this.h.go('skip-film')
       if (index === 2) this.h.go('cc')

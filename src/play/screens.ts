@@ -452,9 +452,11 @@ export function report(s: Story, previous?: ShiftRecord, current = shiftResult(s
   return `<div class="report-art ${id ?? 'human'}" aria-hidden="true"></div>
     <div class="report scroll" tabindex="0" ${id ? tint(id) : ''}>
     <div class="report-title">
-      <div class="code">${esc(titleCase(a.label))} &nbsp; / &nbsp; ${a.time}</div>
+      <div class="code">Shift Report · ${esc(s.case.deadline)}<br>${esc(titleCase(a.label))} &nbsp; / &nbsp; ${a.time} left</div>
       <h2 tabindex="-1">${esc(titleCase(a.title))}</h2>
       <p>${esc(a.short)}</p>
+      <button class="minor watch-ending" data-go="watch-ending"><span aria-hidden="true">▶</span> Watch Ending</button>
+      <p role="status" data-film-notice hidden></p>
       <blockquote>“${esc(a.line)}”</blockquote>
       <small>${id ? agentName(id) : 'Operator ' + s.callsign}</small>
     </div>

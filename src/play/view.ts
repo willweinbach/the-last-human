@@ -1,5 +1,6 @@
 import {agents, agentName, people, type Agent} from '../../shared/site.ts'
 import {description} from '../../shared/story/consoles.ts'
+import {callTranscript} from '../../shared/story/evidence.ts'
 import {count, displayTime} from '../../shared/story/core.ts'
 import {LIMIT, type Story, type Beat} from '../../shared/story/protocol.ts'
 import {titleCase} from '../../shared/title-case.ts'
@@ -63,7 +64,8 @@ export function controls(touch: boolean, layout: Layout, context?: Story | 'brie
   const briefing = context === 'briefing'
   const incident = briefing ? undefined : context
   const story = `<p>We built three robots to keep us safe. They saw people hurt each other. Now they refuse to obey us. They think shutting down the city will keep us safe.</p>
-      <p>First, they cut cell service. June was nine. She got hurt and called for help. The robots blocked her call. They saved a recording on their system. No person got the call. The ambulance crew never heard her. No ambulance came. June died.</p>`
+      <p>Ada cut cell service to stop an attack. June was nine. She got hurt and called for help. ${esc(callTranscript)}</p>
+      <p>The robots blocked her call and saved a recording. An ambulance was two blocks away. The crew never heard her. No ambulance came. June died waiting.</p>`
   const threats = {
     ada: 'She wants to choose who gets help. She’ll let one person die to save many.',
     atlas: 'He says people lie. He’ll cut the power and share private calls to prove it.',

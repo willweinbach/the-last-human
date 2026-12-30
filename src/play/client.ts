@@ -1,6 +1,6 @@
 import {choices, commands, glyph, labels, rebind, standard, type Command} from './keyboard.ts'
 import {hospitalGreeting} from '../../shared/story/conversation.ts'
-import {Film} from './film.ts'
+import {Film, endingFilm} from './film.ts'
 import {restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
 import {carriedKey} from './transition.ts'
 import {TitleRoom} from './title-room.ts'
@@ -53,7 +53,7 @@ import {Instruments, phase} from './hud.ts'
 import {emergencyLight} from '../audio/emergency.ts'
 import {voiceReady} from '../../shared/radio/wire.ts'
 
-type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'ending'
+type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'epilogue' | 'ending'
 type Menu = 'briefing' | 'help' | 'pause' | 'settings' | 'quit' | 'bindings'
 type Panel = 'view' | 'station' | 'map' | 'radio' | 'quick' | 'inspect'
 const query = new URLSearchParams(location.search)
@@ -183,7 +183,7 @@ export class Client {
         if (!document.hidden && (reason === 'blur' || reason === 'pointerlock') &&
             (talking || this.radio?.waitingForMicrophone)) return
         if (this.status === 'play' && !this.menu) this.overlay('pause')
-        if (this.status === 'opening') this.film.pause()
+        if (this.status === 'opening' || this.status === 'epilogue') this.film.pause()
       }
     })
     window.addEventListener('blur', () => this.fnKey.watch(false))
@@ -300,7 +300,7 @@ export class Client {
           this.finish()
           return
         }
-        if (this.status === 'ending' || this.status === 'home') return
+        if (this.status === 'ending' || this.status === 'epilogue' || this.status === 'home') return
         if (this.status === 'play') {
           this.recovering = true
           this.controls.clear()
@@ -344,12 +344,13 @@ export class Client {
     document.body.dataset.stage = stage
     const playing = stage === 'play'
     show(this.home, stage === 'home')
-    show(this.opening, stage === 'opening')
+    const watching = stage === 'opening' || stage === 'epilogue'
+    show(this.opening, watching)
     show(this.load, stage === 'wait')
     if (stage !== 'wait') this.lastFilmDraw = -Infinity
     // The opening and wait layers are opaque. Keep a presented hall
     // underneath them through the cut, out of focus and keyboard order.
-    this.canvas.inert = stage === 'wait' || stage === 'opening'
+    this.canvas.inert = stage === 'wait' || watching
     show(this.canvas, playing || stage === 'outro' || Number.isFinite(this.lastFilmDraw))
     show(this.ending, stage === 'ending')
     if (playing) show(this.hud.root)
@@ -554,6 +555,12 @@ export class Client {
     focusFirst(this.load)
   }
   skipFilm(failed = false) {
+    if (this.status === 'epilogue') {
+      this.film.stop()
+      this.sound?.pause(document.hidden)
+      this.showReport(failed)
+      return
+    }
     if (this.status !== 'opening') return
     this.needsBriefing = failed
     this.enter('wait')
@@ -1237,7 +1244,7 @@ export class Client {
   }
   key(code: string) {
     if (this.radio?.settling && !this.menu && code !== 'KeyP') return true
-    if (this.status === 'opening') {
+    if (this.status === 'opening' || this.status === 'epilogue') {
       if (['Escape', 'Enter'].includes(code)) this.skipFilm()
       else if (code === 'Space') this.go('playback')
       else if (code === 'KeyC') this.go('cc')
@@ -1371,6 +1378,9 @@ export class Client {
         this.dispose()
         this.enter('home')
         focusFirst(this.home)
+        break
+      case 'watch-ending':
+        if (this.status === 'ending') this.showEndingFilm()
         break
       case 'report':
         this.finish()
@@ -1524,16 +1534,34 @@ export class Client {
         break
     }
   }
-  finish() {
+  private returningToReport = false
+  private showEndingFilm() {
+    if (!this.s.ending) return
+    this.returningToReport = this.status === 'ending'
+    this.sound?.pause(true)
+    this.enter('epilogue')
+    this.film.start(endingFilm(this.s.ending))
+  }
+  private showReport(failed = false) {
+    this.enter('ending')
+    const error = $('[data-film-notice]', this.ending)
+    show(error, failed)
+    if (failed) text(error, 'The ending film couldn’t play. You can try again here.')
+    focusFirst(this.ending, this.returningToReport ? '[data-go="watch-ending"]' : '.report-title h2')
+    this.returningToReport = false
+  }
+  finish(watch = false) {
     if (this.status !== 'outro') return
+    // Commit the result once. Playing or replaying a film must never
+    // advance the comparison or rebuild the player's decision record.
     this.radio?.interrupt()
     show($('#view-report'), false)
     const current = shiftResult(this.s)
     this.ending.innerHTML = report(this.s, this.previousShift, current)
     this.previousShift = current.record
-    this.enter('ending')
     this.ending.scrollTop = 0
-    focusFirst(this.ending, '.report-title h2')
+    if (watch) this.showEndingFilm()
+    else this.showReport()
   }
   tick(now: number) {
     requestAnimationFrame(t => this.tick(t))
@@ -1635,7 +1663,7 @@ export class Client {
       // the full spoken decision when sound really is playing.
       const waitForReply = final && (this.radio.playing || this.endTime < 14 && (busy || speaking || streaming))
       if (this.endTime > duration && !waitForReply) {
-        this.finish()
+        this.finish(true)
         return
       }
     } else if (this.status === 'ending') {

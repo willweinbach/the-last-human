@@ -1,6 +1,6 @@
 /**
  * Run against a built game served with --offline --port 0.
- * node tools/gameplay/playtest.mjs http://127.0.0.1:PORT/ [votes switch clues pad dispatch assisted blackout]
+ * node tools/gameplay/playtest.mjs http://127.0.0.1:PORT/ [votes switch clues pad dispatch assisted reels blackout]
  *
  * Default: five short paths. Opt into the two-press switch with "assisted"
  * or the full film and real ten-minute shift with "blackout". Each gets a
@@ -16,7 +16,7 @@ import {path, protocol} from '../../shared/radio/wire.ts'
 import {approach, markedMap} from './walk.mjs'
 
 const [origin,...requested] = process.argv.slice(2)
-const scenarios = {votes, switch:shutdown, clues, pad, dispatch, assisted, blackout}
+const scenarios = {votes, switch:shutdown, clues, pad, dispatch, assisted, reels, blackout}
 const selected = requested.length ? requested : ['votes','switch','clues','pad','dispatch']
 assert.match(origin ?? '', /^http:\/\/127\.0\.0\.1:\d{1,5}\/?$/, 'Supply an offline loopback game URL')
 assert(selected.every(name => Object.hasOwn(scenarios,name)) && new Set(selected).size === selected.length,
@@ -51,6 +51,26 @@ try {
     }
   }
 } finally {await browser.close()}
+
+// Record decoder statistics before the player releases its source. The
+// media events are observed in capture, without changing playback speed.
+async function observeMovie(movie) {
+  return movie.evaluate(v=>new Promise((resolve,reject)=>{
+    const started=performance.now(), at=v.currentTime
+    const timer=setTimeout(()=>reject(Error('Film did not play to its natural end')),48000)
+    const waits=[]
+    const waiting=()=>{if(v.currentTime>0)waits.push(v.currentTime)}
+    v.addEventListener('waiting',waiting)
+    v.addEventListener('ended',()=>{
+      clearTimeout(timer)
+      v.removeEventListener('waiting',waiting)
+      const quality=v.getVideoPlaybackQuality()
+      resolve({path:new URL(v.currentSrc).pathname, duration:v.duration,
+        observedSeconds:(performance.now()-started)/1000, fromTime:at,
+        totalFrames:quality.totalVideoFrames, dropped:quality.droppedVideoFrames, waits})
+    },{capture:true,once:true})
+  }))
+}
 
 function operator(page, report) {
   page.setDefaultTimeout(10000)
@@ -127,7 +147,38 @@ function operator(page, report) {
   }
   async function ending(label,...findings) {
     const panel = visible('#ending')
-    await panel.waitFor({timeout:35000})
+    // Play through to a real outcome. Let the natural end fire on the
+    // unassisted routes. Exercise skip for the remaining combinations.
+    const movie=page.locator('#opening video')
+    const expected=label==='blackout'?'blackout':'daybreak'
+    await visible('#opening').waitFor({timeout:45000})
+    await page.waitForFunction(()=>document.querySelector('#opening video').currentTime>.85,
+      undefined,{timeout:15000})
+    const info=await movie.evaluate(v=>({
+      duration:v.duration,
+      file:new URL(v.currentSrc).pathname,
+      captions:new URL(v.querySelector('track').src).pathname
+    }))
+    assert.equal(info.duration,30)
+    assert.equal(info.file,'/film/'+expected+'.mp4')
+    assert.equal(info.captions,'/film/'+expected+'.vtt')
+    assert.equal(await save(),null)
+    await mark('epilogue-'+expected)
+    if(['votes','blackout'].includes(report.name)){
+      report.endingPlayback=await observeMovie(movie)
+      assert.equal(report.endingPlayback.path,info.file)
+      assert.equal(report.endingPlayback.duration,30)
+    }else await press('Escape')
+    await panel.waitFor({timeout:50000})
+    assert.equal(await visible('[data-film-notice]').count(),0)
+    const original=await panel.innerText()
+    await go('watch-ending')
+    await visible('#opening').waitFor()
+    await page.waitForFunction(()=>document.querySelector('#opening video').currentTime>.35)
+    await go('skip-film')
+    await panel.waitFor()
+    assert.equal(await panel.innerText(),original)
+    assert.equal(await page.evaluate(()=>document.activeElement?.dataset.go),'watch-ending')
     await mark(label)
     const text = await panel.innerText()
     for(const expected of findings) assert.match(text,expected)
@@ -175,7 +226,7 @@ async function twoNos(game,patched=false) {
   await mark('decision')
   await ask('Vote no.',true)
   await ending('votes',/two no votes/i,/lights stayed on/i,/Ada and Atlas voted no/i,
-    patched?/backup route passed the test/i:/calls are still at risk/i,/case seed\s+41/i)
+    patched?/backup route passed the test/i:/calls were still at risk/i,/case seed\s+41/i)
 }
 
 async function dispatch(game) {
@@ -268,19 +319,85 @@ async function votes(game) {
   assert.equal((await save()).seed,fresh.seed)
 }
 
+// Failure and retry must leave the actual result and its case history intact.
+// Abort assets in the browser so we can repeat the scenario on a normal build.
+async function reels(game) {
+  const {page,go,visible,mark,begin,save,button} = game
+  const attempts = []
+  let outage = 'offline'
+  await page.route(/\/film\/(?:daybreak|blackout)(?:-hd)?\.(mp4|vtt)(?:\?|$)/, route=>{
+    const file = new URL(route.request().url()).pathname.split('/').at(-1)
+    attempts.push(file)
+    if (outage==='offline' ||
+        outage==='reduced' && (file==='daybreak.mp4' || file==='daybreak.vtt')) return route.abort()
+    return route.continue()
+  })
+  await begin(41)
+  assert.deepEqual(attempts,[], 'Ending media should be dormant during the opening')
+  const panel = visible('#ending')
+  const movie = page.locator('#opening video')
+  const notice = visible('[data-film-notice]')
+  const waitForPicture = () => page.waitForFunction(()=>document.querySelector('#opening video').currentTime>.75)
+  await twoNos({...game, ending:async (label,...findings)=>{
+    await notice.waitFor({timeout:45000})
+    const result = await panel.innerText()
+    for (const fact of findings) assert.match(result,fact)
+    assert.match(await notice.innerText(),/ending film couldn’t play/i)
+    assert(attempts.includes('daybreak.mp4') && attempts.includes('daybreak-hd.mp4'))
+    assert.equal(await save(),null)
+    await mark('film-offline')
+
+    outage = 'reduced'
+    await go('watch-ending')
+    await waitForPicture()
+    assert.equal(await movie.evaluate(v=>new URL(v.currentSrc).pathname),'/film/daybreak-hd.mp4')
+    await visible('.film-help').waitFor()
+    assert.match(await visible('.film-help').innerText(),/subtitles unavailable/i)
+    assert.equal(await button('cc').getAttribute('aria-disabled'),'true')
+    await mark('film-hd')
+    await visible('.film-help button').click()
+    await panel.waitFor()
+    assert.equal(await page.evaluate(()=>document.activeElement?.dataset.go),'watch-ending')
+
+    outage = 'none'
+    await go('watch-ending')
+    await waitForPicture()
+    assert.equal(await movie.evaluate(v=>new URL(v.currentSrc).pathname),'/film/daybreak.mp4')
+    await visible('#translation').waitFor()
+    assert.match(await visible('#translation').innerText(),/wife just collapsed/i)
+    await go('playback')
+    await go('cc')
+    assert.equal(await button('cc').getAttribute('aria-pressed'),'false')
+    await go('cc')
+    assert.equal(await button('cc').getAttribute('aria-pressed'),'true')
+    await go('skip-film')
+    await panel.waitFor()
+    assert.equal(await notice.count(),0)
+    for (const fact of findings) assert.match(await panel.innerText(),fact)
+    assert.equal(await save(),null)
+    assert(attempts.every(file=>file.startsWith('daybreak')))
+    await mark('film-recovered')
+  }})
+}
+
 async function blackout(game) {
   const {page,home,save,mark,ending,go,hall,visible,timer} = game
   await home(41)
   await go('start')
   await page.waitForFunction(()=>Number.isFinite(document.querySelector('video')?.duration))
   const duration=await page.locator('video').first().evaluate(v=>v.duration)
-  assert(Math.abs(duration-35.5)<.2,'Check the opening print')
-  for(const seconds of [2,Math.floor(duration/2),Math.floor(duration)-2]) {
-    await page.waitForFunction(t=>document.querySelector('video').currentTime>=t,seconds,
-      {timeout:55000,polling:200})
-    assert.equal(await save(),null,'Incident started before the film ended')
-    await mark('film-'+seconds)
+  assert(Math.abs(duration-30)<.001,'Check the opening print')
+  async function checkStart(){
+    for(const seconds of [2,Math.floor(duration/2),Math.floor(duration)-2]){
+      await page.waitForFunction(t=>document.querySelector('video').currentTime>=t,seconds,
+        {timeout:45000,polling:200})
+      assert.equal(await save(),null,'Incident started before the film ended')
+      await mark('film-'+seconds)
+    }
   }
+  const [opening]=await Promise.all([observeMovie(page.locator('#opening video')),checkStart()])
+  assert.equal(opening.path,'/film/first-call.mp4')
+  game.report.openingPlayback=opening
   await hall()
   const start = Date.now()
   assert.match(await timer(),/^(10:00|09:5[89])$/)

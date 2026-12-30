@@ -5,6 +5,8 @@ test('Begin Shift can be pressed twice without skipping or pausing the film',()=
  for(const key of ['Enter','NumpadEnter','Space']){
   assert(carriedKey('opening',1200,key,true))
   assert(carriedKey('opening',1499,key))
+  assert(carriedKey('epilogue',1499,key))
+  assert(!carriedKey('epilogue',1500,key))
   assert(!carriedKey('opening',1500,key))
   assert(!carriedKey('home',0,key))
   assert(!carriedKey('play',0,key))

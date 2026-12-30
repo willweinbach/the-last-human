@@ -1,14 +1,24 @@
 import {displayTime} from '../../shared/story/core.ts'
 import {$, text, show} from './view.ts'
 import type {Preferences} from './preferences.ts'
+import type {Outcome} from '../../shared/story/protocol.ts'
 
-/** The DCI master carries black mattes above and below the 1844-line
- * picture. Account for both the encoded matte and the player's own bars. */
+export type FilmName = 'first-call' | 'daybreak' | 'blackout'
+
+// Both ways to keep the lights on lead to the same city five years later.
+// The report preserves who survived and what the operator promised.
+export function endingFilm(outcome: Outcome): FilmName {
+  return outcome === 'released' ? 'blackout' : 'daybreak'
+}
+
+/** Preserve the active 20:9 picture. The mattes inside each file and the
+ * player's own bars both contribute to the space available for captions. */
 export function filmMargin(width: number, height: number, videoWidth: number, videoHeight: number) {
   if (!videoWidth || !videoHeight) return 0
   const scale = Math.min(width / videoWidth, height / videoHeight)
   const active =
     videoWidth === 4096 && videoHeight === 2160 ? 1844 :
+    videoWidth === 2560 && videoHeight === 1350 ? 1152 :
     videoWidth === 1920 && videoHeight === 1012 ? 864 :
     videoWidth === 1280 && videoHeight === 676 ? 576 : videoHeight
   return Math.max(0, (height - active * scale) / 2)
@@ -31,6 +41,8 @@ export class Film {
   private extra?: boolean
   private source = this.media.querySelector('source')
   private track = this.media.querySelector('track')
+  private opening = {source: this.source, track: this.track}
+  private edition: FilmName = 'first-call'
   private missingTrack = false
   private heldForTrack?: number
   private waitTimer?: ReturnType<typeof setTimeout>
@@ -51,7 +63,7 @@ export class Film {
     }
     this.media.addEventListener('ended', () => this.finish(false))
     this.media.addEventListener('error', () => this.unavailable('media'))
-    this.source?.addEventListener('error', () => this.unavailable('source'))
+    this.observeSource()
     for (const event of ['pointermove', 'pointerdown', 'focusin'])
       this.root.addEventListener(event, () => this.reveal())
     this.media.addEventListener('timeupdate', () => {
@@ -97,6 +109,34 @@ export class Film {
     addEventListener('resize', () => this.position())
     this.observeTrack()
   }
+  private observeSource() {
+    const source = this.source
+    source?.addEventListener('error', () => {
+      if (source === this.source) this.unavailable('source')
+    })
+  }
+  // Ending sources live in inert templates. Nothing is fetched for an
+  // outcome until the player reaches it. A fresh track resets failed VTT
+  // loads and keeps a late event from the previous reel out of this one.
+  private select(edition: FilmName) {
+    if (this.edition === edition) return true
+    const template = document.querySelector<HTMLTemplateElement>('#film-' + edition)?.content
+    const source = edition === 'first-call' ? this.opening.source : template?.querySelector('source')
+    const track = edition === 'first-call' ? this.opening.track : template?.querySelector('track')
+    if (!source || !track) return false
+    this.source?.remove()
+    this.track?.remove()
+    this.source = source.cloneNode() as HTMLSourceElement
+    this.track = track.cloneNode() as HTMLTrackElement
+    this.edition = edition
+    this.root.setAttribute('aria-label', edition === 'first-call' ? 'Opening film' : 'Ending film')
+    this.missingTrack = false
+    this.observeSource()
+    this.media.append(this.source, this.track)
+    this.observeTrack()
+    this.media.load()
+    return true
+  }
   private observeTrack() {
     const track = this.track
     this.media.textTracks[0]?.addEventListener('cuechange', () => this.caption())
@@ -136,11 +176,11 @@ export class Film {
       const status = document.createElement('span')
       status.setAttribute('role', 'status')
       const read = document.createElement('button')
-      text(read, 'Read Briefing')
       read.addEventListener('click', () => this.finish(true))
       this.help.append(status, read)
       this.root.append(this.help)
     }
+    text($('button', this.help), this.edition === 'first-call' ? 'Read Briefing' : 'View Report')
     this.help.classList.toggle('waiting', this.waiting || subtitles)
     show(this.help)
     text($('span', this.help), subtitles ? 'Loading subtitles…' : this.waiting ? 'Loading film…' : 'Subtitles unavailable.')
@@ -244,8 +284,9 @@ export class Film {
       }
     })
   }
-  start() {
+  start(edition: FilmName = 'first-call') {
     this.active = true
+    if (!this.select(edition)) return this.finish(true)
     this.pastOpening = false
     this.heldForTrack = undefined
     if (this.source && !this.source.isConnected) this.media.prepend(this.source)

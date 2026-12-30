@@ -68,7 +68,7 @@ test('same title, same case and same votes can lead to a different morning', () 
   assert.equal(before.title, now.title)
   assert.equal(before.title, 'OFFLINE')
   const change = comparison(before, now)
-  assert.match(change, /Calls are still at risk[\s\S]*The backup route passed the test/)
+  assert.match(change, /Calls were still at risk[\s\S]*The backup route passed the test/)
   assert.doesNotMatch(change, /Who Voted No|The original survived/)
   assert.match(report(second, before), /What Changed This Shift/)
   assert.doesNotMatch(report(second), /What Changed This Shift/)
@@ -169,4 +169,17 @@ test('replay can distinguish a deliberate release from an identical timeout with
   assert.equal(comparison(shiftRecord(first), shiftRecord(same)), '')
   assert.match(comparison(shiftRecord(same), shiftRecord(deliberate)), /You wanted the names kept private/)
   assert.doesNotMatch(JSON.stringify(shiftRecord(deliberate)), /Indigo|I support|protected/)
+})
+
+test('a prepared ambulance route still loses the phones in Blackout', () => {
+  for (const route of ['patched', 'manual', 'stayed'] as const) {
+    const s = newIncident(41)
+    if (route === 'patched') s.patched = true
+    if (route === 'manual') {s.manual = true; s.feed = 'dispatch'}
+    if (route === 'stayed') s.stay = true
+    finish(s, 'released')
+    const result = report(s)
+    assert.match(result, /blackout cut the phones|next call never reached them/i)
+    assert.doesNotMatch(result, /Calls can get through|People answered the phones|stayed on the phones/i)
+  }
 })

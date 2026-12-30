@@ -1,5 +1,7 @@
 # The Last Human landing page
 
+The public site opens on the game's **Begin Shift** screen. This rooftop page stays available at `/landing.html`.
+
 Open [localhost:5173](http://localhost:5173/). The preview binds to loopback. **Play** goes to `/index.html` on the same server. The usual game launcher still goes straight to the game. Both entry points ship in the Vite build.
 
 To restart the compiled preview, run this in the project directory. Run `npm run build` first on a fresh checkout or after changing any source files.

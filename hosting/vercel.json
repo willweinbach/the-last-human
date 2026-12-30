@@ -24,7 +24,7 @@
     },
     {
       "src": "/",
-      "dest": "/landing.html"
+      "dest": "/index.html"
     },
     {
       "src": "/api/fn-key",

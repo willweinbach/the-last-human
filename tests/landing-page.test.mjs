@@ -7,6 +7,12 @@ const read = (file) => readFileSync(new URL(file, root), 'utf8')
 const page = read('landing.html')
 const code = ['main', 'stage', 'audio', 'shaders'].map((f) => read('src/landing/' + f + '.ts'))
 
+test('the public site opens on the game start screen', () => {
+  const { routes } = JSON.parse(read('hosting/vercel.json'))
+  assert.equal(routes.find((r) => r.src === '/').dest, '/index.html')
+  assert.match(read('index.html'), /<button class="begin" data-go="start"[^>]*>Begin Shift<\/button>/)
+})
+
 test('Play is an ordinary link to the game in the first HTML', () => {
   assert.match(page, /<a id="play" href="\/index\.html">/)
   assert.doesNotMatch(page, /<(video|audio)\b|autoplay/)

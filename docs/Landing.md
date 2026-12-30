@@ -26,12 +26,12 @@ The opening view shows the title and **Play** over the animated rooftop.
 
 - **Play** is a plain link to `/index.html` in the first HTML. It works before the script loads and without JavaScript. An unmodified click adds a 400 ms rush, handed over by a timer. Enter also starts the game when nothing has focus.
 - **Sound** is off until pressed, and no audio downloads before then. With sound on, selecting a machine plays its line with a caption.
-- **Motion** swaps the scene for the still painting. The page starts that way with reduced motion, and falls back to it without WebGL or after a lost context.
+- **Motion** swaps the scene for the still painting. The page starts that way with reduced motion, and falls back to it without WebGPU or after device loss.
 - Lightning strikes are at least 1.6 seconds apart to limit red flashes.
 
 ## How the scene works
 
-[stage.ts](../src/landing/stage.ts) draws textured layers with WebGL2 and no 3D library. Positions come from the painting's own perspective, so the opening view lines up with the still image beneath it. [shaders.ts](../src/landing/shaders.ts) adds moving clouds, lightning, rain, reflections and the glitch. [main.ts](../src/landing/main.ts) reads the native scroll position and runs the controls. Rendering stops in a hidden tab. The resolution steps down if a device can't keep up.
+[stage.ts](../src/landing/stage.ts) draws textured layers with WebGPU. Positions come from the painting's own perspective, so the opening view lines up with the still image beneath it. [roof.wgsl](../src/landing/roof.wgsl) adds moving clouds, lightning, rain, reflections and the glitch. [main.ts](../src/landing/main.ts) reads the native scroll position and runs the controls. Rendering stops in a hidden tab. The resolution steps down if a device can't keep up.
 
 | File | Source |
 | --- | --- |
@@ -52,7 +52,7 @@ uv run --with opencv-python-headless --with pillow python tools/landing/layers.p
 
 ## Verification
 
-Run `npm run build` first. The check starts its own offline server and tests desktop, phone, short landscape, reduced motion, no JavaScript, no WebGL, missing artwork, interrupted audio and a lost context. It never records a microphone or starts a hosted radio turn. Screenshots go to `.local/landing-review`.
+Run `npm run build` first. The check starts its own offline server and tests desktop, phone, short landscape, reduced motion, no JavaScript, no WebGPU, missing artwork, interrupted audio and a lost device. It never records a microphone or starts a hosted radio turn. Screenshots go to `.local/landing-review`.
 
 ```sh
 node tools/landing/verify.mjs

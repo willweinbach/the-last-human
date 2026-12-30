@@ -126,11 +126,6 @@ function freshCanvas() {
     surface = next
   }
   used = true
-  surface.addEventListener('webglcontextlost', (event) => {
-    if (event.target !== surface || !stage) return
-    event.preventDefault()
-    setMotion(false)
-  })
   return surface
 }
 

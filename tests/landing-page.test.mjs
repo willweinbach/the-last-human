@@ -5,7 +5,7 @@ import { test } from 'node:test'
 const root = new URL('../', import.meta.url)
 const read = (file) => readFileSync(new URL(file, root), 'utf8')
 const page = read('landing.html')
-const code = ['main', 'stage', 'audio', 'shaders'].map((f) => read('src/landing/' + f + '.ts'))
+const code = ['main.ts', 'stage.ts', 'audio.ts', 'gpu.ts', 'roof.wgsl'].map(f=>read('src/landing/'+f))
 
 test('the public site opens on the game start screen', () => {
   const { routes } = JSON.parse(read('hosting/vercel.json'))

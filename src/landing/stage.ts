@@ -7,7 +7,7 @@ import ring from './art/ring.webp'
 import eve from './art/head-eve.webp'
 import atlas from './art/head-atlas.webp'
 import ada from './art/head-ada.webp'
-import * as glsl from './shaders'
+import { rooftop, type Art, type Values } from './gpu.ts'
 
 // The rooftop is the key art taken apart and stood up at real distances.
 // From the starting position, every layer lines up with the painting again.
@@ -30,72 +30,23 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t)
 }
 
-function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
-  const program = gl.createProgram()!
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-    const shader = gl.createShader(type)!
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    gl.attachShader(program, shader)
-    gl.deleteShader(shader)
-  }
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost())
-    throw Error('Landing scene: ' + gl.getProgramInfoLog(program))
-  const places = new Map<string, WebGLUniformLocation | null>()
-  return {
-    use(values: Record<string, number | number[]>) {
-      gl.useProgram(program)
-      for (const [name, value] of Object.entries(values)) {
-        if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name))
-        const at = places.get(name)!
-        const v = typeof value === 'number' ? [value] : value
-        if (v.length === 1) gl.uniform1f(at, v[0])
-        else if (v.length === 2) gl.uniform2fv(at, v)
-        else if (v.length === 3) gl.uniform3fv(at, v)
-        else gl.uniform4fv(at, v)
-      }
-    }
-  }
-}
-
 export async function createStage(canvas: HTMLCanvasElement, signal: AbortSignal, unavailable: () => void) {
-  const context = canvas.getContext('webgl2', {
-    alpha: false,
-    antialias: false,
-    depth: false,
-    // The finished still is better than a slow software picture.
-    failIfMajorPerformanceCaveat: true
-  })
-  if (!context) return
-  const gl = context
-  const sky = compile(gl, glsl.quad, glsl.sky)
-  const ground = compile(gl, glsl.quad, glsl.ground)
-  const cutout = compile(gl, glsl.quad, glsl.cutout)
-  const haze = compile(gl, glsl.quad, glsl.haze)
-  const portal = compile(gl, glsl.quad, glsl.portal)
-  const weather = compile(gl, glsl.particles, glsl.speck)
-  gl.bindVertexArray(gl.createVertexArray())
-  gl.enable(gl.BLEND)
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-
-  const images: Partial<Record<Layer, { texture: WebGLTexture; width: number; height: number }>> = {}
+  const ready = await rooftop(canvas, signal, unavailable)
+  if (!ready) return
+  const gpu = ready
+  const images: Partial<Record<Layer, Art>> = {}
   async function load(name: Layer) {
     const response = await fetch(sources[name], { signal })
     if (!response.ok) throw Error('Missing landing layer: ' + name)
     const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'premultiply' })
-    if (signal.aborted) return bitmap.close()
-    const texture = gl.createTexture()!
-    gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
-    gl.generateMipmap(gl.TEXTURE_2D)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    images[name] = { texture, width: bitmap.width, height: bitmap.height }
-    bitmap.close()
+    try {
+      if (!signal.aborted) images[name] = gpu.layer(bitmap)
+    } finally {
+      bitmap.close()
+    }
   }
   await Promise.all((['roof', 'faceLeft', 'faceRight', 'person'] as const).map(load))
+  if (signal.aborted) return
   // The first view is ready. Bring in the rest behind it, one at a time, so
   // image uploads never pile into a single frame.
   const later = (async () => {
@@ -131,9 +82,9 @@ export async function createStage(canvas: HTMLCanvasElement, signal: AbortSignal
   function resize() {
     width = canvas.clientWidth
     height = canvas.clientHeight
-    canvas.width = Math.max(1, Math.round(width * ratio))
-    canvas.height = Math.max(1, Math.round(height * ratio))
-    gl.viewport(0, 0, canvas.width, canvas.height)
+    const scale = Math.min(ratio, gpu.limit / Math.max(1, width, height))
+    canvas.width = Math.max(1, Math.round(width * scale))
+    canvas.height = Math.max(1, Math.round(height * scale))
   }
 
   function strike(x: number) {
@@ -151,7 +102,7 @@ export async function createStage(canvas: HTMLCanvasElement, signal: AbortSignal
     pointer: { x: number; y: number; active: boolean }
     votes: Record<Machine, boolean>
   }) {
-    if (!width || !height || gl.isContextLost()) return
+    if (!width || !height || signal.aborted) return
     time += delta
     // Step the resolution down only after a sustained shortfall. It never
     // hunts back up, so the picture doesn't pulse between two sizes.
@@ -199,33 +150,25 @@ export async function createStage(canvas: HTMLCanvasElement, signal: AbortSignal
     const flash = age < 0 ? 0 : Math.min(1, age * 40) * Math.exp(-age * 6) + 0.45 * Math.exp(-(((age - 0.24) / 0.05) ** 2))
     const shared = { camera, lens, time, fade, flash }
 
-    gl.clearColor(0, 0, 0, 1)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    const quad = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    const paint = (name: Layer) => {
+    const frame = gpu.frame()
+    if (!frame) return
+    const roof = images.roof!
+    const sprite = (name: Layer, z: number, box: number[], extra: Values = {}) => {
       const image = images[name]
-      if (image) gl.bindTexture(gl.TEXTURE_2D, image.texture)
-      return image
-    }
-    const sprite = (name: Layer, z: number, box: number[], extra: Record<string, number | number[]> = {}) => {
-      if (z - camera[2] < 0.04 || !paint(name)) return
-      cutout.use({
+      if (z - camera[2] < 0.04 || !image) return
+      frame.paint('cutout', image, {
         ...shared, box, z, alpha: 1, turn: 0, eye: [0, 0, 0], vote: 0, shock: 0, machine: 0, gain: 1, flip: 0, soft: [0, 0], tint: [1, 1, 1],
         torch: [light.x, light.y, 0], aspect, ...extra
       })
-      quad()
     }
 
     if (onRoof) {
-      paint('roof')
       const far = (60 / art.focal) * 1.006
-      sky.use({
+      frame.paint('sky', roof, {
         ...shared, z: 60, bolt: [strikeX, strikeSeed, age],
         box: [-art.x * far, (art.horizon - art.height) * far, (art.width - art.x) * far, art.horizon * far]
       })
-      quad()
-      ground.use({ ...shared, z: 0, box: [-60, 0.8, 60, 34], focal: art.focal })
-      quad()
+      frame.paint('ground', roof, { ...shared, z: 0, box: [-60, 0.8, 60, 34], focal: art.focal })
 
       const person = operatorAt / art.focal
       const close = smooth(2.6, 2.2, gap)
@@ -256,8 +199,7 @@ export async function createStage(canvas: HTMLCanvasElement, signal: AbortSignal
           torch: [light.x, light.y, light.power * 0.7]
         })
       }
-      weather.use({ ...shared, kind: 0, aspect, torch: [light.x, light.y, light.power], pixel: 1 / height })
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(mix(850, 480, narrow)))
+      frame.paint('speck', roof, { ...shared, kind: 0, aspect, torch: [light.x, light.y, light.power], pixel: 1 / height }, Math.round(mix(850, 480, narrow)))
     } else {
       // The three wait in depth behind the ring. Lay them out for the end of
       // the move, then project the same positions back through the opening.
@@ -268,8 +210,7 @@ export async function createStage(canvas: HTMLCanvasElement, signal: AbortSignal
       }
       const base = art.focal * cover
       const wide = (width / base) * 14, high = (height / base) * 14
-      haze.use({ ...shared, z: 40, box: [-wide, -high, wide, high] })
-      quad()
+      frame.paint('haze', roof, { ...shared, z: 40, box: [-wide, -high, wide, high] })
       for (const name of ['atlas', 'eve', 'ada'] as const) {
         const image = images[name]
         const [sx, sy, tall, back] = place[name]
@@ -299,33 +240,37 @@ export async function createStage(canvas: HTMLCanvasElement, signal: AbortSignal
         spots[name].y = height / 2 - (y - camera[1]) * reach
         spots[name].size = h * reach
       }
-      if (ringAt - camera[2] > 0.05 && paint('ring')) {
+      if (ringAt - camera[2] > 0.05 && images.ring) {
         // Fit the opening to the shorter side, then let its edges fall to black.
         const radius = 0.4 * Math.min(height, width * 1.12)
         const unit = (radius / 360) * (10 / base)
-        portal.use({
+        frame.paint('portal', images.ring, {
           ...shared, z: ringAt, hole: [836, 418, 360],
           box: [-836 * unit, (418 - 941) * unit, 836 * unit, 418 * unit]
         })
-        quad()
       }
-      weather.use({ ...shared, kind: 1, aspect, torch: [light.x, light.y, light.power], pixel: 1 / height })
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(mix(240, 130, narrow)))
+      frame.paint('speck', roof, { ...shared, kind: 1, aspect, torch: [light.x, light.y, light.power], pixel: 1 / height }, Math.round(mix(240, 130, narrow)))
     }
+    frame.finish()
   }
 
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
   return {
-    draw,
+    draw(...args: Parameters<typeof draw>) {
+      try { draw(...args) }
+      catch (error) {
+        if (import.meta.env.DEV) console.warn(error)
+        queueMicrotask(unavailable)
+      }
+    },
     strike,
     spots,
     shock: (name: Machine) => { shocks[name] = time },
     dispose() {
       observer.disconnect()
-      for (const image of Object.values(images)) gl.deleteTexture(image.texture)
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
+      gpu.dispose()
     }
   }
 }

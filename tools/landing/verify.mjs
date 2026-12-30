@@ -47,9 +47,14 @@ async function scene(name, options, script, run) {
   console.log('passed', name)
 }
 const noGraphics = () => {
-  const real = HTMLCanvasElement.prototype.getContext
-  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
-    return kind === 'webgl2' ? null : real.call(this, kind, ...rest)
+  Object.defineProperty(navigator, 'gpu', {value:undefined})
+}
+const captureDevice = () => {
+  const request = GPUAdapter.prototype.requestDevice
+  GPUAdapter.prototype.requestDevice = async function (...args) {
+    const device = await request.apply(this,args)
+    window.destroyTestDevice = () => device.destroy()
+    return device
   }
 }
 const onScreen = async (page, selector) => {
@@ -156,7 +161,7 @@ const results = await Promise.allSettled([
     await save('still')
     await enter(() => page.locator('#play').click())
   }),
-  scene('no-webgl', desktop, noGraphics, async ({ page, enter }) => {
+  scene('no-webgpu', desktop, noGraphics, async ({ page, enter }) => {
     await page.waitForFunction(() => document.querySelector('#motion').hidden)
     assert.equal(await page.locator('html.live').count(), 0)
     await enter(() => page.locator('#play').click())
@@ -171,10 +176,9 @@ const results = await Promise.allSettled([
     assert(await page.locator('#title').isVisible())
     await enter(() => page.locator('#play').click())
   }),
-  scene('context-lost', desktop, null, async ({ page, enter, live }) => {
+  scene('device-lost', desktop, captureDevice, async ({ page, enter, live }) => {
     await live()
-    await page.evaluate(() =>
-      document.querySelector('#stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+    await page.evaluate(() => window.destroyTestDevice())
     await page.waitForFunction(() => !document.documentElement.classList.contains('live'))
     await enter(() => page.locator('#play').click())
   })

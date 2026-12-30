@@ -142,16 +142,85 @@ test('a long pause cannot become an extra statement between two short answers',a
  assert.equal(count,1)
 })
 
-test('an empty decoder result never commits an earlier fragment or reports a silent mic',async t=>{
- let count=0
- const {request}=fixture({listen:recognizer(t,()=>++count===1?'Vote no.':'')})
+// Deterministic broadband hiss and correlated fan noise at a known RMS.
+function room(ms,db,kind='rumble'){
+ const pcm=Buffer.alloc(ms*48)
+ let seed=101,level=0,total=0
+ const data=new Float32Array(ms*24)
+ for(let i=0;i<data.length;i++){
+  seed=(Math.imul(1664525,seed)+1013904223)>>>0
+  const next=seed/2147483648-1
+  level+=.032*(next-level)
+  data[i]=kind==='hiss'?next:level
+  total+=data[i]**2
+ }
+ const gain=32768*10**(db/20)*Math.sqrt(data.length/total)
+ for(let i=0;i<data.length;i++)pcm.writeInt16LE(Math.round(data[i]*gain),2*i)
+ return pcm
+}
+function addSpeech(pcm,at,volume=1){
+ const sound=wave(600),from=at*48
+ for(let i=0;i<sound.length;i+=2)pcm.writeInt16LE(
+  pcm.readInt16LE(from+i)+Math.round(sound.readInt16LE(i)*volume),from+i)
+ return pcm
+}
+
+test('rumble or hiss before and after speech never gets a separate recognition window',async t=>{
+ for(const kind of ['rumble','hiss'])for(const db of [-60,-50,-40]){
+  let count=0
+  const {request}=fixture({listen:recognizer(t,audio=>{
+   count++
+   assert(audio.length<2*16000)
+   return 'Never mind.'
+  })})
+  await request()
+  for(const [ms,at] of [[4000,900],[14500,0],[14500,8000],[24000,23400]]){
+   const pcm=room(ms,db,kind)
+   const silent=await request(pcm)
+   assert.equal(silent.status,422)
+   assert.deepEqual(await silent.json(),{reason:'silent'})
+   const spoken=await request(addSpeech(pcm,at))
+   assert.deepEqual(await spoken.json(),{words:'Never mind.'})
+  }
+  assert.equal(count,4)
+ }
+})
+
+test('a microphone gating to zero does not turn an isolated noisy interval into speech',()=>{
+ const interval=room(10000,-50)
+ const gap=Buffer.alloc(7000*48)
+ const gated=()=>samples(Buffer.concat([gap,interval,gap]))
+ assert.equal(gated(),undefined)
+ addSpeech(interval,8000,.1)
+ const heard=gated()
+ assert(heard?.length>16000*.6&&heard.length<2*16000)
+})
+
+test('a last quiet correction after a long noisy pause gets its own level without extending the hold',()=>{
+ const pcm=room(24000,-60)
+ addSpeech(pcm,0)
+ addSpeech(pcm,23400,.03)
+ const original=Buffer.from(pcm)
+ const heard=samples(pcm)
+ assert(heard?.length>16000&&heard.length<2.1*16000)
+ assert(heard.subarray(-8000).some(x=>Math.abs(x)>.25))
+ assert.deepEqual(pcm,original)
+})
+
+test('empty or partly decoded holds commit nothing and leave the next turn available',async t=>{
+ for(const [first,last,reason] of [['Vote no.','','incomplete'],['','Wait, no.','incomplete'],['','...','silent']]){
+  const results=[first,last,'Never mind.']
+  const {request}=fixture({listen:recognizer(t,()=>results.shift())})
+  await request()
+  const failed=await request(wave(11000))
+  assert.equal(failed.status,422)
+  assert.deepEqual(await failed.json(),{reason})
+  assert.deepEqual(await (await request(wave())).json(),{words:'Never mind.'})
+  assert.equal(results.length,0)
+ }
+ const {request}=fixture({listen:recognizer(t,()=>{throw Error('Decoder unavailable')})})
  await request()
- const failed=await request(wave(11000))
- assert.equal(failed.status,503)
- assert.deepEqual(await failed.json(),{reason:'unavailable'})
- assert.equal(count,2)
- assert.deepEqual(await (await request(Buffer.alloc(24000*48))).json(),{reason:'silent'})
- assert.equal(count,2)
+ assert.equal((await request(wave())).status,503)
 })
 
 test('oversized transcripts fail as a whole without trimming the last word or reporting silence',async()=>{

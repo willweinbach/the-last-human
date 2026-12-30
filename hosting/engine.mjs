@@ -10,54 +10,106 @@ const load=createRequire(import.meta.url)
 const cast={ada:[5,1.14],atlas:[2,1.05],eve:[3,1.08]}
 export const clipKey=(actor,text)=>createHash('sha256').update(cast[actor].join(",")+actor+'\n'+text).digest('hex')
 
-// Look for a varying, correlated speech signal, not a click, DC offset,
-// isolated burst, steady tone or silent hold. Trim only sustained silence.
-export function samples(pcm){
-  const frame=240, count=pcm.length/2
-  let peak=0,start=-1,end=0
-  const energies=[],pauses=[]
-  for(let i=0;i+frame<=count;i+=frame){
-    let energy=0,difference=0,low=0,high=0,prev=0
-    for(let n=i;n<i+frame;n++){
+// Estimate the background of this hold in the speech band. A fan can
+// satisfy the waveform checks for seconds at a time. Treating it as speech
+// gives the decoder a whole extra window in which to invent a word.
+const frame=240 // 10 ms at 24 kHz
+function speechFrames(pcm){
+  const frames=Math.floor(pcm.length/(2*frame))
+  const candidate=new Uint8Array(frames),band=new Float64Array(frames)
+  const energies=[]
+  let bass=0,voice=0
+  for(let j=0;j<frames;j++){
+    let energy=0,difference=0,low=0,high=0,prev=0,power=0
+    const first=j*frame
+    for(let n=first;n<first+frame;n++){
       const v=pcm.readInt16LE(n*2)
       energy+=v*v
-      if(n>i)difference+=(v-prev)**2
+      if(n>first)difference+=(v-prev)**2
       prev=v
       low=Math.min(low,v)
       high=Math.max(high,v)
+      // Two one-pole filters attenuate rumble and hiss for measurement
+      // only. The decoder gets the original samples, including consonants.
+      const detail=v-bass
+      bass+=.08*detail
+      voice+=.4*(detail-voice)
+      power+=voice*voice
     }
-    peak=Math.max(peak,-low,high)
+    band[j]=power
     if(low>-10||high<10||energy<frame*100||difference<energy*.0015||difference>energy*.60)continue
-    if(start<0)start=i
-    // Never feed a whole window of room noise to the decoder. Keep a
-    // quarter second on each side of a long break between speech frames.
-    else if(count>9*24000&&i-end>=24000)pauses.push([end+6000,i-6000])
-    end=i+frame
+    candidate[j]=1
     energies.push(energy)
   }
-  if(start<0||energies.length<8)return
-  // A steady tone can have two quiet partial frames where it starts and
-  // stops. Don't let just those edges turn a hum into a spoken decision.
+  if(energies.length<8)return
+  // Ignore isolated clicks, DC and steady tones with two partial edges.
   energies.sort((a,b)=>a-b)
   const margin=Math.max(1,Math.floor(energies.length*.1))
   if(energies.at(-1-margin)<2*energies[margin])return
-  const gain=Math.min(32,24000/peak)/32768
-  // A word spoken as soon as Talk opens can start in the first frame.
-  // Give the fallback recognizer at least 80 ms of lead-in using zeros
-  // after release. Keep the real onset and up to 250 ms of its context.
-  const padding=Math.max(0,8*frame-start)
-  start=Math.max(0,start-6000)
-  end=Math.min(count,end+6000)
-  // The game worklet has already low-passed the device input. Convert
-  // 24 to 16 kHz without writing a WAV or passing metadata to a decoder.
-  const offset=padding/3*2
-  const skipped=pauses.reduce((total,[a,b])=>total+b-a,0)
-  const out=new Float32Array(offset+Math.floor((end-start-skipped)/3)*2)
-  for(let i=offset,n=start,p=0;i<out.length;i+=2,n+=3){
-    if(n===pauses[p]?.[0])n=pauses[p++][1]
-    const mid=pcm.readInt16LE(2*n+2)
-    out[i]=(pcm.readInt16LE(2*n)*2+mid)*gain/3
-    out[i+1]=(pcm.readInt16LE(2*n+4)*2+mid)*gain/3
+
+  // Smooth over 50 ms. A short answer can fill nearly the entire hold,
+  // leaving only the quietest tenth as context. On longer recordings
+  // the lower 30% account for changes in room noise. Require twice its RMS.
+  const level=band.map((_,i)=>{
+    const a=Math.max(0,i-2),b=Math.min(frames,i+3)
+    let sum=0
+    for(let k=a;k<b;k++)sum+=band[k]
+    return sum/(b-a)
+  })
+  const speech=[]
+  // A device can gate its microphone to zero. Measure the room on
+  // each side of a 200 ms gap at or below one PCM unit RMS.
+  for(let start=0;start<frames;){
+    if(level[start]<=frame){start++;continue}
+    let end=start+1
+    for(let i=end;i<frames&&i-end<20;i++)if(level[i]>frame)end=i+1
+    const room=level.slice(start,end).sort()
+    const fraction=room.length<100 ? .1 : .3
+    const threshold=4*room[Math.floor(fraction*room.length)]
+    for(let j=start;j<end;j++)if(candidate[j]&&level[j]>threshold)speech.push(j*frame)
+    start=end
+  }
+  if(speech.length<8)return
+  // Keep the original onset when speech starts as the button goes down.
+  const first=candidate.indexOf(1)*frame
+  if(speech[0]-first<16*frame)speech[0]=first
+  return speech
+}
+
+export function samples(pcm){
+  const speech=speechFrames(pcm)
+  if(!speech)return
+  const count=pcm.length/2
+  const context=6000 // a quarter second on each side
+  const spans=[]
+  let start=Math.max(0,speech[0]-context)
+  let end=speech[0]
+  for(const i of speech){
+    if(count>9*24000&&i-end>=24000){
+      spans.push([start,end+context])
+      start=i-context
+    }
+    end=i+frame
+  }
+  spans.push([start,Math.min(count,end+context)])
+  // Preserve at least 80 ms of lead even for an immediate first word.
+  let offset=Math.max(0,8*frame-speech[0])/3*2
+  const length=spans.reduce((sum,[a,b])=>sum+Math.floor((b-a)/3)*2,offset)
+  const out=new Float32Array(length)
+  // Normalize each phrase across a long break independently. A quiet
+  // correction at the end must still be heard after a louder statement.
+  for(const [a,b] of spans){
+    const first=offset
+    let peak=0
+    for(let i=a;i+2<b;i+=3){
+      const x=pcm.readInt16LE(2*i),y=pcm.readInt16LE(2*i+2),z=pcm.readInt16LE(2*i+4)
+      peak=Math.max(peak,Math.abs(x),Math.abs(y),Math.abs(z))
+      // The worklet low-passed the device input. Convert 24 to 16 kHz.
+      out[offset++]=x*2+y
+      out[offset++]=z*2+y
+    }
+    const gain=Math.min(32,24000/peak)/32768/3
+    for(let i=first;i<offset;i++)out[i]*=gain
   }
   return out
 }
@@ -68,7 +120,13 @@ export function samples(pcm){
 // the tail, so a last-second correction has context. Never overlap words.
 function* recognitionWindows(audio){
   const frame=160
-  if(audio.length<=900*frame){yield audio;return}
+  if(audio.length<=900*frame){
+    // A clean tail stops the recognizer repeating a last word over hiss.
+    const window=new Float32Array(Math.min(audio.length+8*frame,900*frame))
+    window.set(audio)
+    yield window
+    return
+  }
   const energy=new Float64Array(Math.ceil(audio.length/frame))
   for(let i=0;i<audio.length;i++)energy[Math.floor(i/frame)]+=audio[i]**2
   for(let from=0;from<energy.length;){
@@ -110,15 +168,17 @@ export function speechEngine(dir,sherpa=load('sherpa-onnx-node')){
     async listen(audio,signal){
       const recognizer=await loadRecognizer()
       const words=[]
+      let missing=false
       for(const part of recognitionWindows(audio)){
         signal?.throwIfAborted()
         const stream=recognizer.createStream()
         stream.acceptWaveform({samples:part,sampleRate:16000})
         const text=(await recognizer.decodeAsync(stream)).text.trim()
-        // Silence was filtered before admission. A failed decode must
-        // never submit only the first half of a player's decision.
-        if(!/[\p{L}\p{N}]/u.test(text))throw Error('Incomplete recognition')
-        words.push(text)
+        if(/[\p{L}\p{N}]/u.test(text))words.push(text)
+        else missing=true
+        // No partial decisions. Distinguish an incomplete turn from
+        // silence and from a failure of the service itself.
+        if(missing&&words.length)return null
       }
       return words.join(' ')
     },

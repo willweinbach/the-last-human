@@ -152,6 +152,7 @@ export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=
         const speech=samples(raw)
         const words=speech?await enqueue('listen',req.signal,()=>engine.listen(speech,req.signal)):''
         if(words===undefined)return fault(503,'busy')
+        if(words===null)return fault(422,'incomplete')
         if(words.length>500)return fault(413,'length')
         if(!words||!/[\p{L}\p{N}]/u.test(words))return Response.json({reason:'silent'},{status:422,headers:headers(s,ip,now)})
         return Response.json({words},{headers:headers(s,ip,now)})

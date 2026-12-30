@@ -7,50 +7,44 @@
   --radio-width:min(16rem,calc(100vw - var(--map-clearance) - var(--radio-edge)));
   --radio-height:94px;
 }
+@media(min-width:1060px){#game{--radio-width:18rem}}
 #hud{pointer-events:none;font:500 .91rem var(--sans);background:linear-gradient(#01050c88,transparent 14%,transparent 79%,#01050c80);text-shadow:0 1px 4px #03060a,0 0 14px #03060a}
 #hud button,#pad,#prompt{pointer-events:auto}
-#hud button{border:0;background:none;text-shadow:inherit;padding:.45rem .65rem;font:500 .9rem var(--sans);gap:.45rem}
-#hud button:hover,#hud button:focus-visible{background:#060d19de}
+#hud button{box-shadow:none;text-shadow:none}
+#hud :is(#hud-radio,#prompt)>button,#hud-channels button{border:0;background:none}
+#hud :is(#hud-radio,#prompt) button:enabled:hover{background:var(--lit)}
 #hud-radio{
   position:absolute;right:var(--radio-edge);bottom:var(--foot);width:var(--radio-width);
-  display:grid;gap:6px;
+  display:grid;grid-template-rows:repeat(2,minmax(46px,auto));
 }
 #hud-channels{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  border-radius:8px;background:#05080ee6;box-shadow:0 2px 10px #0004;
 }
 #hud #hud-channels button{
-  min-height:44px;gap:.1rem .36rem;flex-wrap:wrap;align-content:center;
-  padding:.15rem .1rem;font-size:.94rem;line-height:1;
-  border-radius:7px;letter-spacing:-.025em;color:var(--paper);
+  gap:.1rem .38rem;flex-wrap:wrap;align-content:center;
+  padding:.15rem .1rem;line-height:1;border-radius:0;
 }
+#hud #hud-channels button+button{border-left:var(--divider)}
+#hud #hud-channels button:first-child{border-top-left-radius:var(--radius)}
+#hud #hud-channels button:last-child{border-top-right-radius:var(--radius)}
 #hud #hud-channels kbd{
-  display:inline-block;min-width:1.55em;margin:0;padding:.06em .22em;
-  font-size:.86rem;letter-spacing:0;color:var(--accent);border-color:currentColor;
+  display:inline-block;letter-spacing:0;margin:0;
 }
 #hud #hud-channels button[aria-pressed="true"]{
-  background:color-mix(in srgb,var(--accent) 18%,#060b12);
-  box-shadow:inset 0 0 0 1px var(--accent);font-weight:650;
+  background:color-mix(in srgb,var(--accent) 14%,transparent);
+  color:var(--accent);
 }
 #hud #hud-channels [aria-pressed="true"] kbd{background:var(--accent);color:var(--ink);border-color:var(--accent)}
-#hud #hud-channels button:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px var(--paper)}
 #hud #hud-talk{
-  min-height:44px;
-  padding-inline:.8rem;gap:.55rem;
-  border-radius:8px;background:#000b;color:var(--paper);
+  border-top:var(--divider);border-radius:0 0 var(--radius) var(--radius);
+  padding:.3rem .5rem;gap:.55rem;line-height:1.1;
 }
 #hud #hud-talk[data-air="open"]{
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 72%,transparent),0 0 18px #0005;
   background:color-mix(in srgb,var(--accent) 12%,#05070afa)
 }
-#hud #hud-talk[data-air="receiving"]{background:#0009}
-#hud-talk[data-air="receiving"] kbd{opacity:.75}
-#hud-talk span{color:var(--accent,var(--paper))}
-#hud-talk kbd{
-  margin:0;padding:.16em .55em;border:0;border-radius:5px;
-  background:var(--paper);color:var(--ink);
-}
-#hud #hud-talk:is(:hover,:focus-visible,:active){background:#000e}
+#hud-talk:is([data-air="receiving"],[data-air="open"]) span{color:var(--accent,var(--paper))}
+#hud-talk kbd{margin:0}
 #hud-talk::after{
   content:"";position:absolute;inset:auto .8rem 3px;height:3px;
   background:var(--paper);border-radius:3px;pointer-events:none;
@@ -65,13 +59,14 @@
   text-shadow:0 2px 6px #01040c,0 0 .82rem color-mix(in srgb,#ff304e calc((1 - var(--clock-remaining,1)) * 65%),transparent);
   transition:color .75s linear,text-shadow .75s linear;
 }
-#hud .hud-controls button{min-width:36px;padding:.3rem}
+#hud .hud-controls button{min-width:44px;padding:.3rem}
 #hud .touch-radio{display:none}
-[data-touch]:not([data-pad]) #hud .touch-radio{display:inline-flex;min-width:44px;min-height:44px}
+[data-touch]:not([data-pad]) #hud .touch-radio{display:inline-flex}
+:is(html:not([data-touch]),html[data-pad]) #hud .hud-controls button:last-child{border-left:0;border-radius:inherit}
 #dot{position:absolute;top:50%;left:50%;width:4px;height:4px;translate:-50% -50%;background:white;box-shadow:0 0 2px black,0 0 6px #01050b90;border-radius:50%}
-#prompt{position:absolute;bottom:var(--foot);left:50%;translate:-50% 0;color:white;background:#080c14df;padding:.28rem .55rem;border-left:2px solid var(--paper);max-width:40vw;text-align:left;font-size:.9rem;text-wrap:balance}
-#hud #prompt button{font:600 1.08rem var(--sans);min-height:32px;padding:.15rem .46rem}
-#prompt kbd{font-size:.92rem}
+#prompt{position:absolute;bottom:var(--foot);left:50%;translate:-50% 0;max-width:40vw;text-align:left;text-wrap:balance}
+#prompt:not(:has(button)){padding:.62rem .95rem}
+#hud #prompt button{border-radius:inherit;padding:.35rem .95rem;text-wrap:balance}
 #game{
   --stick-size:clamp(85px,21vmin,139px);
   --minimap-size:clamp(132px,22vmin,198px);
@@ -134,7 +129,7 @@ body:not([data-panel=""]) #notice{
   max-width:min(43rem,calc(100vw - 2 * var(--edge) - 8.5rem));padding:.3rem .65rem;
 }
 [data-contrast] :is(#notice,.sheet,#prompt){background:#070911;--muted:#e1e6ef}
-[data-contrast] :is(.timer,.hud-controls){background:#060b14e8;padding:.35rem .6rem}
+[data-contrast] .timer{background:#060b14e8;padding:.35rem .6rem}
 /* Keep the frozen clock within the pause navigation row, above the map. */
 body[data-menu] #hud .north{inset:max(var(--panel-edge),env(safe-area-inset-top)) auto auto var(--map-left)}
 body[data-menu] .timer{min-height:calc(32px + .6rem);padding-block:0}
@@ -142,7 +137,7 @@ body[data-menu] .timer time{font-size:min(1.65rem,29px)}
 [data-contrast] #dot{width:7px;height:7px;border:1px solid #0d1220}
 [data-touch] #hud kbd,[data-touch] .terminal footer kbd{display:none}
 @media(max-width:940px){
-  #hud button{padding:.36rem}
+  #hud #prompt button{padding:.22rem .44rem}
   #notice{top:calc(3dvh + 3.6rem);max-width:60vw;font-size:.92rem}
 }
 @media(max-width:725px){
@@ -154,7 +149,6 @@ body[data-menu] .timer time{font-size:min(1.65rem,29px)}
 }
 @media(max-width:540px),(max-aspect-ratio:4/5){
   #game{--minimap-size:clamp(96px,29vmin,132px)}
-  #hud .hud-controls button{min-width:33px}
   #notice{top:calc(var(--rise) + 3.6rem);max-width:91vw;width:max-content}
   #speech{bottom:calc(4.85rem + env(safe-area-inset-bottom));width:max-content;max-width:92vw;font-size:calc(1rem * var(--subtitle-size,1))}
   body[data-panel=""] #speech{

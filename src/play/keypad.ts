@@ -34,7 +34,7 @@ export function keypad(s: Story) {
       </button>`).join('')
     return `<div class="shutdown-keypad waiting">${slots}
       <p>Ask ${missing.length === 3 ? 'each robot' : missing.map(agentName).join(' and ')} for ${missing.length === 1 ? 'one digit' : 'one digit each'}.</p>
-      <div class="shutdown-calls">${calls}</div>
+      <div class="shutdown-calls segments">${calls}</div>
     </div>`
   }
   const value = s.codeEntry ?? ''

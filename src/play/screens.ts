@@ -23,7 +23,7 @@ import {argumentsFor} from './arguments.ts'
 import {isFile, promises, type Story, type Choice, type FileID} from '../../shared/story/protocol.ts'
 import {comparison, shiftResult, type ShiftRecord} from './comparison.ts'
 import {pendingVote, relayWarning, replyWarning, voteWarning} from './petition.ts'
-import {esc, key, tint, channel, clockAt, trail, shell} from './view.ts'
+import {esc, key, tint, channelButtons, clockAt, trail, shell} from './view.ts'
 import {titleCase} from '../../shared/title-case.ts'
 import {currentObjective} from './objective.ts'
 import {codeSlots, keypad} from './keypad.ts'
@@ -200,8 +200,8 @@ export function receiver(s: Story, tab: RadioTab, navigation = '', radio?: Parti
         <div><strong>${agentName(a)}</strong><small>${titleCase(stanceName(m.stance))}</small></div>
         <div class="meter" aria-hidden="true"><i></i></div>
       </div>
-      <div class="channels" role="group" aria-label="Robot channels" ${tint(a)}>${agents.map(id => `<button data-go="ch/${id}" ${tint(id)} aria-pressed="${id === a}">${channel(id)} &nbsp; ${agentName(id)}</button>`).join('')}</div>
-      <nav class="radio-tabs" aria-label="Radio sections">${(['talk', 'files', 'log'] as const).map(t => `<button class="minor" data-go="tab/${t}" aria-pressed="${t === tab}">${labels[t]}${t === 'files' ? ` &nbsp;<span class="file-count">${s.inventory.length + agents.filter(id => s.people[id].message).length}</span>` : ''}</button>`).join('')}</nav>
+      <div class="channels segments" role="group" aria-label="Robot channels" ${tint(a)}>${channelButtons(a)}</div>
+      <nav class="radio-tabs segments" aria-label="Radio sections">${(['talk', 'files', 'log'] as const).map(t => `<button class="minor" data-go="tab/${t}" aria-pressed="${t === tab}">${labels[t]}${t === 'files' ? ` &nbsp;<span class="file-count">${s.inventory.length + agents.filter(id => s.people[id].message).length}</span>` : ''}</button>`).join('')}</nav>
     </div>
     ${codeSlots(s)}
     <aside class="radio-objective" aria-label="Stop the blackout"><b>${esc(objective.label)}</b><p>${esc(objective.detail)}</p></aside>
@@ -210,9 +210,9 @@ export function receiver(s: Story, tab: RadioTab, navigation = '', radio?: Parti
         ? `<ol class="scroll transcript" aria-label="Conversation with ${agentName(a)}" ${tint(a)}>${history(s, radio)}</ol>
       <div class="cue-notice" role="status" hidden></div>
       <div class="compose">
-        <div class="row"><button class="primary" data-go="ptt"${talk ? '' : ' hidden'}>${talk}</button><button data-go="quick"${talk ? '' : ' class="primary"'}>Quick Replies</button></div>
-        <form id="message"><input aria-label="Message to ${agentName(a)}" placeholder="Type a message to ${agentName(a)}…" maxlength="500" name="message" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"><button type="submit">Send</button></form>
-        <div class="row"><button class="minor" data-go="interrupt">Interrupt</button><button class="minor" data-go="hint">Next Lead</button></div>
+        <div class="row segments"><button class="primary" data-go="ptt"${talk ? '' : ' hidden'}>${talk}</button><button data-go="quick"${talk ? '' : ' class="primary"'}>Quick Replies</button></div>
+        <form id="message" class="segments"><input aria-label="Message to ${agentName(a)}" placeholder="Type a message to ${agentName(a)}…" maxlength="500" name="message" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"><button type="submit">Send</button></form>
+        <div class="row segments"><button class="minor" data-go="interrupt">Interrupt</button><button class="minor" data-go="hint">Next Lead</button></div>
       </div>`
         : tab === 'files'
           ? archive(s, a)

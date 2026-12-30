@@ -4,12 +4,11 @@
 .map-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.35rem;margin-bottom:.45rem}
 .map-contact{
   display:grid;grid-template-columns:minmax(0,1fr) auto;
-  background:#111a26;border:1px solid #ffffff1f;border-left:3px solid var(--contact);
-  border-radius:.35rem;overflow:hidden;container-type:inline-size;
+  overflow:hidden;container-type:inline-size;
 }
 .map-contact button{
-  text-align:left;border:0;background:transparent;padding:.38rem .6rem;
-  min-height:44px;line-height:1.3;border-radius:0;font:500 .86rem/1.3 var(--sans);
+  text-align:left;padding:.38rem .6rem;
+  min-height:44px;font:500 .86rem/1.3 var(--sans);
 }
 .map-contact button:first-child{justify-content:flex-start;gap:.62rem;overflow-wrap:anywhere}
 .map-contact button:first-child[aria-pressed="true"]{background:color-mix(in srgb,var(--contact) 11%,transparent)}

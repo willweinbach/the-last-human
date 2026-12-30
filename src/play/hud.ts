@@ -12,20 +12,13 @@ import {voiceReady, pendingInput, type RadioState} from '../../shared/radio/wire
 import {label, labels} from './keyboard.ts'
 import type {Preferences} from './preferences.ts'
 import type {Walking} from '../../shared/walk.ts'
-import {$, key, show, text, channel, tint} from './view.ts'
+import {$, key, show, text, channel, channelButtons} from './view.ts'
 import {reprisalPanel, updateReprisals} from './reprisals.ts'
 
 const icon = (path: string) =>
   `<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="${path}"/></svg>`
 const pause = icon('M6 3v14m8-14v14')
 const radio = icon('M3 7h14v10H3ZM5 7l8-5M6 11h4m-4 3h4m3-1.5h2')
-
-export function channelButtons() {
-  return agents.map(id => {
-    const shortcut = String(people[id].channel)
-    return `<button type="button" data-go="ch/${id}" data-shortcut="${shortcut}" ${tint(id)} aria-label="Switch to ${agentName(id)}" aria-pressed="false">${key(shortcut)} ${agentName(id)}</button>`
-  }).join('')
-}
 
 export class Instruments {
   root = $('#hud')
@@ -69,7 +62,7 @@ export class Instruments {
     this.root.innerHTML = `
     <div class="north">
       <div class="timer"><time>${displayTime(LIMIT)}</time></div>
-      <div class="hud-controls">
+      <div class="hud-controls segments">
         <button class="touch-radio" data-go="radio" aria-label="Radio">${radio}</button>
         <button data-go="pause" aria-label="Pause" data-shortcut="P">${pause}</button>
       </div>

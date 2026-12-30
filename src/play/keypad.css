@@ -22,7 +22,6 @@
 .shutdown-keypad.accepted p {color:var(--good);font-weight:600}
 .shutdown-keypad.rejected {--keypad-accent:var(--danger)}
 .shutdown-keypad.rejected .shutdown-readout>span {color:#ffadbc}
-.shutdown-calls {display:flex;gap:.45rem}
 .shutdown-calls button {padding:.5rem;flex:auto;min-width:0;gap:.45rem}
 .shutdown-calls button span {font:500 .86rem var(--mono);color:var(--muted)}
 .shutdown-readout {
@@ -45,16 +44,14 @@
 }
 .shutdown-keys button {
   min-height:clamp(44px,6.5dvh,60px);
-  padding:.25rem;background:#cbd9ed14;border:1px solid #dae5f42b;
-  border-radius:4px;font:500 1.4rem/1 var(--mono);
+  padding:.25rem;font:500 1.4rem/1 var(--mono);
 }
 .shutdown-keys button[data-go="act/clear"],.shutdown-keys button[data-go="act/enter"] {
-  font:600 1rem/1.2 var(--sans);
+  font:500 1rem/1.2 var(--sans);
 }
 .shutdown-keys button[data-go="act/enter"] {color:var(--good);border-color:#93ead455}
-.shutdown-keys button[data-go="act/enter"]:enabled {color:#07191c;background:var(--good)}
-.shutdown-keys button:enabled:is(:hover,:focus-visible) {background:#ebf7ff;color:#080b11}
-.shutdown-keys button:enabled:active {background:#b9d6ed}
+.shutdown-keys button[data-go="act/enter"]:enabled {background:#93ead41a}
+.shutdown-keys button:enabled:is(:hover,:focus-visible) {border-color:currentColor}
 [data-contrast] .shutdown-keys button {border-color:var(--muted)}
 @media(max-height:650px),(max-width:440px) {
   .shutdown-slots,.radio>.shutdown-slots {gap:.28rem;padding:.35rem .55rem;font-size:.82rem}
@@ -81,7 +78,7 @@
 }
 @media(max-width:340px) {
   .shutdown-slots {font-size:.78rem}
-  .shutdown-slots>span:first-child {max-width:4.8rem}
+  .terminal .shutdown-slots>span:first-child {max-width:4.8rem}
 }
 
 /* Keep the instrument and the route back to the radio in the same view.

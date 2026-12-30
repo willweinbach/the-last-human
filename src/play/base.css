@@ -6,6 +6,8 @@
   --ink:#080910;--paper:#f4f6fc;--muted:#b5becb;--dim:#939ba9;--line:#c2d4ea38;
   --signal:#ff2143;--danger:#ff697b;--good:#93ead4;--panel:rgba(8,11,18,.96);
   --sans:'Messina Sans',system-ui,sans-serif;--mono:'Messina Sans Mono',ui-monospace,monospace;
+  --control:#090b10c9;--outline:1px solid #f8fbff29;--divider:1px solid #ffffff26;
+  --radius:.65rem;--lit:#ffffff15;--selected:#ffffff22;
   --left:max(env(safe-area-inset-left),3.25vw);--right:max(env(safe-area-inset-right),3.25vw);
   --top:max(env(safe-area-inset-top),5dvh);--bottom:max(env(safe-area-inset-bottom),5dvh);
   font:clamp(14px,1.02vw,max(18px,1.6667vh))/1.46 var(--sans);
@@ -23,18 +25,37 @@ h2,h3{font:600 1.4rem/1.15 var(--sans);text-wrap:balance}
 h2{font-size:2.15rem;}
 p{color:#c7cfdd}
 button,input,select,textarea {font:inherit;color:inherit}
-button {display:inline-flex;align-items:center;justify-content:center;background:#b9dcff0e;border:1px solid var(--line);font:600 .95rem/1.25 var(--sans);min-height:42px;cursor:pointer;gap:.7rem;padding:.66rem 1rem;position:relative;transition:background-color .16s,color .16s,border-color .16s;touch-action:manipulation;border-radius:0}
+/* Use the object viewer's glass and keycaps throughout the game. Apply the
+   blur once per floating group, never to every key in a scrolling sheet. */
+[data-contrast]{--control:#05080e;--outline:1px solid #dce6f7aa;--divider:1px solid #dce6f796;--selected:#ffffff38}
+button,.segments,.station-tools,.view-object,#prompt,#hud-radio,.settings select,.settings input[type=text]{
+  color:var(--paper);background:var(--control);border:var(--outline);border-radius:var(--radius);
+  box-shadow:0 2px 10px #07090d25;
+}
+:is(.station-tools,.view-object,#prompt,#hud-radio,.hud-controls,.pause-nav,.transport .segments,
+    .transport>button,#home button,#view-report){backdrop-filter:blur(12px)}
+button{
+  display:inline-flex;align-items:center;justify-content:center;position:relative;
+  min-height:44px;gap:.6rem;padding:.5rem .95rem;font:500 1rem/1.2 var(--sans);
+  cursor:pointer;touch-action:manipulation;transition:background-color .16s,color .16s,border-color .16s;
+}
 button>*{pointer-events:none}
 button:disabled{opacity:.53;cursor:default}
-button:enabled:hover,button:focus-visible,select:focus-visible {background-color:#c5e0ff21;border-color:#cedcee94}
+.segments{display:flex;min-width:0}
+.segments>:is(button,input){
+  background:none;box-shadow:none;border:0;border-radius:0;min-width:0;
+}
+.segments>:nth-child(1 of button:not([hidden]),input){border-radius:var(--radius) 0 0 var(--radius)}
+.segments>:last-child{border-top-right-radius:var(--radius);border-bottom-right-radius:var(--radius)}
+.segments>:not([hidden])~button{border-left:var(--divider)}
+button.minor{font-size:.94rem;padding:.46rem .8rem}
+button.primary{background-color:#1b2029;border-color:#f8fbff59}
+button:enabled:hover,select:focus-visible{background-color:#23272e;border-color:#cedcee94}
+.segments>button:enabled:hover{background:var(--lit)}
 :focus-visible {outline:2px solid white;outline-offset:3px}
-button:enabled:active{background-color:#e7f3ff36}
-button.minor{border:0;background:none;font:600 .82rem var(--sans);padding:.6rem .3rem}
-button.minor:hover:enabled,button.minor:focus-visible{color:white;background:none;text-shadow:0 0 12px #ecf7ff96}
-button.minor:enabled:hover:after,button.minor:focus-visible:after{content:'';position:absolute;bottom:4px;left:.3rem;right:.3rem;height:2px;background:var(--signal)}
-button.primary{background:var(--signal);color:white;border:0;font:700 1.1rem var(--sans);min-height:48px;padding-inline:1.5rem}
-button.primary:enabled:hover,button.primary:focus-visible{background:var(--paper);color:var(--ink)}
-button.primary:enabled:active{background:#cfd4de}
+:is(button,summary,select,input[type=text],#message input):focus-visible{outline:1px solid #fff9;outline-offset:-3px}
+[data-contrast] :focus-visible{outline:2px solid white}
+button:enabled:active,.segments>button:enabled:active{background-color:#e7f3ff36}
 kbd{display:inline-block;vertical-align:middle;margin-inline:.1em;font:500 .78rem/1.4 var(--mono);min-width:1.75em;text-align:center;padding:.07em .32em;border:1px solid #d9e6f983;border-radius:3px;color:#f4f7ff;background:#0a0e17b0;text-shadow:none}
 .code,small,.label{font:500 .8rem/1.45 var(--mono)}
 small,.label{color:var(--muted)}
@@ -90,14 +111,14 @@ video::cue{font-family:var(--mono);color:white;background:#06080bdd}
 .home-tools .loading-logo-name{font-size:1em}
 button.home-settings{
   position:absolute;top:max(env(safe-area-inset-top),5dvh - .8rem);right:var(--right);
-  padding:10px;margin-right:-5px;border:0;border-radius:50%;background:transparent;
+  padding:0;width:46px;height:46px;
 }
-.home-settings svg{width:clamp(24px,1.8vw,34px);aspect-ratio:1}
+.home-settings svg{width:1.35rem;max-width:26px;aspect-ratio:1}
 #home .launch{position:absolute;right:var(--right);bottom:var(--bottom);display:grid;grid-template-columns:auto auto;justify-items:end;align-items:center;column-gap:.55rem}
 .saved-case{grid-column:1/-1;color:#f1f4f6;text-shadow:0 1px 5px #000;font-size:clamp(14px,1.06vw,18px);font-variant-numeric:tabular-nums;padding:0 .15em .65em}
-button.fresh{grid-column:1;grid-row:2;min-height:44px;padding:0 .9em;font-size:clamp(13px,1vw,18px);background:#101519d9;border:1px solid #ffffff54;border-radius:.65em}
+button.fresh{grid-column:1;grid-row:2}
 #home .launch:has(.fresh:not([hidden])) .begin{grid-column:2;grid-row:2}
-button.begin{font-size:clamp(13px,1vw,18px);min-height:44px;padding:0 .9em;border-radius:.65em;box-shadow:0 .7rem 3rem #0004}
+button.begin::before{content:'';width:.48rem;height:.48rem;border-radius:50%;background:var(--signal);box-shadow:0 0 .65rem #ff2143b3}
 /* Cut the same two strips out of both title layers, then offset them in opposite directions. */
 .title-glitch{
   position:relative;
@@ -165,9 +186,10 @@ button.begin{font-size:clamp(13px,1vw,18px);min-height:44px;padding:0 .9em;borde
 /* Separate upper controls and lower dialogue, even when both are visible.
    The player computes --bar from the centred, letterboxed picture. */
 .transport{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:clamp(.5rem,2.2vw,2.5rem);padding:max(env(safe-area-inset-top),clamp(0px,calc((var(--bar,58px) - 44px) / 2),1rem)) var(--right) 0 var(--left);text-shadow:0 1px 3px #000,0 0 8px #000;background:linear-gradient(#010205a8,transparent)}
-.transport button{font-size:clamp(12px,.9vw,21px);min-height:44px;min-width:44px;outline-offset:-2px}
-.transport button:last-child{margin-left:auto}
-.transport button[aria-pressed=true]{text-decoration:underline;text-underline-offset:.36rem;text-decoration-thickness:2px;text-decoration-color:var(--signal)}
+.transport .segments{flex:none}
+.transport button.minor{font-size:clamp(12px,1rem,21px);min-height:44px;padding:0 clamp(.42rem,1.6vw,.95rem);white-space:nowrap}
+.transport>button{margin-left:auto}
+.transport .segments button[aria-pressed=true]{background-color:var(--selected);box-shadow:inset 0 0 0 1px #fff5}
 .transport button[aria-disabled=true]{color:var(--muted);cursor:default}
 #opening .transport button:is([aria-pressed=true],[aria-disabled=true])::after{content:none}
 #position{position:absolute;bottom:0;pointer-events:none}
@@ -192,4 +214,8 @@ button.begin{font-size:clamp(13px,1vw,18px);min-height:44px;padding:0 .9em;borde
 /* Landscape phones have room to join the two short lines of a cue. */
 @media(max-height:545px) and (orientation:landscape){#translation{white-space:normal}}
 @media(max-width:420px){#opening kbd{display:none}}
+@media(max-width:480px){
+  .transport{gap:.35rem}
+  .transport button.minor{font-size:clamp(12px,3.35vw,14px)}
+}
 #translation.reader-only{clip-path:inset(50%);width:1px;height:1px;white-space:nowrap;overflow:hidden}

@@ -433,7 +433,7 @@ function pinDirectory(s: Story, route: Navigation) {
     const clue = isClue(id)
     const hint = clue ? `<span class="map-nearby">${records[clueFile(id)].nearby}</span>` : ''
     const name = source + '’s ' + (clue ? 'clue' : 'pin')
-    return `<div class="map-contact${clue ? ' map-clue' : ''}" style="--contact:${people[agent].color}">
+    return `<div class="map-contact segments${clue ? ' map-clue' : ''}" style="--contact:${people[agent].color}">
       <button data-go="route/${id}" aria-pressed="${route.target === id}" title="Track ${name}">
         <b aria-hidden="true">${isClue(id) ? '◆' : stationIcon(id)}</b><span><strong>${source}</strong><span class="map-sector"> · ${rooms[room].name}</span><br>${esc(titleCase(label))}${hint}</span>
       </button>

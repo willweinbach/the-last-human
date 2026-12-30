@@ -23,6 +23,13 @@ export const key = (k: string, layout?: Layout) =>
   `<kbd data-key="${esc(k)}">${esc(layout ? label(layout, k) : k)}</kbd>`
 export const numbered = (n: number) => String(n).padStart(2, '0')
 export const clockAt = (t: number) => displayTime(LIMIT - t)
+export function channelButtons(active?: Agent) {
+  return agents.map(id => {
+    const shortcut = String(people[id].channel)
+    return `<button type="button" data-go="ch/${id}" data-shortcut="${shortcut}" ${tint(id)} aria-label="Switch to ${agentName(id)}" aria-pressed="${id === active}">${key(shortcut)} ${agentName(id)}</button>`
+  }).join('')
+}
+
 export const channel = (id: Agent) => numbered(people[id].channel)
 export const tint = (id: Agent) => `style="--accent:${people[id].color}"`
 export function trail(log: Beat[], speaking?: Beat, heard = '') {
@@ -47,7 +54,7 @@ export const shell = (type: string, label: string, title: string, contents: stri
 
 export function sectionNavigation(current: 'map' | 'radio' | 'quick' | 'station', nearby: boolean) {
   const sections = [['map', 'Map'], ['radio', 'Radio'], ['quick', 'Quick'], ['station', 'Station']] as const
-  return `<nav class="drawer-nav" aria-label="Game sections">${sections.map(([id, label]) =>
+  return `<nav class="drawer-nav segments" aria-label="Game sections">${sections.map(([id, label]) =>
     `<button data-go="${id}"${current === id ? ' aria-current="page"' : ''}${id === 'station' && !nearby ? ' disabled' : ''}>${label}</button>`
   ).join('')}</nav>`
 }
@@ -246,7 +253,7 @@ export function settings(pref: Preferences) {
 export function pauseNavigation(current: 'pause' | 'settings' | 'bindings' | 'help' | 'quit') {
   const sections = [['pause', 'Map'], ['settings', 'Settings'], ['help', 'Operator Guide'], ['quit', 'Leave Shift']] as const
   const selected = current === 'bindings' ? 'settings' : current
-  return `<nav class="pause-nav" aria-label="Pause sections">${sections.map(([id, label]) =>
+  return `<nav class="pause-nav segments" aria-label="Pause sections">${sections.map(([id, label]) =>
     `<button data-go="${id}"${id === selected ? ' aria-current="page"' : ''}>${label}</button>`
   ).join('')}</nav>`
 }

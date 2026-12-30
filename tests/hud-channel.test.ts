@@ -2,9 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {agents, agentName, people} from '../shared/site.ts'
 import {newIncident} from '../shared/story/core.ts'
-import {channelButtons, Instruments} from '../src/play/hud.ts'
+import {Instruments} from '../src/play/hud.ts'
+import {channelButtons} from '../src/play/view.ts'
+import {receiver} from '../src/play/screens.ts'
 import {labels, rebind, standard} from '../src/play/keyboard.ts'
 import {defaults} from '../src/play/preferences.ts'
+
+test('opening the radio keeps the numbered controls and the selected channel on every tab', () => {
+  const s = newIncident(41)
+  for (const id of agents) {
+    s.active = id
+    const controls = channelButtons(id)
+    assert.equal(controls.match(/aria-pressed="true"/g)?.length, 1)
+    assert(controls.split('</button>').find(b => b.includes('data-go="ch/' + id + '"'))?.includes('aria-pressed="true"'))
+    for (const tab of ['talk', 'files', 'log'] as const) assert(receiver(s, tab).includes(controls))
+  }
+})
 
 test('HUD channel buttons use the existing radio commands and reflect rebound keys', () => {
   const markup = channelButtons()

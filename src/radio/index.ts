@@ -271,12 +271,18 @@ export class Radio {
  deferEditor(key:string){
   this.publish({notice:'Voice unavailable. '+key+' · Type a reply.'})
  }
+ prepareGreeting(id:Agent,line:string) {
+  if(!this.live||!this.active||!this.sound)return
+  const url=recordedCall(id,line)
+  if(url)this.headset.prepareCall(url)
+ }
  setOnline(flag:boolean) {
   if(this.disposed)return
   this.live=flag
   this.probe++
   this.checking=false
   if(!flag){
+   this.headset.discardCall()
    this.interrupt()
    this.retryAt=Infinity
    this.publish({online:false,retryVoice:false,notice:''})
@@ -295,6 +301,7 @@ export class Radio {
  }
  private soundChanged() {
   if(!this.sound){
+   this.headset.discardCall()
    this.headset.silence()
    const t=this.current
    if(t?.answer){

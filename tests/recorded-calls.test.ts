@@ -100,6 +100,31 @@ for(const outcome of ['play','interrupt','blocked'])test('a slow audio resume re
  assert(radio.state.retryVoice&&!radio.state.online)
 })
 
+test('preparing the selected greeting respects mute, credentials and the actual script',async t=>{
+ const {radio,story}=setup(t)
+ const get=t.mock.method(globalThis,'fetch',async(_url:URL,_init:RequestInit)=>new Response(new Uint8Array([1])))
+ radio.setAudible(false)
+ radio.prepareGreeting('ada',hospitalGreeting)
+ radio.setAudible(true)
+ radio.prepareGreeting('eve',hospitalGreeting)
+ assert.equal(get.mock.callCount(),0)
+ radio.prepareGreeting('ada',hospitalGreeting)
+ assert.equal(get.mock.callCount(),1)
+ const [url,init]=get.mock.calls[0].arguments
+ assert(url instanceof URL&&init)
+ assert.equal(url.href,recordedCall('ada',hospitalGreeting)!.href)
+ assert.equal(init.credentials,'omit')
+ assert.equal(init.mode,'same-origin')
+ assert.equal(init.redirect,'error')
+ assert.equal(init.priority,'high')
+ assert.equal(story.people.ada.history.length,0)
+ assert(!radio.state.listening&&!radio.state.speaking&&!radio.state.output)
+ radio.setVolume(0)
+ assert(init.signal?.aborted)
+ radio.prepareGreeting('ada',hospitalGreeting)
+ assert.equal(get.mock.callCount(),1)
+})
+
 test('Ada can speak while live availability is pending without a ticket or a duplicate on recovery',async t=>{
  const {story,radio}=setup(t)
  const pending=deferred<Response>()

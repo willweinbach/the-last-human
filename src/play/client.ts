@@ -444,6 +444,7 @@ export class Client {
     void this.radio.enable()
     this.enter(film ? 'opening' : 'wait')
     if (film) this.film.start()
+    if (!resume) this.radio.prepareGreeting('ada', hospitalGreeting)
     void this.prepare()
   }
   private get sizing() {

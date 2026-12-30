@@ -544,6 +544,76 @@ function playbackClock(t:TestContext) {
  return {clock,h,starts,attempts:()=>attempts,at:(ms:number)=>{now=ms}}
 }
 
+for(const method of ['any','timeout'])test('shift entry still works without AbortSignal.'+method,t=>{
+ const {h}=playbackClock(t)
+ const get=t.mock.method(globalThis,'fetch',async()=>new Response())
+ fake(t,AbortSignal,method,undefined)
+ h.prepareCall(new URL('ada.mp3',import.meta.url))
+ assert.equal(get.mock.callCount(),0)
+})
+
+test('the first call shares one download with loading and decodes only at the cue',async t=>{
+ const {clock,h,starts}=playbackClock(t)
+ const decode=t.mock.method(clock,'decodeAudioData')
+ const url=new URL('ada.mp3',import.meta.url)
+ const get=t.mock.method(globalThis,'fetch',async()=>new Response(new Uint8Array([3,7])))
+ h.prepareCall(url)
+ h.prepareCall(url)
+ assert(await h.enable())
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(get.mock.callCount(),1)
+ assert.equal(decode.mock.callCount(),0)
+ assert.equal(starts.length,0)
+ assert(await h.playCall(url,new AbortController().signal))
+ assert.equal(get.mock.callCount(),1)
+ assert.equal(decode.mock.callCount(),1)
+ assert.equal(starts.length,1)
+})
+
+for(const action of ['interrupt','retune','dispose'])test('an unfinished opening download cannot play after '+action,async t=>{
+ const {h,starts}=playbackClock(t)
+ assert(await h.enable())
+ const ada=new URL('ada.mp3',import.meta.url),eve=new URL('eve.mp3',import.meta.url)
+ let finish!:(response:Response)=>void
+ const pending=new Promise<Response>(resolve=>{finish=resolve})
+ const requests:RequestInit[]=[]
+ t.mock.method(globalThis,'fetch',async(url:URL,init:RequestInit)=>{
+  requests.push(init)
+  return url===ada?pending:new Response(new Uint8Array([8]))
+ })
+ h.prepareCall(ada)
+ const cut=new AbortController()
+ if(action==='dispose')h.dispose()
+ else if(action==='retune')assert(await h.playCall(eve,cut.signal))
+ else{
+  const playing=h.playCall(ada,cut.signal)
+  cut.abort()
+  assert.equal(await playing,false)
+ }
+ assert(requests[0].signal?.aborted)
+ finish(new Response(new Uint8Array([7])))
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(requests.length,action==='retune'?2:1)
+ assert.equal(starts.length,action==='retune'?1:0)
+})
+
+for(const code of ['offline','missing'])test('opening download fallback after '+code,async t=>{
+ const {h,starts}=playbackClock(t)
+ assert(await h.enable())
+ const url=new URL('ada.mp3',import.meta.url)
+ let n=0
+ t.mock.method(globalThis,'fetch',async()=>{
+  if(++n>1)return new Response(new Uint8Array([5]))
+  if(code==='offline')throw new TypeError('Disconnected')
+  return new Response(null,{status:404})
+ })
+ h.prepareCall(url)
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(await h.playCall(url,new AbortController().signal),code==='offline')
+ assert.equal(n,code==='offline'?2:1)
+ assert.equal(starts.length,code==='offline'?1:0)
+})
+
 for(const loss of ['suspended','interrupted'])test('a brief '+loss+' output keeps the playhead and the next packet exactly once',async t=>{
  const {clock,h,starts,at,attempts}=playbackClock(t)
  assert(await h.enable())

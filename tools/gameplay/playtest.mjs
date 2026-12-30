@@ -431,6 +431,21 @@ async function assisted(game) {
 async function clues(game) {
   const {page,begin,press,ask,go,mark,wait,visible,report,resume,timer} = game
   await begin(41)
+  // Check the real opening caption while the map and channel keys are visible.
+  const original = page.viewportSize()
+  await visible('#speech strong').filter({hasText:/Ada/i}).waitFor()
+  for(const [width,height] of [[640,480],[568,320],[480,440],[320,568],[800,500],[800,501]]) {
+    await page.setViewportSize({width,height})
+    const clear = await visible('#speech').evaluate(el=>{
+      const line = el.getBoundingClientRect()
+      return el.scrollHeight<=el.clientHeight+1 && ['#minimap button','#hud-radio'].every(selector=>{
+        const box = document.querySelector(selector).getBoundingClientRect()
+        return box.width>0 && box.height>0 && (line.bottom<=box.top || line.left>=box.right || line.right<=box.left)
+      })
+    })
+    assert(clear,'Opening caption clipped or covering the map or radio at '+width+'×'+height)
+  }
+  await page.setViewportSize(original)
   await page.keyboard.down('l')
   try {
     await page.waitForFunction(()=>document.querySelector('#prompt:not([hidden])[data-id="item-spine"]'))
@@ -451,7 +466,6 @@ async function clues(game) {
   await mark('local-radio')
   // Check before a locator can scroll the input or Send button into view.
   // The conversation has its own scroll area inside the radio.
-  const original = page.viewportSize()
   for (const [width,height] of [[320,568],[375,667],[568,320]]) {
     await page.setViewportSize({width,height})
     const fit = await visible('#drawer > .radio').evaluate(panel=>{

@@ -164,15 +164,19 @@ body[data-menu] .timer time{font-size:min(1.65rem,29px)}
     bottom:calc(var(--foot) + var(--minimap-size) + var(--minimap-label) + var(--stick-size) + 1.2rem);
   }
 }
-@media(min-width:541px) and (min-aspect-ratio:4/5) and (min-height:501px){
-  body[data-panel=""] #speech{max-width:min(68vw,43em,calc(100vw - 2 * var(--map-clearance)))}
-  [data-touch] body[data-panel=""] #speech{max-width:min(60vw,43em,calc(100vw - 2 * var(--map-clearance)))}
+/* Short windows still need room for the map beside the opening caption. */
+@media(min-width:541px) and (min-aspect-ratio:4/5){
+  body[data-panel=""] #speech{
+    max-width:min(var(--caption-width,68vw),43em,calc(100vw - 2 * var(--map-clearance)));
+    bottom:calc(var(--foot) + var(--radio-height) + 10px);
+  }
+  [data-touch] #speech{--caption-width:60vw}
 }
 @media(max-height:500px){
   #game{--minimap-size:clamp(90px,27vmin,125px)}
   #notice{top:3dvh;font-size:.87rem;max-width:39vw}
   #speech{bottom:calc(max(3dvh,env(safe-area-inset-bottom)) + 4.3rem);font-size:calc(1rem * var(--subtitle-size,1))}
-  [data-touch] #speech{max-width:56vw}
+  [data-touch] #speech{--caption-width:56vw;max-width:var(--caption-width)}
   #prompt{top:auto}
 }
 @media(max-height:500px) and (min-width:541px) and (max-width:740px){
@@ -190,9 +194,6 @@ body[data-menu] .timer time{font-size:min(1.65rem,29px)}
 }
 
 /* Reserve room for the three radio keys, including when a prop is in reach. */
-@media(min-width:541px) and (min-aspect-ratio:4/5), (max-height:500px){
-  body[data-panel=""] #speech{bottom:calc(var(--foot) + var(--radio-height) + 10px)}
-}
 @media(max-width:880px), (pointer:coarse){
   #prompt{
     left:var(--map-clearance);translate:none;

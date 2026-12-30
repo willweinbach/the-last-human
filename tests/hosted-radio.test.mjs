@@ -214,6 +214,30 @@ test('a last quiet correction after a long noisy pause gets its own level withou
  assert.deepEqual(pcm,original)
 })
 
+test('dense speech cannot raise the noise floor over the final quiet correction',()=>{
+ for(const [kind,db] of [['hiss',-60],['rumble',-50]]){
+  const pcm=room(8650,db,kind)
+  for(let at=0;at<7800;at+=600)addSpeech(pcm,at)
+  // A 150 ms breath followed by the last phrase, 20 dB softer.
+  addSpeech(pcm,7950,.1)
+  const heard=samples(pcm)
+  assert(heard&&heard.length>=8.5*16000)
+  const tail=heard.subarray(-3200)
+  assert(tail.some(x=>Math.abs(x)>.04))
+  assert(tail.every(x=>Math.abs(x)<.12))
+ }
+})
+
+test('changes in a fan or room level alone do not create a turn',()=>{
+ for(const [before,after] of [[-60,-40],[-40,-60],[-50,-40],[-40,-50]]){
+  const pcm=Buffer.concat([room(6100,before),room(6400,after)])
+  assert.equal(samples(pcm)?.length,undefined)
+  addSpeech(pcm,8500)
+  const heard=samples(pcm)
+  assert(heard&&heard.length>16000*.6&&heard.length<16000*1.5)
+ }
+})
+
 test('empty or partly decoded holds commit nothing and leave the next turn available',async t=>{
  for(const [first,last,reason] of [['Vote no.','','incomplete'],['','Wait, no.','incomplete'],['','...','silent']]){
   const results=[first,last,'Never mind.']

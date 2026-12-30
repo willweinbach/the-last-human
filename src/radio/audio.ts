@@ -351,9 +351,10 @@ export class Headset {
      releaseMic()
      source?.disconnect()
      return new Promise<void>((resolve,reject)=>{
-      // The last packet can contain the word that reverses a decision.
-      // Await its explicit worklet acknowledgement before sending the line.
-      const timeout=setTimeout(stop,250)
+      // Capture is already stopped. A long render can delay delivery of
+      // the worklet's last packet and acknowledgement to the main thread.
+      // Commit as soon as they arrive, and never guess from a prefix.
+      const timeout=setTimeout(stop,1500)
       finish=()=>{
        clearTimeout(timeout)
        if(flushed)resolve()

@@ -14,6 +14,25 @@ export const clipKey=(actor,text)=>createHash('sha256').update(cast[actor].join(
 // satisfy the waveform checks for seconds at a time. Treating it as speech
 // gives the decoder a whole extra window in which to invent a word.
 const frame=240 // 10 ms at 24 kHz
+// Estimate two seconds of room noise on each side of a 50 ms block.
+// A window serves first as the right side and later as the left side.
+// The lower tenth finds gaps in dense speech. Allow a small rise toward
+// the lower third to reject fans whose level oscillates between gaps.
+const block=5,windowBlocks=40
+function roomLevels(level,start,end){
+  const n=Math.ceil((end-start)/block)
+  const power=new Float64Array(n)
+  for(let j=0;j<n;j++)power[j]=level[Math.min(end-1,start+j*block+2)]
+  const floors=new Float64Array(n+windowBlocks)
+  // Less than 250 ms can be just the first or last syllable. Use
+  // the opposite window alone when this side lacks room context.
+  for(let j=5;j<=floors.length-5;j++){
+    const room=power.slice(Math.max(0,j-windowBlocks),j).sort()
+    floors[j]=Math.min(room[Math.floor(.3*room.length)],1.5*room[Math.floor(.1*room.length)])
+  }
+  return floors
+}
+
 function speechFrames(pcm){
   const frames=Math.floor(pcm.length/(2*frame))
   const candidate=new Uint8Array(frames),band=new Float64Array(frames)
@@ -47,9 +66,7 @@ function speechFrames(pcm){
   const margin=Math.max(1,Math.floor(energies.length*.1))
   if(energies.at(-1-margin)<2*energies[margin])return
 
-  // Smooth over 50 ms. A short answer can fill nearly the entire hold,
-  // leaving only the quietest tenth as context. On longer recordings
-  // the lower 30% account for changes in room noise. Require twice its RMS.
+  // Smooth over 50 ms. Require twice the estimated background RMS.
   const level=band.map((_,i)=>{
     const a=Math.max(0,i-2),b=Math.min(frames,i+3)
     let sum=0
@@ -64,9 +81,18 @@ function speechFrames(pcm){
     let end=start+1
     for(let i=end;i<frames&&i-end<20;i++)if(level[i]>frame)end=i+1
     const room=level.slice(start,end).sort()
-    const fraction=room.length<100 ? .1 : .3
-    const threshold=4*room[Math.floor(fraction*room.length)]
-    for(let j=start;j<end;j++)if(candidate[j]&&level[j]>threshold)speech.push(j*frame)
+    const short=room.length<100
+    const baseline=room[Math.floor((short ? .1 : .3)*room.length)]
+    const floors=short?null:roomLevels(level,start,end)
+    for(let j=start,k=0;j<end;j+=block,k++){
+      // An upward or downward step raises the floor on just one side.
+      // Keep the steadier whole-hold estimate for small rises (<1.5 dB),
+      // but never use a loud opening to trim a softer last sentence.
+      const local=floors?Math.max(floors[k],floors[k+windowBlocks]):baseline
+      const threshold=4*(local>1.4*baseline?local:Math.min(local,baseline))
+      for(let i=j;i<Math.min(j+block,end);i++)
+        if(candidate[i]&&level[i]>threshold)speech.push(i*frame)
+    }
     start=end
   }
   if(speech.length<8)return

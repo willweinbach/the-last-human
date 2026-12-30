@@ -98,7 +98,7 @@ test('an unanswered prompt releases the hold, blocks a duplicate prompt and stop
  assert.deepEqual(grants,[true])
 })
 
-function fakeCapture(t:TestContext,tap:()=>void){
+function fakeCapture(t:TestContext,tap:()=>void,port={close(){}}){
  class Endpoint{
   frequency={}
   Q={}
@@ -116,9 +116,49 @@ function fakeCapture(t:TestContext,tap:()=>void){
  })
  fake(t,globalThis,'AudioWorkletNode',class extends Endpoint{
   constructor(){super();tap()}
-  port={close:()=>{}}
+  port=port
  })
 }
+
+for(const outcome of ['delayed','lost','aborted'])test('final microphone packet '+outcome+' · capture stops at key-up and a prefix is never submitted',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ let stops=0,requests=0,closed=0
+ const port={
+  postMessage(value:string){assert.equal(value,'release');requests++},
+  close(){closed++},
+  onmessage:(_event:{data:ArrayBuffer|string})=>{}
+ }
+ fakeCapture(t,()=>{},port)
+ fake(t,navigator,'permissions',{query:async()=>({state:'granted'})})
+ fake(t,navigator,'mediaDevices',{getUserMedia:async()=>{
+  const track=Object.assign(new EventTarget(),{readyState:'live',muted:false,stop(){stops++;this.readyState='ended'}})
+  return {getTracks:()=>[track]}
+ }})
+ const h=new Headset(),controller=new AbortController()
+ t.after(()=>h.dispose())
+ const packets:ArrayBuffer[]=[]
+ const mic=await h.capture(controller.signal,b=>packets.push(b),()=>assert.fail('Unexpected loss'))
+ const first=new ArrayBuffer(1920),last=new ArrayBuffer(78)
+ port.onmessage({data:first})
+ const pending=mic.release()
+ assert.deepEqual([stops,requests],[1,1])
+ t.mock.timers.tick(650)
+ if(outcome==='delayed'){
+  port.onmessage({data:last})
+  port.onmessage({data:'released'})
+  await pending
+  assert.deepEqual(packets,[first,last])
+ }else{
+  if(outcome==='aborted')controller.abort()
+  else t.mock.timers.tick(1600)
+  await assert.rejects(pending,/Incomplete capture/)
+  port.onmessage({data:last})
+  port.onmessage({data:'released'})
+  assert.deepEqual(packets,[first])
+ }
+ mic.stop()
+ assert.deepEqual([stops,requests,closed],[1,1,1])
+})
 
 test('a persistent prompt state allows the next deliberate hold but never captures a fresh permission sheet',async t=>{
  let now=0,latency=40,grants=0,stops=0,taps=0

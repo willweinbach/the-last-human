@@ -1,6 +1,10 @@
-# The Last Human · Opening film
+# The Last Human · Films
 
-Start with [Signal](Signal/README.md), the 90-second opening for the negotiation game. Its 27 shots follow the robots from their first rescue to the night they block June’s call. The final scene leaves the player two choices. Change two votes or get three digits and pull the switch. The ten-minute clock starts in North Hall.
+[Afterlight](Afterlight/README.md) contains the current 30-second opening and two 30-second endings. Start there to edit **First Call**, **Daybreak** or **Blackout**, or to restore their Blender sources.
+
+## Earlier productions
+
+[Signal](Signal/README.md) is the 90-second source film for the negotiation game. Its 27 shots follow the robots from their first rescue to the night they block June’s call. The final scene leaves the player two choices. Change two votes or get three digits and pull the switch. The ten-minute clock starts in North Hall.
 
 ## Earlier blackout cut
 

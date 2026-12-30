@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import {copyFileSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {basename,dirname,join,relative} from 'node:path'
 import {rolldown} from 'rolldown'
-import {verifyCut} from './first-call.mjs'
+import {verifyCut,media,versions} from './first-call.mjs'
 import {notices} from './portable/build.mjs'
 import {catalogue} from './hosted-speech.mjs'
 import {verifyLibrary} from './hosted-library.mjs'
@@ -20,7 +20,6 @@ const list=dir=>readdirSync(dir,{recursive:true,withFileTypes:true}).filter(f=>{
  assert(f.isFile(),'Unexpected entry in '+dir)
  return true
 }).map(f=>relative(dir,join(f.parentPath,f.name))).sort()
-const cuts=['.mp4','-hd.mp4','.vtt'].map(ext=>'film/first-call'+ext)
 const releases={'studio-01':['game.tar.aa','game.tar.ab','opening.tar'],'game-02':['runtime-02.tar'],'game-03':['runtime-03.tar']}
 
 export function inventory(){
@@ -35,17 +34,18 @@ export function inventory(){
  const files={}
  // Stamped manifest, unused prints and alternate artwork were absent
  // from the recovered original inventory. Check every other byte against
- // that exact deployment before replacing just its film trio.
+ // the restored game. Afterlight verifies the tape and all nine prints
+ // separately, before replacing Dispatch in the upload.
  const skip=new Set(['surfaces/manifest.json','interface/letters-human.webp','film/briefing.mp4',
-  'film/briefing-hd.mp4','film/briefing.vtt',...cuts])
+  'film/briefing-hd.mp4','film/briefing.vtt',...media])
  for(const name of list('public')){
   if(skip.has(name))continue
   assert(/^[\w./-]+$/.test(name)&&!name.includes('..'))
   files[name]=fileHash('public/'+name)
  }
  assert.equal(hash(JSON.stringify(Object.entries(files).sort())),
-  '9725c9cca9ae1bae9509417a1b9f1220f0004c18650be2e3fd0abd1a9a926dff','Restored media differs from the verified production inventory')
- for(const file of cuts)delete files[file.replace('first-call','dispatch')]
+  '6291da5139b4c47862576066db4c20af6f4d7904df5c3ac4e1aa3e57c13835a3','Restored media differs from the verified production inventory')
+ for(const ext of versions)delete files['film/dispatch'+ext]
  return {archives,public:files}
 }
 
@@ -85,8 +85,9 @@ export async function stage(){
  }
  const assets=list('dist/assets')
  for(const file of assets)assert(/^[\w-]+-[\w-]{8}\.(bin|css|js|mp3|mp4|svg|webp|woff2)$/.test(file),'Unexpected asset '+file)
- for(const file of ['index.html','landing.html','surfaces/manifest.json',...cuts,...assets.map(x=>'assets/'+x)])
+ for(const file of ['index.html','landing.html','surfaces/manifest.json',...media,...assets.map(x=>'assets/'+x)])
   copy('dist/'+file,'site-output/'+file)
+ copy('Cinema/Afterlight/CREDITS.md','site-output/notices/afterlight.txt')
  for(const name of notices){
   const license='node_modules/'+name+'/LICENSE'
   copy(existsSync(license)?license:license+'.md','site-output/notices/'+basename(name)+'.txt')

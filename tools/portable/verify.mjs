@@ -7,6 +7,8 @@ import {join,sep} from 'node:path'
 import {parseArgs} from 'node:util'
 import {checkSurfaces,finalFilm,matchArtwork,openingFiles,sceneFiles,shellAssets} from './build.mjs'
 
+import {endingPrints} from '../first-call.mjs'
+
 const {values,positionals}=parseArgs({allowPositionals:true,options:{preview:{type:'boolean'},all:{type:'boolean'}}})
 assert.equal(positionals.length,1)
 const root=realpathSync(positionals[0]),dist=join(root,'dist')
@@ -55,9 +57,10 @@ try{
   const modules=shellAssets(html)
   assert(modules.length>=2)
   const film=openingFiles(html)
-  const test=[film.captions,'site/kestrel.lh','site/corners.lh','surfaces/manifest.json',...modules]
+  const outcomes=film.name==='first-call'?endingPrints:[]
+  const test=[film.captions,...outcomes.filter(p=>p.endsWith('.vtt')),'site/kestrel.lh','site/corners.lh','surfaces/manifest.json',...modules]
   for(const name of test)await get(name,{method:'HEAD'})
-  const movies=[film.movie]
+  const movies=[film.movie,...outcomes.filter(p=>p.endsWith('.mp4'))]
   if(!preview||existsSync(join(dist,film.hd.split('?')[0])))movies.push(film.hd)
   if(modules.some(name=>name.startsWith('assets/shift-'))){
     const clips=modules.filter(f=>f.endsWith('.js')).flatMap(f=>shellAssets(readFileSync(join(dist,f),'utf8')))

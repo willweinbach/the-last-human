@@ -45,6 +45,11 @@ open. Starting a new shift, leaving the shift or reaching an ending clears it.
 A second NO ends the shift. If you want to use the switch instead, ask
 each robot for a digit. Enter them in Ada, Atlas, Eve order, press Enter,
 then lift the safety cover. Release the switch early to cancel a hold.
+The last transmission leads into one of two ending films. Choose Skip
+Film or press Esc to see the shift report. Watch Ending plays the same
+outcome again and keeps your report. If the movie cannot load, the report
+is available immediately and Watch Ending lets you retry.
+
 After an ending, Replay Case lets you compare the consequences of your
 choices. New Case changes the starting conditions.
 

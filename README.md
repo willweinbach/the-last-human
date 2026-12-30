@@ -12,7 +12,7 @@ To preview the [landing page](docs/Landing.md) after building, run `npm start --
 
 On the Mac with the built game, double-click [Play.command](Play.command). The launcher opens your default browser and uses a free local port if 4177 is busy. This launcher can use a configured live radio account. To play offline without looking up a key, run `npm start -- --offline` from the game folder and open the address it prints. Leave the Terminal window open as you play. Press Control-C there to stop the server.
 
-For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. Sign in to the GitHub CLI with access to this private repository. Install Node 24 or later and FFmpeg with libx264. From a fresh checkout, run
+For a new checkout, use a desktop browser with WebGL 2 and hardware acceleration. Headphones help you place machinery and separate radio calls from local playback. Sign in to the GitHub CLI with access to this private repository. Install Node 24 or later. From a fresh checkout, run
 
 ```sh
 ./tools/restore-media.sh --game
@@ -21,13 +21,15 @@ npm run build
 npm start -- --offline
 ```
 
-The restore script verifies the private [studio-01](https://github.com/willweinbach/the-last-human/releases/tag/studio-01) game files, adds the 4K and HD Dispatch prints from [game-02](https://github.com/willweinbach/the-last-human/releases/tag/game-02), then applies the matching v1 geometry, lighting and artwork from [game-03](https://github.com/willweinbach/the-last-human/releases/tag/game-03). It checks each download against the SHA-256 list in `tools` before extracting. It stops if a `public` directory already exists.
+The restore script verifies the private [studio-01](https://github.com/willweinbach/the-last-human/releases/tag/studio-01) game files, adds the 4K and HD Dispatch prints from [game-02](https://github.com/willweinbach/the-last-human/releases/tag/game-02), applies the v1 geometry, lighting and artwork from [game-03](https://github.com/willweinbach/the-last-human/releases/tag/game-03), then installs the three matching films and June’s recording from [game-04](https://github.com/willweinbach/the-last-human/releases/tag/game-04). It checks each download against the SHA-256 list in `tools` before extracting. It stops if a `public` directory already exists.
+
+If you already have a working game-03 checkout, run `node tools/first-call.mjs --upgrade` once after updating. This command checks the previous film and recording before replacing them. It stops on an unrecognized local edit. Then run `npm run build`.
 
 For the Blender studio baseline, choose `./tools/restore-media.sh --studio` in place of the first command. It restores the same playable game plus the studio assets. To work with the set sources after `npm ci`, run `node tools/surfaces/press.ts` to reproduce the five printed props. The separate Kestrel Studio source scripts and notes are in Git. Its large working files, renders and snapshots stay on the production Mac.
 
 Open [the local game](http://127.0.0.1:4177/). If that port is busy, use `npm start -- --offline --port 0` and open the address printed in the terminal. Rebuild after changing client code or replacing the film. For development, `npm run dev -- --offline --port 0` serves the source and current artwork.
 
-At the Operations desk, choose **Begin Shift** to watch the 35.5-second opening film. Press **Esc** or select **Skip Film** to go straight to the hall. Your ten minutes start when you enter the hall. The gear beside the shift controls opens **Settings** for graphics, captions, keys and motion. During play, pause to open the **Operator Guide**.
+At the Operations desk, choose **Begin Shift** to watch the 30-second opening film. Press **Esc** or select **Skip Film** to go straight to the hall. Your ten minutes start when you enter the hall. At the end of a shift, the last transmission leads to a 30-second film about the people outside. **Skip Film** opens the shift report. Choose **Watch Ending** there to play it again. The gear beside the shift controls opens **Settings** for graphics, captions, keys and motion. During play, pause to open the **Operator Guide**.
 
 Press **P** to pause and study the floor plan. The clock keeps running on the **M** map and while you use the radio. If the page reloads, choose **Resume Shift** in the same tab. The game uses browser session storage for one unfinished shift, including your location, collected evidence, votes and digits. It leaves out your recordings, typed drafts and conversation transcripts. Finishing, confirming **Leave Shift** or starting a new shift clears that checkpoint. Keep the tab open if you plan to come back.
 
@@ -75,19 +77,19 @@ A local server with a configured account can also use live radio. The server can
 | Surface production and lighting | [tools/surfaces](tools/surfaces) and [tools/light](tools/light) |
 | Browser camera, materials, visibility and reflections | [src/scene](src/scene) |
 | Controls, field radio and sound | [src/play](src/play), [src/radio](src/radio) and [src/audio](src/audio) |
-| Opening sequence, cameras and edit | [Cinema](Cinema) and [edit list](Cinema/Signal/edit.json) |
+| First Call, Daybreak and Blackout | [Afterlight](Cinema/Afterlight) and [edit list](Cinema/Afterlight/cut.json) |
 | Production history | [Production record](docs/Production.md) |
 
 `npm test` runs the simulation, server, audio, controls and renderer tests without a microphone or a paid model call. `npm run check` also checks types and builds the client. The media restore step puts the prepared geometry, lighting and texture pages in `public`. Rebuilding the art or using Blender is unnecessary to play.
 
 ## Move the game to a second computer
 
-The build makes two 35.5-second versions of First Call from the restored Dispatch HD print and the four Signal sound stems. The [picture edit](tools/first-call.mjs) keeps the original 24 fps. The [mix and captions](tools/first-call-audio.mjs) follow the voices independently of the camera cuts. The original prints and sound files stay unchanged. After rebuilding, run the following command with a new filename each time.
+The build checks both sizes of all three films, English captions and the recording used by the radio. Players can leave the video files in place and run the game without production tools. After rebuilding, run the following command with a new filename each time.
 
 ```sh
 sh tools/portable/archive.sh "The Last Human.zip"
 ```
 
-The [packager](tools/portable/build.mjs) checks the selected opening, fallback print, captions, mesh, lighting and texture manifest. It copies the browser game, minimal server, licenses and [play instructions](tools/portable/PLAY.txt) into a self-contained folder. The archive script extracts the ZIP, checks it against that folder and starts a local server with file access limited to the extracted copy. It verifies all 6,600 texture page addresses and tests seeking in the film before making the ZIP available. The archive contains no production credential or developer key lookup.
+The [packager](tools/portable/build.mjs) checks the opening and both endings, their fallback prints and captions, mesh, lighting and texture manifest. It copies the browser game, minimal server, licenses and [play instructions](tools/portable/PLAY.txt) into a self-contained folder. The archive script extracts the ZIP, checks it against that folder and starts a local server with file access limited to the extracted copy. It verifies all 6,600 texture page addresses and tests seeking in each movie before making the ZIP available. The archive contains no production credential or developer key lookup.
 
-On the receiving computer, unpack the whole folder and use Node.js 24 or later. The play shortcuts launch the local dialogue version. No package installation is needed. For live voice, supply the receiving player's own server environment as described in the play instructions. For the separate editable film package, see [Move the editable production](Cinema/README.md#move-the-editable-production).
+On the receiving computer, unpack the whole folder and use Node.js 24 or later. The play shortcuts launch the local dialogue version. No package installation is needed. For live voice, supply the receiving player's own server environment as described in the play instructions. For the separate editable Blender package, see [Afterlight](Cinema/Afterlight/README.md#editing-in-blender).

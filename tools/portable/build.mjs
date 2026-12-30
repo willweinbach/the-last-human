@@ -9,7 +9,7 @@ import {constants,chmodSync,copyFileSync,createReadStream,existsSync,lstatSync,m
 import {basename,dirname,join,resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 import {createGunzip} from 'node:zlib'
-import {verifyCut} from '../first-call.mjs'
+import {verifyCut,endingPrints} from '../first-call.mjs'
 import {filmSources} from '../film-compatibility.mjs'
 
 const template=import.meta.dirname
@@ -206,6 +206,7 @@ export async function assemble(destination,preview=false){
     }
     assert([...shell].some(file=>file.endsWith('.js'))&&[...shell].some(file=>file.endsWith('.css')),'Missing browser bundle')
     const film='film/'+openingFiles(text(join(stage,'dist/index.html'))).name
+    if(film==='film/first-call')for(const file of endingPrints)built(file)
     for(const file of [film+'.mp4',film+'.vtt','site/kestrel.lh','site/corners.lh',
       'audio/plant.mp3','audio/score.mp3','audio/touch.mp3','audio/witness.mp3','instruments/ada.mp4',
       'instruments/atlas.mp4','instruments/eve.mp4','interface/kestrel.svg',
@@ -225,6 +226,7 @@ export async function assemble(destination,preview=false){
       assert(/^[\w-]+\.js$/.test(name))
       copy('node_modules/ws/lib/'+name)
     }
+    if(film==='film/first-call')copy('Cinema/Afterlight/CREDITS.md','notices/afterlight.txt')
     for(const name of notices){
       const from='node_modules/'+name+'/LICENSE'
       copy(existsSync(from)?from:from+'.md','notices/'+basename(name)+'.txt')

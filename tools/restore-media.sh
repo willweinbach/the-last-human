@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:---studio}
-case "$mode" in --studio|--game) ;; *) echo 'Use --game or --studio' >&2; exit 2 ;; esac
+case "$mode" in --studio|--game|--afterlight) ;; *) echo 'Use --game, --studio or --afterlight' >&2; exit 2 ;; esac
 mkdir -p .local
 stage=$(mktemp -d "$PWD/.local/restore.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
@@ -13,6 +13,13 @@ mkdir -p "$cache" "$stage/tree"
 cache=$(cd "$cache" && pwd)
 files=(game.tar.aa game.tar.ab opening.tar)
 folders=(public)
+if [[ $mode == --afterlight ]]; then
+  folders=()
+  files=()
+fi
+if [[ $mode != --game ]]; then
+  folders+=(Cinema/work/afterlight/Originals Cinema/work/afterlight/assets)
+fi
 if [[ $mode == --studio ]]; then
   files+=(studio.tar displays.tar materials.tar.aa materials.tar.ab materials.tar.ac)
   folders+=(Cinema/work/stages Cinema/work/4k Cinema/work/panels Cinema/work/live Cinema/assets/vendor .local/reels output/imagegen)
@@ -30,18 +37,28 @@ fetch_asset() {
   fi
   awk -v f="$asset" '$2==f{print}' "tools/$tag.sha256" | (cd "$cache" && shasum -a 256 -c -)
 }
-for asset in "${files[@]}"; do
-  fetch_asset studio-01 "$asset"
-done
-fetch_asset game-02 runtime-02.tar
-fetch_asset game-03 runtime-03.tar
-cat "$cache"/game.tar.a{a,b} | tar -xf - -C "$stage/tree"
-# This replaces only the original game print in the staging area.
-tar -xf "$cache/opening.tar" -C "$stage/tree"
-# Overlay the current Dispatch and Briefing films, witness audio and site assets.
-tar -xf "$cache/runtime-02.tar" -C "$stage/tree"
-# Keep the v1 mesh, matching lighting, instrument labels and surface pages together.
-tar -xf "$cache/runtime-03.tar" -C "$stage/tree"
+if [[ $mode != --game ]]; then
+  fetch_asset game-04 afterlight-stages.tar
+  tar -xf "$cache/afterlight-stages.tar" -C "$stage/tree"
+fi
+if [[ $mode != --afterlight ]]; then
+  for asset in "${files[@]}"; do
+    fetch_asset studio-01 "$asset"
+  done
+  fetch_asset game-02 runtime-02.tar
+  fetch_asset game-03 runtime-03.tar
+  fetch_asset game-04 runtime-04.tar
+  cat "$cache"/game.tar.a{a,b} | tar -xf - -C "$stage/tree"
+  # This replaces only the original game print in the staging area.
+  tar -xf "$cache/opening.tar" -C "$stage/tree"
+  # Overlay the current Dispatch and Briefing films, witness audio and site assets.
+  tar -xf "$cache/runtime-02.tar" -C "$stage/tree"
+  # Keep the v1 mesh, matching lighting, instrument labels and surface pages together.
+  tar -xf "$cache/runtime-03.tar" -C "$stage/tree"
+  # Restore all three matched film editions and the new in-game performance.
+  tar -xf "$cache/runtime-04.tar" -C "$stage/tree"
+  awk '$2 ~ /^public\// {print}' tools/game-04.sha256 | (cd "$stage/tree" && shasum -a 256 -c -)
+fi
 if [[ $mode == --studio ]]; then
   cat "$cache"/materials.tar.a{a,b,c} | tar -xf - -C "$stage/tree"
   # The latest exterior is already tracked in Git.

@@ -3,13 +3,13 @@ import {hospitalGreeting} from '../../shared/story/conversation.ts'
 import {afterFirstCall} from '../radio/calls.ts'
 import {Film, endingFilm} from './film.ts'
 import {GameAnalytics, type Entry} from './game-analytics.ts'
-import {restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
+import {markEntry, pendingEntry, restorePosition, saveShift, storeShift, tabShift, type Resume} from './checkpoint.ts'
 import {carriedKey} from './transition.ts'
 import {TitleRoom} from './title-room.ts'
 import shift from './shift.mp4?url'
 import portrait from './shift-portrait.mp4?url'
-import type {Camera} from '../scene/camera.ts'
-import {firstFrame, readyForRehearsal} from '../scene/first-frame.ts'
+import type {Camera} from '../scene/render.ts'
+import {readyForRehearsal} from '../scene/first-frame.ts'
 import {agents, agentName, rooms, people, isAgent, stations, type Agent, type StationID} from '../../shared/site.ts'
 import {Walking} from '../../shared/walk.ts'
 import {newIncident, moveRoom, displayTime, remaining, stanceName} from '../../shared/story/core.ts'
@@ -59,11 +59,12 @@ type Stage = 'home' | 'opening' | 'wait' | 'play' | 'outro' | 'epilogue' | 'endi
 type Menu = 'briefing' | 'help' | 'pause' | 'settings' | 'quit' | 'bindings'
 type Panel = 'view' | 'station' | 'map' | 'radio' | 'quick' | 'inspect'
 const query = new URLSearchParams(location.search)
+declare const __PHONE_SCENE__: string
 // Keep the optional SDK out of the game's required module graph. A filter
 // can block the entire chunk without holding up the title or the first shift.
 const analytics = import('../analytics.ts').then(m => m.enableAnalytics()).catch(() => undefined)
-let sceneModule: Promise<typeof import('../scene/camera.ts')> | undefined
-const loadScene = () => (sceneModule ??= import('../scene/camera.ts').catch(err => {
+let sceneModule: Promise<typeof import('../scene/render.ts')> | undefined
+const loadScene = () => (sceneModule ??= import('../scene/render.ts').catch(err => {
   sceneModule = undefined
   throw err
 }))
@@ -153,6 +154,8 @@ export class Client {
   recovering = false
   generation = 0
   private lastFilmDraw = -Infinity
+  private interrupted?: ReturnType<typeof pendingEntry>
+  private graphicsRetries = 0
   draft: Partial<Record<Agent, string>> = {}
   origin?: HTMLElement
   error = ''
@@ -286,47 +289,54 @@ export class Client {
     })
     this.applyPreferences()
     this.enter('home')
+    // A tab can be evicted after the film but before the first checkpoint.
+    // Never auto-play sound or start the clock on a reloaded document.
+    this.interrupted = !this.saved ? pendingEntry(caseSeed(query.get('seed'))) : undefined
+    if (this.interrupted) {
+      this.enter('wait')
+      text(this.stage, 'Shift interrupted.')
+      text($('[data-go="retry"]', this.load), 'Resume Shift')
+      show($('#recovery'))
+      focusFirst(this.load)
+    }
     setTimeout(() => { void loadScene().catch(() => {}) }, 200)
     requestAnimationFrame(t => this.tick(t))
   }
-  watchGraphics() {
+  private resetGraphics() {
+    this.camera?.dispose()
+    this.camera = undefined
+    const replacement = this.canvas.cloneNode(false) as HTMLCanvasElement
+    delete replacement.dataset.renderer
+    this.canvas.replaceWith(replacement)
+    this.canvas = this.controls.canvas = replacement
+    this.watchGraphics()
+  }
+  private watchGraphics() {
     const canvas = this.canvas
-    canvas.addEventListener(
-      'webglcontextlost',
-      e => {
-        e.preventDefault()
-        if (canvas !== this.canvas) return
-        // The old graphics context can take seconds to come back, or never
-        // recover. Keep incident, walking, navigation and radio state in memory.
-        ++this.generation
-        // Also cancel in-flight texture requests and close decoded bitmaps.
-        // Those resources outlive a discarded WebGL context.
-        this.camera?.dispose()
-        this.camera = undefined
-        this.loading = false
-        const replacement = canvas.cloneNode(false) as HTMLCanvasElement
-        canvas.replaceWith(replacement)
-        this.canvas = this.controls.canvas = replacement
-        this.watchGraphics()
-        if (this.status === 'outro') {
-          this.finish()
-          return
-        }
-        if (this.status === 'ending' || this.status === 'epilogue' || this.status === 'home') return
-        if (this.status === 'play') {
-          this.recovering = true
-          this.controls.clear()
-          this.radio?.pause(true)
-          this.sound?.pause(true)
-        }
-        this.failed(
-          this.recovering
-            ? 'Graphics interrupted. Your shift is paused.'
-            : 'Graphics interrupted. Start in compact mode.'
-        )
-      },
-      {once: true}
-    )
+    canvas.addEventListener('graphicslost', () => {
+      if (canvas !== this.canvas) return
+      ++this.generation
+      this.loading = false
+      this.resetGraphics()
+      if (this.status === 'outro') return this.finish()
+      if (this.status === 'home' || this.status === 'ending' || this.status === 'epilogue') return
+      if (this.status === 'play') {
+        this.checkpoint()
+        this.recovering = true
+        this.controls.clear()
+        this.radio?.pause(true)
+        this.sound?.pause(true)
+        this.enter('wait')
+      }
+      // Keep the incident, position, navigation and radio. A driver reset
+      // gets one new device on the bounded scene, without replaying the film.
+      if (++this.graphicsRetries <= 2) {
+        selectPicture(this.pref, 'light')
+        void this.prepare()
+      } else {
+        this.failed(this.recovering ? 'Graphics interrupted. Your shift is paused.' : 'Graphics interrupted.')
+      }
+    }, {once:true})
   }
   fullscreenControl() {
     const button = $('[data-go="fullscreen"]', this.modal)
@@ -386,6 +396,7 @@ export class Client {
   }
   private checkpoint() {
     if (this.status !== 'play' || !this.w || !this.radio?.arrival || this.radio.settling) return
+    markEntry()
     this.savedAt = this.s.t
     // A pagehide can arrive between a radio reply and the next frame.
     this.nav.update(this.s, this.pref.autoRoute)
@@ -396,6 +407,7 @@ export class Client {
     else window.removeEventListener('beforeunload', this.warn)
   }
   private discard() {
+    markEntry()
     storeShift('')
     window.removeEventListener('beforeunload', this.warn)
     this.saved = this.restoring = undefined
@@ -414,11 +426,12 @@ export class Client {
     if (this.saved) this.start('resume', false, this.saved)
     else this.start('begin')
   }
-  start(entry: Entry | 'retry', needsBriefing = false, resume?: Resume) {
+  start(entry: Entry | 'retry', needsBriefing = false, resume?: Resume, watched = false) {
     if (this.loading) return
     const film = entry === 'begin'
     if (entry !== 'retry') this.metrics.request(entry)
     this.needsBriefing = needsBriefing
+    this.graphicsRetries = 0
     this.dispose()
     this.savedAt = -Infinity
     if (resume) this.seed = resume.story.seed
@@ -460,7 +473,8 @@ export class Client {
     void this.sound.enable()
     void this.radio.enable()
     this.enter(film ? 'opening' : 'wait')
-    this.firstLine = film ? afterFirstCall : hospitalGreeting
+    if (!resume) markEntry(this.seed, film || needsBriefing ? 'briefing' : watched ? 'watched' : 'skipped')
+    this.firstLine = film || watched ? afterFirstCall : hospitalGreeting
     if (!resume) this.radio.prepareGreeting('ada', this.firstLine)
     if (film) {
       this.metrics.openFilm('first-call', false)
@@ -482,8 +496,7 @@ export class Client {
     return this.camera?.q === this.pref.quality && this.camera.options.fourK === this.nativeTextures
   }
   private displaySize() {
-    const gl = this.camera?.gl
-    const limit = gl ? Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) : 8192
+    const limit = this.camera?.limit ?? 8192
     const size = this.camera && this.cameraMatches && this.camera.options.sizing === this.sizing
       ? [this.canvas.width, this.canvas.height]
       : pictureSize(this.pref, this.sizing, innerWidth, innerHeight, devicePixelRatio, limit)
@@ -505,12 +518,10 @@ export class Client {
       const {Camera, Rig} = await loadScene()
       if (generation !== this.generation) return
       const fourK = this.nativeTextures
-      if (!this.cameraMatches) {
-        this.camera?.dispose()
-        this.camera = undefined
-      }
+      if (this.camera && !this.cameraMatches) this.resetGraphics()
       if (!this.camera) {
         const camera = await Camera.ready(this.canvas, this.pref.quality, progress, {
+          phoneURL: __PHONE_SCENE__, touch: this.pref.touch, software: this.graphicsRetries > 1,
           fourK, sizing: this.sizing, direct: this.status === 'wait' && !this.recovering,
           duringFilm: () => generation === this.generation && this.status === 'opening' && !this.recovering
         })
@@ -542,7 +553,7 @@ export class Client {
       this.camera.options.sizing = this.sizing
       this.camera.resize()
       this.draw(0.016)
-      await firstFrame(this.camera.gl, () => generation === this.generation)
+      await this.camera.presented()
       if (generation !== this.generation) return
       progress(1, 'Ready')
       this.loading = false
@@ -588,6 +599,7 @@ export class Client {
       this.radio?.prepareGreeting('ada', this.firstLine)
     }
     this.needsBriefing = failed
+    markEntry(this.seed, failed ? 'briefing' : completed ? 'watched' : 'skipped')
     this.enter('wait')
     this.film.stop()
     if (this.error) this.failed(this.error)
@@ -616,7 +628,7 @@ export class Client {
           show(this.canvas)
           this.draw(0)
         }
-        await firstFrame(camera.gl, current, () => new Promise(done => setTimeout(done, 4)))
+        await camera.presented()
       } catch (err) {
         if (current()) this.failed(err instanceof Error ? err.message : 'Unable to draw the facility.')
         return
@@ -624,7 +636,7 @@ export class Client {
         if (this.generation === generation) this.load.classList.remove('handover')
       }
     }
-    if (!current() || camera.gl.isContextLost()) return
+    if (!current() || camera.lost) return
     this.enter('play')
     this.metrics.ready(
       agents.some(id => this.s.people[id].turns > 0),
@@ -1368,8 +1380,13 @@ export class Client {
       case 'retry':
         if (this.loading) break
         selectPicture(this.pref, 'light')
-        if (this.recovering) void this.prepare()
-        else this.start('retry', this.needsBriefing, this.restoring)
+        if (this.interrupted) {
+          const {seed, intro} = this.interrupted
+          this.interrupted = undefined
+          this.seed = seed
+          this.start('resume', intro === 'briefing', undefined, intro === 'watched')
+        } else if (this.recovering) void this.prepare()
+        else this.start('retry', this.needsBriefing, this.restoring, this.firstLine === afterFirstCall)
         break
       case 'bind': {
         const id = v as Command
@@ -1404,6 +1421,8 @@ export class Client {
         this.back()
         break
       case 'home':
+        this.interrupted = undefined
+        markEntry()
         if (this.status === 'play' || this.recovering) {
           this.metrics.quit(this.s.t)
           this.discard()

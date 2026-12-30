@@ -64,7 +64,7 @@ void main(){
 
 // Static positions allow the two most influential task/ceiling lights to
 // be chosen once. Their power, headlamp and the room dimmer remain live.
-function keyLights({room,p}:Discovery,lamps:Light[]){
+export function keyLights({room,p}:Discovery,lamps:Light[]){
  return lamps.filter(l=>l.room===room&&l.n[1]<-.5&&(l.circuit==='house'||l.circuit==='work')).map(l=>{
   const d=Math.hypot(p[0]-l.p[0],p[1]-l.p[1],p[2]-l.p[2])
   const power=Math.max(0,Math.min(1,(l.range-d)/(.3*l.range)))*l.watts/(d*d+.2)

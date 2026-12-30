@@ -34,6 +34,7 @@ async function read(mode:Outcome){
  const progress:number[]=[],calls:string[]=[]
  let closed=0
  class Simulated {
+  postMessage(){}
   onmessage:((event:{data:SceneMessage})=>void)|null=null
   onmessageerror:(()=>void)|null=null
   onerror:((e:{preventDefault:()=>void})=>void)|null=null
@@ -95,6 +96,7 @@ test('the early image queue drains before a replacement read',async t=>{
  })
  let active:Controlled
  class Controlled {
+  postMessage(){}
   constructor(){active=this}
   onmessage?:((event:{data:SceneMessage})=>void)
   onmessageerror?:()=>void

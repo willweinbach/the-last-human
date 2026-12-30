@@ -10,13 +10,37 @@ function monitorSize(w:number,h:number){
 /** One silent optical loop per *occupied* agent room. The caller keeps the
  * still or relay sheet bound for all other rooms, including through doors
  * and in the floor reflection. Video callbacks never mutate WebGL state. */
-export class Portraits {
- private gl:GL
+export interface MovieTexture<T>{
+ limit:number
+ upload:(source:HTMLVideoElement,previous?:T)=>T
+ dispose:(texture:T)=>void
+}
+
+function referenceVideo(gl:GL,enabled:boolean):MovieTexture<WebGLTexture>{
+ return {
+  limit:enabled?gl.getParameter(gl.MAX_TEXTURE_SIZE):0,
+  upload(v,previous){
+   if(gl.isContextLost())throw Error('Lost monitor')
+   const t=previous??gl.createTexture()
+   if(!t)throw Error('Monitor unavailable')
+   const target=gl.TEXTURE_2D
+   gl.bindTexture(target,t)
+   if(!previous)filtering(gl,target,true,false,2)
+   gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v)
+   gl.generateMipmap(target)
+   return t
+  },
+  dispose:t=>gl.deleteTexture(t)
+ }
+}
+
+export class PortraitStream<T> {
+ private output:MovieTexture<T>
  private enabled:boolean
  private readonly textureLimit:number
  private room?:Room
  private video?:HTMLVideoElement
- private texture?:WebGLTexture
+ private texture?:T
  private ready=false
  private dirty=false
  private sample=-1
@@ -26,10 +50,10 @@ export class Portraits {
  private pendingTime?:number
  private held?:{room:Room;time:number}
  private idle?:ReturnType<typeof setInterval>
- constructor(gl:GL,enabled:boolean){
-  this.gl=gl
+ constructor(output:MovieTexture<T>,enabled:boolean){
   this.enabled=enabled
-  this.textureLimit=enabled?gl.getParameter(gl.MAX_TEXTURE_SIZE):0
+  this.output=output
+  this.textureLimit=this.output.limit
  }
  // Hold the sheet at the movie's matching first pose during startup.
  get waiting(){return !!this.video&&!this.ready}
@@ -68,27 +92,14 @@ export class Portraits {
   }
   if(!this.dirty)return
   this.dirty=false
-  const gl=this.gl,target=gl.TEXTURE_2D
   // A decoder may support a larger frame than the GPU can upload. Keep
   // the relay visible on those devices instead of binding a blank texture.
-  if(!monitorSize(v.videoWidth,v.videoHeight)||v.videoWidth>this.textureLimit||gl.isContextLost()){
+  if(!monitorSize(v.videoWidth,v.videoHeight)||v.videoWidth>this.textureLimit){
    this.close()
    return
   }
   try{
-   if(!this.texture){
-    const texture=gl.createTexture()
-    if(!texture){this.close();return}
-    this.texture=texture
-    gl.bindTexture(target,texture)
-    // The upper displays are usually viewed from below. Keep the finer
-    // horizontal detail when the vertical footprint spans several texels.
-    filtering(gl,target,true,false,2)
-   }else gl.bindTexture(target,this.texture)
-   // Direct whole-frame uploads avoided the synchronous stall measured
-   // on WebKit when copying video into immutable subimage storage.
-   gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v)
-   gl.generateMipmap(target)
+   this.texture=this.output.upload(v,this.texture)
    this.shown=this.pendingTime??v.currentTime
    this.ready=true
   }catch{this.close()}
@@ -144,7 +155,11 @@ export class Portraits {
   this.enabled=false
   this.held=undefined
   this.close()
-  if(this.texture)this.gl.deleteTexture(this.texture)
+  if(this.texture)this.output.dispose(this.texture)
   this.texture=undefined
  }
+}
+
+export class Portraits extends PortraitStream<WebGLTexture> {
+ constructor(gl:GL,enabled:boolean){super(referenceVideo(gl,enabled),enabled)}
 }

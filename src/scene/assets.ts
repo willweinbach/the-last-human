@@ -8,6 +8,7 @@ import {registry,type Catalog,type DecodeGate} from './paging.ts'
 import {finishIndex} from '../../shared/finish.ts'
 import {lightPackage} from '../../shared/fixture-depth.ts'
 import {readScene,unpackBody} from './stream.ts'
+import {phoneAsset,readPhonePack,type PhoneFiles} from './phone-pack.ts'
 import {type LevelIndex,STRIDE,WINDOW} from '../../shared/level.ts'
 import {PRINT,plates} from '../../shared/plates.ts'
 import {scans,sheets,type Sheet} from '../../shared/library.ts'
@@ -18,8 +19,8 @@ import {type Story} from '../../shared/story/protocol.ts'
 export type GL=WebGL2RenderingContext
 export type Quality='compact'|'standard'|'high'
 export type Progress=(n:number,stage:string)=>void
-export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;depth?:Uint16Array<ArrayBuffer>;used:Set<number>;inventory?:unknown;visibilityPlan?:VisibilityPlan}
-export type ImageSources=Pick<Bundle,'used'|'inventory'>&{fullRate?:Promise<void>}
+export type Bundle={level:LevelIndex;vertices:Uint8Array;indices:Uint32Array;corners:Uint8Array;depth?:Uint16Array<ArrayBuffer>;used:Set<number>;inventory?:unknown;visibilityPlan?:VisibilityPlan;phone?:PhoneFiles}
+export type ImageSources=Pick<Bundle,'used'|'inventory'|'phone'>&{fullRate?:Promise<void>}
 export async function fetchLocal(path:string,signal?:AbortSignal){
  const r=await fetch(path,{signal})
  if(!r.ok)throw Error('Asset unavailable  '+path+' ('+r.status+')')
@@ -59,12 +60,16 @@ export function entryImages(index:unknown):EntryImages|undefined{
  }catch{return}
  return {stage:entry.stage,used,inventory:index}
 }
-export async function building(report?:(fraction:number)=>void,early?:(images:EntryImages)=>void):Promise<Bundle>{
+export async function building(report?:(fraction:number)=>void,early?:(images:EntryImages)=>void,phoneURL?:string):Promise<Bundle>{
  const controller=new AbortController()
  const {signal}=controller
+ // Never fall through to the desktop allocation after a phone download
+ // or decoder error. Retry uses exactly the same bounded input.
+ const phone=phoneURL?await readPhonePack(await (await fetchLocal(phoneURL,signal)).blob()):undefined
+ const source=async(path:string)=>phone?new Response(phoneAsset(phone,path)):fetchLocal(path,signal)
  const [{level,vertices,indices},extra,index]=await Promise.all([
-  fetchLocal('/site/kestrel.lh',signal).then(r=>readScene(r,report)),
-  fetchLocal('/site/corners.lh',signal).then(unpackBody).then(body=>new Response(body).arrayBuffer()),
+  source('/site/kestrel.lh').then(r=>readScene(r,report)),
+  source('/site/corners.lh').then(unpackBody).then(body=>new Response(body).arrayBuffer()),
   inventory(signal).then(index=>{
    if(early){
     const entry=entryImages(index)
@@ -110,7 +115,7 @@ export async function building(report?:(fraction:number)=>void,early?:(images:En
   if(!present[id]){present[id]=1;used.add(id)}
  }
  includeFinishes(used)
- return {level,vertices,indices,corners,depth,inventory:index,used}
+ return {level,vertices,indices,corners,depth,inventory:index,used,phone}
 }
 export function required<T>(o:T|null|undefined,what:string):T{
  if(o===null||o===undefined)throw Error('Allocation failed for '+what)
@@ -152,12 +157,14 @@ export function surfaceTransfers(q:Quality,source:ImageSources,cores:number){
 // Let the next transfers proceed while six images are decoding. Only
 // compressed Blobs wait for a slot. Keep the limit shared by the large
 // lightmaps, the material arrays, and any proxy fallback.
-class PictureQueue{
+export class PictureQueue{
  images?:Record<string,string>
+ phone?:PhoneFiles
  controller=new AbortController()
  free=6
  waiting:Array<()=>void>=[]
- constructor(fullRate?:Promise<void>){
+ constructor(fullRate?:Promise<void>,phone?:PhoneFiles){
+  if(phone){this.phone=phone;this.free=2;return}
   // Hold back four slots only while the scene worker needs CPU time.
   // Keep the ordinary transfer window full and preserve FIFO admission.
   if(!fullRate)return
@@ -183,13 +190,14 @@ class PictureQueue{
   try{
    const tag=this.images?.[path]
    const url=typeof tag==='string'&&/^[a-f0-9]{15}$/.test(tag)&&startupImage(path)?path+'?v='+tag:path
-   const file=await (await fetchLocal(url,signal)).blob()
+   const file=this.phone?phoneAsset(this.phone,path):await (await fetchLocal(url,signal)).blob()
    return await this.admit(async()=>{
     // Preserve the ink colour in lower mip levels. The shader recovers
     // straight colour from coverage only after the footprint is filtered.
-    img=await decode(file,size,path==='/site/lettering.webp')
+    img=await decode(file,this.phone?undefined:size,path==='/site/lettering.webp')
     try{
      if(signal.aborted)throw signal.reason
+     if(size&&(img.width!==size||img.height!==size))throw Error('Wrong surface dimensions')
      const result=upload(img)
      // Hold the source until an oversized atlas has uploaded both halves.
      return result instanceof Promise?await result:result

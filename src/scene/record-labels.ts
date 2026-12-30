@@ -6,7 +6,7 @@ import {filtering,handle,required,type GL} from './assets.ts'
 // Printed ink, glass and scuffs share one small mipmapped label per object.
 // This is a material on the physical front face, including in the floor
 // reflection. Only information legible on the outside belongs here.
-function print(c:CanvasRenderingContext2D,id:Readable) {
+export function print(c:CanvasRenderingContext2D,id:Readable) {
  const random=seeded(236+readables.indexOf(id))
  const ink='#181e24', paper='#f6f0d9', red='#d5212d', cyan='#77eff5'
  function rect(x:number,y:number,w:number,h:number,color:string){

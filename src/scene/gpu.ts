@@ -138,11 +138,10 @@ export class Target{
   gl.deleteFramebuffer(this.fb);gl.deleteTexture(this.tex);if(this.depth)gl.deleteTexture(this.depth)
  }
 }
-export function cluster(gl:GL,d:LevelIndex,programs:WebGLProgram|WebGLProgram[],packed=false,depth?:Uint16Array<ArrayBuffer>) {
+export function fixtureData(d:LevelIndex,packed:boolean,depth?:Uint16Array<ArrayBuffer>){
  // Two packed vec4 pairs per luminaire. Each std140 block exactly fits
  // the WebGL 2 minimum uniform block size (16 KiB for 512 fixtures).
  if(d.lamps.length>512)throw Error('Lighting bank exceeds 512 emitters')
- const list=Array.isArray(programs)?programs:[programs]
  const light=new Float32Array(512*8),axes=new Float32Array(512*8)
  // The #9ac5f6 window cards illuminate the diffuse bake. As in the
  // Cycles set (Cinema/src/walk.py), they are invisible to glossy rays.
@@ -155,17 +154,6 @@ export function cluster(gl:GL,d:LevelIndex,programs:WebGLProgram|WebGLProgram[],
   axes.set([...l.u,l.size[0]*.5,...V,l.size[1]*.5],i*8)
  }
  const {keys}=fixtureCells(d.lamps,diffuseOnly)
- const bank=(name:string,k:number,values:Float32Array)=>{
-  const b=required(gl.createBuffer(),name)
-  gl.bindBuffer(gl.UNIFORM_BUFFER,b)
-  gl.bufferData(gl.UNIFORM_BUFFER,values,gl.STATIC_DRAW)
-  for(const program of list){
-   const index=gl.getUniformBlockIndex(program,name)
-   if(index!==gl.INVALID_INDEX)gl.uniformBlockBinding(program,index,k)
-  }
-  gl.bindBufferBase(gl.UNIFORM_BUFFER,k,b)
-  return b
- }
  // Culling always uses the physical axes, prior to the shader-only encoding.
  const grid=packets(keys,light,axes,diffuseOnly,depth)
  if(packed)for(let i=0;i<d.lamps.length;i++){
@@ -179,6 +167,22 @@ export function cluster(gl:GL,d:LevelIndex,programs:WebGLProgram|WebGLProgram[],
   const z=Math.abs(uz)===1&&ux===0&&vz===0&&vx===-uz
   // The magnitude in W remains the original aperture half-width.
   if(w>0&&(x||z))axes.set([x?w:h,x?h:w,4*w*h,-w],j)
+ }
+ return {light,axes,grid}
+}
+export function cluster(gl:GL,d:LevelIndex,programs:WebGLProgram|WebGLProgram[],packed=false,depth?:Uint16Array<ArrayBuffer>) {
+ const list=Array.isArray(programs)?programs:[programs]
+ const {light,axes,grid}=fixtureData(d,packed,depth)
+ const bank=(name:string,k:number,values:Float32Array)=>{
+  const b=required(gl.createBuffer(),name)
+  gl.bindBuffer(gl.UNIFORM_BUFFER,b)
+  gl.bufferData(gl.UNIFORM_BUFFER,values,gl.STATIC_DRAW)
+  for(const program of list){
+   const index=gl.getUniformBlockIndex(program,name)
+   if(index!==gl.INVALID_INDEX)gl.uniformBlockBinding(program,index,k)
+  }
+  gl.bindBufferBase(gl.UNIFORM_BUFFER,k,b)
+  return b
  }
  const buffers=[bank('LampOutput',0,light),bank('LampAxes',1,axes)]
  gl.bindBuffer(gl.UNIFORM_BUFFER,null)

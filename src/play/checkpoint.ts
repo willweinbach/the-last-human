@@ -16,6 +16,31 @@ import type {OpeningRecord} from '../radio/arrival.ts'
 // In particular no recordings, transcripts, typed drafts, names, quotations,
 // open microphone or unfinished confirmation should survive a navigation.
 export const tabKey = 'kestrel.shift.v1'
+const entryKey = 'kestrel.intro.v1'
+type Intro = 'watched' | 'skipped' | 'briefing'
+
+// The browser can evict a tab between the last film frame and the first
+// playable checkpoint. This short-lived marker contains no player input.
+export function markEntry(seed?: number, intro?: Intro) {
+  try {
+    if (seed !== undefined && intro)
+      sessionStorage.setItem(entryKey, JSON.stringify({seed, intro, at: Date.now()}))
+    else sessionStorage.removeItem(entryKey)
+  } catch { /* Storage is optional, including in embedded browsers. */ }
+}
+export function pendingEntry(seed?: number): {seed: number, intro: Intro} | undefined {
+  try {
+    const raw = sessionStorage.getItem(entryKey)
+    if (!raw || raw.length > 128) return
+    const entry = JSON.parse(raw)
+    const age = Date.now() - entry.at
+    if (Number.isSafeInteger(entry.at) && age >= 0 && age < 300_000 &&
+        Number.isInteger(entry.seed) && entry.seed >= 0 && entry.seed <= 0xffffffff &&
+        (seed === undefined || seed === entry.seed) &&
+        ['watched','skipped','briefing'].includes(entry.intro))
+      return {seed: entry.seed, intro: entry.intro}
+  } catch { /* Ignore stale or unreadable data. */ }
+}
 const storyKeys = [
   't', 'introductoryRound', 'room', 'visited', 'notesRead', 'seen', 'active', 'inventory', 'signedAt',
   'tape', 'feed', 'transfer', 'manual', 'patched', 'stay', 'trial', 'faults', 'audit', 'release',

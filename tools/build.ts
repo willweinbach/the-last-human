@@ -1,6 +1,7 @@
 /** Keep the installed player usable while Vite is compiling, including
  * local screening cuts whose only in-game copy is under dist/film. */
-import {constants,cpSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,renameSync,rmSync} from 'node:fs'
+import {constants,cpSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {entryHint,stampImages} from './stamp-images.ts'
 
@@ -69,8 +70,12 @@ export async function buildPlayer(root:string,compile:(dir:string)=>Promise<void
 
 if(import.meta.main){
  const {build}=await import('vite')
+ const {phoneScene}=await import('./level/phone.ts')
  await buildPlayer(process.cwd(),async outDir=>{
-  await build({build:{outDir,emptyOutDir:true}})
+  const phone=await phoneScene('public')
+  const url='/assets/phone-'+createHash('sha256').update(phone).digest('hex').slice(0,8)+'.bin'
+  await build({define:{__PHONE_SCENE__:JSON.stringify(url)},build:{outDir,emptyOutDir:true}})
+  writeFileSync(join(outDir,url),phone)
   console.log('Stamped',stampImages(outDir,await entryHint(outDir)),'startup images.')
  })
 }

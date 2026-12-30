@@ -5,7 +5,7 @@ export type SceneMessage={bundle:Bundle}|{images:EntryImages}|{fraction:number}|
 /** Keep the title, opening film, subtitles and skip controls responsive
  * while inflating and unpacking the original scene. One decoder owns the
  * buffers and transfers them to the game after all checks pass. */
-export function openScene(on:Progress,early?:(files:EntryImages)=>()=>Promise<void>):Promise<Bundle>{
+export function openScene(on:Progress,early?:(files:EntryImages)=>()=>Promise<void>,phoneURL?:string,native=false):Promise<Bundle>{
  let last=0
  function report(fraction:number){
   const tick=Math.floor(fraction*10)
@@ -13,7 +13,7 @@ export function openScene(on:Progress,early?:(files:EntryImages)=>()=>Promise<vo
   last=tick
   on((4+tick)/100,'Opening Kestrel')
  }
- const direct=()=>building(report)
+ const direct=()=>building(report,undefined,phoneURL)
  let worker:Worker
  try{
   worker=new Worker(new URL('./scene-worker.ts',import.meta.url),{type:'module',name:'Kestrel 07'})
@@ -42,6 +42,7 @@ export function openScene(on:Progress,early?:(files:EntryImages)=>()=>Promise<vo
    if('error' in data)reject(new Error(data.error))
    else resolve(data.bundle)
   }
+  try{worker.postMessage({phoneURL,native})}catch{fallback()}
  })
 }
 
@@ -61,7 +62,7 @@ function sameScene(images:EntryImages,b:Bundle){
  * preview across a failed worker transfer, stale catalog or changed set. */
 export async function prepareScene<T>(on:Progress,cached:Bundle|undefined,early:boolean,
  start:(source:ImageSources,controller:AbortController,report:Progress)=>Promise<T>,discard:(stale?:T)=>void,
- verified?:(bundle:Bundle)=>void
+ verified?:(bundle:Bundle)=>void,phoneURL?:string,native=false
 ):Promise<[Bundle,T]>{
  let job:{images:EntryImages;controller:AbortController;result:Promise<T>;release:()=>void}|undefined
  let floor=.04,picture=0,last=.04
@@ -91,7 +92,7 @@ export async function prepareScene<T>(on:Progress,cached:Bundle|undefined,early:
   return reset
  }
  try{
-  const b=cached??await openScene(building,early?begin:undefined)
+  const b=cached??await openScene(building,early?begin:undefined,phoneURL,native)
   if(job&&!sameScene(job.images,b))await reset()
   verified?.(b)
   job?.release()

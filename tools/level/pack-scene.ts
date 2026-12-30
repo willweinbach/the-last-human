@@ -8,7 +8,7 @@ import {LEVEL_PLANES,VERTICES_PER_BLOCK,INDICES_PER_BLOCK,STRIDE,type LevelIndex
  * decodable with bounded scratch memory. The index-sequence codec preserves
  * all three vertex positions of every triangle, including the provoking one.
  */
-export async function packScene(level:LevelIndex,vertices:Uint8Array,indices:Uint8Array){
+export async function packScene(level:LevelIndex,vertices:Uint8Array,indices:Uint8Array,preserveOrder=false){
  if(vertices.length!==level.nVerts*STRIDE||indices.length!==level.nIndices*4||level.nIndices%3)
   throw Error('Invalid scene dimensions')
  await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready])
@@ -33,9 +33,13 @@ export async function packScene(level:LevelIndex,vertices:Uint8Array,indices:Uin
  // rotate vertices, which can change flat per-face emission. Preserve that
  // exact GPU order offline. Encoding independent triangle lists instead
  // would reset history at every block and shift some shading boundaries.
- const old=MeshoptEncoder.encodeIndexBuffer(indices,level.nIndices,4)
- const ordered=new Uint8Array(indices.byteLength)
- MeshoptDecoder.decodeIndexBuffer(ordered,level.nIndices,4,old)
+ // A derivative of an already packed scene has that order already.
+ let ordered=indices
+ if(!preserveOrder){
+  const old=MeshoptEncoder.encodeIndexBuffer(indices,level.nIndices,4)
+  ordered=new Uint8Array(indices.byteLength)
+  MeshoptDecoder.decodeIndexBuffer(ordered,level.nIndices,4,old)
+ }
  header.writeUInt32LE(encode(ordered,4,INDICES_PER_BLOCK,MeshoptEncoder.encodeIndexSequence),12)
  return gzipSync(Buffer.concat(blocks),{level:6})
 }

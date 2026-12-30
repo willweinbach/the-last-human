@@ -7,8 +7,8 @@ in the Plant to unlock the red switch. Pulling it erases the robots.
 
 PLAY
 
-You need Node.js 24 or later and a desktop browser with WebGL 2 and hardware
-acceleration. The entire incident works offline. Headphones help you separate
+Use Node.js 24 or later. WebGPU and hardware acceleration give the best
+picture. A software renderer is available when WebGPU is unavailable. The entire incident works offline. Headphones help you separate
 the radio from machinery.
 
 1. Unpack the whole folder onto your computer. Keep all the files together.

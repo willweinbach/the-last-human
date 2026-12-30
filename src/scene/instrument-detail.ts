@@ -35,17 +35,17 @@ export function drawDetail(ctx:CanvasRenderingContext2D,s:Story,time:number,scal
 // Render each once into a one-screen scratch surface. The same footer is
 // stamped on every console, except for the dedicated seven-segment clock.
 export function updateInstruments(ctx:CanvasRenderingContext2D,s:Story,time:number,tapeTime:number|undefined,
- tick:boolean,playback:boolean,put:(x:number,y:number,pixels:ImageData)=>void){
- const w=SCREEN_W,h=SCREEN_H,clock=uplink.companion
+ tick:boolean,playback:boolean,put:(x:number,y:number,pixels:ImageData)=>void,scale=1){
+ const w=SCREEN_W*scale,h=SCREEN_H*scale,clock=uplink.companion
  const draw=(index:number,x=0,y=0)=>{
   ctx.setTransform(1,0,0,1,-(index%4)*w,-(index>>2)*h)
-  drawScreenBank(ctx,s,time,0,1,tapeTime,index)
+  drawScreenBank(ctx,s,time,0,scale,tapeTime,index)
   return ctx.getImageData(x,y,w-x,h-y)
  }
  if(tick){
-  const footer=draw(15,footerX,footerY)
+  const footer=draw(15,footerX*scale,footerY*scale)
   for(let i=0;i<16;i++)if(i!==clock&&!(playback&&i===player))
-   put((i%4)*w+footerX,(i>>2)*h+footerY,footer)
+   put((i%4)*w+footerX*scale,(i>>2)*h+footerY*scale,footer)
   put((clock%4)*w,(clock>>2)*h,draw(clock))
  }
  if(playback)put((player%4)*w,(player>>2)*h,draw(player))

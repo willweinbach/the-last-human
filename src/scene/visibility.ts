@@ -210,10 +210,10 @@ function partition(b:Mesh):Partition[]{
  })
 }
 
-export function planVisibility(b:Mesh):VisibilityPlan{
+export function planVisibility(b:Mesh,rebase=true):VisibilityPlan{
  const batches=partition(b)
  // packRuns sorts by the original index offset before choosing each base.
- return {batches,pages:packRuns(b,[batches])}
+ return {batches,pages:rebase?packRuns(b,[batches]):undefined}
 }
 
 export function visibilityTransfers(plan:VisibilityPlan){
@@ -230,7 +230,8 @@ export function visibilityTransfers(plan:VisibilityPlan){
 export class Visibility {
  readonly identity=new Matrix4()
  private readonly apron=new Matrix4().makeTranslation(0,apronShift,0)
- private gl:GL
+ private gl?:GL
+ private emit?:(first:number,count:number)=>void
  private multi:WEBGL_multi_draw|null
  private groups:Group[][]=[[],[],[],[]]
  private blockers=new Blockers()
@@ -262,9 +263,9 @@ export class Visibility {
  triangles=0
  submissions=0
  get hasRecorded(){return this.recFlushes>0}
- constructor(gl:GL,b:Mesh){
+ constructor(gl:GL|undefined,b:Mesh){
   this.gl=gl
-  this.multi=gl.getExtension('WEBGL_multi_draw')
+  this.multi=gl?.getExtension('WEBGL_multi_draw')??null
   let total=0
   for(const {data,parts,panels,packed} of b.visibilityPlan?.batches??partition(b)){
    const kind=kinds[data.mode]
@@ -364,6 +365,14 @@ export class Visibility {
    }
    this.recTotal=start+ranges
   }
+  if(this.emit){
+   bind(group.data.room,group.pose)
+   for(let j=0;j<ranges;j++)this.emit(offsets[j]/4,counts[j])
+   this.draws+=ranges;this.submissions+=ranges
+   this.ranges=0;this.flushTris=0
+   return
+  }
+  if(!gl)throw Error('Missing draw target')
   const type=this.views?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT
   if(this.views)gl.bindVertexArray(this.views[this.page])
   bind(group.data.room,group.pose)
@@ -376,6 +385,12 @@ export class Visibility {
   }
   this.submissions+=ranges
   this.ranges=0;this.flushTris=0
+ }
+ // Native draws consume firstIndex in elements and keep one uint32 index
+ // stream. The offline reference camera uses byte offsets and optional pages.
+ rangesFor(kind:number,bind:Bind,emit:(first:number,count:number)=>void){
+  this.emit=emit
+  try{this.draw(kind,bind)}finally{this.emit=undefined}
  }
  draw(kind:number,bind:Bind,record=false){
   if(record){this.recording=true;this.recFlushes=0;this.recTotal=0}
@@ -409,6 +424,7 @@ export class Visibility {
  }
  replay(bind:Bind){
   const {gl,multi,views,recFlushes,recGroups,recPages,recStarts,recLengths,recTris,recOffsets,recCounts}=this
+  if(!gl)throw Error('Missing replay target')
   const type=views?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT
   let boundPage=-1
   for(let i=0;i<recFlushes;i++){

@@ -79,6 +79,108 @@ test('an immediate word gets the same decoder lead as a short pause without exte
    samples(Buffer.concat([Buffer.alloc(250*48),voice])))
 })
 
+// Exercise the real windowing and HTTP path without downloading the native model.
+// Moonshine Tiny can return empty text, without throwing, above about 9.2 s.
+function recognizer(t,decode){
+ const dir=mkdtempSync(join(tmpdir(),'kestrel-windows-'))
+ t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ writeFileSync(join(dir,'lines.json'),'{}')
+ const {listen}=speechEngine(dir,{OfflineRecognizer:{createAsync:async()=>({
+  createStream:()=>({acceptWaveform({samples,sampleRate}){
+   assert.equal(sampleRate,16000)
+   this.audio=samples
+  }}),
+  decodeAsync:async stream=>({text:stream.audio.length>9*16000?'':await decode(stream.audio)})
+ })}})
+ return listen
+}
+
+test('long fallback holds preserve every sample in order, including a final correction',async t=>{
+ const parts=[]
+ const listen=recognizer(t,audio=>{
+  parts.push(audio)
+  return audio.some(x=>x<-.6)?' No. ':' Yes. '
+ })
+ const {request}=fixture({listen})
+ await request()
+ for(const ms of [9300,10000,14400,24000]){
+  parts.length=0
+  const pcm=wave(ms)
+  // A quiet break in the search range, then a distinct sound in the last word.
+  pcm.fill(0,6900*48,7100*48)
+  for(let i=pcm.length-300;i<pcm.length-240;i+=2)pcm.writeInt16LE(-32000,i)
+  const response=await request(pcm)
+  assert.equal(response.status,200,ms+' ms')
+  assert(parts.length>=2&&parts.length<=4)
+  assert.deepEqual(await response.json(),{words:'Yes. '.repeat(parts.length-1)+'No.'})
+  const input=samples(pcm)
+  let offset=0
+  for(const part of parts){
+   const body=part.subarray(1280,-1280)
+   assert.deepEqual(body,input.subarray(offset,offset+body.length))
+   offset+=body.length
+  }
+  assert.equal(offset,input.length)
+  assert(Math.abs(parts[0].length/16000-7.24)<.12,'split inside the break')
+ }
+})
+
+test('a long pause cannot become an extra statement between two short answers',async t=>{
+ let count=0
+ const {request}=fixture({listen:recognizer(t,audio=>{
+  count++
+  assert(audio.length<3*16000)
+  return 'Yes. No.'
+ })})
+ await request()
+ const gap=Buffer.alloc(22000*48)
+ for(let i=0;i<gap.length;i+=2)gap.writeInt16LE(i%4?12:-12,i)
+ const response=await request(Buffer.concat([wave(600),gap,wave(600)]))
+ assert.deepEqual(await response.json(),{words:'Yes. No.'})
+ assert.equal(count,1)
+ assert.equal((await request(gap)).status,422)
+ assert.equal(count,1)
+})
+
+test('an empty decoder result never commits an earlier fragment or reports a silent mic',async t=>{
+ let count=0
+ const {request}=fixture({listen:recognizer(t,()=>++count===1?'Vote no.':'')})
+ await request()
+ const failed=await request(wave(11000))
+ assert.equal(failed.status,503)
+ assert.deepEqual(await failed.json(),{reason:'unavailable'})
+ assert.equal(count,2)
+ assert.deepEqual(await (await request(Buffer.alloc(24000*48))).json(),{reason:'silent'})
+ assert.equal(count,2)
+})
+
+test('oversized transcripts fail as a whole without trimming the last word or reporting silence',async()=>{
+ const {request}=fixture({listen:()=> 'Yes. '.repeat(100)+'No.'})
+ await request()
+ const response=await request(wave(24000))
+ assert.equal(response.status,413)
+ assert.deepEqual(await response.json(),{reason:'length'})
+})
+
+test('an aborted hold releases the shared decoder after the active piece, before any more work',async t=>{
+ const started=Promise.withResolvers(),release=Promise.withResolvers()
+ let jobs=0
+ const {request}=fixture({listen:recognizer(t,async()=>{
+  if(++jobs===1){started.resolve();await release.promise}
+  return 'No.'
+ })})
+ await request()
+ const stop=new AbortController()
+ const pending=request(wave(24000),{},endpoint,stop.signal)
+ await Promise.race([started.promise,pending.then(()=>assert.fail('No recognition started'))])
+ stop.abort()
+ assert.equal((await pending).status,503)
+ const next=request(wave())
+ release.resolve()
+ assert.deepEqual(await (await next).json(),{words:'No.'})
+ assert.equal(jobs,2)
+})
+
 test('no arbitrary text synthesis, voices, malformed audio or unbounded requests',async()=>{
  const {request,calls}=fixture()
  await request()

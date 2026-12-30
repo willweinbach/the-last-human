@@ -150,9 +150,10 @@ export function service({engine,loadEngine,secret,origin,clock=Date.now,queueMs=
       if(mic){
         if(raw.length%2||raw.length<4800)return fault(400,'silent')
         const speech=samples(raw)
-        const words=speech?await enqueue('listen',req.signal,()=>engine.listen(speech)):''
+        const words=speech?await enqueue('listen',req.signal,()=>engine.listen(speech,req.signal)):''
         if(words===undefined)return fault(503,'busy')
-        if(!words||words.length>500||!/[\p{L}\p{N}]/u.test(words))return Response.json({reason:'silent'},{status:422,headers:headers(s,ip,now)})
+        if(words.length>500)return fault(413,'length')
+        if(!words||!/[\p{L}\p{N}]/u.test(words))return Response.json({reason:'silent'},{status:422,headers:headers(s,ip,now)})
         return Response.json({words},{headers:headers(s,ip,now)})
       }
       let data

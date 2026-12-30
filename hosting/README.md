@@ -18,6 +18,8 @@ The signed recording size sets the upload deadline, with four seconds for startu
 
 The site can recognize English with Moonshine Tiny when Live is unavailable before submission or the first server message explicitly refuses an upload that never completed. A disconnect or ambiguous timeout never authorizes resubmission. If the actor fails before speaking, the full approved caption accompanies a recording or remains as text. The game never starts the operating system’s text-to-speech voice. After partial sound the radio restores the complete reply in the log without replaying the decision. Denied access, timeouts and offline play leave typed dialogue, puzzle solving and the simulation available.
 
+The fallback recognizer handles a released hold as one queued request. Moonshine Tiny can return no transcript past about 9.2 seconds. For longer speech the server keeps a short pause between phrases, cuts near quiet points, and decodes up to four non-overlapping pieces in order. It sends back one complete transcript. If a piece fails, no partial decision reaches the game. During a server retry delay, recorded calls can still play once the audio device resumes.
+
 ## Build
 
 Start from the restored game checkout described in the root README. Use Node 26 for the hosting package.

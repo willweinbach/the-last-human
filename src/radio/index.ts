@@ -187,25 +187,32 @@ export class Radio {
   this.options.onState?.(state)
  }
  private changed(){if(!this.disposed)this.options.onChange?.()}
+ private playQueuedCue(){
+  const t=this.current
+  if(t?.kind==='cue'&&!t.recording&&!t.link)this.playCue(t)
+ }
  async enable() {
   if(!this.active||!this.live)return
   const token=++this.probe
+  // Keep a captioned call queued while the audio device wakes up, even
+  // when the service must stay offline until its retry deadline.
+  this.checking=true
   // Resuming the shift or toggling the radio cannot shorten or extend
   // an outstanding Retry-After. The next automatic probe uses its deadline.
   if(this.limitedUntil>performance.now()){
-   this.checking=false
    this.retryAt=this.limitedUntil
    if(!this.state.retryVoice)this.publish({online:false,retryVoice:true,notice:notices.limit})
    if(this.sound)await this.headset.enable()
+   if(token!==this.probe)return
+   this.checking=false
+   this.playQueuedCue()
    return
   }
-  this.checking=true
   const audio=this.sound?this.headset.enable():Promise.resolve(true)
   // The cast recordings can start as soon as the audio device is ready,
   // even when checking the live service is slow or it is unavailable.
   void audio.then(ready=>{
-   const t=this.current
-   if(ready&&token===this.probe&&this.checking&&t?.kind==='cue'&&!t.recording&&!t.link)this.playCue(t)
+   if(ready&&token===this.probe&&this.checking)this.playQueuedCue()
   })
   // During initial asset loading a timed-out capability check can leave
   // the opening call silent until the regular ten-second retry. Retry
@@ -233,8 +240,7 @@ export class Radio {
   if(this.disposed||token!==this.probe||!this.live)return
   this.checking=false
   if(!canPlay && online && this.sound)this.publish({notice:playbackNotice})
-  const queued=this.current
-  if(queued?.kind==='cue'&&!queued.link&&!queued.recording)this.playCue(queued)
+  this.playQueuedCue()
  }
  private recovered(){
   this.retryAt=Infinity

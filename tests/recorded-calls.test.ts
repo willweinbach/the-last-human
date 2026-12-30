@@ -58,16 +58,47 @@ function deferred<T>(){
  return {promise,resolve}
 }
 
-function setup(t:TestContext){
+function setup(t:TestContext,ready=()=>true,enable=async()=>true){
  const story=newIncident(41)
  const radio=new Radio(story,{online:true})
  t.after(()=>radio.dispose())
- t.mock.method(Headset.prototype,'enable',async()=>true)
- t.mock.getter(Headset.prototype,'ready',()=>true)
- t.mock.getter(Headset.prototype,'canDecode',()=>true)
+ t.mock.method(Headset.prototype,'enable',enable)
+ t.mock.getter(Headset.prototype,'ready',ready)
+ t.mock.getter(Headset.prototype,'canDecode',ready)
  t.mock.method(Headset.prototype,'capture',()=>assert.fail('A recording must not open the microphone'))
  return {story,radio}
 }
+
+for(const outcome of ['play','interrupt','blocked'])test('a slow audio resume respects Retry-After and the queued recording · '+outcome,async t=>{
+ let ready=true,probes=0
+ const resume=deferred<boolean>()
+ const {radio}=setup(t,()=>ready,async()=>ready||resume.promise)
+ const clips:string[]=[]
+ t.mock.method(Headset.prototype,'playCall',async(url:URL)=>{clips.push(url.pathname);return true})
+ t.mock.method(globalThis,'fetch',async(_url:URL|string,init:RequestInit)=>{
+  assert.equal(init.method,'GET')
+  probes++
+  return new Response(null,{status:429,headers:{'Retry-After':'60'}})
+ })
+ await radio.enable()
+ assert(radio.state.retryVoice&&!radio.state.online)
+ radio.pause(true)
+ ready=false
+ radio.pause(false)
+ const checking=radio.enable()
+ radio.tune('ada',true,hospitalGreeting)
+ assert.equal(radio.state.output,hospitalGreeting)
+ assert.equal(clips.length,0)
+ if(outcome==='interrupt')radio.interrupt()
+ ready=outcome!=='blocked'
+ resume.resolve(ready)
+ await checking
+ await tick()
+ assert.deepEqual(clips,outcome==='play'?[recordedCall('ada',hospitalGreeting)!.pathname]:[])
+ if(outcome==='blocked')assert(radio.state.written&&!radio.state.busy)
+ assert.equal(probes,1)
+ assert(radio.state.retryVoice&&!radio.state.online)
+})
 
 test('Ada can speak while live availability is pending without a ticket or a duplicate on recovery',async t=>{
  const {story,radio}=setup(t)

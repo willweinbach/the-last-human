@@ -5,6 +5,7 @@ import {prepare,type Bundle,type GL} from '../src/scene/assets.ts'
 import {plates,PRINT} from '../shared/plates.ts'
 import {sheetID} from '../shared/surface-id.ts'
 import {sheets} from '../shared/library.ts'
+import {newIncident} from '../shared/story/core.ts'
 
 type RecordTexture={url?:string;layers:string[];deleted?:boolean}
 async function fixture(run:(gl:GL,source:Bundle,state:ReturnType<typeof status>)=>Promise<void>,fail=false,images?:Record<string,string>){
@@ -168,3 +169,50 @@ test('an abandoned overlap drains both active and waiting slots without a releas
  assert.equal(s.peak,2)
  assert(s.textures.length>=3&&s.textures.every(t=>t.deleted))
 }))
+
+test('slow display uploads switch both banks and the active detail to readback surfaces only once',async t=>{
+ await fixture(async(gl,source)=>{
+  const hints:boolean[]=[],reads:boolean[]=[]
+  // Browsers ignore new context options once a canvas has its backing store.
+  function canvas(){
+   let context:unknown
+   return {
+    width:0,height:0,
+    cloneNode(){return Object.assign(canvas(),{width:this.width,height:this.height})},
+    getContext(kind:string,{willReadFrequently}:CanvasRenderingContext2DSettings){
+     assert.equal(kind,'2d')
+     if(!context){
+      hints.push(!!willReadFrequently)
+      context=new Proxy({canvas:this,getImageData:()=>{reads.push(!!willReadFrequently);return {}}},
+       {get:(obj,key)=>Reflect.get(obj,key)??(()=>{})})
+     }
+     return context
+    }
+   }
+  }
+  Object.assign(document,{createElement:canvas})
+  gl.getParameter=()=>8192
+  const {displays}=await prepare(gl,'high',source,()=>{})
+  const story=newIncident(41),eye={x:0,y:1.62,z:2.1,yaw:-Math.PI/2,pitch:0}
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  // The second slow transfer is bank zero, with a close-up still to paint.
+  const costs=[8,1,8,8]
+  gl.texSubImage2D=()=>{now+=costs.shift()??0}
+  const surfaces=()=>[...displays.canvas,displays.detail!]
+  const original=surfaces()
+  displays.update(story,0,true,undefined,eye)
+  assert.deepEqual(hints,[false,false,false])
+  assert.deepEqual(reads,[])
+  displays.update(story,1,true,undefined,eye)
+  const staged=surfaces()
+  for(const [i,c] of staged.entries()){
+   assert.notEqual(c,original[i])
+   assert.deepEqual([c.width,c.height],[original[i].width,original[i].height])
+  }
+  for(const time of [2,3])displays.update(story,time,true,undefined,eye)
+  assert.deepEqual(hints,[false,false,false,true,true,true])
+  assert.deepEqual(reads,Array(8).fill(true))
+  for(const [i,c] of surfaces().entries())assert.equal(c,staged[i])
+ })
+})

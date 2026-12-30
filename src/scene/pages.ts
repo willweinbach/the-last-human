@@ -75,7 +75,9 @@ export class PagePool{
   this.bytes=new Uint8Array(this.demand.w*this.demand.h*4)
   this.read=required(gl.createBuffer(),'surface requests')
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
-  gl.bufferData(gl.PIXEL_PACK_BUFFER,this.bytes.length,gl.STREAM_READ)
+  // readPixels writes on the GPU. Avoid a CPU shadow that this write
+  // would immediately invalidate on ANGLE. The fenced copy stays explicit.
+  gl.bufferData(gl.PIXEL_PACK_BUFFER,this.bytes.length,gl.STREAM_COPY)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
   if(q==='high'&&catalog.length&&typeof Worker!=='undefined'&&new URLSearchParams(globalThis.location?.search).get('pageWorker')!=='0')
    this.thread=new PageThread()
@@ -88,10 +90,10 @@ export class PagePool{
  }
  feedback(visibility:Visibility,clip:Matrix4,stock:WebGLTexture,w:number,h:number,force=false,leaves=0){
   const {gl,demand,program:p}=this,now=performance.now()
-  if(this.probe.pending)return
+  if(this.probe.pending)return false
   // The same projection matrix can cover a new surface or raster.
   const changed=leaves!==this.leaves||w!==this.pixelWidth||h!==this.pixelHeight
-  if(!force&&!probeDue(now-this.observed,changed,this.last,clip.elements))return
+  if(!force&&!probeDue(now-this.observed,changed,this.last,clip.elements,this.size===1024&&this.probe.pressured(now)))return false
   this.leaves=leaves;this.pixelWidth=w;this.pixelHeight=h
   this.observed=now
   this.last.set(clip.elements)
@@ -123,12 +125,15 @@ export class PagePool{
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,this.read)
   gl.readPixels(0,0,demand.w,demand.h,gl.RGBA,gl.UNSIGNED_BYTE,0)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
-  this.probe.submit(gl)
   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT])
+  return true
  }
- deferDraw(w:number,h:number,dt:number){
-  return this.probe.pending&&w===this.pixelWidth&&h===this.pixelHeight&&
-   this.probe.deferDraw(performance.now(),this.observed,dt)
+ beginDraw(w:number,h:number,dt:number){
+  this.gl.activeTexture(this.gl.TEXTURE0)
+  return this.frame(2,false,w===this.pixelWidth&&h===this.pixelHeight?dt:0)
+ }
+ endDraw(read:boolean,interactive:boolean){
+  if(read||interactive&&this.size===1024)this.probe.submit(this.gl,read)
  }
  private collect(){
   if(!this.probe.collect(this.gl,this.read,this.bytes))return
@@ -268,14 +273,15 @@ export class PagePool{
   this.nextWarm=now+(this.admit?90:125)
   this.frame(1,true)
  }
- frame(max=2,opening=false){
-  if(this.stream.signal.aborted)return
+ frame(max=2,opening=false,dt=0){
+  if(this.stream.signal.aborted)return false
   const enter=this.opening&&!opening
   this.opening=opening
   if(enter&&this.admit){this.admit=undefined;this.ahead.length=0}
   this.collect()
   const now=performance.now()
   if(enter||this.retryAt?.size&&this.retryDue(now))this.request()
+  if(this.size===1024?this.probe.deferNativeDraw(now,dt):this.probe.deferDraw(now,this.observed,dt))return false
   if(this.ready.length>1){
    const priority=(p:Load)=>this.plan.wanted.has(p.id)?this.plan.score[p.id]:0
    this.ready.sort((a,b)=>priority(b)-priority(a))
@@ -295,6 +301,7 @@ export class PagePool{
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,area,SURFACE_CAPACITY,gl.RG_INTEGER,gl.UNSIGNED_BYTE,this.plan.table)
    this.plan.modified=false
   }
+  return true
  }
  get busy(){return this.aging||this.probe.pending||this.pending.size>0||this.retryDue(Infinity)}
  stats(){

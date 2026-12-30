@@ -72,19 +72,26 @@ test('surface or raster changes share the camera throttle and stationary mainten
 function feedback(){
  const probe=new ProbeFence(),read={},bytes=new Uint8Array(4)
  const events:string[]=[]
- let status=0,sync:object|null=null,bound:object|null=null,available=true,fail=false
+ const live=new Set<object>()
+ let states:number[]=[]
+ let flushes=0,status=0,bound:object|null=null,available=true,fail=false
  const gl={
   SYNC_GPU_COMMANDS_COMPLETE:9,PIXEL_PACK_BUFFER:7,
   TIMEOUT_EXPIRED:0,WAIT_FAILED:1,CONDITION_SATISFIED:2,ALREADY_SIGNALED:3,
   fenceSync(kind:number,flags:number){
-   assert.equal(kind,9);assert.equal(flags,0);assert.equal(sync,null)
-   return sync=available?{}:null
+   assert.equal(kind,9);assert.equal(flags,0)
+   if(!available)return null
+   const sync={}
+   live.add(sync)
+   return sync
   },
   clientWaitSync(s:object,flags:number,timeout:number){
-   assert.equal(s,sync);assert.equal(flags,0);assert.equal(timeout,0)
+   assert.equal(s,live.values().next().value);assert.equal(flags,0);assert.equal(timeout,0)
+   status=states.shift()??status
    return status
   },
-  deleteSync(s:object){assert.equal(s,sync);sync=null;events.push('delete')},
+  flush(){flushes++},
+  deleteSync(s:object){assert(live.delete(s));events.push('delete')},
   bindBuffer(type:number,b:object|null){
    assert.equal(type,7);bound=b;events.push(b?'bind':'unbind')
   },
@@ -97,10 +104,11 @@ function feedback(){
   }
  } as unknown as WebGL2RenderingContext
  return {
-  probe,events,bytes,
-  submit:(ok=true)=>{available=ok;probe.submit(gl)},
-  collect:(state:number=gl.TIMEOUT_EXPIRED,duration=0,throws=false)=>{
-   status=state;fail=throws
+  probe,events,bytes,live,
+  flushes:()=>flushes,
+  submit:(ok=true,now=0,read=true)=>{available=ok;probe.submit(gl,read,now)},
+  collect:(state:number|number[]=gl.TIMEOUT_EXPIRED,duration=0,throws=false)=>{
+   states=Array.isArray(state)?state.slice():[state];fail=throws
    const samples=[0,duration]
    return probe.collect(gl,read,bytes,()=>samples.shift()!)
   },
@@ -138,6 +146,104 @@ test('a healthy copy, stale pressure, slow display or still never delays the cam
  for(const dt of [0,1/40,1/30,.15])assert(!probe.deferDraw(200,150,dt))
  assert(!probe.deferDraw(704,650,1/60))
  assert(collect(3))
+})
+
+test('a pending read defers only live draws and never blocks the thread or loses the sample',()=>{
+ const {submit,collect,probe,events,bytes,flushes}=feedback()
+ submit(true,150);submit(true,151)
+ assert.equal(flushes(),1)
+ assert(!collect())
+ assert(!probe.deferNativeDraw(158,0))
+ for(const dt of [1/120,1/60,1/40,1/30,.15])assert(probe.deferNativeDraw(166,dt))
+ assert(!probe.pressured(166))
+ assert(!collect())
+ assert(probe.deferNativeDraw(191,.03))
+ assert(probe.pressured(191))
+ assert(probe.pending)
+ assert(collect(3))
+ assert(!probe.pending)
+ assert(!probe.deferNativeDraw(200,.03))
+ assert(!collect())
+ assert.deepEqual(events,['delete','bind','read','unbind'])
+ assert.deepEqual([...bytes],[12,34,56,78])
+})
+
+test('a slow copy spaces probes without gating ordinary frames and normal pace returns',()=>{
+ const {submit,collect,probe,flushes}=feedback()
+ submit();assert(collect(3,16))
+ assert(!probe.pressured(20))
+ submit();assert(collect(3,17))
+ assert(probe.pressured(100))
+ submit(true,105,false)
+ assert.equal(flushes(),2)
+ assert(!probe.deferNativeDraw(112,.017))
+ assert(!probe.pressured(3017))
+})
+
+test('a delayed read permits a bounded queue until the oldest frame completes',()=>{
+ const q=feedback()
+ q.submit();assert(!q.collect())
+ assert(q.probe.deferNativeDraw(112,.05))
+ assert(q.collect(2))
+ for(let i=0;i<2;i++){
+  assert(!q.probe.deferNativeDraw(120+i*16,.016))
+  q.submit(true,120+i*16,false)
+  assert(!q.collect())
+ }
+ assert.equal(q.live.size,2)
+ assert(!q.probe.pending)
+ assert(q.probe.deferNativeDraw(168,.016))
+ assert(!q.collect([2,0]))
+ assert(!q.probe.deferNativeDraw(184,.016))
+ assert.equal(q.live.size,1)
+ // A new read subsumes every earlier draw and yields a single copy.
+ q.submit(true,186)
+ assert.equal(q.live.size,1)
+ assert(q.collect(3))
+ assert.equal(q.live.size,0)
+ q.submit(true,1400,false)
+ assert.equal(q.live.size,0)
+ assert.equal(q.events.filter(e=>e==='read').length,2)
+})
+
+test('missing, expired and failed frame fences release the camera even on a stuck driver',()=>{
+ const q=feedback()
+ q.submit();assert(!q.collect())
+ assert(q.probe.deferNativeDraw(145,.15))
+ assert(!q.probe.deferNativeDraw(146,.15))
+ assert(q.probe.pending)
+ assert(q.collect(2))
+ q.submit(false,251,false)
+ assert(!q.probe.deferNativeDraw(260,.017))
+ q.submit(true,304,false);q.submit(true,312,false)
+ assert(!q.collect())
+ assert(q.probe.deferNativeDraw(407,.07))
+ assert(!q.probe.deferNativeDraw(408,.07))
+ q.submit(true,409,false)
+ assert.equal(q.live.size,2)
+ assert(!q.collect(1))
+ assert(!q.probe.deferNativeDraw(450,.07))
+ assert.equal(q.live.size,0)
+ assert.equal(q.events.filter(e=>e==='read').length,1)
+ q.submit(true,459,false)
+ q.close();q.close()
+ assert.equal(q.live.size,0)
+})
+
+test('a safety draw renews the fence over the same unread sample without stacking syncs',()=>{
+ const {submit,collect,probe,events,flushes}=feedback()
+ submit()
+ assert(!collect())
+ assert(!probe.deferNativeDraw(320,.15))
+ submit(true,322,false)
+ assert(probe.pending)
+ assert.equal(flushes(),2)
+ assert.deepEqual(events,['delete'])
+ assert(!collect())
+ assert(probe.deferNativeDraw(352,.03))
+ assert(collect(3))
+ assert.deepEqual(events,['delete','delete','bind','read','unbind'])
+ assert(!collect(3))
 })
 
 test('missing, failed and abandoned visibility fences release once without reading stale bytes',()=>{
@@ -188,4 +294,16 @@ test('unused transfer slots do not slow the next turn or change film and still b
  assert.equal(frame(5,1),1)
  assert.equal(frame(5,0),0)
  assert.equal(frame(2),2)
+})
+
+test('GPU pressure spaces motion probes without postponing a moving door, resize or idle refresh',()=>{
+ const moved=fixed.slice()
+ moved[0]=.02
+ assert(probeDue(146,false,fixed,moved))
+ assert(!probeDue(399,false,fixed,moved,true))
+ assert(probeDue(400,false,fixed,moved,true))
+ assert(!probeDue(145,true,fixed,fixed,true))
+ assert(probeDue(146,true,fixed,fixed,true))
+ assert(!probeDue(1339,false,fixed,fixed,true))
+ assert(probeDue(1340,false,fixed,fixed,true))
 })

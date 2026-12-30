@@ -327,15 +327,14 @@ export class Camera {
    if(this.guideP[3]>0)p.xyz('uGuideColor',...this.guideC)
   }
  }
- draw(shot:Shot,freePlay=false){
+ draw(shot:Shot,interactive=false){
   this.drawCalls=this.physical=0
   const {gl,camera,rig}=this,{frame,story,time}=shot
   rig.frame(shot)
+  // Input, radio and rig have advanced. Only defer a live render,
+  // never a one-off capture, first frame or resize.
+  if(!this.pages.beginDraw(this.w,this.h,interactive?shot.dt:0))return
   const [primary,reflected,a,b,c,d]=this.targets
-  gl.activeTexture(gl.TEXTURE0)
-  this.pages.frame()
-  // The operator, radio, rig and texture uploads still advance every tick.
-  if(freePlay&&this.pages.deferDraw(this.w,this.h,shot.dt))return
   this.portraits.update(roomAt(frame.x,frame.z)??shot.walking.room,shot.lowMotion)
   this.textures.displays.update(story,time,false,shot.tapeTime,frame)
   camera.position.set(frame.x,frame.y,frame.z)
@@ -384,9 +383,10 @@ export class Camera {
   }
   this.pass(primary,shot,false,reflection)
   primary.resolve()
+  let read=false
   if(this.options.pages){
    const leaves=leafPhases(shot.walking.doors,rig.bridge)
-   this.pages.feedback(this.visibility,this.clipControl?this.negative:this.clip,this.pack,this.w,this.h,false,leaves)
+   read=this.pages.feedback(this.visibility,this.clipControl?this.negative:this.clip,this.pack,this.w,this.h,false,leaves)
   }
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND)
   gl.bindVertexArray(null)
@@ -411,6 +411,7 @@ export class Camera {
   finish.f('uEmergency',(shot.emergency??0)*(1-rig.blackout))
   finish.v4('uGrade',this.options.exposure,shot.intro??1,this.options.glow,finalMinute(story))
   gl.drawArrays(gl.TRIANGLES,0,3)
+  this.pages.endDraw(read,interactive&&shot.dt>0)
  }
  pass(target:Target,shot:Shot,mirror:boolean,floor=true){
   const {gl,rig,eye,camera,clip,test}=this

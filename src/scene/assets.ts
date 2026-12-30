@@ -323,6 +323,14 @@ class MonitorPair{
    // One slow first upload may just be a new canvas warming up. Sample
    // both banks during the loading frame before switching transfer paths.
    this.slowTransfers=performance.now()-start>6?this.slowTransfers+1:0
+   // A 2D context keeps its initial readback hint. Switch backing stores
+   // once, before the next repaint. Both banks and the close-up are
+   // repainted from scratch. The old textures remain visible until then.
+   if(this.pixels){
+    const fresh=(surface:HTMLCanvasElement)=>surface.cloneNode(false) as HTMLCanvasElement
+    this.canvas=this.canvas.map(fresh)
+    if(this.detail)this.detail=fresh(this.detail)
+   }
   }
  }
  private redraw(bank:number,s:Story,time:number,tapeTime?:number){
@@ -331,8 +339,8 @@ class MonitorPair{
   this.upload(ctx,0)
  }
  update(s:Story,time:number,force=false,tapeTime?:number,eye?:Viewpoint){
-  const {gl,detail}=this
-  const selected=this.selected=detail&&eye?nearestInstrument(eye,this.selected):-1
+  const {gl}=this
+  const selected=this.selected=this.detail&&eye?nearestInstrument(eye,this.selected):-1
   const key=panelState(s),seconds=Math.ceil(remaining(s))
   const playback=tapeTime===undefined?'':panelState(s,tapeTime)
   const tick=seconds!==this.seconds,tape=playback!==this.playback
@@ -352,6 +360,7 @@ class MonitorPair{
     }
     updateInstruments(this.scratch,s,time,tapeTime,tick,tape,this.put)
    }
+   const {detail}=this
    if(near&&detail){
     const offset=this.canvas[0].height
     const ctx=detail.getContext('2d',{alpha:false,willReadFrequently:this.pixels})!

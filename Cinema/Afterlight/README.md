@@ -61,6 +61,16 @@ SRC="$PWD/$R/Originals" blender -b --factory-startup --disable-autoexec \
   --proofs --width 1280 --samples 12 --out "$R/study"
 ```
 
+When a GPU stalls on a single frame, stop the affected render before resuming. For example, frame 2 of the vigil was finished on the CPU with the original 48 samples. The adjacent frames were rendered on both devices to check the transition. These commands reproduce that recovery with the source and frame checks in place. Leave completed frames together with their checksums.
+
+```sh
+python "$C/production.py" prepare --shots out-vigil
+SRC="$PWD/$R/Originals" blender -b --factory-startup --disable-autoexec \
+  --python-exit-code 1 -P "$C/future.py" -- out-vigil --cpu \
+  --stages "$PWD/$R/Originals" --out "$PWD/$R/negative" --width 2560 --samples 48 --frames 2
+python "$C/production.py" shoot --shots out-vigil
+```
+
 Use `scene.py` for any of the six opening shots, `future.py` for the hospital blackout and both terrace sequences, and `expose.py` for the remaining ending shots. The production runner makes this selection from the roll name.
 
 The shot profiles are deliberate. June’s bedroom and the vigil use the same rabbit, fabric and paper. The reserve indicator on the monitor is down to its last segment at the blackout. The marigolds in Daybreak grow in the same planters beside the queue in Blackout. The animated cut from the two-shot to the paper in the recipient’s hand occurs at frame 121 of the exchange. Keep the two cameras on the same performance clock.

@@ -37,17 +37,27 @@ const movement = [
   'ArrowDown'
 ]
 const selectables = 'button:enabled,input:enabled,select:enabled,summary,[tabindex="0"]'
+// Chromium still measures controls inside a closed <details>, although
+// they refuse focus. Only that disclosure's own summary stays reachable.
+function reachable(el: HTMLElement) {
+  if (!el.getClientRects().length) return false
+  for (let node: Element = el, up = el.parentElement; up; node = up, up = up.parentElement) {
+    if (up.localName === 'details' && !up.hasAttribute('open') &&
+        (node.localName !== 'summary' || node !== up.querySelector(':scope>summary'))) return false
+  }
+  return true
+}
 export function focusFirst(parent: HTMLElement, selector = selectables) {
   const candidates = parent.querySelectorAll<HTMLElement>(selector)
   for (const el of candidates) {
-    if (el.getClientRects().length) {
+    if (reachable(el)) {
       el.focus({preventScroll: true})
       return
     }
   }
 }
 export function focusCycle(parent: HTMLElement, back: boolean) {
-  const nodes = [...parent.querySelectorAll<HTMLElement>(selectables)].filter(el => el.getClientRects().length > 0)
+  const nodes = [...parent.querySelectorAll<HTMLElement>(selectables)].filter(reachable)
   const i = nodes.indexOf(document.activeElement as HTMLElement)
   const next = i === -1 ? (back ? nodes.length - 1 : 0) : (i + nodes.length + (back ? -1 : 1)) % nodes.length
   nodes[next]?.focus()
